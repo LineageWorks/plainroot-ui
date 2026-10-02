@@ -53,6 +53,16 @@ typedef struct lattice_ui_context_options_v1 {
   const char *language; /* BCP 47 tag, copied by context creation. */
 } lattice_ui_context_options_v1;
 
+/* V2 carries the same UI settings as v1 and adds OpenType variable-font axis
+ * coordinates. The variation values and axis tags follow lattice-render's
+ * `lattice_render_text_variation_v1` contract. */
+typedef struct lattice_ui_context_options_v2 {
+  uint32_t struct_size;
+  lattice_ui_context_options_v1 base;
+  const lattice_render_text_variation_v1 *font_variations;
+  size_t font_variation_count;
+} lattice_ui_context_options_v2;
+
 typedef struct lattice_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -84,6 +94,8 @@ typedef void (*lattice_ui_button_activated_fn)(void *user_data,
  * called. Children may only be attached once and must share a context. */
 LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v1(
     const lattice_ui_context_options_v1 *options);
+LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v2(
+    const lattice_ui_context_options_v2 *options);
 LATTICE_UI_API void lattice_ui_context_destroy(lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_clear(
     lattice_ui_context *context);

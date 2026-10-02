@@ -13,6 +13,8 @@ The current foundation provides:
 - retained box, label, and button widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation, and basic accessibility
   role/name/state queries.
+- context v2 font options that pass OpenType variation axes through to
+  `lattice-render` and the rendering backend.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows

@@ -1,7 +1,7 @@
 project(
   'lattice-ui',
   'cpp',
-  version: '0.1.0',
+  version: '0.2.0',
   meson_version: '>= 1.3.0',
   default_options: [
     'warning_level=3',
@@ -10,7 +10,7 @@ project(
   ],
 )
 
-render_dep = dependency('lattice-render', version: '>= 0.1.0')
+render_dep = dependency('lattice-render', version: '>= 0.2.0')
 
 ui_library = library(
   'lattice-ui',
@@ -48,5 +48,5 @@ pkg.generate(
   description: 'Retained widgets, themed layout, and scene emission for LatticeDesktop',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['lattice-render'],
+  requires: ['lattice-render >= 0.2.0'],
 )

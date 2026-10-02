@@ -78,12 +78,10 @@ lattice_ui_widget* create_text_widget(lattice_ui_context* context,
   }
 }
 
-}  // namespace
-
-extern "C" {
-
-lattice_ui_context* lattice_ui_context_create_v1(
-    const lattice_ui_context_options_v1* options) {
+lattice_ui_context* create_context(
+    const lattice_ui_context_options_v1* options,
+    const lattice_render_text_variation_v1* variations,
+    size_t variation_count, bool use_variation_options) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->font_data == nullptr || options->font_data_size == 0 ||
       (options->text_direction != LATTICE_UI_TEXT_LTR &&
@@ -103,18 +101,48 @@ lattice_ui_context* lattice_ui_context_create_v1(
     }
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
-    lattice_render_text_context_options_v1 text_options{};
-    text_options.struct_size = sizeof(text_options);
-    text_options.font_data = options->font_data;
-    text_options.font_data_size = options->font_data_size;
-    text_options.face_index = options->font_face_index;
-    context->text_context =
-        lattice_render_text_context_create_v1(&text_options);
+    if (use_variation_options) {
+      lattice_render_text_context_options_v2 text_options{};
+      text_options.struct_size = sizeof(text_options);
+      text_options.font_data = options->font_data;
+      text_options.font_data_size = options->font_data_size;
+      text_options.face_index = options->font_face_index;
+      text_options.variations = variations;
+      text_options.variation_count = variation_count;
+      context->text_context =
+          lattice_render_text_context_create_v2(&text_options);
+    } else {
+      lattice_render_text_context_options_v1 text_options{};
+      text_options.struct_size = sizeof(text_options);
+      text_options.font_data = options->font_data;
+      text_options.font_data_size = options->font_data_size;
+      text_options.face_index = options->font_face_index;
+      context->text_context =
+          lattice_render_text_context_create_v1(&text_options);
+    }
     if (context->text_context == nullptr) return nullptr;
     return context.release();
   } catch (...) {
     return nullptr;
   }
+}
+
+}  // namespace
+
+extern "C" {
+
+lattice_ui_context* lattice_ui_context_create_v1(
+    const lattice_ui_context_options_v1* options) {
+  return create_context(options, nullptr, 0, false);
+}
+
+lattice_ui_context* lattice_ui_context_create_v2(
+    const lattice_ui_context_options_v2* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base))
+    return nullptr;
+  return create_context(&options->base, options->font_variations,
+                        options->font_variation_count, true);
 }
 
 void lattice_ui_context_destroy(lattice_ui_context* context) { delete context; }

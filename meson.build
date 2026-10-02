@@ -14,7 +14,12 @@ render_dep = dependency('lattice-render', version: '>= 0.1.0')
 
 ui_library = library(
   'lattice-ui',
-  'src/ui.cpp',
+  [
+    'src/api.cpp',
+    'src/layout.cpp',
+    'src/surface.cpp',
+    'src/theme.cpp',
+  ],
   dependencies: render_dep,
   include_directories: include_directories('include'),
   cpp_args: ['-DLATTICE_UI_BUILD', '-fvisibility-inlines-hidden'],

@@ -12,7 +12,7 @@ The current foundation provides:
 - emission of themed surfaces and text into `lattice-render` command lists;
 - retained box, label, and button widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation, and basic accessibility
-  role/name/state queries.
+  role/name/state queries;
 - context v2 font options that pass OpenType variation axes through to
   `lattice-render` and the rendering backend.
 
@@ -38,3 +38,21 @@ meson install -C builddir
 Consumers can depend on the `lattice-ui` Meson/pkg-config module and include
 `<lattice/ui/ui.h>` or `<lattice/ui/widgets.h>` from C, or
 `<lattice/ui/ui.hpp>` from C++.
+
+### Build against the lattice-render checkout
+
+For development in the LatticeDesktop project family, Meson can resolve
+`lattice-render` directly from its uninstalled build metadata. Build render,
+then configure UI with Meson's `pkg_config_path` option pointing to render's
+`meson-uninstalled` directory:
+
+```sh
+meson compile -C ../lattice-render/build
+meson setup builddir --prefix=/usr \
+  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
+meson compile -C builddir
+```
+
+For an existing UI build directory, update the option with
+`meson configure builddir -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"`.
+After changing render sources, rebuild render and UI; no install step is needed.

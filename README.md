@@ -4,16 +4,23 @@
 implemented in C++ behind a versioned C ABI. Vulkan and Wayland remain in
 their own libraries and are not exposed by the UI headers.
 
-The first slice provides:
+The current foundation provides:
 
 - built-in light, dark, and high-contrast semantic theme snapshots;
 - theme validation and semantic color lookup;
 - horizontal and vertical linear layout in logical units;
-- emission of themed surface rectangles into `lattice-render` command lists.
+- emission of themed surfaces and text into `lattice-render` command lists;
+- retained box, label, and button widgets with flex layout, theme snapshots,
+  pointer hit testing, tab focus, keyboard activation, and basic accessibility
+  role/name/state queries.
 
-This is the beginning of the toolkit, not yet an interactive widget set. The
-next work adds retained widgets, text, input and focus, accessibility, and the
-Wayland/Vulkan showcase described in [the roadmap](../lattice-docs/lattice-ui-roadmap.md).
+Widget input is expressed as backend-neutral events; applications translate
+Wayland events and provide logical coordinates. Text currently follows
+`lattice-render`'s single-font, single-script run contract. Applications remain
+responsible for paragraph bidi, font fallback, line breaking, and shaping
+across runs. The next work can build richer text, layout containers, and a
+Wayland/Vulkan showcase on this base, as described in
+[the roadmap](../lattice-docs/lattice-ui-roadmap.md).
 
 ## Build
 
@@ -27,4 +34,5 @@ meson install -C builddir
 ```
 
 Consumers can depend on the `lattice-ui` Meson/pkg-config module and include
-`<lattice/ui/ui.h>` from C or `<lattice/ui/ui.hpp>` from C++.
+`<lattice/ui/ui.h>` or `<lattice/ui/widgets.h>` from C, or
+`<lattice/ui/ui.hpp>` from C++.

@@ -1,0 +1,323 @@
+#include "widgets_internal.hpp"
+
+#include "geometry.hpp"
+
+#include <cmath>
+#include <new>
+#include <utility>
+
+namespace lattice::ui::widgets {
+
+bool owns_widget(const lattice_ui_context* context,
+                 const lattice_ui_widget* widget) {
+  if (context == nullptr || widget == nullptr || widget->owner != context)
+    return false;
+  for (const auto& owned : context->widgets)
+    if (owned.get() == widget) return true;
+  return false;
+}
+
+void mark_dirty(lattice_ui_context* context) {
+  context->laid_out = false;
+}
+
+}  // namespace lattice::ui::widgets
+
+namespace {
+
+lattice_ui_widget* create_widget(lattice_ui_context* context, uint32_t role,
+                                 float flex_weight) {
+  if (context == nullptr || !std::isfinite(flex_weight) || flex_weight < 0.0F)
+    return nullptr;
+  try {
+    auto widget = std::make_unique<lattice_ui_widget>();
+    widget->owner = context;
+    widget->role = role;
+    widget->flex_weight = flex_weight;
+    widget->bounds.struct_size = sizeof(widget->bounds);
+    auto* result = widget.get();
+    context->widgets.push_back(std::move(widget));
+    lattice::ui::widgets::mark_dirty(context);
+    return result;
+  } catch (...) {
+    return nullptr;
+  }
+}
+
+lattice_ui_widget* create_text_widget(lattice_ui_context* context,
+                                     const char* utf8, uint32_t utf8_length,
+                                     uint32_t role, uint32_t color_role,
+                                     float flex_weight,
+                                     lattice_ui_button_activated_fn callback,
+                                     void* callback_data) {
+  if (context == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
+      color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+    return nullptr;
+  try {
+    std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
+    lattice_render_text_layout* layout = nullptr;
+    lattice_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    auto result = lattice::ui::widgets::make_text_layout(
+        context, text, context->text_context, &layout, &metrics);
+    if (result != LATTICE_UI_RESULT_OK) return nullptr;
+    auto* widget = create_widget(context, role, flex_weight);
+    if (widget == nullptr) {
+      lattice_render_text_layout_destroy(layout);
+      return nullptr;
+    }
+    widget->text = std::move(text);
+    widget->text_layout = layout;
+    widget->text_metrics = metrics;
+    widget->color_role = color_role;
+    widget->callback = callback;
+    widget->callback_data = callback_data;
+    return widget;
+  } catch (...) {
+    return nullptr;
+  }
+}
+
+}  // namespace
+
+extern "C" {
+
+lattice_ui_context* lattice_ui_context_create_v1(
+    const lattice_ui_context_options_v1* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->font_data == nullptr || options->font_data_size == 0 ||
+      (options->text_direction != LATTICE_UI_TEXT_LTR &&
+       options->text_direction != LATTICE_UI_TEXT_RTL))
+    return nullptr;
+  try {
+    auto context = std::make_unique<lattice_ui_context>();
+    if (options->theme != nullptr) {
+      if (lattice_ui_theme_validate_v1(options->theme) != LATTICE_UI_RESULT_OK)
+        return nullptr;
+      context->theme = *options->theme;
+    } else {
+      context->theme.struct_size = sizeof(context->theme);
+      if (lattice_ui_theme_default_v1(LATTICE_UI_THEME_DARK,
+                                      &context->theme) != LATTICE_UI_RESULT_OK)
+        return nullptr;
+    }
+    context->text_direction = options->text_direction;
+    context->language = options->language == nullptr ? "" : options->language;
+    lattice_render_text_context_options_v1 text_options{};
+    text_options.struct_size = sizeof(text_options);
+    text_options.font_data = options->font_data;
+    text_options.font_data_size = options->font_data_size;
+    text_options.face_index = options->font_face_index;
+    context->text_context =
+        lattice_render_text_context_create_v1(&text_options);
+    if (context->text_context == nullptr) return nullptr;
+    return context.release();
+  } catch (...) {
+    return nullptr;
+  }
+}
+
+void lattice_ui_context_destroy(lattice_ui_context* context) { delete context; }
+
+lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
+  if (context == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  context->widgets.clear();
+  context->root = nullptr;
+  context->focused = nullptr;
+  context->pressed = nullptr;
+  context->laid_out = false;
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
+    lattice_ui_context* context, const lattice_ui_theme_v1* theme) {
+  if (context == nullptr ||
+      lattice_ui_theme_validate_v1(theme) != LATTICE_UI_RESULT_OK)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  const lattice_ui_theme_v1 original_theme = context->theme;
+  try {
+    struct Replacement {
+      lattice_ui_widget* widget;
+      lattice_render_text_layout* layout;
+      lattice_render_text_metrics_v1 metrics;
+    };
+    struct ReplacementCleanup {
+      std::vector<Replacement>& values;
+      ~ReplacementCleanup() {
+        for (const auto& value : values)
+          if (value.layout != nullptr)
+            lattice_render_text_layout_destroy(value.layout);
+      }
+    };
+    std::vector<Replacement> replacements;
+    replacements.reserve(context->widgets.size());
+    ReplacementCleanup cleanup{replacements};
+    context->theme = *theme;
+    for (const auto& owned : context->widgets) {
+      if (owned->role == LATTICE_UI_WIDGET_CONTAINER) continue;
+      lattice_render_text_layout* next = nullptr;
+      lattice_render_text_metrics_v1 metrics{};
+      metrics.struct_size = sizeof(metrics);
+      const auto result = lattice::ui::widgets::make_text_layout(
+          context, owned->text, context->text_context, &next, &metrics);
+      if (result != LATTICE_UI_RESULT_OK) {
+        context->theme = original_theme;
+        return result;
+      }
+      replacements.push_back({owned.get(), next, metrics});
+    }
+    for (auto& replacement : replacements) {
+      lattice_render_text_layout_destroy(replacement.widget->text_layout);
+      replacement.widget->text_layout = replacement.layout;
+      replacement.widget->text_metrics = replacement.metrics;
+      replacement.layout = nullptr;
+    }
+    lattice::ui::widgets::mark_dirty(context);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    context->theme = original_theme;
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    context->theme = original_theme;
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+lattice_ui_widget* lattice_ui_box_create_v1(lattice_ui_context* context,
+                                            uint32_t axis, float spacing,
+                                            float flex_weight) {
+  if ((axis != LATTICE_UI_AXIS_HORIZONTAL &&
+       axis != LATTICE_UI_AXIS_VERTICAL) || !std::isfinite(spacing) ||
+      spacing < 0.0F)
+    return nullptr;
+  auto* widget = create_widget(context, LATTICE_UI_WIDGET_CONTAINER,
+                               flex_weight);
+  if (widget != nullptr) {
+    widget->axis = axis;
+    widget->spacing = spacing;
+  }
+  return widget;
+}
+
+lattice_ui_widget* lattice_ui_label_create_v1(
+    lattice_ui_context* context, const char* utf8, uint32_t utf8_length,
+    uint32_t text_color_role, float flex_weight) {
+  return create_text_widget(context, utf8, utf8_length, LATTICE_UI_WIDGET_LABEL,
+                            text_color_role, flex_weight, nullptr, nullptr);
+}
+
+lattice_ui_widget* lattice_ui_button_create_v1(
+    lattice_ui_context* context, const char* utf8, uint32_t utf8_length,
+    float flex_weight, lattice_ui_button_activated_fn callback,
+    void* user_data) {
+  return create_text_widget(context, utf8, utf8_length, LATTICE_UI_WIDGET_BUTTON,
+                            LATTICE_UI_COLOR_ON_ACCENT, flex_weight, callback,
+                            user_data);
+}
+
+lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
+    lattice_ui_widget* parent, lattice_ui_widget* child) {
+  if (parent == nullptr || child == nullptr || parent == child ||
+      parent->role != LATTICE_UI_WIDGET_CONTAINER ||
+      parent->owner != child->owner ||
+      !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
+      !lattice::ui::widgets::owns_widget(parent->owner, child) ||
+      child->parent != nullptr || parent->owner->root == child)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
+    if (ancestor == child) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    parent->children.push_back(child);
+    child->parent = parent;
+    lattice::ui::widgets::mark_dirty(parent->owner);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+lattice_ui_result_v1 lattice_ui_context_set_root_v1(
+    lattice_ui_context* context, lattice_ui_widget* root) {
+  if (!lattice::ui::widgets::owns_widget(context, root) ||
+      root->role != LATTICE_UI_WIDGET_CONTAINER || root->parent != nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  context->root = root;
+  lattice::ui::widgets::mark_dirty(context);
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
+    lattice_ui_widget* widget, float flex_weight) {
+  if (widget == nullptr || !std::isfinite(flex_weight) || flex_weight < 0.0F)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  widget->flex_weight = flex_weight;
+  lattice::ui::widgets::mark_dirty(widget->owner);
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
+    lattice_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
+  if (widget == nullptr || widget->role == LATTICE_UI_WIDGET_CONTAINER ||
+      (utf8_length != 0 && utf8 == nullptr))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
+    lattice_render_text_layout* layout = nullptr;
+    lattice_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    const auto result = lattice::ui::widgets::make_text_layout(
+        widget->owner, text, widget->owner->text_context, &layout, &metrics);
+    if (result != LATTICE_UI_RESULT_OK) return result;
+    widget->text = std::move(text);
+    lattice_render_text_layout_destroy(widget->text_layout);
+    widget->text_layout = layout;
+    widget->text_metrics = metrics;
+    lattice::ui::widgets::mark_dirty(widget->owner);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+lattice_ui_result_v1 lattice_ui_widget_bounds_v1(
+    const lattice_ui_widget* widget, lattice_ui_rect_v1* bounds) {
+  if (widget == nullptr || bounds == nullptr ||
+      bounds->struct_size < sizeof(*bounds) ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  if (!widget->owner->laid_out) return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+  const uint32_t output_size = bounds->struct_size;
+  *bounds = widget->bounds;
+  bounds->struct_size = output_size;
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
+    const lattice_ui_widget* widget,
+    lattice_ui_accessibility_info_v1* information) {
+  if (widget == nullptr || information == nullptr ||
+      information->struct_size < sizeof(*information) ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t struct_size = information->struct_size;
+  information->role = widget->role;
+  information->state = LATTICE_UI_WIDGET_STATE_ENABLED;
+  if (widget->owner->focused == widget)
+    information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
+  if (widget->owner->pressed == widget)
+    information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
+  information->name_utf8 = widget->role == LATTICE_UI_WIDGET_CONTAINER
+                               ? nullptr
+                               : widget->text.c_str();
+  information->name_length = widget->role == LATTICE_UI_WIDGET_CONTAINER
+                                 ? 0
+                                 : static_cast<uint32_t>(widget->text.size());
+  information->struct_size = struct_size;
+  return LATTICE_UI_RESULT_OK;
+}
+
+}  // extern "C"

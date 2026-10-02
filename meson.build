@@ -19,6 +19,11 @@ ui_library = library(
     'src/layout.cpp',
     'src/surface.cpp',
     'src/theme.cpp',
+    'src/widget_input.cpp',
+    'src/widget_layout.cpp',
+    'src/widget_render.cpp',
+    'src/widget_text.cpp',
+    'src/widget_tree.cpp',
   ],
   dependencies: render_dep,
   include_directories: include_directories('include'),
@@ -32,6 +37,7 @@ ui_library = library(
 install_headers(
   'include/lattice/ui/ui.h',
   'include/lattice/ui/ui.hpp',
+  'include/lattice/ui/widgets.h',
   subdir: 'lattice/ui',
 )
 
@@ -39,7 +45,7 @@ pkg = import('pkgconfig')
 pkg.generate(
   ui_library,
   name: 'lattice-ui',
-  description: 'Shared themed layout and UI scene primitives for LatticeDesktop',
+  description: 'Retained widgets, themed layout, and scene emission for LatticeDesktop',
   version: meson.project_version(),
   subdirs: '.',
   requires: ['lattice-render'],

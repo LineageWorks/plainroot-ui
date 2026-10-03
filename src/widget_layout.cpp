@@ -22,6 +22,13 @@ lattice_ui_rect_v1 child_rect(float x, float y, float width, float height) {
   return result;
 }
 
+void stage_hidden(lattice_ui_widget* widget,
+                  const lattice_ui_rect_v1& bounds, Stage& staged) {
+  staged.emplace_back(widget, bounds);
+  for (auto* child : widget->children)
+    stage_hidden(child, bounds, staged);
+}
+
 float aligned_origin(float origin, float available, float wanted,
                      uint32_t alignment) {
   if (alignment == LATTICE_UI_ALIGN_CENTER)
@@ -187,9 +194,13 @@ void stage_layout_internal(lattice_ui_widget* widget,
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER) {
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const bool active = index == widget->active_index;
-      stage_layout_internal(widget->children[index],
-          child_rect(bounds.x, bounds.y, active ? bounds.width : 0.0F,
-                     active ? bounds.height : 0.0F), staged);
+      const auto child_bounds = child_rect(
+          bounds.x, bounds.y, active ? bounds.width : 0.0F,
+          active ? bounds.height : 0.0F);
+      if (active)
+        stage_layout_internal(widget->children[index], child_bounds, staged);
+      else
+        stage_hidden(widget->children[index], child_bounds, staged);
     }
     return;
   }
@@ -205,9 +216,13 @@ void stage_layout_internal(lattice_ui_widget* widget,
                                         bounds.width, bounds.height - header);
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const bool active = index == widget->active_index;
-      stage_layout_internal(widget->children[index],
-          active ? page_bounds : child_rect(bounds.x, bounds.y + header,
-                                            0.0F, 0.0F), staged);
+      if (active) {
+        stage_layout_internal(widget->children[index], page_bounds, staged);
+      } else {
+        stage_hidden(widget->children[index],
+                     child_rect(bounds.x, bounds.y + header, 0.0F, 0.0F),
+                     staged);
+      }
     }
     return;
   }

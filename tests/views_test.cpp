@@ -130,6 +130,46 @@ bool tabs_container(lattice_ui_context* ui) {
                  "Tab moves focus into the active page");
 }
 
+bool nested_tabs_layout(lattice_ui_context* ui) {
+  auto* scroll = lattice_ui_scroll_area_create_v1(ui, 0.0F, 0.0F, 1.0F);
+  auto* content = lattice_ui_box_create_v1(
+      ui, LATTICE_UI_AXIS_VERTICAL, 14.0F, 1.0F);
+  auto* heading = lattice_ui_label_create_v1(
+      ui, "Showcase", 8, LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* tabs = lattice_ui_tabs_create_v1(ui, 0.0F);
+  auto* first = lattice_ui_tab_create_v1(ui, "General", 7);
+  auto* second = lattice_ui_tab_create_v1(ui, "Details", 7);
+  auto* first_content = lattice_ui_box_create_v1(
+      ui, LATTICE_UI_AXIS_VERTICAL, 8.0F, 0.0F);
+  auto* second_content = lattice_ui_box_create_v1(
+      ui, LATTICE_UI_AXIS_VERTICAL, 8.0F, 0.0F);
+  auto* first_label = lattice_ui_label_create_v1(
+      ui, "General settings", 16, LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* first_toggle = lattice_ui_checkbox_create_v1(
+      ui, "Open at startup", 15, 1, 0.0F, nullptr, nullptr);
+  auto* second_label = lattice_ui_label_create_v1(
+      ui, "Additional settings", 19, LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* second_toggle = lattice_ui_switch_create_v1(
+      ui, "Detailed logging", 16, 0, 0.0F, nullptr, nullptr);
+  if (!scroll || !content || !heading || !tabs || !first || !second ||
+      !first_content || !second_content || !first_label || !first_toggle ||
+      !second_label || !second_toggle ||
+      !add(scroll, content) || !add(content, heading) || !add(content, tabs) ||
+      !add(first, first_content) || !add(second, second_content) ||
+      !add(first_content, first_label) || !add(first_content, first_toggle) ||
+      !add(second_content, second_label) || !add(second_content, second_toggle) ||
+      !add(tabs, first) || !add(tabs, second) ||
+      lattice_ui_context_set_root_v1(ui, scroll) != LATTICE_UI_RESULT_OK)
+    return false;
+  if (!layout(ui, 0.0F, 0.0F, 1024.0F, 720.0F) ||
+      !require(bounds(second_content).width == 0.0F &&
+                   bounds(second_content).height == 0.0F &&
+                   bounds(second_toggle).height == 0.0F,
+               "hidden tab page descendants have empty bounds"))
+    return false;
+  return layout(ui, 0.0F, 0.0F, 480.0F, 320.0F);
+}
+
 }  // namespace
 
 int main() {
@@ -140,6 +180,10 @@ int main() {
   Context tabs_context;
   if (!require(static_cast<bool>(tabs_context), "second UI context creation") ||
       !tabs_container(tabs_context.get()))
+    return 1;
+  Context nested_context;
+  if (!require(static_cast<bool>(nested_context), "third UI context creation") ||
+      !nested_tabs_layout(nested_context.get()))
     return 1;
   return 0;
 }

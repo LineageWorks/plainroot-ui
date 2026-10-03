@@ -27,6 +27,10 @@ bool focusable(const lattice_ui_widget* widget) {
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
+    return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
       lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
@@ -510,9 +514,26 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                 context, event->y);
           }
         }
+        if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+            event->x >= hit->bounds.x + hit->bounds.width - 14.0F) {
+          const float thumb_height =
+              lattice::ui::widgets::text_area_thumb_height_internal(hit);
+          if (thumb_height > 0.0F) {
+            const float thumb_top =
+                lattice::ui::widgets::text_area_thumb_top_internal(hit);
+            context->scroll_drag_widget = hit;
+            context->scroll_drag_grab_offset =
+                event->y >= thumb_top && event->y <= thumb_top + thumb_height
+                    ? event->y - thumb_top
+                    : thumb_height * 0.5F;
+            lattice::ui::widgets::scroll_area_set_from_pointer_internal(
+                context, event->y);
+          }
+        }
         context->pressed = hit;
         set_slider_from_pointer(hit, event->x);
         context->text_selection_dragging =
+            context->scroll_drag_widget == nullptr &&
             hit != nullptr &&
             (hit->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
              hit->role == LATTICE_UI_WIDGET_TEXT_AREA);

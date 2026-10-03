@@ -33,8 +33,8 @@ one option. Password fields render a mask instead of their text. Form fields
 can display an error message and expose their invalid state through the
 accessibility query. Text areas support multiline
 editing, vertical cursor movement, wheel and Page Up/Down scrolling through
-their visible lines, word-wise drag after double-click, and line-wise drag
-after triple-click;
+their visible lines, a draggable scrollbar thumb when content overflows,
+word-wise drag after double-click, and line-wise drag after triple-click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
 clipboard operations remain future input capabilities.

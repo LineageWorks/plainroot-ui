@@ -142,6 +142,8 @@ void scroll_area_page_internal(lattice_ui_context* context,
                                lattice_ui_widget* focused, float direction);
 float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
+float text_area_thumb_top_internal(const lattice_ui_widget* widget);
+float text_area_thumb_height_internal(const lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);
 lattice_ui_result_v1 dismiss_modal(lattice_ui_context* context,
                                    uint32_t reason);

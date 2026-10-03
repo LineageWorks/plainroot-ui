@@ -383,6 +383,22 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
           return false;
       }
     }
+    const float text_thumb_height =
+        lattice::ui::widgets::text_area_thumb_height_internal(widget);
+    if (text_thumb_height > 0.0F) {
+      const float track_width = 8.0F;
+      const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
+      lattice_ui_rect_v1 track{sizeof(track), track_x, widget->bounds.y,
+                               track_width, widget->bounds.height};
+      lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
+          lattice::ui::widgets::text_area_thumb_top_internal(widget),
+          track_width, text_thumb_height};
+      if (!emit_rectangle(context, commands,
+                          LATTICE_UI_COLOR_SURFACE_VARIANT, track, 4.0F) ||
+          !emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
+                          thumb, 4.0F))
+        return false;
+    }
   } else if (widget->role == LATTICE_UI_WIDGET_SWITCH) {
     const float track_width = 34.0F;
     const float track_height = 18.0F;

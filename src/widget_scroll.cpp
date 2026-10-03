@@ -90,10 +90,52 @@ float scroll_area_thumb_top_internal(const lattice_ui_widget* widget) {
       (max_scroll > 0.0F ? widget->scroll_y / max_scroll * travel : 0.0F);
 }
 
+float text_area_thumb_height_internal(const lattice_ui_widget* widget) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_TEXT_AREA ||
+      widget->visible_lines == 0 ||
+      widget->text_lines.size() <= widget->visible_lines ||
+      widget->bounds.height <= 0.0F)
+    return 0.0F;
+  return std::min(widget->bounds.height, std::max(
+      kScrollThumbMinimum,
+      widget->bounds.height * static_cast<float>(widget->visible_lines) /
+          static_cast<float>(widget->text_lines.size())));
+}
+
+float text_area_thumb_top_internal(const lattice_ui_widget* widget) {
+  const float thumb_height = text_area_thumb_height_internal(widget);
+  const float travel = std::max(0.0F, widget->bounds.height - thumb_height);
+  const size_t max_line = widget->text_lines.size() > widget->visible_lines
+      ? widget->text_lines.size() - widget->visible_lines : 0;
+  const float ratio = max_line > 0
+      ? static_cast<float>(widget->first_visible_line) /
+            static_cast<float>(max_line)
+      : 0.0F;
+  return widget->bounds.y + ratio * travel;
+}
+
 void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
                                            float pointer_y) {
   if (context == nullptr || context->scroll_drag_widget == nullptr) return;
   auto* widget = context->scroll_drag_widget;
+  if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+    const float thumb_height = text_area_thumb_height_internal(widget);
+    const float travel = widget->bounds.height - thumb_height;
+    const size_t max_line = widget->text_lines.size() > widget->visible_lines
+        ? widget->text_lines.size() - widget->visible_lines : 0;
+    if (travel <= 0.0F || max_line == 0) return;
+    const float top = std::clamp(
+        pointer_y - context->scroll_drag_grab_offset,
+        widget->bounds.y, widget->bounds.y + travel);
+    const float ratio = (top - widget->bounds.y) / travel;
+    const size_t next = static_cast<size_t>(std::round(
+        ratio * static_cast<float>(max_line)));
+    if (next != widget->first_visible_line) {
+      widget->first_visible_line = next;
+      mark_dirty(context);
+    }
+    return;
+  }
   const float thumb_height = scroll_area_thumb_height_internal(widget);
   const float travel = widget->bounds.height - thumb_height;
   const float max_scroll = std::max(

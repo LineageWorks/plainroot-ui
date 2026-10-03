@@ -61,9 +61,9 @@ bool emit_button_outline(lattice_ui_context* context,
 bool emit_raised_button_shadow(
     lattice_ui_context* context, lattice_render_command_list_v2* commands,
     const lattice_ui_rect_v1& bounds, float radius) {
-  constexpr float drop_shadow[4]{0.0F, 0.0F, 0.0F, 0.16F};
+  constexpr float drop_shadow[4]{0.0F, 0.0F, 0.0F, 0.28F};
   lattice_ui_rect_v1 drop = bounds;
-  drop.y += 2.0F;
+  drop.y += 3.0F;
   return emit_rectangle_rgba(context, commands, drop_shadow, drop, radius);
 }
 

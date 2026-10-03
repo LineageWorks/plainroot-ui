@@ -96,3 +96,12 @@ views_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI view switcher and tabs', views_test)
+
+input_handling_test = executable(
+  'lattice-ui-input-handling-tests',
+  'tests/input_handling_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI input handled reporting', input_handling_test)

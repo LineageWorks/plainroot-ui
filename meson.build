@@ -53,18 +53,3 @@ pkg.generate(
   subdirs: '.',
   requires: ['lattice-render >= 0.2.0'],
 )
-
-if get_option('build_showcase')
-  toolkit_dep = dependency('lattice-toolkit', version: '>= 0.1.0')
-
-  executable(
-    'lattice-ui-showcase',
-    [
-      'examples/showcase/main.cpp',
-      'examples/showcase/demo_ui.cpp',
-    ],
-    dependencies: toolkit_dep,
-    include_directories: include_directories('include'),
-    install: false,
-  )
-endif

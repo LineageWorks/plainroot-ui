@@ -40,11 +40,8 @@ Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. The current Wayland/Vulkan showcase demonstrates the UI foundation
-as a consumer of `lattice-toolkit`. It exercises application bootstrap and
-window integration, so its long-term home is the toolkit repository;
-`lattice-ui` should keep only a UI-only widget gallery or rendering harness.
-See
+across runs. The application showcase lives in `lattice-toolkit`, which owns
+bootstrap, window integration, input routing, and rendering coordination. See
 [the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
 The planned input model treats keyboard navigation as a primary interaction
@@ -86,35 +83,9 @@ For an existing UI build directory, update the option with
 `meson configure builddir -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"`.
 After changing render sources, rebuild render and UI; no install step is needed.
 
-## Wayland showcase
+## Application showcase
 
-The optional `lattice-ui-showcase` executable demonstrates the current UI
-library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
-uses `lattice-toolkit` for application bootstrap, windows, input,
-and rendering; it owns only its UI composition. The About dialog demonstrates
-the UI library's in-window modal behavior, and the theme switch exercises live
-theme changes. The modal API is kept separate from native window relationships
-so the toolkit can later offer a transient-window presentation where a
-compositor supports it.
-
-Build the shared libraries first, then build the showcase against their
-uninstalled Meson metadata:
-
-```sh
-meson compile -C ../lattice-render/build
-meson compile -C ../lattice-wayland/builddir
-meson compile -C ../lattice-gfx-vulkan/build
-meson setup builddir --prefix=/usr \
-  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
-meson compile -C builddir
-meson setup ../lattice-toolkit/builddir --prefix=/usr \
-  -Dpkg_config_path="$(realpath builddir/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled),$(realpath ../lattice-gfx-vulkan/build/meson-uninstalled),$(realpath ../lattice-render/build/meson-uninstalled)"
-meson compile -C ../lattice-toolkit/builddir
-meson setup build-showcase --prefix=/usr -Dbuild_showcase=true \
-  -Dpkg_config_path="$(realpath ../lattice-toolkit/builddir/meson-uninstalled),$(realpath builddir/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled),$(realpath ../lattice-gfx-vulkan/build/meson-uninstalled),$(realpath ../lattice-render/build/meson-uninstalled)"
-meson compile -C build-showcase
-./build-showcase/lattice-ui-showcase
-```
-
-The showcase is not installed by the Meson target. An alternate font file may
-be passed as its first argument; the default is DejaVu Sans from `/usr/share`.
+The Wayland/Vulkan showcase is part of `lattice-toolkit` because it demonstrates
+application lifecycle, windowing, event routing, rendering, and UI composition.
+See the toolkit README for build instructions. `lattice-ui` remains
+independently buildable with `lattice-render` as its only library dependency.

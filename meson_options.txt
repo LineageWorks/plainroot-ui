@@ -1,6 +1,0 @@
-option(
-  'build_showcase',
-  type: 'boolean',
-  value: false,
-  description: 'Build the Wayland and Vulkan UI showcase application',
-)

@@ -57,3 +57,22 @@ pkg.generate(
   subdirs: '.',
   requires: ['lattice-render >= 0.2.0'],
 )
+
+test_support = include_directories('tests')
+layout_test = executable(
+  'lattice-ui-layout-tests',
+  'tests/layout_containers_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI layout containers', layout_test)
+
+widgets_test = executable(
+  'lattice-ui-widgets-tests',
+  'tests/widgets_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI widgets and controls', widgets_test)

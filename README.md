@@ -36,7 +36,8 @@ The current foundation provides:
 Text fields support UTF-8 insertion, cursor movement, drag selection,
 double-click word selection, deletion, and bounded byte length. Checkboxes
 and switches toggle with Space/Enter or a pointer click. Buttons default to the
-raised accent style and can use flat or outlined presentation. Split buttons
+raised accent style with a drop shadow and subtle outset edge, and can use flat
+or outlined presentation. Split buttons
 invoke the primary action from the main segment and the secondary action from
 the trailing menu segment; Down invokes that secondary action from the
 keyboard. Button groups expose one selected value, use a single Tab stop, and

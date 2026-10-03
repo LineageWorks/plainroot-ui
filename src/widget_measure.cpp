@@ -199,12 +199,14 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   const float text_height =
       widget->text_metrics.ascent + widget->text_metrics.descent;
   if (widget->role == LATTICE_UI_WIDGET_BUTTON ||
+      widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON ||
       widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
     const float pad = widget->owner->theme.spacing;
     const float text_width = widget->role == LATTICE_UI_WIDGET_TEXT_FIELD
         ? std::max(widget->text_metrics.advance_x,
                    widget->placeholder_metrics.advance_x)
-        : widget->text_metrics.advance_x;
+        : widget->text_metrics.advance_x +
+              (widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON ? 20.0F : 0.0F);
     const float minimum_width =
         widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ? 180.0F : 0.0F;
     return {std::max(minimum_width, text_width + 2.0F * pad),
@@ -228,7 +230,8 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
                 widget->text_metrics.advance_x,
             std::max(18.0F, text_height)};
   }
-  if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) {
+  if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
+      widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION) {
     const float pad = widget->owner->theme.spacing * 0.6F;
     return {widget->text_metrics.advance_x + 2.0F * pad,
             text_height + 2.0F * pad};

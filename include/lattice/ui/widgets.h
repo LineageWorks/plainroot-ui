@@ -48,7 +48,16 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_CALLOUT = 29,
   LATTICE_UI_WIDGET_DIVIDER = 30,
   LATTICE_UI_WIDGET_DISCLOSURE = 31,
+  LATTICE_UI_WIDGET_BUTTON_GROUP = 32,
+  LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION = 33,
+  LATTICE_UI_WIDGET_SPLIT_BUTTON = 34,
 } lattice_ui_widget_role_v1;
+
+typedef enum lattice_ui_button_style_v1 {
+  LATTICE_UI_BUTTON_STYLE_RAISED = 1,
+  LATTICE_UI_BUTTON_STYLE_FLAT = 2,
+  LATTICE_UI_BUTTON_STYLE_OUTLINED = 3,
+} lattice_ui_button_style_v1;
 
 typedef enum lattice_ui_alignment_v1 {
   LATTICE_UI_ALIGN_START = 1,
@@ -261,6 +270,29 @@ LATTICE_UI_API lattice_ui_widget *lattice_ui_button_create_v1(
     lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, lattice_ui_button_activated_fn callback,
     void *user_data);
+/* Buttons are raised by default. Flat buttons use a transparent resting
+ * surface; outlined buttons use the surface with a visible border. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_button_set_style_v1(
+    lattice_ui_widget *button, uint32_t style);
+/* A split button has a primary action and a secondary menu action. Down
+ * opens the secondary action from the keyboard; pointer activation uses the
+ * trailing segment. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_split_button_create_v1(
+    lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
+    float flex_weight, lattice_ui_button_activated_fn primary,
+    lattice_ui_button_activated_fn secondary, void *user_data);
+/* A button group is a horizontal single-selection group. It has one tab stop;
+ * arrow keys move selection. Values must be unique within a group. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_button_group_create_v1(
+    lattice_ui_context *context, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_button_group_option_create_v1(
+    lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
+    int32_t value, float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_button_group_get_value_v1(
+    const lattice_ui_widget *group, int32_t *value, uint32_t *has_value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_button_group_set_value_v1(
+    lattice_ui_widget *group, int32_t value);
 /* Text is UTF-8. max_bytes == 0 means unlimited. The value getter returns a
  * borrowed pointer valid until the next edit or widget destruction. */
 LATTICE_UI_API lattice_ui_widget *lattice_ui_text_field_create_v1(

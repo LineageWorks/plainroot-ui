@@ -26,6 +26,8 @@ The current foundation provides:
   multiline text area, and form-field widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation/editing, and accessibility
   role/name/state queries;
+- raised, flat, and outlined button styles; split buttons with separate primary
+  and secondary actions; and horizontal, single-selection button groups;
 - in-window modal overlays with a dimmed backdrop, modal input routing,
   Escape handling, and focus restoration when dismissed;
 - context v2 font options that pass OpenType variation axes through to
@@ -33,7 +35,12 @@ The current foundation provides:
 
 Text fields support UTF-8 insertion, cursor movement, drag selection,
 double-click word selection, deletion, and bounded byte length. Checkboxes
-and switches toggle with Space/Enter or a pointer click. Sliders support
+and switches toggle with Space/Enter or a pointer click. Buttons default to the
+raised accent style and can use flat or outlined presentation. Split buttons
+invoke the primary action from the main segment and the secondary action from
+the trailing menu segment; Down invokes that secondary action from the
+keyboard. Button groups expose one selected value, use a single Tab stop, and
+change selection with arrow keys. Sliders support
 pointer positioning and arrow-key increments; numeric steppers support pointer
 buttons and arrow-key increments. List boxes use arrow keys to move and select
 one option. Password fields render a mask instead of their text. Form fields

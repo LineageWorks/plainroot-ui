@@ -67,6 +67,7 @@ struct lattice_ui_widget {
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;
+  uint32_t button_style = LATTICE_UI_BUTTON_STYLE_RAISED;
   lattice_render_image_id image_id = 0;
   lattice_ui_widget* parent = nullptr;
   std::vector<lattice_ui_widget*> children;
@@ -109,6 +110,7 @@ struct lattice_ui_widget {
   bool expanded = false;
   bool has_selected_value = false;
   lattice_ui_button_activated_fn callback = nullptr;
+  lattice_ui_button_activated_fn secondary_callback = nullptr;
   lattice_ui_link_activated_fn link_activated = nullptr;
   lattice_ui_value_changed_fn value_changed = nullptr;
   void* callback_data = nullptr;

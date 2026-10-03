@@ -16,6 +16,7 @@ bool contains(const lattice_ui_rect_v1& bounds, float x, float y) {
 
 bool focusable(const lattice_ui_widget* widget) {
   return widget->role == LATTICE_UI_WIDGET_BUTTON ||
+         widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON ||
          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
          widget->role == LATTICE_UI_WIDGET_TEXT_AREA ||
          widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
@@ -26,6 +27,7 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_LINK ||
          widget->role == LATTICE_UI_WIDGET_DISCLOSURE ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+         widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
          widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
          widget->role == LATTICE_UI_WIDGET_TABS;
@@ -99,6 +101,7 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
 void collect_focusable(lattice_ui_widget* widget,
                        std::vector<FocusTarget>& output) {
   if (widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
+      widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP ||
       widget->role == LATTICE_UI_WIDGET_LIST_BOX) {
     auto selected = std::find_if(widget->children.begin(), widget->children.end(),
         [widget](const lattice_ui_widget* option) {
@@ -471,7 +474,7 @@ void erase_selection(lattice_ui_widget* field) {
   return LATTICE_UI_RESULT_OK;
 }
 
-void activate(lattice_ui_widget* widget) {
+void activate(lattice_ui_widget* widget, bool secondary = false) {
   if (widget == nullptr) return;
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
     (void)lattice_ui_dropdown_set_open_v1(widget,
@@ -501,6 +504,7 @@ void activate(lattice_ui_widget* widget) {
     if (widget->value_changed != nullptr)
       widget->value_changed(widget->callback_data, widget);
   } else if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+              widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
               widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
              widget->parent != nullptr) {
     if (widget->parent->role == LATTICE_UI_WIDGET_DROPDOWN) {
@@ -516,9 +520,10 @@ void activate(lattice_ui_widget* widget) {
       if (group->value_changed != nullptr)
         group->value_changed(group->callback_data, group);
     }
-  } else if (widget->role == LATTICE_UI_WIDGET_BUTTON &&
-             widget->callback != nullptr) {
-    widget->callback(widget->callback_data, widget);
+  } else if (widget->role == LATTICE_UI_WIDGET_BUTTON ||
+             widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {
+    auto callback = secondary ? widget->secondary_callback : widget->callback;
+    if (callback != nullptr) callback(widget->callback_data, widget);
   }
 }
 
@@ -554,6 +559,7 @@ void move_radio(lattice_ui_context* context, bool backwards) {
   auto* focused = context->focused;
   if (focused == nullptr ||
       (focused->role != LATTICE_UI_WIDGET_RADIO_BUTTON &&
+       focused->role != LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION &&
        focused->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
       focused->parent == nullptr)
     return;
@@ -601,6 +607,9 @@ bool key_consumed_by_ui(const lattice_ui_context* context,
     return horizontal ? key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT
                       : key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN;
   }
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_SPLIT_BUTTON &&
+      key == LATTICE_UI_KEY_DOWN)
+    return true;
   if (focused != nullptr && focused->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
       focused->role != LATTICE_UI_WIDGET_TEXT_AREA &&
       focused->role != LATTICE_UI_WIDGET_LINK &&
@@ -614,6 +623,7 @@ bool key_consumed_by_ui(const lattice_ui_context* context,
     return true;
   if (focused != nullptr &&
       (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+       focused->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
        focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
       (key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN ||
        key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT))
@@ -824,6 +834,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (option_hit != nullptr) hit = option_hit;
         else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
+        const bool activate_secondary = activated != nullptr &&
+            activated->role == LATTICE_UI_WIDGET_SPLIT_BUTTON &&
+            event->x >= activated->bounds.x + activated->bounds.width -
+                            std::max(24.0F,
+                                     activated->owner->theme.spacing * 2.0F);
         const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);
@@ -847,7 +862,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             (void)lattice::ui::widgets::rich_text_activate_link_internal(
                 activated, link);
         } else {
-          activate(activated);
+          activate(activated, activate_secondary);
         }
         return LATTICE_UI_RESULT_OK;
       }
@@ -1009,6 +1024,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                    focused->role != LATTICE_UI_WIDGET_TEXT_AREA &&
                    focused->role != LATTICE_UI_WIDGET_LINK) {
           activate(focused);
+        } else if (event->key == LATTICE_UI_KEY_DOWN && focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {
+          activate(focused, true);
         } else if (event->key == LATTICE_UI_KEY_ENTER && focused != nullptr &&
                    focused->role == LATTICE_UI_WIDGET_LINK) {
           activate(focused);
@@ -1023,12 +1041,14 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               focused);
         } else if (focused != nullptr &&
                    (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+                    focused->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
                     focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == LATTICE_UI_KEY_UP ||
                     event->key == LATTICE_UI_KEY_LEFT)) {
           move_radio(context, true);
         } else if (focused != nullptr &&
                    (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+                    focused->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
                     focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == LATTICE_UI_KEY_DOWN ||
                     event->key == LATTICE_UI_KEY_RIGHT)) {

@@ -43,6 +43,7 @@ ui_library = library(
     'src/widget_render.cpp',
     'src/widget_text.cpp',
     'src/widget_controls.cpp',
+    'src/widget_buttons.cpp',
     'src/widget_measure.cpp',
     'src/widget_extra_controls.cpp',
     'src/widget_dropdown.cpp',

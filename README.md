@@ -1,8 +1,11 @@
 # lattice-ui
 
-`lattice-ui` is the shared UI library for LatticeDesktop applications. It is
-implemented in C++ behind a versioned C ABI. Vulkan and Wayland remain in
-their own libraries and are not exposed by the UI headers.
+`lattice-ui` is the shared widget and UI foundation for LatticeDesktop
+applications. It is implemented in C++ behind a versioned C ABI. Vulkan and
+Wayland remain in their own libraries and are not exposed by the UI headers.
+The planned `lattice-toolkit` layer will provide application bootstrap,
+windowing, dialogs, event-loop integration, and coordination across these
+libraries.
 
 The current foundation provides:
 
@@ -20,9 +23,10 @@ Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. The next work can build richer text, layout containers, and a
-Wayland/Vulkan showcase on this base, as described in
-[the roadmap](../lattice-docs/lattice-ui-roadmap.md).
+across runs. The Wayland/Vulkan showcase demonstrates this foundation, while
+its bootstrap and platform host are example code pending extraction into
+`lattice-toolkit`. See
+[the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
 ## Build
 
@@ -61,11 +65,11 @@ After changing render sources, rebuild render and UI; no install step is needed.
 
 The optional `lattice-ui-showcase` executable demonstrates the current UI
 library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
-contains the application bootstrap, Wayland window host, Vulkan presenter, and
-UI composition in separate files under `examples/showcase/`. The About view
-and theme switch provide starting points for adding common screens and dialog
-flows. This host is example code; shared Wayland lifecycle support belongs in
-the planned `lattice-wayland` project.
+contains example application bootstrap, a Wayland window host, a Vulkan
+presenter, and UI composition in separate files under `examples/showcase/`.
+The About view and theme switch exercise common screen composition. Shared
+platform lifecycle belongs in `lattice-wayland`; the higher-level application
+bootstrap and window/dialog integration is planned for `lattice-toolkit`.
 
 Build it against the render checkout with:
 

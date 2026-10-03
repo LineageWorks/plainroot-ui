@@ -108,6 +108,52 @@ bool DemoUi::build_screen(std::string* error) {
   if (!add_child(root, title, error) || !add_child(root, detail, error))
     return false;
 
+  const char* name_label = "Display name";
+  const char* name_help = "Enter a name for this device.";
+  const char* name_hint = "e.g. Workstation";
+  auto* name_field = lattice_ui_form_field_create_v1(
+      context_, name_label, static_cast<uint32_t>(std::string_view(name_label).size()),
+      name_help, static_cast<uint32_t>(std::string_view(name_help).size()),
+      6.0F, 0.0F);
+  auto* text_input = lattice_ui_text_field_create_v1(
+      context_, "", 0, name_hint,
+      static_cast<uint32_t>(std::string_view(name_hint).size()), 128, 0.0F,
+      nullptr, nullptr);
+  if (!add_child(root, name_field, error) ||
+      !add_child(name_field, text_input, error))
+    return false;
+
+  const char* checkbox_label = "Start with the desktop";
+  auto* checkbox = lattice_ui_checkbox_create_v1(
+      context_, checkbox_label,
+      static_cast<uint32_t>(std::string_view(checkbox_label).size()), 1, 0.0F,
+      nullptr, nullptr);
+  if (!add_child(root, checkbox, error)) return false;
+
+  const char* radio_heading = "Color preference";
+  auto* radio_label = lattice_ui_label_create_v1(
+      context_, radio_heading,
+      static_cast<uint32_t>(std::string_view(radio_heading).size()),
+      LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* radio_group = lattice_ui_radio_group_create_v1(
+      context_, 6.0F, 0.0F, nullptr, nullptr);
+  if (!add_child(root, radio_label, error) ||
+      !add_child(root, radio_group, error))
+    return false;
+  const char* choices[] = {"System", "Light", "Dark"};
+  for (int32_t index = 0; index < 3; ++index) {
+    const auto* choice = choices[index];
+    auto* option = lattice_ui_radio_button_create_v1(
+        context_, choice, static_cast<uint32_t>(std::string_view(choice).size()),
+        index, 0.0F);
+    if (!add_child(radio_group, option, error)) return false;
+  }
+  if (lattice_ui_radio_group_set_value_v1(radio_group, 0) !=
+      LATTICE_UI_RESULT_OK) {
+    set_error(error, "unable to select the initial color preference");
+    return false;
+  }
+
   if (!create_button(root, "Open dialog", Action::open_dialog, error) ||
       !create_button(root, "Change theme", Action::change_theme, error)) {
     return false;

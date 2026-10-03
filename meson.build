@@ -1,7 +1,7 @@
 project(
   'lattice-ui',
   ['c', 'cpp'],
-  version: '0.2.0',
+  version: '0.3.0',
   meson_version: '>= 1.3.0',
   default_options: [
     'warning_level=3',
@@ -24,6 +24,7 @@ ui_library = library(
     'src/widget_modal.cpp',
     'src/widget_render.cpp',
     'src/widget_text.cpp',
+    'src/widget_controls.cpp',
     'src/widget_tree.cpp',
   ],
   dependencies: render_dep,

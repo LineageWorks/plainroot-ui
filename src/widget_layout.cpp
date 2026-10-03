@@ -16,13 +16,28 @@ struct NaturalSize {
 };
 
 NaturalSize natural_size(const lattice_ui_widget* widget) {
-  if (widget->role != LATTICE_UI_WIDGET_CONTAINER) {
+  if (!lattice::ui::widgets::is_container(widget)) {
     const float text_height = widget->text_metrics.ascent +
                               widget->text_metrics.descent;
-    if (widget->role == LATTICE_UI_WIDGET_BUTTON) {
+    if (widget->role == LATTICE_UI_WIDGET_BUTTON ||
+        widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
       const float pad = widget->owner->theme.spacing;
-      return {widget->text_metrics.advance_x + 2.0F * pad,
+      const float text_width =
+          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD
+              ? std::max(widget->text_metrics.advance_x,
+                         widget->placeholder_metrics.advance_x)
+              : widget->text_metrics.advance_x;
+      const float minimum_width =
+          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ? 180.0F : 0.0F;
+      return {std::max(minimum_width, text_width + 2.0F * pad),
               text_height + 2.0F * pad};
+    }
+    if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
+        widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
+      const float side = std::max(12.0F, widget->owner->theme.control_radius * 3.0F);
+      return {side + widget->owner->theme.spacing * 0.6F +
+                  widget->text_metrics.advance_x,
+              std::max(side, text_height)};
     }
     return {widget->text_metrics.advance_x, text_height};
   }
@@ -53,7 +68,7 @@ void stage_layout(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
                   std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>>&
                       staged) {
   staged.emplace_back(widget, bounds);
-  if (widget->role != LATTICE_UI_WIDGET_CONTAINER || widget->children.empty())
+  if (!lattice::ui::widgets::is_container(widget) || widget->children.empty())
     return;
 
   const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;

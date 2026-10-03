@@ -12,13 +12,20 @@ The current foundation provides:
 - theme validation and semantic color lookup;
 - horizontal and vertical linear layout in logical units;
 - emission of themed surfaces and text into `lattice-render` command lists;
-- retained box, label, and button widgets with flex layout, theme snapshots,
-  pointer hit testing, tab focus, keyboard activation, and basic accessibility
-  role/name/state queries;
+- retained box, label, button, single-line text field, checkbox, radio group,
+  and form-field widgets with flex layout, theme snapshots, pointer hit testing,
+  tab focus, keyboard activation/editing, and accessibility role/name/state
+  queries;
 - in-window modal overlays with a dimmed backdrop, modal input routing,
   Escape handling, and focus restoration when dismissed;
 - context v2 font options that pass OpenType variation axes through to
   `lattice-render` and the rendering backend.
+
+Text fields support UTF-8 insertion, cursor movement, selection, deletion, and
+bounded byte length. Checkboxes toggle with Space/Enter or a pointer click;
+radio groups use arrow keys to move and select. `lattice-toolkit` translates
+XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME,
+clipboard operations, and multiline editing remain future input capabilities.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows

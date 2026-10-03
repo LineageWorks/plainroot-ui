@@ -20,12 +20,19 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_CONTAINER = 1,
   LATTICE_UI_WIDGET_LABEL = 2,
   LATTICE_UI_WIDGET_BUTTON = 3,
+  LATTICE_UI_WIDGET_TEXT_FIELD = 4,
+  LATTICE_UI_WIDGET_CHECKBOX = 5,
+  LATTICE_UI_WIDGET_RADIO_GROUP = 6,
+  LATTICE_UI_WIDGET_RADIO_BUTTON = 7,
+  LATTICE_UI_WIDGET_FORM_FIELD = 8,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_widget_state_v1 {
   LATTICE_UI_WIDGET_STATE_FOCUSED = 1u << 0,
   LATTICE_UI_WIDGET_STATE_PRESSED = 1u << 1,
   LATTICE_UI_WIDGET_STATE_ENABLED = 1u << 2,
+  LATTICE_UI_WIDGET_STATE_CHECKED = 1u << 3,
+  LATTICE_UI_WIDGET_STATE_SELECTED = 1u << 4,
 } lattice_ui_widget_state_v1;
 
 typedef enum lattice_ui_event_type_v1 {
@@ -33,6 +40,7 @@ typedef enum lattice_ui_event_type_v1 {
   LATTICE_UI_EVENT_POINTER_UP = 2,
   LATTICE_UI_EVENT_KEY_DOWN = 3,
   LATTICE_UI_EVENT_FOCUS_LOST = 4,
+  LATTICE_UI_EVENT_POINTER_MOVE = 5,
 } lattice_ui_event_type_v1;
 
 typedef enum lattice_ui_key_v1 {
@@ -40,9 +48,21 @@ typedef enum lattice_ui_key_v1 {
   LATTICE_UI_KEY_ENTER = 2,
   LATTICE_UI_KEY_SPACE = 3,
   LATTICE_UI_KEY_ESCAPE = 4,
+  LATTICE_UI_KEY_BACKSPACE = 5,
+  LATTICE_UI_KEY_DELETE = 6,
+  LATTICE_UI_KEY_LEFT = 7,
+  LATTICE_UI_KEY_RIGHT = 8,
+  LATTICE_UI_KEY_HOME = 9,
+  LATTICE_UI_KEY_END = 10,
+  LATTICE_UI_KEY_UP = 11,
+  LATTICE_UI_KEY_DOWN = 12,
+  LATTICE_UI_KEY_SELECT_ALL = 13,
 } lattice_ui_key_v1;
 
-enum { LATTICE_UI_MODIFIER_SHIFT = 1u << 0 };
+enum {
+  LATTICE_UI_MODIFIER_SHIFT = 1u << 0,
+  LATTICE_UI_MODIFIER_CONTROL = 1u << 1,
+};
 
 typedef struct lattice_ui_context_options_v1 {
   uint32_t struct_size;
@@ -84,6 +104,8 @@ typedef struct lattice_ui_accessibility_info_v1 {
 
 typedef void (*lattice_ui_button_activated_fn)(void *user_data,
                                                lattice_ui_widget *button);
+typedef void (*lattice_ui_value_changed_fn)(void *user_data,
+                                            lattice_ui_widget *widget);
 
 typedef enum lattice_ui_modal_dismiss_reason_v1 {
   LATTICE_UI_MODAL_DISMISS_PROGRAMMATIC = 1,
@@ -132,6 +154,29 @@ LATTICE_UI_API lattice_ui_widget *lattice_ui_button_create_v1(
     lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, lattice_ui_button_activated_fn callback,
     void *user_data);
+/* Text is UTF-8. max_bytes == 0 means unlimited. The value getter returns a
+ * borrowed pointer valid until the next edit or widget destruction. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_text_field_create_v1(
+    lattice_ui_context *context, const char *initial_utf8,
+    uint32_t initial_length, const char *placeholder_utf8,
+    uint32_t placeholder_length, uint32_t max_bytes, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_checkbox_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t checked, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_radio_group_create_v1(
+    lattice_ui_context *context, float spacing, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_radio_button_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, int32_t value, float flex_weight);
+/* A form field is a vertical labeled group. Attach one control as a child
+ * after creating it; optional description text appears below the label. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_form_field_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, const char *description_utf8,
+    uint32_t description_length, float spacing, float flex_weight);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
     lattice_ui_widget *parent, lattice_ui_widget *child);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_root_v1(
@@ -149,6 +194,18 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
     lattice_ui_widget *widget, float flex_weight);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_insert_text_v1(
+    lattice_ui_context *context, const char *utf8, uint32_t utf8_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_text_field_get_text_v1(
+    const lattice_ui_widget *widget, const char **utf8, uint32_t *utf8_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_checkbox_get_checked_v1(
+    const lattice_ui_widget *widget, uint32_t *checked);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_checkbox_set_checked_v1(
+    lattice_ui_widget *widget, uint32_t checked);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_radio_group_get_value_v1(
+    const lattice_ui_widget *group, int32_t *value, uint32_t *has_value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_radio_group_set_value_v1(
+    lattice_ui_widget *group, int32_t value);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_bounds_v1(
     const lattice_ui_widget *widget, lattice_ui_rect_v1 *bounds);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(

@@ -17,13 +17,28 @@ struct lattice_ui_widget {
   lattice_ui_widget* parent = nullptr;
   std::vector<lattice_ui_widget*> children;
   std::string text;
+  std::string accessible_name;
+  std::string form_label;
+  std::string form_description;
+  std::string placeholder;
   lattice_render_text_layout* text_layout = nullptr;
+  lattice_render_text_layout* placeholder_layout = nullptr;
   lattice_render_text_metrics_v1 text_metrics{};
+  lattice_render_text_metrics_v1 placeholder_metrics{};
+  size_t cursor = 0;
+  size_t selection_anchor = 0;
+  uint32_t max_bytes = 0;
+  int32_t radio_value = 0;
+  int32_t selected_value = 0;
+  bool checked = false;
+  bool has_selected_value = false;
   lattice_ui_button_activated_fn callback = nullptr;
+  lattice_ui_value_changed_fn value_changed = nullptr;
   void* callback_data = nullptr;
 
   ~lattice_ui_widget() {
     lattice_render_text_layout_destroy(text_layout);
+    lattice_render_text_layout_destroy(placeholder_layout);
   }
 };
 
@@ -43,6 +58,7 @@ struct lattice_ui_context {
   lattice_ui_modal_dismissed_fn modal_dismissed = nullptr;
   void* modal_user_data = nullptr;
   bool laid_out = false;
+  bool text_selection_dragging = false;
 
   ~lattice_ui_context() {
     widgets.clear();
@@ -60,6 +76,12 @@ lattice_ui_result_v1 make_text_layout(
 
 bool owns_widget(const lattice_ui_context* context,
                 const lattice_ui_widget* widget);
+bool is_container(const lattice_ui_widget* widget);
+lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
+                                          uint32_t role,
+                                          float flex_weight);
+lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
+                                              const std::string& text);
 void mark_dirty(lattice_ui_context* context);
 lattice_ui_result_v1 dismiss_modal(lattice_ui_context* context,
                                    uint32_t reason);

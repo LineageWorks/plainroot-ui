@@ -80,7 +80,7 @@ bool VulkanPresenter::draw(lattice_render_command_list_v2* commands,
   frame.struct_size = sizeof(frame);
   frame.target_id = 1;
   frame.target_generation = target_generation_;
-  frame.scale = 1.0F;
+  frame.scale = window_.scale();
   frame.commands = commands;
   if (!lattice_gfx_vulkan_renderer_submit_frame_v2(
           renderer_, &frame, message.data(), message.size())) {
@@ -109,8 +109,8 @@ int VulkanPresenter::get_target(void* data, size_t index,
   const auto& self = *static_cast<VulkanPresenter*>(data);
   target->target_id = 1;
   target->target_name = "lattice-ui-showcase";
-  target->width = self.window_.width();
-  target->height = self.window_.height();
+  target->width = self.window_.pixel_width();
+  target->height = self.window_.pixel_height();
   target->generation = self.window_.generation();
   target->flags = LATTICE_GFX_VULKAN_TARGET_CONFIGURED;
   return 1;
@@ -123,8 +123,8 @@ int VulkanPresenter::create_surface(
   auto& self = *static_cast<VulkanPresenter*>(data);
   VkWaylandSurfaceCreateInfoKHR info{};
   info.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR;
-  info.display = self.window_.display();
-  info.surface = self.window_.surface();
+  info.display = static_cast<wl_display*>(self.window_.display());
+  info.surface = static_cast<wl_surface*>(self.window_.surface());
   return vkCreateWaylandSurfaceKHR(instance, &info, nullptr, surface) ==
          VK_SUCCESS;
 }

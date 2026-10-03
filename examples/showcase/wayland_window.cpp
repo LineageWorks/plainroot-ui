@@ -1,190 +1,108 @@
 #include "wayland_window.hpp"
 
-#include "showcase-xdg-shell-client-protocol.h"
-
-#include <algorithm>
-#include <cstring>
 #include <linux/input-event-codes.h>
-#include <string_view>
-#include <utility>
 
-#include <sys/mman.h>
-#include <unistd.h>
-#include <xkbcommon/xkbcommon.h>
+#include <array>
+#include <cmath>
 
 namespace showcase {
 namespace {
 
-void set_error(std::string* error, std::string_view message) {
-  if (error != nullptr) *error = message;
+void set_error(std::string* error, const char* message) {
+  if (error != nullptr)
+    *error = message == nullptr ? "Wayland operation failed" : message;
 }
 
-const wl_registry_listener registry_listener = {
-    WaylandWindow::registry_global, WaylandWindow::registry_remove};
-const xdg_wm_base_listener wm_base_listener = {WaylandWindow::wm_ping};
-const xdg_surface_listener xdg_surface_listener = {
-    WaylandWindow::surface_configure};
-const xdg_toplevel_listener toplevel_listener = {
-    WaylandWindow::toplevel_configure,
-    WaylandWindow::toplevel_close,
-    WaylandWindow::toplevel_configure_bounds,
-    WaylandWindow::toplevel_wm_capabilities};
-const wl_seat_listener seat_listener = {
-    WaylandWindow::seat_capabilities, WaylandWindow::seat_name};
-const wl_pointer_listener pointer_listener = {
-    WaylandWindow::pointer_enter,
-    WaylandWindow::pointer_leave,
-    WaylandWindow::pointer_motion,
-    WaylandWindow::pointer_button,
-    WaylandWindow::pointer_axis,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr};
-const wl_keyboard_listener keyboard_listener = {
-    WaylandWindow::keyboard_keymap,
-    WaylandWindow::keyboard_enter,
-    WaylandWindow::keyboard_leave,
-    WaylandWindow::keyboard_key,
-    WaylandWindow::keyboard_modifiers,
-    WaylandWindow::keyboard_repeat_info};
-const wl_callback_listener frame_listener = {WaylandWindow::frame_done};
+uint32_t ui_modifiers(uint32_t modifiers) {
+  uint32_t result = 0;
+  if ((modifiers & LATTICE_WAYLAND_MODIFIER_SHIFT) != 0)
+    result |= LATTICE_UI_MODIFIER_SHIFT;
+  return result;
+}
+
+uint32_t ui_key(uint32_t code) {
+  switch (code) {
+    case KEY_TAB: return LATTICE_UI_KEY_TAB;
+    case KEY_ENTER:
+    case KEY_KPENTER: return LATTICE_UI_KEY_ENTER;
+    case KEY_SPACE: return LATTICE_UI_KEY_SPACE;
+    default: return 0;
+  }
+}
 
 }  // namespace
 
 WaylandWindow::~WaylandWindow() { close(); }
 
 bool WaylandWindow::open(const char* title, std::string* error) {
-  display_ = wl_display_connect(nullptr);
-  if (display_ == nullptr) {
-    set_error(error, "unable to connect to the Wayland display");
-    return false;
-  }
-  registry_ = wl_display_get_registry(display_);
-  if (registry_ == nullptr ||
-      wl_registry_add_listener(registry_, &registry_listener, this) != 0 ||
-      wl_display_roundtrip(display_) < 0) {
-    set_error(error, "unable to discover Wayland globals");
-    close();
-    return false;
-  }
-  if (compositor_ == nullptr || wm_base_ == nullptr) {
-    set_error(error, "the compositor lacks wl_compositor or xdg_wm_base");
-    close();
+  std::array<char, 512> message{};
+  lattice_wayland_display_options_v1 display_options{};
+  display_options.struct_size = sizeof(display_options);
+  if (!lattice_wayland_display_create(&display_options, &display_,
+                                      message.data(), message.size())) {
+    set_error(error, message.data());
     return false;
   }
 
-  surface_ = wl_compositor_create_surface(compositor_);
-  if (surface_ == nullptr) {
-    set_error(error, "unable to create a Wayland surface");
+  lattice_wayland_window_options_v1 window_options{};
+  window_options.struct_size = sizeof(window_options);
+  window_options.title = title == nullptr ? "Lattice UI Showcase" : title;
+  window_options.app_id = "org.praxion.lattice.ui-showcase";
+  window_options.initial_width = width_;
+  window_options.initial_height = height_;
+  window_options.minimum_width = 480;
+  window_options.minimum_height = 320;
+  if (!lattice_wayland_window_create(display_, &window_options, &window_,
+                                     message.data(), message.size())) {
+    set_error(error, message.data());
     close();
     return false;
   }
-  xdg_surface_ = xdg_wm_base_get_xdg_surface(wm_base_, surface_);
-  if (xdg_surface_ == nullptr ||
-      xdg_surface_add_listener(xdg_surface_, &xdg_surface_listener, this) != 0) {
-    set_error(error, "unable to create an xdg surface");
-    close();
-    return false;
-  }
-  toplevel_ = xdg_surface_get_toplevel(xdg_surface_);
-  if (toplevel_ == nullptr ||
-      xdg_toplevel_add_listener(toplevel_, &toplevel_listener, this) != 0) {
-    set_error(error, "unable to create an xdg toplevel");
-    close();
-    return false;
-  }
-  xdg_toplevel_set_title(toplevel_, title == nullptr ? "Lattice UI Showcase" : title);
-  xdg_toplevel_set_app_id(toplevel_, "org.praxion.lattice.ui-showcase");
-  xdg_toplevel_set_min_size(toplevel_, 480, 320);
-  wl_surface_commit(surface_);
-  while (!configured_ && !closed_) {
-    if (wl_display_dispatch(display_) < 0) {
-      set_error(error, "Wayland disconnected before the window was configured");
+  window_id_ = lattice_wayland_window_id(window_);
+  while (!closed_ && generation_ == 0) {
+    if (!dispatch(-1, error)) {
       close();
       return false;
     }
   }
-  return configured_;
+  return !closed_;
 }
 
 void WaylandWindow::close() {
-  if (frame_callback_ != nullptr) {
-    wl_callback_destroy(frame_callback_);
-    frame_callback_ = nullptr;
-  }
-  if (pointer_ != nullptr) {
-    wl_pointer_destroy(pointer_);
-    pointer_ = nullptr;
-  }
-  if (keyboard_ != nullptr) {
-    wl_keyboard_destroy(keyboard_);
-    keyboard_ = nullptr;
-  }
-  if (seat_ != nullptr) {
-    wl_seat_destroy(seat_);
-    seat_ = nullptr;
-  }
-  if (toplevel_ != nullptr) {
-    xdg_toplevel_destroy(toplevel_);
-    toplevel_ = nullptr;
-  }
-  if (xdg_surface_ != nullptr) {
-    xdg_surface_destroy(xdg_surface_);
-    xdg_surface_ = nullptr;
-  }
-  if (surface_ != nullptr) {
-    wl_surface_destroy(surface_);
-    surface_ = nullptr;
-  }
-  if (wm_base_ != nullptr) {
-    xdg_wm_base_destroy(wm_base_);
-    wm_base_ = nullptr;
-  }
-  if (compositor_ != nullptr) {
-    wl_compositor_destroy(compositor_);
-    compositor_ = nullptr;
-  }
-  if (registry_ != nullptr) {
-    wl_registry_destroy(registry_);
-    registry_ = nullptr;
-  }
-  if (xkb_state_ != nullptr) {
-    xkb_state_unref(xkb_state_);
-    xkb_state_ = nullptr;
-  }
-  if (xkb_keymap_ != nullptr) {
-    xkb_keymap_unref(xkb_keymap_);
-    xkb_keymap_ = nullptr;
-  }
-  if (xkb_context_ != nullptr) {
-    xkb_context_unref(xkb_context_);
-    xkb_context_ = nullptr;
+  if (window_ != nullptr) {
+    lattice_wayland_window_destroy(window_);
+    window_ = nullptr;
   }
   if (display_ != nullptr) {
-    wl_display_disconnect(display_);
+    lattice_wayland_display_destroy(display_);
     display_ = nullptr;
   }
 }
 
-bool WaylandWindow::request_frame() {
-  if (surface_ == nullptr || frame_callback_ != nullptr) return false;
-  frame_ready_ = false;
-  frame_callback_ = wl_surface_frame(surface_);
-  return frame_callback_ != nullptr &&
-         wl_callback_add_listener(frame_callback_, &frame_listener, this) == 0;
+bool WaylandWindow::dispatch(int timeout_milliseconds, std::string* error) {
+  if (display_ == nullptr) {
+    set_error(error, "the Wayland display is not open");
+    return false;
+  }
+  std::array<char, 512> message{};
+  if (!lattice_wayland_display_dispatch(display_, timeout_milliseconds,
+                                       message.data(), message.size())) {
+    set_error(error, message.data());
+    return false;
+  }
+  lattice_wayland_event_v1 event{};
+  event.struct_size = sizeof(event);
+  while (lattice_wayland_display_next_event(display_, &event))
+    process_event(event);
+  return true;
 }
 
-bool WaylandWindow::wait_for_frame(std::string* error) {
-  while (!frame_ready_ && !closed_) {
-    if (wl_display_dispatch(display_) < 0) {
-      set_error(error, "Wayland event dispatch failed while waiting for a frame");
-      return false;
-    }
-  }
-  return !closed_;
+bool WaylandWindow::request_frame() {
+  if (window_ == nullptr || frame_pending_ ||
+      !lattice_wayland_window_request_frame(window_))
+    return false;
+  frame_pending_ = true;
+  return true;
 }
 
 bool WaylandWindow::take_resize() noexcept {
@@ -193,203 +111,94 @@ bool WaylandWindow::take_resize() noexcept {
   return result;
 }
 
-void WaylandWindow::registry_global(void* data, wl_registry* registry,
-                                   uint32_t name, const char* interface,
-                                   uint32_t version) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (std::strcmp(interface, wl_compositor_interface.name) == 0) {
-    self.compositor_ = static_cast<wl_compositor*>(wl_registry_bind(
-        registry, name, &wl_compositor_interface, std::min(version, 4U)));
-  } else if (std::strcmp(interface, xdg_wm_base_interface.name) == 0) {
-    self.wm_base_ = static_cast<xdg_wm_base*>(wl_registry_bind(
-        registry, name, &xdg_wm_base_interface, 1));
-    if (self.wm_base_ != nullptr)
-      xdg_wm_base_add_listener(self.wm_base_, &wm_base_listener, &self);
-  } else if (std::strcmp(interface, wl_seat_interface.name) == 0) {
-    self.seat_ = static_cast<wl_seat*>(wl_registry_bind(
-        registry, name, &wl_seat_interface, std::min(version, 4U)));
-    if (self.seat_ != nullptr)
-      wl_seat_add_listener(self.seat_, &seat_listener, &self);
+void* WaylandWindow::display() const noexcept {
+  return lattice_wayland_display_native_handle(display_);
+}
+
+void* WaylandWindow::surface() const noexcept {
+  return lattice_wayland_window_native_surface(window_);
+}
+
+uint32_t WaylandWindow::pixel_width() const noexcept {
+  return static_cast<uint32_t>(std::lround(width_ * scale_));
+}
+
+uint32_t WaylandWindow::pixel_height() const noexcept {
+  return static_cast<uint32_t>(std::lround(height_ * scale_));
+}
+
+void WaylandWindow::process_event(const lattice_wayland_event_v1& event) {
+  if (event.window_id != 0 && event.window_id != window_id_) return;
+  switch (event.type) {
+    case LATTICE_WAYLAND_EVENT_WINDOW_CONFIGURED:
+    case LATTICE_WAYLAND_EVENT_WINDOW_SCALE_CHANGED: {
+      const auto next_width = event.width > 0
+                                  ? static_cast<uint32_t>(event.width)
+                                  : width_;
+      const auto next_height = event.height > 0
+                                   ? static_cast<uint32_t>(event.height)
+                                   : height_;
+      const float next_scale = event.scale > 0.0F ? event.scale : scale_;
+      if (width_ != next_width || height_ != next_height ||
+          std::abs(scale_ - next_scale) > 0.0001F || generation_ == 0) {
+        width_ = next_width;
+        height_ = next_height;
+        scale_ = next_scale;
+        resized_ = true;
+        redraw_requested_ = true;
+      }
+      lattice_wayland_window_state_v1 state{};
+      state.struct_size = sizeof(state);
+      if (lattice_wayland_window_get_state(window_, &state))
+        generation_ = state.generation;
+      break;
+    }
+    case LATTICE_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED:
+      closed_ = true;
+      break;
+    case LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY:
+      frame_pending_ = false;
+      redraw_requested_ = true;
+      break;
+    case LATTICE_WAYLAND_EVENT_KEY:
+      if ((event.flags & LATTICE_WAYLAND_EVENT_FLAG_PRESSED) != 0) {
+        const uint32_t key = ui_key(event.code);
+        if (key != 0) {
+          send_ui_event(LATTICE_UI_EVENT_KEY_DOWN, key,
+                        ui_modifiers(event.modifiers));
+          redraw_requested_ = true;
+        }
+      }
+      break;
+    case LATTICE_WAYLAND_EVENT_KEYBOARD_FOCUS_OUT:
+      send_ui_event(LATTICE_UI_EVENT_FOCUS_LOST);
+      redraw_requested_ = true;
+      break;
+    case LATTICE_WAYLAND_EVENT_POINTER_ENTER:
+    case LATTICE_WAYLAND_EVENT_POINTER_MOTION:
+      pointer_x_ = event.x;
+      pointer_y_ = event.y;
+      break;
+    case LATTICE_WAYLAND_EVENT_POINTER_LEAVE:
+      send_ui_event(LATTICE_UI_EVENT_POINTER_UP, 0, 0, -1.0F, -1.0F);
+      redraw_requested_ = true;
+      break;
+    case LATTICE_WAYLAND_EVENT_POINTER_BUTTON:
+      if (event.code == BTN_LEFT) {
+        send_ui_event((event.flags & LATTICE_WAYLAND_EVENT_FLAG_PRESSED) != 0
+                          ? LATTICE_UI_EVENT_POINTER_DOWN
+                          : LATTICE_UI_EVENT_POINTER_UP,
+                      0, 0, pointer_x_, pointer_y_);
+        redraw_requested_ = true;
+      }
+      break;
+    default:
+      break;
   }
 }
 
-void WaylandWindow::registry_remove(void*, wl_registry*, uint32_t) {}
-
-void WaylandWindow::wm_ping(void*, xdg_wm_base* wm_base, uint32_t serial) {
-  xdg_wm_base_pong(wm_base, serial);
-}
-
-void WaylandWindow::surface_configure(void* data, xdg_surface* surface,
-                                      uint32_t serial) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  xdg_surface_ack_configure(surface, serial);
-  self.configured_ = true;
-}
-
-void WaylandWindow::toplevel_configure(void* data, xdg_toplevel*, int32_t width,
-                                       int32_t height, wl_array*) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (width <= 0 || height <= 0) return;
-  const auto next_width = static_cast<uint32_t>(width);
-  const auto next_height = static_cast<uint32_t>(height);
-  if (self.width_ == next_width && self.height_ == next_height) return;
-  self.width_ = next_width;
-  self.height_ = next_height;
-  ++self.generation_;
-  self.resized_ = true;
-}
-
-void WaylandWindow::toplevel_close(void* data, xdg_toplevel*) {
-  static_cast<WaylandWindow*>(data)->closed_ = true;
-}
-
-void WaylandWindow::toplevel_configure_bounds(void*, xdg_toplevel*, int32_t,
-                                               int32_t) {}
-void WaylandWindow::toplevel_wm_capabilities(void*, xdg_toplevel*, wl_array*) {}
-
-void WaylandWindow::seat_capabilities(void* data, wl_seat*, uint32_t caps) {
-  static_cast<WaylandWindow*>(data)->update_seat(caps);
-}
-
-void WaylandWindow::seat_name(void*, wl_seat*, const char*) {}
-
-void WaylandWindow::update_seat(uint32_t capabilities) {
-  if ((capabilities & WL_SEAT_CAPABILITY_POINTER) != 0 && pointer_ == nullptr) {
-    pointer_ = wl_seat_get_pointer(seat_);
-    if (pointer_ != nullptr)
-      wl_pointer_add_listener(pointer_, &pointer_listener, this);
-  } else if ((capabilities & WL_SEAT_CAPABILITY_POINTER) == 0 &&
-             pointer_ != nullptr) {
-    wl_pointer_destroy(pointer_);
-    pointer_ = nullptr;
-  }
-  if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) != 0 && keyboard_ == nullptr) {
-    keyboard_ = wl_seat_get_keyboard(seat_);
-    if (keyboard_ != nullptr)
-      wl_keyboard_add_listener(keyboard_, &keyboard_listener, this);
-  } else if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) == 0 &&
-             keyboard_ != nullptr) {
-    wl_keyboard_destroy(keyboard_);
-    keyboard_ = nullptr;
-  }
-}
-
-void WaylandWindow::pointer_enter(void* data, wl_pointer*, uint32_t, wl_surface*,
-                                  wl_fixed_t x, wl_fixed_t y) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  self.pointer_x_ = static_cast<float>(wl_fixed_to_double(x));
-  self.pointer_y_ = static_cast<float>(wl_fixed_to_double(y));
-}
-
-void WaylandWindow::pointer_leave(void* data, wl_pointer*, uint32_t,
-                                  wl_surface*) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  self.send_event(LATTICE_UI_EVENT_POINTER_UP, 0, 0, -1.0F, -1.0F);
-}
-
-void WaylandWindow::pointer_motion(void* data, wl_pointer*, uint32_t,
-                                   wl_fixed_t x, wl_fixed_t y) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  self.pointer_x_ = static_cast<float>(wl_fixed_to_double(x));
-  self.pointer_y_ = static_cast<float>(wl_fixed_to_double(y));
-}
-
-void WaylandWindow::pointer_button(void* data, wl_pointer*, uint32_t, uint32_t,
-                                   uint32_t button, uint32_t state) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (button != BTN_LEFT) return;
-  self.send_event(state == WL_POINTER_BUTTON_STATE_PRESSED
-                      ? LATTICE_UI_EVENT_POINTER_DOWN
-                      : LATTICE_UI_EVENT_POINTER_UP,
-                  0, 0, self.pointer_x_, self.pointer_y_);
-}
-
-void WaylandWindow::pointer_axis(void*, wl_pointer*, uint32_t, uint32_t,
-                                 wl_fixed_t) {}
-
-void WaylandWindow::keyboard_keymap(void* data, wl_keyboard*, uint32_t format,
-                                    int32_t fd, uint32_t size) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0) {
-    ::close(fd);
-    return;
-  }
-  void* mapping = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
-  ::close(fd);
-  if (mapping == MAP_FAILED) return;
-  if (self.xkb_context_ == nullptr)
-    self.xkb_context_ = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-  if (self.xkb_context_ == nullptr) {
-    munmap(mapping, size);
-    return;
-  }
-  const std::string keymap_text(static_cast<const char*>(mapping), size);
-  auto* keymap = xkb_keymap_new_from_string(
-      self.xkb_context_, keymap_text.c_str(), XKB_KEYMAP_FORMAT_TEXT_V1,
-      XKB_KEYMAP_COMPILE_NO_FLAGS);
-  munmap(mapping, size);
-  if (keymap == nullptr) return;
-  auto* state = xkb_state_new(keymap);
-  if (state == nullptr) {
-    xkb_keymap_unref(keymap);
-    return;
-  }
-  if (self.xkb_state_ != nullptr) xkb_state_unref(self.xkb_state_);
-  if (self.xkb_keymap_ != nullptr) xkb_keymap_unref(self.xkb_keymap_);
-  self.xkb_keymap_ = keymap;
-  self.xkb_state_ = state;
-  self.shift_modifier_ = xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_SHIFT);
-}
-
-void WaylandWindow::keyboard_enter(void*, wl_keyboard*, uint32_t, wl_surface*,
-                                   wl_array*) {}
-
-void WaylandWindow::keyboard_leave(void* data, wl_keyboard*, uint32_t,
-                                   wl_surface*) {
-  static_cast<WaylandWindow*>(data)->send_event(LATTICE_UI_EVENT_FOCUS_LOST);
-}
-
-void WaylandWindow::keyboard_key(void* data, wl_keyboard*, uint32_t, uint32_t,
-                                 uint32_t key, uint32_t state) {
-  if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
-  auto& self = *static_cast<WaylandWindow*>(data);
-  uint32_t ui_key = 0;
-  switch (key) {
-    case KEY_TAB: ui_key = LATTICE_UI_KEY_TAB; break;
-    case KEY_ENTER:
-    case KEY_KPENTER: ui_key = LATTICE_UI_KEY_ENTER; break;
-    case KEY_SPACE: ui_key = LATTICE_UI_KEY_SPACE; break;
-    default: return;
-  }
-  uint32_t modifiers = 0;
-  if (self.xkb_state_ != nullptr && self.shift_modifier_ != UINT32_MAX &&
-      xkb_state_mod_index_is_active(self.xkb_state_, self.shift_modifier_,
-                                    XKB_STATE_MODS_EFFECTIVE) > 0)
-    modifiers |= LATTICE_UI_MODIFIER_SHIFT;
-  self.send_event(LATTICE_UI_EVENT_KEY_DOWN, ui_key, modifiers);
-}
-
-void WaylandWindow::keyboard_modifiers(void* data, wl_keyboard*, uint32_t,
-                                      uint32_t depressed, uint32_t latched,
-                                      uint32_t locked, uint32_t group) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (self.xkb_state_ != nullptr)
-    xkb_state_update_mask(self.xkb_state_, depressed, latched, locked, 0, 0,
-                          group);
-}
-
-void WaylandWindow::keyboard_repeat_info(void*, wl_keyboard*, int32_t,
-                                         int32_t) {}
-
-void WaylandWindow::frame_done(void* data, wl_callback* callback, uint32_t) {
-  auto& self = *static_cast<WaylandWindow*>(data);
-  if (self.frame_callback_ == callback) self.frame_callback_ = nullptr;
-  wl_callback_destroy(callback);
-  self.frame_ready_ = true;
-}
-
-void WaylandWindow::send_event(uint32_t type, uint32_t key, uint32_t modifiers,
-                               float x, float y) {
+void WaylandWindow::send_ui_event(uint32_t type, uint32_t key,
+                                  uint32_t modifiers, float x, float y) {
   if (!event_handler_) return;
   lattice_ui_event_v1 event{};
   event.struct_size = sizeof(event);

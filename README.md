@@ -71,17 +71,21 @@ After changing render sources, rebuild render and UI; no install step is needed.
 
 The optional `lattice-ui-showcase` executable demonstrates the current UI
 library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
-contains example application bootstrap, a Wayland window host, a Vulkan
-presenter, and UI composition in separate files under `examples/showcase/`.
+uses `lattice-wayland` for display, window, input, and frame-callback handling.
+The showcase contains application bootstrap, a Vulkan presenter, and UI
+composition in separate files under `examples/showcase/`.
 The About view and theme switch exercise common screen composition. Shared
 platform lifecycle belongs in `lattice-wayland`; the higher-level application
 bootstrap and window/dialog integration is planned for `lattice-toolkit`.
 
-Build it against the render checkout with:
+Build `lattice-render` and `lattice-wayland`, then build the showcase against
+their uninstalled Meson metadata:
 
 ```sh
+meson compile -C ../lattice-render/build
+meson compile -C ../lattice-wayland/builddir
 meson setup build-showcase --prefix=/usr -Dbuild_showcase=true \
-  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
+  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled)"
 meson compile -C build-showcase
 ./build-showcase/lattice-ui-showcase
 ```

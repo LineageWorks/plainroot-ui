@@ -34,20 +34,23 @@ int main(int argc, char** argv) {
   }
 
   while (!window.should_close()) {
-    window.take_resize();
-    if (!ui.set_size(window.width(), window.height(), &error)) {
+    if (window.take_resize() &&
+        !ui.set_size(window.width(), window.height(), &error)) {
       std::fprintf(stderr, "lattice-ui-showcase: %s\n", error.c_str());
       return 1;
     }
-    if (!window.request_frame()) {
-      std::fprintf(stderr, "lattice-ui-showcase: unable to request a frame callback\n");
-      return 1;
+    if (window.needs_redraw() && !window.frame_pending()) {
+      if (!window.request_frame()) {
+        std::fprintf(stderr, "lattice-ui-showcase: unable to request a frame callback\n");
+        return 1;
+      }
+      window.clear_redraw();
+      if (!presenter.draw(ui.commands(), &error)) {
+        std::fprintf(stderr, "lattice-ui-showcase: %s\n", error.c_str());
+        return 1;
+      }
     }
-    if (!presenter.draw(ui.commands(), &error)) {
-      std::fprintf(stderr, "lattice-ui-showcase: %s\n", error.c_str());
-      return 1;
-    }
-    if (!window.wait_for_frame(&error) && !window.should_close()) {
+    if (!window.dispatch(-1, &error) && !window.should_close()) {
       std::fprintf(stderr, "lattice-ui-showcase: %s\n", error.c_str());
       return 1;
     }

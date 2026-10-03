@@ -28,6 +28,12 @@ its bootstrap and platform host are example code pending extraction into
 `lattice-toolkit`. See
 [the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
+The planned input model treats keyboard navigation as a primary interaction
+path, with visible focus and keyboard access to every action. Pointer clicks
+and text selection are supported alongside keyboard selection; compositor-
+provided touchpad gestures supplement both and always have a non-gesture
+alternative.
+
 ## Build
 
 Install `lattice-render` and make its pkg-config file available, then build

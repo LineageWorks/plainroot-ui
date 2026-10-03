@@ -34,8 +34,14 @@ struct lattice_ui_context {
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
   lattice_ui_widget* root = nullptr;
+  lattice_ui_widget* modal_root = nullptr;
   lattice_ui_widget* focused = nullptr;
+  lattice_ui_widget* focus_before_modal = nullptr;
   lattice_ui_widget* pressed = nullptr;
+  lattice_ui_rect_v1 modal_panel_bounds{};
+  lattice_ui_modal_options_v1 modal_options{};
+  lattice_ui_modal_dismissed_fn modal_dismissed = nullptr;
+  void* modal_user_data = nullptr;
   bool laid_out = false;
 
   ~lattice_ui_context() {
@@ -55,5 +61,7 @@ lattice_ui_result_v1 make_text_layout(
 bool owns_widget(const lattice_ui_context* context,
                 const lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);
+lattice_ui_result_v1 dismiss_modal(lattice_ui_context* context,
+                                   uint32_t reason);
 
 }  // namespace lattice::ui::widgets

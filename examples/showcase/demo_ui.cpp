@@ -61,10 +61,12 @@ bool DemoUi::initialize(const std::string& font_path, std::string* error) {
     set_error(error, "unable to create the UI context or command list");
     return false;
   }
-  return build_screen(Screen::home, error);
+  return build_screen(error);
 }
 
 bool DemoUi::set_size(uint32_t width, uint32_t height, std::string* error) {
+  width_ = width;
+  height_ = height;
   lattice_ui_rect_v1 bounds{};
   bounds.struct_size = sizeof(bounds);
   bounds.width = static_cast<float>(width);
@@ -89,7 +91,8 @@ bool DemoUi::handle_event(const lattice_ui_event_v1& event,
     return false;
   }
   const Action action = std::exchange(pending_action_, Action::none);
-  return apply_action(action, error);
+  if (!apply_action(action, error)) return false;
+  return width_ == 0 || height_ == 0 || set_size(width_, height_, error);
 }
 
 void DemoUi::button_activated(void* data, lattice_ui_widget*) {
@@ -109,7 +112,7 @@ bool DemoUi::create_button(lattice_ui_widget* parent, const char* text,
   return true;
 }
 
-bool DemoUi::build_screen(Screen screen, std::string* error) {
+bool DemoUi::build_screen(std::string* error) {
   if (lattice_ui_context_clear(context_) != LATTICE_UI_RESULT_OK) {
     set_error(error, "unable to clear the previous UI screen");
     return false;
@@ -122,11 +125,9 @@ bool DemoUi::build_screen(Screen screen, std::string* error) {
     return false;
   }
 
-  const char* heading = screen == Screen::home ? "Lattice UI Showcase"
-                                                : "About this demo";
-  const char* description = screen == Screen::home
-      ? "A Wayland window built from lattice-ui widgets. Use Tab and Enter to navigate."
-      : "This dialog view shares the window, theme, and input path.";
+  const char* heading = "Lattice UI Showcase";
+  const char* description =
+      "A Wayland window built from lattice-ui widgets. Use Tab and Enter to navigate.";
   auto* title = lattice_ui_label_create_v1(
       context_, heading, static_cast<uint32_t>(std::string_view(heading).size()),
       LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
@@ -137,12 +138,8 @@ bool DemoUi::build_screen(Screen screen, std::string* error) {
   if (!add_child(root, title, error) || !add_child(root, detail, error))
     return false;
 
-  if (screen == Screen::home) {
-    if (!create_button(root, "Open dialog", Action::open_dialog, error) ||
-        !create_button(root, "Change theme", Action::change_theme, error))
-      return false;
-  } else if (!create_button(root, "Back to showcase", Action::close_dialog,
-                            error)) {
+  if (!create_button(root, "Open dialog", Action::open_dialog, error) ||
+      !create_button(root, "Change theme", Action::change_theme, error)) {
     return false;
   }
   if (lattice_ui_context_set_root_v1(context_, root) != LATTICE_UI_RESULT_OK) {
@@ -152,12 +149,55 @@ bool DemoUi::build_screen(Screen screen, std::string* error) {
   return true;
 }
 
+bool DemoUi::build_dialog(std::string* error) {
+  if (modal_root_ != nullptr) return true;
+  modal_root_ = lattice_ui_box_create_v1(
+      context_, LATTICE_UI_AXIS_VERTICAL, 14.0F, 0.0F);
+  if (modal_root_ == nullptr) {
+    set_error(error, "unable to create the showcase modal dialog");
+    return false;
+  }
+  const char* heading = "About this demo";
+  const char* description =
+      "This in-window modal keeps focus here until you close it.";
+  auto* title = lattice_ui_label_create_v1(
+      context_, heading, static_cast<uint32_t>(std::string_view(heading).size()),
+      LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* detail = lattice_ui_label_create_v1(
+      context_, description,
+      static_cast<uint32_t>(std::string_view(description).size()),
+      LATTICE_UI_COLOR_TEXT_SECONDARY, 0.0F);
+  if (!add_child(modal_root_, title, error) ||
+      !add_child(modal_root_, detail, error) ||
+      !create_button(modal_root_, "Close dialog", Action::close_dialog, error))
+    return false;
+  return true;
+}
+
 bool DemoUi::apply_action(Action action, std::string* error) {
   switch (action) {
     case Action::open_dialog:
-      return build_screen(Screen::about_dialog, error);
+      if (!build_dialog(error)) return false;
+      {
+        lattice_ui_modal_options_v1 options{};
+        options.struct_size = sizeof(options);
+        options.dismiss_on_escape = 1;
+        options.dismiss_on_backdrop = 0;
+        if (lattice_ui_context_show_modal_v1(context_, modal_root_, &options,
+                                             nullptr, nullptr) !=
+            LATTICE_UI_RESULT_OK) {
+          set_error(error, "unable to show the showcase modal dialog");
+          return false;
+        }
+      }
+      return true;
     case Action::close_dialog:
-      return build_screen(Screen::home, error);
+      if (lattice_ui_context_dismiss_modal_v1(context_) !=
+          LATTICE_UI_RESULT_OK) {
+        set_error(error, "unable to close the showcase modal dialog");
+        return false;
+      }
+      return true;
     case Action::change_theme: {
       theme_preset_ = theme_preset_ == LATTICE_UI_THEME_DARK
                           ? LATTICE_UI_THEME_LIGHT

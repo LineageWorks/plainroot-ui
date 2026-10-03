@@ -39,6 +39,7 @@ typedef enum lattice_ui_key_v1 {
   LATTICE_UI_KEY_TAB = 1,
   LATTICE_UI_KEY_ENTER = 2,
   LATTICE_UI_KEY_SPACE = 3,
+  LATTICE_UI_KEY_ESCAPE = 4,
 } lattice_ui_key_v1;
 
 enum { LATTICE_UI_MODIFIER_SHIFT = 1u << 0 };
@@ -84,6 +85,25 @@ typedef struct lattice_ui_accessibility_info_v1 {
 typedef void (*lattice_ui_button_activated_fn)(void *user_data,
                                                lattice_ui_widget *button);
 
+typedef enum lattice_ui_modal_dismiss_reason_v1 {
+  LATTICE_UI_MODAL_DISMISS_PROGRAMMATIC = 1,
+  LATTICE_UI_MODAL_DISMISS_ESCAPE = 2,
+  LATTICE_UI_MODAL_DISMISS_BACKDROP = 3,
+} lattice_ui_modal_dismiss_reason_v1;
+
+typedef struct lattice_ui_modal_options_v1 {
+  uint32_t struct_size;
+  uint32_t dismiss_on_escape;
+  uint32_t dismiss_on_backdrop;
+  /* Zero sizes use the content's preferred size. Otherwise these are desired
+   * panel sizes in logical units; the panel is constrained to the window. */
+  float width;
+  float height;
+} lattice_ui_modal_options_v1;
+
+typedef void (*lattice_ui_modal_dismissed_fn)(
+    void *user_data, uint32_t reason);
+
 /* Text uses lattice-render's single-font, single-script horizontal run
  * contract. Paragraph bidi, font fallback, wrapping, and shaping across
  * multiple runs remain the application's responsibility. The context copies
@@ -116,6 +136,15 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
     lattice_ui_widget *parent, lattice_ui_widget *child);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_root_v1(
     lattice_ui_context *context, lattice_ui_widget *root);
+/* A modal is a detached container in the same context. It is drawn above the
+ * window content with a dimmed backdrop and receives all input while open.
+ * Only one modal can be open initially. Closing restores the prior focus. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_show_modal_v1(
+    lattice_ui_context *context, lattice_ui_widget *content,
+    const lattice_ui_modal_options_v1 *options,
+    lattice_ui_modal_dismissed_fn dismissed, void *user_data);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_dismiss_modal_v1(
+    lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
     lattice_ui_widget *widget, float flex_weight);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_text_v1(

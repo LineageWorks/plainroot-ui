@@ -22,6 +22,23 @@ bool emit_rectangle(lattice_render_command_list_v2* commands,
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_scrim(lattice_render_command_list_v2* commands,
+                const lattice_ui_rect_v1& bounds) {
+  lattice_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = LATTICE_RENDER_COMMAND_RECTANGLE;
+  command.base.color[0] = 0.0F;
+  command.base.color[1] = 0.0F;
+  command.base.color[2] = 0.0F;
+  command.base.color[3] = 0.58F;
+  command.base.x = bounds.x;
+  command.base.y = bounds.y;
+  command.base.width = bounds.width;
+  command.base.height = bounds.height;
+  return lattice_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_text(lattice_ui_context* context, lattice_ui_widget* widget,
                lattice_render_command_list_v2* commands, uint32_t color_role) {
   if (widget->text_layout == nullptr) return true;
@@ -87,6 +104,13 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_emit_v1(
     if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_CANVAS,
                         context->root->bounds, 0.0F) ||
         !emit_widget(context, context->root, commands))
+      return LATTICE_UI_RESULT_RENDER_ERROR;
+    if (context->modal_root != nullptr &&
+        (!emit_scrim(commands, context->root->bounds) ||
+         !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_SURFACE,
+                         context->modal_panel_bounds,
+                         context->theme.control_radius) ||
+         !emit_widget(context, context->modal_root, commands)))
       return LATTICE_UI_RESULT_RENDER_ERROR;
     return LATTICE_UI_RESULT_OK;
   } catch (...) {

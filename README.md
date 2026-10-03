@@ -16,6 +16,8 @@ The current foundation provides:
 - retained box, label, and button widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation, and basic accessibility
   role/name/state queries;
+- in-window modal overlays with a dimmed backdrop, modal input routing,
+  Escape handling, and focus restoration when dismissed;
 - context v2 font options that pass OpenType variation axes through to
   `lattice-render` and the rendering backend.
 
@@ -74,9 +76,12 @@ library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
 uses `lattice-wayland` for display, window, input, and frame-callback handling.
 The showcase contains application bootstrap, a Vulkan presenter, and UI
 composition in separate files under `examples/showcase/`.
-The About view and theme switch exercise common screen composition. Shared
-platform lifecycle belongs in `lattice-wayland`; the higher-level application
-bootstrap and window/dialog integration is planned for `lattice-toolkit`.
+The About dialog demonstrates the UI library's in-window modal behavior, and
+the theme switch exercises live theme changes. Shared platform lifecycle
+belongs in `lattice-wayland`; the higher-level application bootstrap and
+window/dialog integration is planned for `lattice-toolkit`. The modal API is
+kept separate from native window relationships so the toolkit can later offer
+a transient-window presentation where a compositor supports it.
 
 Build `lattice-render` and `lattice-wayland`, then build the showcase against
 their uninstalled Meson metadata:

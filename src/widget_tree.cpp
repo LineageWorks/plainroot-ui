@@ -151,8 +151,13 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   if (context == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   context->widgets.clear();
   context->root = nullptr;
+  context->modal_root = nullptr;
   context->focused = nullptr;
+  context->focus_before_modal = nullptr;
   context->pressed = nullptr;
+  context->modal_panel_bounds = {};
+  context->modal_dismissed = nullptr;
+  context->modal_user_data = nullptr;
   context->laid_out = false;
   return LATTICE_UI_RESULT_OK;
 }

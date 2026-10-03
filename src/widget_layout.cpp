@@ -87,7 +87,36 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
     std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>> staged;
     staged.reserve(context->widgets.size());
     stage_layout(context->root, *bounds, staged);
+    lattice_ui_rect_v1 modal_panel{};
+    if (context->modal_root != nullptr) {
+      const float margin = std::min(context->theme.spacing, 16.0F);
+      const float padding = context->theme.spacing * 2.0F;
+      const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
+      const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
+      const NaturalSize preferred = natural_size(context->modal_root);
+      const float wanted_width = context->modal_options.width > 0.0F
+          ? context->modal_options.width
+          : preferred.width + 2.0F * padding;
+      const float wanted_height = context->modal_options.height > 0.0F
+          ? context->modal_options.height
+          : preferred.height + 2.0F * padding;
+      modal_panel.struct_size = sizeof(modal_panel);
+      modal_panel.width = std::min(wanted_width, available_width);
+      modal_panel.height = std::min(wanted_height, available_height);
+      modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
+      modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
+      lattice_ui_rect_v1 modal_content{};
+      modal_content.struct_size = sizeof(modal_content);
+      const float inset_x = std::min(padding, modal_panel.width * 0.5F);
+      const float inset_y = std::min(padding, modal_panel.height * 0.5F);
+      modal_content.x = modal_panel.x + inset_x;
+      modal_content.y = modal_panel.y + inset_y;
+      modal_content.width = std::max(0.0F, modal_panel.width - 2.0F * inset_x);
+      modal_content.height = std::max(0.0F, modal_panel.height - 2.0F * inset_y);
+      stage_layout(context->modal_root, modal_content, staged);
+    }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
+    context->modal_panel_bounds = modal_panel;
     context->laid_out = true;
     return LATTICE_UI_RESULT_OK;
   } catch (lattice_ui_result_v1 result) {

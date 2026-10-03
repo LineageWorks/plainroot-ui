@@ -28,7 +28,9 @@ void collect_buttons(lattice_ui_widget* widget,
 
 void focus_next(lattice_ui_context* context, bool backwards) {
   std::vector<lattice_ui_widget*> buttons;
-  collect_buttons(context->root, buttons);
+  collect_buttons(context->modal_root == nullptr ? context->root
+                                                 : context->modal_root,
+                  buttons);
   if (buttons.empty()) {
     context->focused = nullptr;
     return;
@@ -67,7 +69,18 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_DOWN: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        auto* hit = hit_test(context->root, event->x, event->y);
+        if (context->modal_root != nullptr &&
+            !contains(context->modal_panel_bounds, event->x, event->y)) {
+          context->focused = nullptr;
+          context->pressed = nullptr;
+          if (context->modal_options.dismiss_on_backdrop != 0)
+            return lattice::ui::widgets::dismiss_modal(
+                context, LATTICE_UI_MODAL_DISMISS_BACKDROP);
+          return LATTICE_UI_RESULT_OK;
+        }
+        auto* hit = hit_test(context->modal_root == nullptr ? context->root
+                                                            : context->modal_root,
+                             event->x, event->y);
         context->focused = hit;
         context->pressed = hit;
         return LATTICE_UI_RESULT_OK;
@@ -75,7 +88,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_UP: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        auto* hit = hit_test(context->root, event->x, event->y);
+        auto* hit = hit_test(context->modal_root == nullptr ? context->root
+                                                            : context->modal_root,
+                             event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
         context->pressed = nullptr;
         if (activated != nullptr && activated->callback != nullptr)
@@ -85,6 +100,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_KEY_DOWN: {
         if (event->key == LATTICE_UI_KEY_TAB) {
           focus_next(context, (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0);
+        } else if (event->key == LATTICE_UI_KEY_ESCAPE) {
+          if (context->modal_root != nullptr &&
+              context->modal_options.dismiss_on_escape != 0)
+            return lattice::ui::widgets::dismiss_modal(
+                context, LATTICE_UI_MODAL_DISMISS_ESCAPE);
         } else if ((event->key == LATTICE_UI_KEY_ENTER ||
                     event->key == LATTICE_UI_KEY_SPACE) &&
                    context->focused != nullptr &&
@@ -92,6 +112,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           context->focused->callback(context->focused->callback_data,
                                      context->focused);
         } else if (event->key != LATTICE_UI_KEY_ENTER &&
+                   event->key != LATTICE_UI_KEY_ESCAPE &&
                    event->key != LATTICE_UI_KEY_SPACE) {
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
         }

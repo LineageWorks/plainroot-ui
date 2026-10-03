@@ -22,6 +22,7 @@ uint32_t ui_modifiers(uint32_t modifiers) {
 
 uint32_t ui_key(uint32_t code) {
   switch (code) {
+    case KEY_ESC: return LATTICE_UI_KEY_ESCAPE;
     case KEY_TAB: return LATTICE_UI_KEY_TAB;
     case KEY_ENTER:
     case KEY_KPENTER: return LATTICE_UI_KEY_ENTER;

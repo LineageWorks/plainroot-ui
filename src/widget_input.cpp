@@ -1,6 +1,7 @@
 #include "widgets_internal.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -120,6 +121,69 @@ size_t cursor_from_x(const lattice_ui_widget* field, float x) {
   return local_x >= right_edge ? field->text.size() : result;
 }
 
+bool word_character(const std::string& text, size_t position) {
+  const auto first = static_cast<unsigned char>(text[position]);
+  if (first < 0x80u)
+    return std::isalnum(first) != 0 || first == '_';
+
+  uint32_t codepoint = 0;
+  if ((first & 0xE0u) == 0xC0u) {
+    codepoint = first & 0x1Fu;
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 1]) & 0x3Fu);
+  } else if ((first & 0xF0u) == 0xE0u) {
+    codepoint = first & 0x0Fu;
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 1]) & 0x3Fu);
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 2]) & 0x3Fu);
+  } else {
+    codepoint = first & 0x07u;
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 1]) & 0x3Fu);
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 2]) & 0x3Fu);
+    codepoint = (codepoint << 6) |
+        (static_cast<unsigned char>(text[position + 3]) & 0x3Fu);
+  }
+  const bool punctuation_or_space =
+      codepoint == 0x00A0u || codepoint == 0x1680u ||
+      (codepoint >= 0x2000u && codepoint <= 0x206Fu) ||
+      (codepoint >= 0x2E00u && codepoint <= 0x2E7Fu) ||
+      (codepoint >= 0x3000u && codepoint <= 0x303Fu) ||
+      (codepoint >= 0xFE10u && codepoint <= 0xFE1Fu) ||
+      (codepoint >= 0xFE30u && codepoint <= 0xFE4Fu) ||
+      (codepoint >= 0xFF01u && codepoint <= 0xFF0Fu) ||
+      (codepoint >= 0xFF1Au && codepoint <= 0xFF20u) ||
+      (codepoint >= 0xFF3Bu && codepoint <= 0xFF40u) ||
+      (codepoint >= 0xFF5Bu && codepoint <= 0xFF65u);
+  return !punctuation_or_space;
+}
+
+void select_word(lattice_ui_widget* field, size_t position) {
+  if (field->text.empty()) return;
+  position = std::min(position, field->text.size());
+  if (position == field->text.size())
+    position = previous_character(field->text, position);
+  while (position > 0 &&
+         (static_cast<unsigned char>(field->text[position]) & 0xC0u) == 0x80u)
+    --position;
+
+  size_t begin = position;
+  size_t end = next_character(field->text, begin);
+  if (word_character(field->text, begin)) {
+    while (begin > 0) {
+      const size_t previous = previous_character(field->text, begin);
+      if (!word_character(field->text, previous)) break;
+      begin = previous;
+    }
+    while (end < field->text.size() && word_character(field->text, end))
+      end = next_character(field->text, end);
+  }
+  field->selection_anchor = begin;
+  field->cursor = end;
+}
+
 void erase_selection(lattice_ui_widget* field) {
   const size_t begin = std::min(field->cursor, field->selection_anchor);
   const size_t end = std::max(field->cursor, field->selection_anchor);
@@ -187,6 +251,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->focused = nullptr;
     context->pressed = nullptr;
     context->text_selection_dragging = false;
+    context->last_text_click_widget = nullptr;
     return LATTICE_UI_RESULT_OK;
   }
   if (context->root == nullptr || !context->laid_out)
@@ -213,8 +278,24 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         context->pressed = hit;
         context->text_selection_dragging =
             hit != nullptr && hit->role == LATTICE_UI_WIDGET_TEXT_FIELD;
-        if (context->text_selection_dragging)
+        if (context->text_selection_dragging) {
           hit->cursor = hit->selection_anchor = cursor_from_x(hit, event->x);
+          const auto now = std::chrono::steady_clock::now();
+          const auto elapsed = now - context->last_text_click_time;
+          const bool is_double_click =
+              context->last_text_click_widget == hit &&
+              elapsed <= std::chrono::milliseconds(500) &&
+              std::abs(event->x - context->last_text_click_x) <= 8.0F;
+          if (is_double_click) {
+            select_word(hit, hit->cursor);
+            context->text_selection_dragging = false;
+          }
+          context->last_text_click_widget = hit;
+          context->last_text_click_x = event->x;
+          context->last_text_click_time = now;
+        } else {
+          context->last_text_click_widget = nullptr;
+        }
         return LATTICE_UI_RESULT_OK;
       }
       case LATTICE_UI_EVENT_POINTER_UP: {

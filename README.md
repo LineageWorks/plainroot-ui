@@ -21,8 +21,9 @@ The current foundation provides:
 - context v2 font options that pass OpenType variation axes through to
   `lattice-render` and the rendering backend.
 
-Text fields support UTF-8 insertion, cursor movement, selection, deletion, and
-bounded byte length. Checkboxes toggle with Space/Enter or a pointer click;
+Text fields support UTF-8 insertion, cursor movement, drag selection,
+double-click word selection, deletion, and bounded byte length. Checkboxes
+toggle with Space/Enter or a pointer click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME,
 clipboard operations, and multiline editing remain future input capabilities.

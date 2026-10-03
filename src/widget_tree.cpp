@@ -185,6 +185,7 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   context->modal_dismissed = nullptr;
   context->modal_user_data = nullptr;
   context->text_selection_dragging = false;
+  context->last_text_click_widget = nullptr;
   context->laid_out = false;
   return LATTICE_UI_RESULT_OK;
 }

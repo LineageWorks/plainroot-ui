@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <chrono>
 #include <vector>
 
 struct lattice_ui_widget {
@@ -59,6 +60,9 @@ struct lattice_ui_context {
   void* modal_user_data = nullptr;
   bool laid_out = false;
   bool text_selection_dragging = false;
+  lattice_ui_widget* last_text_click_widget = nullptr;
+  float last_text_click_x = 0.0F;
+  std::chrono::steady_clock::time_point last_text_click_time{};
 
   ~lattice_ui_context() {
     widgets.clear();

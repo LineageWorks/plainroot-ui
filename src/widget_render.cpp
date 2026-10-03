@@ -54,6 +54,59 @@ bool emit_scrim(lattice_ui_context* context,
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_image(lattice_ui_context* context,
+                lattice_render_command_list_v2* commands,
+                const lattice_ui_widget* widget) {
+  if (widget->image_id == 0 || widget->bounds.width <= 0.0F ||
+      widget->bounds.height <= 0.0F)
+    return true;
+  lattice_ui_rect_v1 destination = widget->bounds;
+  float u0 = 0.0F;
+  float v0 = 0.0F;
+  float u1 = 1.0F;
+  float v1 = 1.0F;
+  const float source_ratio =
+      static_cast<float>(widget->image_source_width) /
+      static_cast<float>(widget->image_source_height);
+  const float viewport_ratio = destination.width / destination.height;
+  if (widget->image_fit == LATTICE_UI_IMAGE_FIT_CONTAIN) {
+    if (source_ratio > viewport_ratio) {
+      destination.height = destination.width / source_ratio;
+      destination.y += (widget->bounds.height - destination.height) * 0.5F;
+    } else {
+      destination.width = destination.height * source_ratio;
+      destination.x += (widget->bounds.width - destination.width) * 0.5F;
+    }
+  } else if (widget->image_fit == LATTICE_UI_IMAGE_FIT_COVER) {
+    if (source_ratio > viewport_ratio) {
+      const float visible = viewport_ratio / source_ratio;
+      u0 = (1.0F - visible) * 0.5F;
+      u1 = 1.0F - u0;
+    } else if (source_ratio < viewport_ratio) {
+      const float visible = source_ratio / viewport_ratio;
+      v0 = (1.0F - visible) * 0.5F;
+      v1 = 1.0F - v0;
+    }
+  }
+
+  lattice_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = LATTICE_RENDER_COMMAND_IMAGE;
+  command.base.x = destination.x;
+  command.base.y = destination.y;
+  command.base.width = destination.width;
+  command.base.height = destination.height;
+  std::fill_n(command.base.color, 4, 1.0F);
+  apply_active_clip(context, command);
+  command.image_id = widget->image_id;
+  command.uv[0] = u0;
+  command.uv[1] = v0;
+  command.uv[2] = u1;
+  command.uv[3] = v1;
+  return lattice_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_text_at(lattice_ui_context* context,
                   lattice_render_command_list_v2* commands,
                   lattice_render_text_layout* layout,
@@ -218,6 +271,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_LABEL) {
     if (!emit_text(context, widget, commands, widget->color_role)) return false;
+  } else if (widget->role == LATTICE_UI_WIDGET_IMAGE) {
+    if (!emit_image(context, commands, widget)) return false;
   } else if (widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
     const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
     if (outline > 0.0F &&

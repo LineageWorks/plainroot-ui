@@ -27,6 +27,12 @@ struct lattice_ui_widget {
   float scroll_y = 0.0F;
   float preferred_viewport_width = 0.0F;
   float preferred_viewport_height = 0.0F;
+  float preferred_image_width = 0.0F;
+  float preferred_image_height = 0.0F;
+  uint32_t image_source_width = 0;
+  uint32_t image_source_height = 0;
+  uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;
+  lattice_render_image_id image_id = 0;
   lattice_ui_widget* parent = nullptr;
   std::vector<lattice_ui_widget*> children;
   std::string text;

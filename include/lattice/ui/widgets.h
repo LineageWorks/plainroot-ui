@@ -32,7 +32,14 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_LIST_BOX = 13,
   LATTICE_UI_WIDGET_LIST_BOX_OPTION = 14,
   LATTICE_UI_WIDGET_SCROLL_AREA = 15,
+  LATTICE_UI_WIDGET_IMAGE = 16,
 } lattice_ui_widget_role_v1;
+
+typedef enum lattice_ui_image_fit_v1 {
+  LATTICE_UI_IMAGE_FIT_CONTAIN = 1,
+  LATTICE_UI_IMAGE_FIT_COVER = 2,
+  LATTICE_UI_IMAGE_FIT_STRETCH = 3,
+} lattice_ui_image_fit_v1;
 
 typedef enum lattice_ui_widget_state_v1 {
   LATTICE_UI_WIDGET_STATE_FOCUSED = 1u << 0,
@@ -171,6 +178,18 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_scroll_area_get_offset_v1(
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_handle_scroll_v1(
     lattice_ui_context *context, float pointer_x, float pointer_y,
     float delta_x, float delta_y);
+/* Image IDs are borrowed renderer resources and must remain valid while a
+ * submitted frame refers to them. A zero ID displays an empty placeholder
+ * until set_image_resource is called. Source dimensions are pixels; viewport
+ * dimensions use logical units. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_image_create_v1(
+    lattice_ui_context *context, lattice_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height, float viewport_width,
+    float viewport_height, uint32_t fit, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_image_set_resource_v1(
+    lattice_ui_widget *image, lattice_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height);
 LATTICE_UI_API lattice_ui_widget *lattice_ui_label_create_v1(
     lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);

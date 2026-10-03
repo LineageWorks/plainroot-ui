@@ -16,6 +16,8 @@ struct NaturalSize {
 };
 
 NaturalSize natural_size(const lattice_ui_widget* widget) {
+  if (widget->role == LATTICE_UI_WIDGET_IMAGE)
+    return {widget->preferred_image_width, widget->preferred_image_height};
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)
     return {widget->preferred_viewport_width > 0.0F
                 ? widget->preferred_viewport_width : 320.0F,

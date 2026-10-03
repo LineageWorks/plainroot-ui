@@ -14,6 +14,8 @@ The current foundation provides:
 - emission of themed surfaces and text into `lattice-render` command lists;
 - scroll areas that clip one child, support wheel and Page Up/Down scrolling,
   expose programmatic offsets, and keep keyboard focus visible;
+- raster image widgets with contain, cover, and stretch fitting over borrowed
+  renderer-owned image resources;
 - retained box, label, button, single-line text field, checkbox, switch, radio
   group, list box, slider, numeric stepper, search/password fields, multiline
   text area, and form-field widgets with flex layout, theme snapshots,

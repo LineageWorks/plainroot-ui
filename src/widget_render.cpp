@@ -565,6 +565,15 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         row_y, side, side};
     lattice_ui_rect_v1 increment = decrement;
     increment.x = widget->bounds.x + widget->bounds.width - side;
+    const float value_slot_left = decrement.x + decrement.width;
+    const float value_slot_width = std::max(0.0F,
+        increment.x - value_slot_left);
+    const float value_text_height = widget->range_display_metrics.ascent +
+                                    widget->range_display_metrics.descent;
+    const float value_x = value_slot_left + std::max(0.0F,
+        (value_slot_width - widget->range_display_metrics.advance_x) * 0.5F);
+    const float value_y = row_y + std::max(0.0F,
+        (side - value_text_height) * 0.5F);
     if (!emit_rectangle(context, commands,
                         LATTICE_UI_COLOR_SURFACE_VARIANT, decrement,
                         context->theme.control_radius) ||
@@ -574,8 +583,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         !emit_text_at(context, commands, widget->range_display_layout,
                       widget->range_display_metrics,
                       LATTICE_UI_COLOR_TEXT_PRIMARY,
-                      decrement.x + decrement.width + context->theme.spacing,
-                      widget->bounds.y + context->theme.spacing * 0.2F))
+                      value_x, value_y))
       return false;
     const float center_y = row_y + side * 0.5F;
     lattice_ui_rect_v1 minus{sizeof(minus), decrement.x + side * 0.28F,

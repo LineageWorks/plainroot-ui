@@ -203,9 +203,10 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
             text_height + widget->owner->theme.spacing + 16.0F};
   if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
     constexpr float side = 26.0F;
-    return {side * 2.0F + widget->owner->theme.spacing * 2.0F +
-                widget->range_display_metrics.advance_x +
-                widget->text_metrics.advance_x,
+    const float controls_width = side * 2.0F +
+        widget->owner->theme.spacing * 2.0F +
+        widget->range_display_metrics.advance_x;
+    return {std::max(controls_width, widget->text_metrics.advance_x),
             text_height + widget->owner->theme.spacing + side};
   }
   if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||

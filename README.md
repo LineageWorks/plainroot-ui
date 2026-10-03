@@ -12,8 +12,9 @@ The current foundation provides:
 - theme validation and semantic color lookup;
 - horizontal and vertical linear layout in logical units;
 - emission of themed surfaces and text into `lattice-render` command lists;
-- retained box, label, button, single-line text field, checkbox, radio group,
-  multiline text area, and form-field widgets with flex layout, theme snapshots,
+- retained box, label, button, single-line text field, checkbox, switch, radio
+  group, list box, slider, numeric stepper, search/password fields, multiline
+  text area, and form-field widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation/editing, and accessibility
   role/name/state queries;
 - in-window modal overlays with a dimmed backdrop, modal input routing,
@@ -23,7 +24,12 @@ The current foundation provides:
 
 Text fields support UTF-8 insertion, cursor movement, drag selection,
 double-click word selection, deletion, and bounded byte length. Checkboxes
-toggle with Space/Enter or a pointer click. Text areas support multiline
+and switches toggle with Space/Enter or a pointer click. Sliders support
+pointer positioning and arrow-key increments; numeric steppers support pointer
+buttons and arrow-key increments. List boxes use arrow keys to move and select
+one option. Password fields render a mask instead of their text. Form fields
+can display an error message and expose their invalid state through the
+accessibility query. Text areas support multiline
 editing, vertical cursor movement, word-wise drag after double-click, and
 line-wise drag after triple-click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
@@ -34,8 +40,11 @@ Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. The Wayland/Vulkan showcase demonstrates the UI foundation as a
-consumer of `lattice-toolkit`. See
+across runs. The current Wayland/Vulkan showcase demonstrates the UI foundation
+as a consumer of `lattice-toolkit`. It exercises application bootstrap and
+window integration, so its long-term home is the toolkit repository;
+`lattice-ui` should keep only a UI-only widget gallery or rendering harness.
+See
 [the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
 The planned input model treats keyboard navigation as a primary interaction

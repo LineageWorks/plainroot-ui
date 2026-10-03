@@ -23,7 +23,8 @@ lattice_ui_widget* create_labeled_control(lattice_ui_context* context,
 }
 
 void notify(lattice_ui_widget* widget) {
-  auto* group = widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON
+  auto* group = (widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+                 widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION)
                     ? widget->parent
                     : widget;
   if (group != nullptr && group->value_changed != nullptr)
@@ -131,6 +132,7 @@ lattice_ui_widget* lattice_ui_text_field_create_v1(
                                                              : placeholder_utf8,
                                placeholder_length);
     widget->max_bytes = max_bytes;
+    widget->display_metrics = widget->text_metrics;
     widget->cursor = widget->selection_anchor = widget->text.size();
     widget->value_changed = changed;
     widget->callback_data = user_data;
@@ -303,7 +305,8 @@ lattice_ui_result_v1 lattice_ui_checkbox_set_checked_v1(
 lattice_ui_result_v1 lattice_ui_radio_group_get_value_v1(
     const lattice_ui_widget* group, int32_t* value, uint32_t* has_value) {
   if (group == nullptr || value == nullptr || has_value == nullptr ||
-      group->role != LATTICE_UI_WIDGET_RADIO_GROUP ||
+      (group->role != LATTICE_UI_WIDGET_RADIO_GROUP &&
+       group->role != LATTICE_UI_WIDGET_LIST_BOX) ||
       !lattice::ui::widgets::owns_widget(group->owner, group))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   *value = group->selected_value;
@@ -313,12 +316,15 @@ lattice_ui_result_v1 lattice_ui_radio_group_get_value_v1(
 
 lattice_ui_result_v1 lattice_ui_radio_group_set_value_v1(
     lattice_ui_widget* group, int32_t value) {
-  if (group == nullptr || group->role != LATTICE_UI_WIDGET_RADIO_GROUP ||
+  if (group == nullptr ||
+      (group->role != LATTICE_UI_WIDGET_RADIO_GROUP &&
+       group->role != LATTICE_UI_WIDGET_LIST_BOX) ||
       !lattice::ui::widgets::owns_widget(group->owner, group))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   bool found = false;
   for (const auto* child : group->children)
-    found |= child->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+    found |= (child->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+              child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
              child->radio_value == value;
   if (!found) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   if (!group->has_selected_value || group->selected_value != value) {

@@ -46,6 +46,28 @@ NaturalSize natural_size(const lattice_ui_widget* widget) {
       const float pad = widget->owner->theme.spacing * 1.2F;
       return {width, height * widget->visible_lines + 2.0F * pad};
     }
+    if (widget->role == LATTICE_UI_WIDGET_SWITCH) {
+      const float height = std::max(18.0F, text_height);
+      return {34.0F + widget->owner->theme.spacing * 0.6F +
+                  widget->text_metrics.advance_x,
+              height};
+    }
+    if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) {
+      const float pad = widget->owner->theme.spacing * 0.6F;
+      return {widget->text_metrics.advance_x + 2.0F * pad,
+              text_height + 2.0F * pad};
+    }
+    if (widget->role == LATTICE_UI_WIDGET_SLIDER) {
+      const float width = std::max(180.0F, widget->text_metrics.advance_x);
+      return {width, text_height + widget->owner->theme.spacing + 16.0F};
+    }
+    if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
+      const float side = 26.0F;
+      return {side * 2.0F + widget->owner->theme.spacing * 2.0F +
+                  widget->range_display_metrics.advance_x +
+                  widget->text_metrics.advance_x,
+              text_height + widget->owner->theme.spacing + side};
+    }
     if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
         widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
       const float side = std::max(12.0F, widget->owner->theme.control_radius * 3.0F);
@@ -69,6 +91,14 @@ NaturalSize natural_size(const lattice_ui_widget* widget) {
   if (widget->children.size() > 1)
     main += static_cast<double>(widget->spacing) *
             static_cast<double>(widget->children.size() - 1);
+  if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
+      widget->form_error_layout != nullptr) {
+    const double error_height = widget->form_error_metrics.ascent +
+        widget->form_error_metrics.descent + widget->spacing;
+    main += error_height;
+    cross = std::max(cross,
+        static_cast<double>(widget->form_error_metrics.advance_x));
+  }
   if (!std::isfinite(main) || !std::isfinite(cross) ||
       main > 1.0e7 || cross > 1.0e7)
     throw std::overflow_error("widget natural size overflow");

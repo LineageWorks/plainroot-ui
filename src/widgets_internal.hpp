@@ -28,10 +28,17 @@ struct lattice_ui_widget {
   std::string accessible_name;
   std::string form_label;
   std::string form_description;
+  std::string form_error;
   std::string placeholder;
   lattice_render_text_layout* text_layout = nullptr;
   lattice_render_text_layout* placeholder_layout = nullptr;
+  lattice_render_text_layout* display_layout = nullptr;
+  lattice_render_text_layout* form_error_layout = nullptr;
+  lattice_render_text_layout* range_display_layout = nullptr;
   lattice_render_text_metrics_v1 text_metrics{};
+  lattice_render_text_metrics_v1 display_metrics{};
+  lattice_render_text_metrics_v1 form_error_metrics{};
+  lattice_render_text_metrics_v1 range_display_metrics{};
   lattice_render_text_metrics_v1 placeholder_metrics{};
   std::vector<lattice_ui_text_line> text_lines;
   uint32_t visible_lines = 1;
@@ -41,6 +48,11 @@ struct lattice_ui_widget {
   uint32_t max_bytes = 0;
   int32_t radio_value = 0;
   int32_t selected_value = 0;
+  double range_minimum = 0.0;
+  double range_maximum = 1.0;
+  double range_step = 0.0;
+  double range_value = 0.0;
+  uint32_t field_mode = 0;
   bool checked = false;
   bool has_selected_value = false;
   lattice_ui_button_activated_fn callback = nullptr;
@@ -50,6 +62,9 @@ struct lattice_ui_widget {
   ~lattice_ui_widget() {
     lattice_render_text_layout_destroy(text_layout);
     lattice_render_text_layout_destroy(placeholder_layout);
+    lattice_render_text_layout_destroy(display_layout);
+    lattice_render_text_layout_destroy(form_error_layout);
+    lattice_render_text_layout_destroy(range_display_layout);
     for (const auto& line : text_lines)
       lattice_render_text_layout_destroy(line.layout);
   }

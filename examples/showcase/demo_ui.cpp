@@ -88,7 +88,7 @@ bool DemoUi::build_screen(std::string* error) {
   }
   button_bindings_.clear();
   auto* root =
-      lattice_ui_box_create_v1(context_, LATTICE_UI_AXIS_VERTICAL, 22.0F, 1.0F);
+      lattice_ui_box_create_v1(context_, LATTICE_UI_AXIS_VERTICAL, 14.0F, 1.0F);
   if (root == nullptr) {
     set_error(error, "unable to create the showcase window layout");
     return false;
@@ -147,6 +147,75 @@ bool DemoUi::build_screen(std::string* error) {
       static_cast<uint32_t>(std::string_view(checkbox_label).size()), 1, 0.0F,
       nullptr, nullptr);
   if (!add_child(root, checkbox, error)) return false;
+
+  const char* switch_label = "Enable notifications";
+  auto* toggle = lattice_ui_switch_create_v1(
+      context_, switch_label,
+      static_cast<uint32_t>(std::string_view(switch_label).size()), 1, 0.0F,
+      nullptr, nullptr);
+  if (!add_child(root, toggle, error)) return false;
+
+  const char* volume_label = "Volume";
+  auto* volume = lattice_ui_slider_create_v1(
+      context_, volume_label,
+      static_cast<uint32_t>(std::string_view(volume_label).size()), 0.0, 100.0,
+      1.0, 65.0, 0.0F, nullptr, nullptr);
+  if (!add_child(root, volume, error)) return false;
+
+  const char* scale_label = "Scale";
+  auto* scale = lattice_ui_number_stepper_create_v1(
+      context_, scale_label,
+      static_cast<uint32_t>(std::string_view(scale_label).size()), 0.5, 3.0,
+      0.1, 1.0, 0.0F, nullptr, nullptr);
+  if (!add_child(root, scale, error)) return false;
+
+  const char* list_heading = "Startup behavior";
+  auto* list_label = lattice_ui_label_create_v1(
+      context_, list_heading,
+      static_cast<uint32_t>(std::string_view(list_heading).size()),
+      LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* list_box = lattice_ui_list_box_create_v1(
+      context_, 4.0F, 0.0F, nullptr, nullptr);
+  auto* list_item_a = lattice_ui_list_box_option_create_v1(
+      context_, "Restore last session", 20, 1, 0.0F);
+  auto* list_item_b = lattice_ui_list_box_option_create_v1(
+      context_, "Open a clean session", 20, 2, 0.0F);
+  if (!add_child(root, list_label, error) ||
+      !add_child(root, list_box, error) ||
+      !add_child(list_box, list_item_a, error) ||
+      !add_child(list_box, list_item_b, error) ||
+      lattice_ui_list_box_set_value_v1(list_box, 1) != LATTICE_UI_RESULT_OK) {
+    set_error(error, "unable to create the list box example");
+    return false;
+  }
+
+  const char* password_label = "Password";
+  const char* password_help = "The value is masked while editing.";
+  auto* password_field = lattice_ui_form_field_create_v1(
+      context_, password_label,
+      static_cast<uint32_t>(std::string_view(password_label).size()),
+      password_help,
+      static_cast<uint32_t>(std::string_view(password_help).size()),
+      6.0F, 0.0F);
+  auto* password_input = lattice_ui_password_field_create_v1(
+      context_, "", 0, "Enter a password", 16, 128, 0.0F, nullptr, nullptr);
+  if (!add_child(root, password_field, error) ||
+      !add_child(password_field, password_input, error))
+    return false;
+
+  const char* search_label = "Search";
+  const char* search_help = "Search fields use the same UTF-8 editing contract.";
+  auto* search_field = lattice_ui_search_field_create_v1(
+      context_, "", 0, "Search settings", 15, 256, 0.0F, nullptr, nullptr);
+  auto* search_form_field = lattice_ui_form_field_create_v1(
+      context_, search_label,
+      static_cast<uint32_t>(std::string_view(search_label).size()),
+      search_help,
+      static_cast<uint32_t>(std::string_view(search_help).size()),
+      6.0F, 0.0F);
+  if (!add_child(root, search_form_field, error) ||
+      !add_child(search_form_field, search_field, error))
+    return false;
 
   const char* radio_heading = "Color preference";
   auto* radio_label = lattice_ui_label_create_v1(

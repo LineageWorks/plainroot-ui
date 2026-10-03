@@ -18,7 +18,11 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
          widget->role == LATTICE_UI_WIDGET_TEXT_AREA ||
          widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
-         widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON;
+         widget->role == LATTICE_UI_WIDGET_SWITCH ||
+         widget->role == LATTICE_UI_WIDGET_SLIDER ||
+         widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER ||
+         widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+         widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION;
 }
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
@@ -37,7 +41,8 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
 
 void collect_focusable(lattice_ui_widget* widget,
                        std::vector<lattice_ui_widget*>& output) {
-  if (widget->role == LATTICE_UI_WIDGET_RADIO_GROUP) {
+  if (widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
+      widget->role == LATTICE_UI_WIDGET_LIST_BOX) {
     auto selected = std::find_if(widget->children.begin(), widget->children.end(),
         [widget](const lattice_ui_widget* option) {
           return widget->has_selected_value &&
@@ -123,6 +128,37 @@ size_t cursor_in_line(const lattice_ui_widget* field,
 }
 
 size_t cursor_from_x(const lattice_ui_widget* field, float x) {
+  if (field->field_mode == 2 && field->display_layout != nullptr) {
+    const float local_x = x - field->bounds.x -
+                          field->owner->theme.spacing * 0.6F;
+    const size_t glyph_count =
+        lattice_render_text_layout_glyph_count(field->display_layout);
+    std::vector<size_t> byte_positions{0};
+    for (size_t index = 0; index < field->text.size();
+         index = next_character(field->text, index))
+      byte_positions.push_back(next_character(field->text, index));
+    float nearest = std::numeric_limits<float>::max();
+    size_t result = 0;
+    float right_edge = 0.0F;
+    for (size_t index = 0; index < glyph_count; ++index) {
+      lattice_render_text_glyph_v1 glyph{};
+      glyph.struct_size = sizeof(glyph);
+      if (!lattice_render_text_layout_glyph_v1(field->display_layout, index,
+                                                &glyph))
+        continue;
+      const float midpoint = glyph.x + glyph.advance_x * 0.5F;
+      const size_t character = std::min(
+          static_cast<size_t>(glyph.cluster / 3),
+                                        byte_positions.size() - 2);
+      if (std::abs(local_x - midpoint) < nearest) {
+        nearest = std::abs(local_x - midpoint);
+        result = byte_positions[character + (local_x > midpoint ? 1 : 0)];
+      }
+      right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
+    }
+    if (local_x >= right_edge) return field->text.size();
+    return result;
+  }
   return cursor_in_line(field, field->text_layout, 0, field->text.size(), x);
 }
 
@@ -340,12 +376,14 @@ void erase_selection(lattice_ui_widget* field) {
 
 void activate(lattice_ui_widget* widget) {
   if (widget == nullptr) return;
-  if (widget->role == LATTICE_UI_WIDGET_CHECKBOX) {
+  if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
+      widget->role == LATTICE_UI_WIDGET_SWITCH) {
     widget->checked = !widget->checked;
     lattice::ui::widgets::mark_dirty(widget->owner);
     if (widget->value_changed != nullptr)
       widget->value_changed(widget->callback_data, widget);
-  } else if (widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+  } else if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+              widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
              widget->parent != nullptr) {
     auto* group = widget->parent;
     if (!group->has_selected_value ||
@@ -362,9 +400,39 @@ void activate(lattice_ui_widget* widget) {
   }
 }
 
+void adjust_range(lattice_ui_widget* widget, double direction) {
+  if (widget == nullptr ||
+      (widget->role != LATTICE_UI_WIDGET_SLIDER &&
+       widget->role != LATTICE_UI_WIDGET_NUMBER_STEPPER))
+    return;
+  const double step = widget->range_step > 0.0
+                          ? widget->range_step
+                          : (widget->range_maximum - widget->range_minimum) / 100.0;
+  const double value = std::clamp(widget->range_value + direction * step,
+                                  widget->range_minimum,
+                                  widget->range_maximum);
+  if (widget->role == LATTICE_UI_WIDGET_SLIDER)
+    (void)lattice_ui_slider_set_value_v1(widget, value);
+  else
+    (void)lattice_ui_number_stepper_set_value_v1(widget, value);
+}
+
+void set_slider_from_pointer(lattice_ui_widget* widget, float x) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SLIDER) return;
+  const double ratio = std::clamp(
+      (static_cast<double>(x) - widget->bounds.x - 7.0) /
+          std::max(1.0, static_cast<double>(widget->bounds.width) - 14.0),
+      0.0, 1.0);
+  (void)lattice_ui_slider_set_value_v1(
+      widget, widget->range_minimum + ratio *
+              (widget->range_maximum - widget->range_minimum));
+}
+
 void move_radio(lattice_ui_context* context, bool backwards) {
   auto* focused = context->focused;
-  if (focused == nullptr || focused->role != LATTICE_UI_WIDGET_RADIO_BUTTON ||
+  if (focused == nullptr ||
+      (focused->role != LATTICE_UI_WIDGET_RADIO_BUTTON &&
+       focused->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
       focused->parent == nullptr)
     return;
   const auto& options = focused->parent->children;
@@ -416,6 +484,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                              event->x, event->y);
         context->focused = hit;
         context->pressed = hit;
+        set_slider_from_pointer(hit, event->x);
         context->text_selection_dragging =
             hit != nullptr &&
             (hit->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
@@ -475,12 +544,22 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         auto* activated = context->pressed == hit ? hit : nullptr;
         context->pressed = nullptr;
         context->text_selection_dragging = false;
-        activate(activated);
+        if (activated != nullptr &&
+            activated->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
+          const double direction = event->x < activated->bounds.x +
+                  activated->bounds.width * 0.5F ? -1.0 : 1.0;
+          adjust_range(activated, direction);
+        } else {
+          activate(activated);
+        }
         return LATTICE_UI_RESULT_OK;
       }
       case LATTICE_UI_EVENT_POINTER_MOVE:
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        if (context->pressed != nullptr &&
+            context->pressed->role == LATTICE_UI_WIDGET_SLIDER)
+          set_slider_from_pointer(context->pressed, event->x);
         if (context->text_selection_dragging && context->focused != nullptr &&
             (context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
              context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
@@ -538,15 +617,29 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           lattice::ui::widgets::ensure_text_area_cursor_visible_internal(
               focused);
         } else if (focused != nullptr &&
-                   focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+                   (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+                    focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == LATTICE_UI_KEY_UP ||
                     event->key == LATTICE_UI_KEY_LEFT)) {
           move_radio(context, true);
         } else if (focused != nullptr &&
-                   focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+                   (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+                    focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == LATTICE_UI_KEY_DOWN ||
                     event->key == LATTICE_UI_KEY_RIGHT)) {
           move_radio(context, false);
+        } else if (focused != nullptr &&
+                   (focused->role == LATTICE_UI_WIDGET_SLIDER ||
+                    focused->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) &&
+                   (event->key == LATTICE_UI_KEY_UP ||
+                    event->key == LATTICE_UI_KEY_RIGHT)) {
+          adjust_range(focused, 1.0);
+        } else if (focused != nullptr &&
+                   (focused->role == LATTICE_UI_WIDGET_SLIDER ||
+                    focused->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) &&
+                   (event->key == LATTICE_UI_KEY_DOWN ||
+                    event->key == LATTICE_UI_KEY_LEFT)) {
+          adjust_range(focused, -1.0);
         } else if (focused != nullptr &&
                    (focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
                     focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {

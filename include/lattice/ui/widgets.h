@@ -26,6 +26,11 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_RADIO_BUTTON = 7,
   LATTICE_UI_WIDGET_FORM_FIELD = 8,
   LATTICE_UI_WIDGET_TEXT_AREA = 9,
+  LATTICE_UI_WIDGET_SWITCH = 10,
+  LATTICE_UI_WIDGET_SLIDER = 11,
+  LATTICE_UI_WIDGET_NUMBER_STEPPER = 12,
+  LATTICE_UI_WIDGET_LIST_BOX = 13,
+  LATTICE_UI_WIDGET_LIST_BOX_OPTION = 14,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_widget_state_v1 {
@@ -34,6 +39,7 @@ typedef enum lattice_ui_widget_state_v1 {
   LATTICE_UI_WIDGET_STATE_ENABLED = 1u << 2,
   LATTICE_UI_WIDGET_STATE_CHECKED = 1u << 3,
   LATTICE_UI_WIDGET_STATE_SELECTED = 1u << 4,
+  LATTICE_UI_WIDGET_STATE_INVALID = 1u << 5,
 } lattice_ui_widget_state_v1;
 
 typedef enum lattice_ui_event_type_v1 {
@@ -174,6 +180,57 @@ LATTICE_UI_API lattice_ui_widget *lattice_ui_checkbox_create_v1(
     lattice_ui_context *context, const char *label_utf8,
     uint32_t label_length, uint32_t checked, float flex_weight,
     lattice_ui_value_changed_fn changed, void *user_data);
+/* A switch is a compact binary setting control with the same checked-value
+ * contract as a checkbox. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_switch_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t checked, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+/* A list box is a vertically navigable, single-selection option group. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_list_box_create_v1(
+    lattice_ui_context *context, float spacing, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_list_box_option_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, int32_t value, float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_list_box_get_value_v1(
+    const lattice_ui_widget *list_box, int32_t *value, uint32_t *has_value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_list_box_set_value_v1(
+    lattice_ui_widget *list_box, int32_t value);
+/* Slider values are clamped to [minimum, maximum]. A step of zero means
+ * continuous values; otherwise values snap to the nearest step. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_slider_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, double minimum, double maximum, double step,
+    double value, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_slider_get_value_v1(
+    const lattice_ui_widget *slider, double *value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_slider_set_value_v1(
+    lattice_ui_widget *slider, double value);
+/* Numeric stepper applies the configured step on arrow keys and its leading
+ * and trailing pointer hit regions. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_number_stepper_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, double minimum, double maximum, double step,
+    double value, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_number_stepper_get_value_v1(
+    const lattice_ui_widget *stepper, double *value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_number_stepper_set_value_v1(
+    lattice_ui_widget *stepper, double value);
+/* Search/password fields preserve the same editing API as text fields. The
+ * password variant never emits its contents as visible text. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_search_field_create_v1(
+    lattice_ui_context *context, const char *initial_utf8,
+    uint32_t initial_length, const char *placeholder_utf8,
+    uint32_t placeholder_length, uint32_t max_bytes, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_password_field_create_v1(
+    lattice_ui_context *context, const char *initial_utf8,
+    uint32_t initial_length, const char *placeholder_utf8,
+    uint32_t placeholder_length, uint32_t max_bytes, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
 LATTICE_UI_API lattice_ui_widget *lattice_ui_radio_group_create_v1(
     lattice_ui_context *context, float spacing, float flex_weight,
     lattice_ui_value_changed_fn changed, void *user_data);
@@ -203,6 +260,9 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
     lattice_ui_widget *widget, float flex_weight);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+/* Set or clear a form field's visible error. Empty text clears the error. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_form_field_set_error_v1(
+    lattice_ui_widget *field, const char *utf8, uint32_t utf8_length);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_insert_text_v1(
     lattice_ui_context *context, const char *utf8, uint32_t utf8_length);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_text_field_get_text_v1(
@@ -210,6 +270,10 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_text_field_get_text_v1(
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_checkbox_get_checked_v1(
     const lattice_ui_widget *widget, uint32_t *checked);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_checkbox_set_checked_v1(
+    lattice_ui_widget *widget, uint32_t checked);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_switch_get_checked_v1(
+    const lattice_ui_widget *widget, uint32_t *checked);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_switch_set_checked_v1(
     lattice_ui_widget *widget, uint32_t checked);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_radio_group_get_value_v1(
     const lattice_ui_widget *group, int32_t *value, uint32_t *has_value);

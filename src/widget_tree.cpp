@@ -21,6 +21,7 @@ bool is_container(const lattice_ui_widget* widget) {
   return widget != nullptr &&
          (widget->role == LATTICE_UI_WIDGET_CONTAINER ||
           widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
+          widget->role == LATTICE_UI_WIDGET_LIST_BOX ||
           widget->role == LATTICE_UI_WIDGET_FORM_FIELD);
 }
 
@@ -55,9 +56,29 @@ lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
                                       widget->owner->text_context, &layout,
                                       &metrics);
   if (result != LATTICE_UI_RESULT_OK) return result;
+  lattice_render_text_layout* display_layout = nullptr;
+  if (widget->field_mode == 2) {
+    std::string masked;
+    for (const unsigned char byte : text)
+      if ((byte & 0xC0u) != 0x80u) masked += "\xE2\x80\xA2";
+    lattice_render_text_metrics_v1 display_metrics{};
+    display_metrics.struct_size = sizeof(display_metrics);
+    const auto display_result = make_text_layout(
+        widget->owner, masked, widget->owner->text_context, &display_layout,
+        &display_metrics);
+    if (display_result != LATTICE_UI_RESULT_OK) {
+      lattice_render_text_layout_destroy(layout);
+      return display_result;
+    }
+    widget->display_metrics = display_metrics;
+  } else {
+    widget->display_metrics = metrics;
+  }
   widget->text = text;
   lattice_render_text_layout_destroy(widget->text_layout);
+  lattice_render_text_layout_destroy(widget->display_layout);
   widget->text_layout = layout;
+  widget->display_layout = display_layout;
   widget->text_metrics = metrics;
   mark_dirty(widget->owner);
   return LATTICE_UI_RESULT_OK;
@@ -338,10 +359,14 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
     lattice_ui_widget* parent, lattice_ui_widget* child) {
   if (parent == nullptr || child == nullptr || parent == child ||
       !lattice::ui::widgets::is_container(parent) ||
-      (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP &&
-       child->role != LATTICE_UI_WIDGET_RADIO_BUTTON) ||
+      ((parent->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
+        parent->role == LATTICE_UI_WIDGET_LIST_BOX) &&
+       child->role != LATTICE_UI_WIDGET_RADIO_BUTTON &&
+       child->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
       (parent->role != LATTICE_UI_WIDGET_RADIO_GROUP &&
-       child->role == LATTICE_UI_WIDGET_RADIO_BUTTON) ||
+       parent->role != LATTICE_UI_WIDGET_LIST_BOX &&
+       (child->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+        child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION)) ||
       parent->owner != child->owner ||
       !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
       !lattice::ui::widgets::owns_widget(parent->owner, child) ||
@@ -349,7 +374,8 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
     if (ancestor == child) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP) {
+  if (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
+      parent->role == LATTICE_UI_WIDGET_LIST_BOX) {
     for (const auto* existing : parent->children)
       if (existing->radio_value == child->radio_value)
         return LATTICE_UI_RESULT_INVALID_ARGUMENT;
@@ -434,9 +460,14 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   const uint32_t struct_size = information->struct_size;
   information->role = widget->role;
   information->state = LATTICE_UI_WIDGET_STATE_ENABLED;
-  if (widget->role == LATTICE_UI_WIDGET_CHECKBOX && widget->checked)
+  if ((widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
+       widget->role == LATTICE_UI_WIDGET_SWITCH) && widget->checked)
     information->state |= LATTICE_UI_WIDGET_STATE_CHECKED;
-  if (widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+  if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
+      !widget->form_error.empty())
+    information->state |= LATTICE_UI_WIDGET_STATE_INVALID;
+  if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+       widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
        widget->parent != nullptr && widget->parent->has_selected_value &&
        widget->parent->selected_value == widget->radio_value)
     information->state |= LATTICE_UI_WIDGET_STATE_SELECTED;
@@ -444,10 +475,16 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
     information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
   if (widget->owner->pressed == widget)
     information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
+  static const std::string password_name = "Password";
+  static const std::string search_name = "Search";
   const std::string& name = widget->role == LATTICE_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
                                 ? widget->accessible_name
+                            : widget->field_mode == 2
+                                ? password_name
+                            : widget->field_mode == 1 && widget->text.empty()
+                                ? search_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

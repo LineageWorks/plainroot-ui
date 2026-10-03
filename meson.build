@@ -25,6 +25,7 @@ ui_library = library(
     'src/widget_render.cpp',
     'src/widget_text.cpp',
     'src/widget_controls.cpp',
+    'src/widget_extra_controls.cpp',
     'src/widget_tree.cpp',
   ],
   dependencies: render_dep,

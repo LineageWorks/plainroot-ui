@@ -22,6 +22,11 @@ struct lattice_ui_widget {
   float spacing = 0.0F;
   float flex_weight = 0.0F;
   lattice_ui_rect_v1 bounds{};
+  lattice_ui_rect_v1 content_bounds{};
+  float scroll_x = 0.0F;
+  float scroll_y = 0.0F;
+  float preferred_viewport_width = 0.0F;
+  float preferred_viewport_height = 0.0F;
   lattice_ui_widget* parent = nullptr;
   std::vector<lattice_ui_widget*> children;
   std::string text;
@@ -81,11 +86,15 @@ struct lattice_ui_context {
   lattice_ui_widget* focused = nullptr;
   lattice_ui_widget* focus_before_modal = nullptr;
   lattice_ui_widget* pressed = nullptr;
+  lattice_ui_widget* scroll_drag_widget = nullptr;
+  float scroll_drag_grab_offset = 0.0F;
   lattice_ui_rect_v1 modal_panel_bounds{};
   lattice_ui_modal_options_v1 modal_options{};
   lattice_ui_modal_dismissed_fn modal_dismissed = nullptr;
   void* modal_user_data = nullptr;
   bool laid_out = false;
+  bool has_active_clip = false;
+  lattice_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;
   uint32_t text_drag_mode = 0;
   uint32_t text_click_count = 0;
@@ -124,6 +133,15 @@ lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
 lattice_ui_result_v1 set_text_area_internal(lattice_ui_widget* widget,
                                             const std::string& text);
 void ensure_text_area_cursor_visible_internal(lattice_ui_widget* widget);
+void scroll_area_keep_visible_internal(lattice_ui_context* context,
+                                       lattice_ui_widget* widget);
+void scroll_area_by_internal(lattice_ui_widget* widget, float dx, float dy);
+void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
+                                           float pointer_y);
+void scroll_area_page_internal(lattice_ui_context* context,
+                               lattice_ui_widget* focused, float direction);
+float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
+float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);
 lattice_ui_result_v1 dismiss_modal(lattice_ui_context* context,
                                    uint32_t reason);

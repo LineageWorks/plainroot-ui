@@ -12,6 +12,8 @@ The current foundation provides:
 - theme validation and semantic color lookup;
 - horizontal and vertical linear layout in logical units;
 - emission of themed surfaces and text into `lattice-render` command lists;
+- scroll areas that clip one child, support wheel and Page Up/Down scrolling,
+  expose programmatic offsets, and keep keyboard focus visible;
 - retained box, label, button, single-line text field, checkbox, switch, radio
   group, list box, slider, numeric stepper, search/password fields, multiline
   text area, and form-field widgets with flex layout, theme snapshots,
@@ -30,14 +32,17 @@ buttons and arrow-key increments. List boxes use arrow keys to move and select
 one option. Password fields render a mask instead of their text. Form fields
 can display an error message and expose their invalid state through the
 accessibility query. Text areas support multiline
-editing, vertical cursor movement, word-wise drag after double-click, and
-line-wise drag after triple-click;
+editing, vertical cursor movement, wheel and Page Up/Down scrolling through
+their visible lines, word-wise drag after double-click, and line-wise drag
+after triple-click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
 clipboard operations remain future input capabilities.
 
 Widget input is expressed as backend-neutral events; applications translate
-Wayland events and provide logical coordinates. Text currently follows
+Wayland events and provide logical coordinates. Applications forward pointer
+axis deltas with `lattice_ui_context_handle_scroll_v1`; scroll areas and text
+areas consume them at the pointer position. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
 across runs. The application showcase lives in `lattice-toolkit`, which owns

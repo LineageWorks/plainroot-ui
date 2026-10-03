@@ -5,24 +5,38 @@
 
 namespace {
 
-bool emit_rectangle(lattice_render_command_list_v2* commands,
-                    const lattice_ui_theme_v1& theme, uint32_t color_role,
-                    const lattice_ui_rect_v1& bounds, float radius) {
+void apply_active_clip(const lattice_ui_context* context,
+                       lattice_render_command_v2& command) {
+  if (!context->has_active_clip) return;
+  command.base.has_clip = 1;
+  command.base.clip_x = context->active_clip.x;
+  command.base.clip_y = context->active_clip.y;
+  command.base.clip_width = context->active_clip.width;
+  command.base.clip_height = context->active_clip.height;
+}
+
+bool emit_rectangle(lattice_ui_context* context,
+                    lattice_render_command_list_v2* commands,
+                    uint32_t color_role, const lattice_ui_rect_v1& bounds,
+                    float radius) {
   lattice_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
   command.base.type = LATTICE_RENDER_COMMAND_RECTANGLE;
-  std::copy(theme.colors[color_role], theme.colors[color_role] + 4,
+  std::copy(context->theme.colors[color_role],
+            context->theme.colors[color_role] + 4,
             command.base.color);
   command.base.x = bounds.x;
   command.base.y = bounds.y;
   command.base.width = bounds.width;
   command.base.height = bounds.height;
   command.base.corner_radius = radius;
+  apply_active_clip(context, command);
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
-bool emit_scrim(lattice_render_command_list_v2* commands,
+bool emit_scrim(lattice_ui_context* context,
+                lattice_render_command_list_v2* commands,
                 const lattice_ui_rect_v1& bounds) {
   lattice_render_command_v2 command{};
   command.struct_size = sizeof(command);
@@ -36,6 +50,7 @@ bool emit_scrim(lattice_render_command_list_v2* commands,
   command.base.y = bounds.y;
   command.base.width = bounds.width;
   command.base.height = bounds.height;
+  apply_active_clip(context, command);
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
@@ -54,6 +69,7 @@ bool emit_text_at(lattice_ui_context* context,
   command.base.x = x;
   command.base.y = top + metrics.ascent;
   command.layout = layout;
+  apply_active_clip(context, command);
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
@@ -79,6 +95,7 @@ bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
                    (widget->bounds.height - text_height) * 0.5F +
                    metrics.ascent;
   command.layout = layout;
+  apply_active_clip(context, command);
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
@@ -131,10 +148,56 @@ float text_position_x(const lattice_ui_widget* widget, size_t position) {
 
 bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                  lattice_render_command_list_v2* commands) {
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+    const lattice_ui_rect_v1 previous_clip = context->active_clip;
+    const bool had_previous_clip = context->has_active_clip;
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE,
+                        widget->bounds, context->theme.control_radius))
+      return false;
+    if (!had_previous_clip) {
+      context->active_clip = widget->bounds;
+    } else {
+      const float left = std::max(previous_clip.x, widget->bounds.x);
+      const float top = std::max(previous_clip.y, widget->bounds.y);
+      const float right = std::min(previous_clip.x + previous_clip.width,
+                                   widget->bounds.x + widget->bounds.width);
+      const float bottom = std::min(previous_clip.y + previous_clip.height,
+                                    widget->bounds.y + widget->bounds.height);
+      context->active_clip = lattice_ui_rect_v1{
+          sizeof(lattice_ui_rect_v1), left, top,
+          std::max(0.0F, right - left), std::max(0.0F, bottom - top)};
+    }
+    context->has_active_clip = true;
+    bool result = true;
+    for (auto* child : widget->children) {
+      if (!emit_widget(context, child, commands)) {
+        result = false;
+        break;
+      }
+    }
+    const float thumb_height =
+        lattice::ui::widgets::scroll_area_thumb_height_internal(widget);
+    if (result && thumb_height > 0.0F) {
+      const float track_width = 8.0F;
+      const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
+      lattice_ui_rect_v1 track{sizeof(track), track_x, widget->bounds.y,
+                               track_width, widget->bounds.height};
+      lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
+          lattice::ui::widgets::scroll_area_thumb_top_internal(widget),
+          track_width, thumb_height};
+      result = emit_rectangle(context, commands,
+                              LATTICE_UI_COLOR_SURFACE_VARIANT, track, 4.0F) &&
+               emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
+                              thumb, 4.0F);
+    }
+    context->active_clip = previous_clip;
+    context->has_active_clip = had_previous_clip;
+    return result;
+  }
   if (widget->role == LATTICE_UI_WIDGET_BUTTON) {
   if (context->focused == widget) {
       const float outer = context->theme.focus_width;
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           widget->bounds, context->theme.control_radius))
         return false;
       lattice_ui_rect_v1 inner = widget->bounds;
@@ -142,11 +205,11 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       inner.y += outer;
       inner.width = std::max(0.0F, inner.width - 2.0F * outer);
       inner.height = std::max(0.0F, inner.height - 2.0F * outer);
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                           inner,
                           std::max(0.0F, context->theme.control_radius - outer)))
         return false;
-    } else if (!emit_rectangle(commands, context->theme,
+    } else if (!emit_rectangle(context, commands,
                                LATTICE_UI_COLOR_ACCENT, widget->bounds,
                                context->theme.control_radius)) {
       return false;
@@ -158,7 +221,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
   } else if (widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
     const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
     if (outline > 0.0F &&
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                         widget->bounds, context->theme.control_radius))
       return false;
     lattice_ui_rect_v1 field = widget->bounds;
@@ -166,7 +229,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     field.y += outline;
     field.width = std::max(0.0F, field.width - 2.0F * outline);
     field.height = std::max(0.0F, field.height - 2.0F * outline);
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_SURFACE_VARIANT,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
                         field, std::max(0.0F, context->theme.control_radius - outline)))
       return false;
     const float inset = context->theme.spacing * 0.6F;
@@ -183,7 +246,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       selection.y = field.y;
       selection.width = std::max(1.0F, std::abs(last - first));
       selection.height = std::max(0.0F, field.height - 2.0F * outline);
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                           selection, 0.0F))
         return false;
     }
@@ -208,14 +271,14 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       caret.y = field.y;
       caret.width = std::max(1.0F, context->theme.focus_width);
       caret.height = std::max(0.0F, field.height - 2.0F * outline);
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           caret, 0.0F))
         return false;
     }
   } else if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
     const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
     if (outline > 0.0F &&
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                         widget->bounds, context->theme.control_radius))
       return false;
     lattice_ui_rect_v1 area = widget->bounds;
@@ -223,7 +286,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     area.y += outline;
     area.width = std::max(0.0F, area.width - 2.0F * outline);
     area.height = std::max(0.0F, area.height - 2.0F * outline);
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_SURFACE_VARIANT,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
                         area, std::max(0.0F, context->theme.control_radius - outline)))
       return false;
     const float inset = context->theme.spacing * 0.6F;
@@ -280,7 +343,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         selection.y = top;
         selection.width = std::max(1.0F, std::abs(end_x - begin_x));
         selection.height = line_height;
-        if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+        if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                             selection, 0.0F))
           return false;
       }
@@ -315,7 +378,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         caret.y = top;
         caret.width = std::max(1.0F, context->theme.focus_width);
         caret.height = line_height;
-        if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+        if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                             caret, 0.0F))
           return false;
       }
@@ -328,10 +391,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         std::max(0.0F, (widget->bounds.height - track_height) * 0.5F);
     lattice_ui_rect_v1 track{sizeof(track), x, y, track_width, track_height};
     if (context->focused == widget &&
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                         widget->bounds, context->theme.control_radius))
       return false;
-    if (!emit_rectangle(commands, context->theme,
+    if (!emit_rectangle(context, commands,
             widget->checked ? LATTICE_UI_COLOR_ACCENT
                             : LATTICE_UI_COLOR_SURFACE_VARIANT,
             track, track_height * 0.5F))
@@ -340,7 +403,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     lattice_ui_rect_v1 knob{sizeof(knob),
         x + (widget->checked ? track_width - knob_size - 2.0F : 2.0F),
         y + 2.0F, knob_size, knob_size};
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ON_ACCENT,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ON_ACCENT,
                         knob, knob_size * 0.5F) ||
         !emit_text_layout(context, widget, commands,
                           LATTICE_UI_COLOR_TEXT_PRIMARY, widget->text_layout,
@@ -363,20 +426,20 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->range_minimum) / (widget->range_maximum -
         widget->range_minimum));
     lattice_ui_rect_v1 track{sizeof(track), left, y, width, 4.0F};
-    if (!emit_rectangle(commands, context->theme,
+    if (!emit_rectangle(context, commands,
                         LATTICE_UI_COLOR_SURFACE_VARIANT, track, 2.0F))
       return false;
     track.width *= ratio;
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                         track, 2.0F))
       return false;
     lattice_ui_rect_v1 thumb{sizeof(thumb), left + width * ratio - 7.0F,
                              y - 5.0F, 14.0F, 14.0F};
     if (context->focused == widget &&
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                         thumb, 7.0F))
       return false;
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                         thumb, 7.0F))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
@@ -392,10 +455,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         row_y, side, side};
     lattice_ui_rect_v1 increment = decrement;
     increment.x = widget->bounds.x + widget->bounds.width - side;
-    if (!emit_rectangle(commands, context->theme,
+    if (!emit_rectangle(context, commands,
                         LATTICE_UI_COLOR_SURFACE_VARIANT, decrement,
                         context->theme.control_radius) ||
-        !emit_rectangle(commands, context->theme,
+        !emit_rectangle(context, commands,
                         LATTICE_UI_COLOR_SURFACE_VARIANT, increment,
                         context->theme.control_radius) ||
         !emit_text_at(context, commands, widget->range_display_layout,
@@ -411,11 +474,11 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     plus_h.x = increment.x + side * 0.28F;
     lattice_ui_rect_v1 plus_v{sizeof(plus_v), increment.x + side * 0.5F - 1.0F,
         center_y - side * 0.22F, 2.0F, side * 0.44F};
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_TEXT_PRIMARY,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
                         minus, 0.0F) ||
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_TEXT_PRIMARY,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
                         plus_h, 0.0F) ||
-        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_TEXT_PRIMARY,
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
                         plus_v, 0.0F))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) {
@@ -423,7 +486,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->parent->has_selected_value &&
         widget->parent->selected_value == widget->radio_value;
     if ((selected || context->focused == widget) &&
-        !emit_rectangle(commands, context->theme,
+        !emit_rectangle(context, commands,
             selected ? LATTICE_UI_COLOR_ACCENT : LATTICE_UI_COLOR_FOCUS,
             widget->bounds, context->theme.control_radius))
       return false;
@@ -451,7 +514,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       focus.y -= outer;
       focus.width += 2.0F * outer;
       focus.height += 2.0F * outer;
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           focus, radio ? (side + 2.0F * outer) * 0.5F
                                        : context->theme.control_radius))
         return false;
@@ -462,7 +525,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         : widget->checked;
     const uint32_t role = selected ? LATTICE_UI_COLOR_ACCENT
                                    : LATTICE_UI_COLOR_SURFACE_VARIANT;
-    if (!emit_rectangle(commands, context->theme, role, indicator,
+    if (!emit_rectangle(context, commands, role, indicator,
                         radio ? side * 0.5F : context->theme.control_radius))
       return false;
     if (selected) {
@@ -470,7 +533,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       indicator.y += side * 0.28F;
       indicator.width = side * 0.44F;
       indicator.height = side * 0.44F;
-      if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ON_ACCENT,
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ON_ACCENT,
                           indicator, radio ? side * 0.22F : 1.0F))
         return false;
     }
@@ -499,14 +562,15 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_emit_v1(
   if (context == nullptr || commands == nullptr || context->root == nullptr)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   if (!context->laid_out) return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+  context->has_active_clip = false;
   try {
-    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_CANVAS,
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_CANVAS,
                         context->root->bounds, 0.0F) ||
         !emit_widget(context, context->root, commands))
       return LATTICE_UI_RESULT_RENDER_ERROR;
     if (context->modal_root != nullptr &&
-        (!emit_scrim(commands, context->root->bounds) ||
-         !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_SURFACE,
+        (!emit_scrim(context, commands, context->root->bounds) ||
+         !emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE,
                          context->modal_panel_bounds,
                          context->theme.control_radius) ||
          !emit_widget(context, context->modal_root, commands)))

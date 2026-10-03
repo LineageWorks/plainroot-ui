@@ -31,6 +31,7 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_NUMBER_STEPPER = 12,
   LATTICE_UI_WIDGET_LIST_BOX = 13,
   LATTICE_UI_WIDGET_LIST_BOX_OPTION = 14,
+  LATTICE_UI_WIDGET_SCROLL_AREA = 15,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_widget_state_v1 {
@@ -64,6 +65,8 @@ typedef enum lattice_ui_key_v1 {
   LATTICE_UI_KEY_UP = 11,
   LATTICE_UI_KEY_DOWN = 12,
   LATTICE_UI_KEY_SELECT_ALL = 13,
+  LATTICE_UI_KEY_PAGE_UP = 14,
+  LATTICE_UI_KEY_PAGE_DOWN = 15,
 } lattice_ui_key_v1;
 
 enum {
@@ -154,6 +157,20 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
 LATTICE_UI_API lattice_ui_widget *lattice_ui_box_create_v1(
     lattice_ui_context *context, uint32_t axis, float spacing,
     float flex_weight);
+/* A scroll area clips one child to its viewport. Wheel input and Page Up/Down
+ * move the content; pointer scrolling uses logical units, positive right/down. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_scroll_area_create_v1(
+    lattice_ui_context *context, float viewport_width, float viewport_height,
+    float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_scroll_area_set_offset_v1(
+    lattice_ui_widget *scroll_area, float x, float y);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_scroll_area_get_offset_v1(
+    const lattice_ui_widget *scroll_area, float *x, float *y);
+/* Forward compositor scroll deltas at the pointer position to the deepest
+ * scroll area or text area under it. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_handle_scroll_v1(
+    lattice_ui_context *context, float pointer_x, float pointer_y,
+    float delta_x, float delta_y);
 LATTICE_UI_API lattice_ui_widget *lattice_ui_label_create_v1(
     lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);

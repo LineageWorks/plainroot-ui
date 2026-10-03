@@ -22,6 +22,7 @@ bool is_container(const lattice_ui_widget* widget) {
          (widget->role == LATTICE_UI_WIDGET_CONTAINER ||
           widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
           widget->role == LATTICE_UI_WIDGET_LIST_BOX ||
+          widget->role == LATTICE_UI_WIDGET_SCROLL_AREA ||
           widget->role == LATTICE_UI_WIDGET_FORM_FIELD);
 }
 
@@ -367,6 +368,10 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
        parent->role != LATTICE_UI_WIDGET_LIST_BOX &&
        (child->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
         child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION)) ||
+      (parent->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+       (!parent->children.empty() || child->role == LATTICE_UI_WIDGET_LIST_BOX ||
+        child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
+        child->role == LATTICE_UI_WIDGET_RADIO_BUTTON)) ||
       parent->owner != child->owner ||
       !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
       !lattice::ui::widgets::owns_widget(parent->owner, child) ||

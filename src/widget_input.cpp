@@ -27,6 +27,10 @@ bool focusable(const lattice_ui_widget* widget) {
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
+    return widget;
   for (auto child = widget->children.rbegin(); child != widget->children.rend();
        ++child) {
     if (auto* hit = hit_test(*child, x, y)) return hit;
@@ -70,6 +74,8 @@ void focus_next(lattice_ui_context* context, bool backwards) {
                            context->focused);
   if (current == focusables.end()) {
     context->focused = backwards ? focusables.back() : focusables.front();
+    lattice::ui::widgets::scroll_area_keep_visible_internal(
+        context, context->focused);
     return;
   }
   const auto index = static_cast<size_t>(current - focusables.begin());
@@ -77,6 +83,8 @@ void focus_next(lattice_ui_context* context, bool backwards) {
                         ? (index + focusables.size() - 1) % focusables.size()
                         : (index + 1) % focusables.size();
   context->focused = focusables[next];
+  lattice::ui::widgets::scroll_area_keep_visible_internal(
+      context, context->focused);
 }
 
 size_t previous_character(const std::string& text, size_t position) {
@@ -460,6 +468,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->text_drag_mode = 0;
     context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
+    context->scroll_drag_widget = nullptr;
     return LATTICE_UI_RESULT_OK;
   }
   if (context->root == nullptr || !context->laid_out)
@@ -482,7 +491,25 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         auto* hit = hit_test(context->modal_root == nullptr ? context->root
                                                             : context->modal_root,
                              event->x, event->y);
-        context->focused = hit;
+        if (hit == nullptr || hit->role != LATTICE_UI_WIDGET_SCROLL_AREA)
+          context->focused = hit;
+        if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+          if (event->x >= hit->bounds.x + hit->bounds.width - 14.0F &&
+              lattice::ui::widgets::scroll_area_thumb_height_internal(hit) >
+                  0.0F) {
+            const float thumb_top =
+                lattice::ui::widgets::scroll_area_thumb_top_internal(hit);
+            const float thumb_height =
+                lattice::ui::widgets::scroll_area_thumb_height_internal(hit);
+            context->scroll_drag_widget = hit;
+            context->scroll_drag_grab_offset =
+                event->y >= thumb_top && event->y <= thumb_top + thumb_height
+                    ? event->y - thumb_top
+                    : thumb_height * 0.5F;
+            lattice::ui::widgets::scroll_area_set_from_pointer_internal(
+                context, event->y);
+          }
+        }
         context->pressed = hit;
         set_slider_from_pointer(hit, event->x);
         context->text_selection_dragging =
@@ -543,6 +570,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                              event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
         context->pressed = nullptr;
+        context->scroll_drag_widget = nullptr;
         context->text_selection_dragging = false;
         if (activated != nullptr &&
             activated->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
@@ -560,6 +588,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (context->pressed != nullptr &&
             context->pressed->role == LATTICE_UI_WIDGET_SLIDER)
           set_slider_from_pointer(context->pressed, event->x);
+        if (context->scroll_drag_widget != nullptr)
+          lattice::ui::widgets::scroll_area_set_from_pointer_internal(
+              context, event->y);
         if (context->text_selection_dragging && context->focused != nullptr &&
             (context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
              context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
@@ -601,6 +632,14 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               context->modal_options.dismiss_on_escape != 0)
             return lattice::ui::widgets::dismiss_modal(
                 context, LATTICE_UI_MODAL_DISMISS_ESCAPE);
+        } else if (event->key == LATTICE_UI_KEY_PAGE_UP &&
+                   context->focused != nullptr) {
+          lattice::ui::widgets::scroll_area_page_internal(
+              context, context->focused, -1.0F);
+        } else if (event->key == LATTICE_UI_KEY_PAGE_DOWN &&
+                   context->focused != nullptr) {
+          lattice::ui::widgets::scroll_area_page_internal(
+              context, context->focused, 1.0F);
         } else if ((event->key == LATTICE_UI_KEY_ENTER ||
                     event->key == LATTICE_UI_KEY_SPACE) &&
                    focused != nullptr &&
@@ -736,7 +775,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                    event->key != LATTICE_UI_KEY_DELETE &&
                    event->key != LATTICE_UI_KEY_HOME &&
                    event->key != LATTICE_UI_KEY_END &&
-                   event->key != LATTICE_UI_KEY_SELECT_ALL) {
+                   event->key != LATTICE_UI_KEY_SELECT_ALL &&
+                   event->key != LATTICE_UI_KEY_PAGE_UP &&
+                   event->key != LATTICE_UI_KEY_PAGE_DOWN) {
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
         }
         return LATTICE_UI_RESULT_OK;

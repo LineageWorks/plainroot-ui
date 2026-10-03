@@ -16,6 +16,11 @@ struct NaturalSize {
 };
 
 NaturalSize natural_size(const lattice_ui_widget* widget) {
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)
+    return {widget->preferred_viewport_width > 0.0F
+                ? widget->preferred_viewport_width : 320.0F,
+            widget->preferred_viewport_height > 0.0F
+                ? widget->preferred_viewport_height : 240.0F};
   if (!lattice::ui::widgets::is_container(widget)) {
     const float text_height = widget->text_metrics.ascent +
                               widget->text_metrics.descent;
@@ -112,6 +117,30 @@ void stage_layout(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
                   std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>>&
                       staged) {
   staged.emplace_back(widget, bounds);
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+    if (widget->children.empty()) {
+      widget->content_bounds = bounds;
+      return;
+    }
+    const NaturalSize size = natural_size(widget->children.front());
+    const float content_width = std::max(bounds.width, size.width);
+    const float content_height = std::max(bounds.height, size.height);
+    widget->content_bounds = bounds;
+    widget->content_bounds.width = content_width;
+    widget->content_bounds.height = content_height;
+    widget->scroll_x = std::clamp(
+        widget->scroll_x, 0.0F, content_width - bounds.width);
+    widget->scroll_y = std::clamp(
+        widget->scroll_y, 0.0F, content_height - bounds.height);
+    lattice_ui_rect_v1 content{};
+    content.struct_size = sizeof(content);
+    content.x = bounds.x - widget->scroll_x;
+    content.y = bounds.y - widget->scroll_y;
+    content.width = content_width;
+    content.height = content_height;
+    stage_layout(widget->children.front(), content, staged);
+    return;
+  }
   if (!lattice::ui::widgets::is_container(widget) || widget->children.empty())
     return;
 

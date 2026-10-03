@@ -207,7 +207,7 @@ void WaylandWindow::registry_global(void* data, wl_registry* registry,
       xdg_wm_base_add_listener(self.wm_base_, &wm_base_listener, &self);
   } else if (std::strcmp(interface, wl_seat_interface.name) == 0) {
     self.seat_ = static_cast<wl_seat*>(wl_registry_bind(
-        registry, name, &wl_seat_interface, std::min(version, 7U)));
+        registry, name, &wl_seat_interface, std::min(version, 4U)));
     if (self.seat_ != nullptr)
       wl_seat_add_listener(self.seat_, &seat_listener, &self);
   }

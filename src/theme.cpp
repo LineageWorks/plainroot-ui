@@ -78,7 +78,7 @@ lattice_ui_result_v1 lattice_ui_theme_default_v1(
   value.font_size = 16.0F;
   value.line_height = 1.4F;
   value.spacing = 8.0F;
-  value.control_radius = 6.0F;
+  value.control_radius = 8.0F;
   value.focus_width = preset == LATTICE_UI_THEME_HIGH_CONTRAST ? 3.0F : 2.0F;
   value.motion_scale = 1.0F;
   value.reduced_motion = 0;

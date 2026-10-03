@@ -41,41 +41,30 @@ bool emit_rectangle(lattice_ui_context* context,
                              context->theme.colors[color_role], bounds, radius);
 }
 
+bool emit_button_outline(lattice_ui_context* context,
+                         lattice_render_command_list_v2* commands,
+                         const lattice_ui_rect_v1& bounds, float radius) {
+  constexpr float surface_weight = 0.45F;
+  constexpr float text_weight = 1.0F - surface_weight;
+  float color[4]{};
+  for (size_t channel = 0; channel < 3; ++channel) {
+    color[channel] =
+        context->theme.colors[LATTICE_UI_COLOR_SURFACE_VARIANT][channel] *
+            surface_weight +
+        context->theme.colors[LATTICE_UI_COLOR_TEXT_SECONDARY][channel] *
+            text_weight;
+  }
+  color[3] = 1.0F;
+  return emit_rectangle_rgba(context, commands, color, bounds, radius);
+}
+
 bool emit_raised_button_shadow(
     lattice_ui_context* context, lattice_render_command_list_v2* commands,
     const lattice_ui_rect_v1& bounds, float radius) {
-  constexpr float ambient_shadow[4]{0.0F, 0.0F, 0.0F, 0.10F};
-  constexpr float drop_shadow[4]{0.0F, 0.0F, 0.0F, 0.20F};
-  lattice_ui_rect_v1 ambient = bounds;
-  ambient.y += 1.5F;
+  constexpr float drop_shadow[4]{0.0F, 0.0F, 0.0F, 0.16F};
   lattice_ui_rect_v1 drop = bounds;
-  drop.y += 2.5F;
-  return emit_rectangle_rgba(context, commands, ambient_shadow, ambient, radius) &&
-         emit_rectangle_rgba(context, commands, drop_shadow, drop, radius);
-}
-
-bool emit_raised_button_outset(
-    lattice_ui_context* context, lattice_render_command_list_v2* commands,
-    const lattice_ui_rect_v1& bounds, float radius) {
-  constexpr float top_outset[4]{1.0F, 1.0F, 1.0F, 0.24F};
-  constexpr float bottom_outset[4]{0.0F, 0.0F, 0.0F, 0.22F};
-  constexpr float side_outset[4]{0.0F, 0.0F, 0.0F, 0.10F};
-  if (bounds.width < 4.0F || bounds.height < 4.0F) return true;
-  lattice_ui_rect_v1 top{sizeof(top), bounds.x + radius * 0.45F,
-      bounds.y + 0.5F, std::max(0.0F, bounds.width - radius * 0.9F), 1.0F};
-  lattice_ui_rect_v1 bottom{sizeof(bottom), bounds.x + radius * 0.45F,
-      bounds.y + bounds.height - 1.5F,
-      std::max(0.0F, bounds.width - radius * 0.9F), 1.0F};
-  lattice_ui_rect_v1 left{sizeof(left), bounds.x + 0.5F,
-      bounds.y + radius * 0.45F, 1.0F,
-      std::max(0.0F, bounds.height - radius * 0.9F)};
-  lattice_ui_rect_v1 right{sizeof(right), bounds.x + bounds.width - 1.5F,
-      bounds.y + radius * 0.45F, 1.0F,
-      std::max(0.0F, bounds.height - radius * 0.9F)};
-  return emit_rectangle_rgba(context, commands, top_outset, top, 0.5F) &&
-         emit_rectangle_rgba(context, commands, top_outset, left, 0.5F) &&
-         emit_rectangle_rgba(context, commands, bottom_outset, bottom, 0.5F) &&
-         emit_rectangle_rgba(context, commands, side_outset, right, 0.5F);
+  drop.y += 2.0F;
+  return emit_rectangle_rgba(context, commands, drop_shadow, drop, radius);
 }
 
 bool emit_scrim(lattice_ui_context* context,
@@ -548,55 +537,47 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
              widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {
     const bool flat = widget->button_style == LATTICE_UI_BUTTON_STYLE_FLAT;
     const bool outlined = widget->button_style == LATTICE_UI_BUTTON_STYLE_OUTLINED;
-    const uint32_t fill = flat ? LATTICE_UI_COLOR_SURFACE
-        : outlined ? LATTICE_UI_COLOR_SURFACE_VARIANT
-                   : LATTICE_UI_COLOR_ACCENT;
     const uint32_t foreground = flat || outlined
         ? LATTICE_UI_COLOR_TEXT_PRIMARY : LATTICE_UI_COLOR_ON_ACCENT;
-    lattice_ui_rect_v1 outset_bounds = widget->bounds;
-    if (widget->button_style == LATTICE_UI_BUTTON_STYLE_RAISED &&
+    const bool focused = context->focused == widget;
+    lattice_ui_rect_v1 face = widget->bounds;
+    float face_radius = context->theme.control_radius;
+    if (widget->button_style == LATTICE_UI_BUTTON_STYLE_RAISED && !focused &&
         !emit_raised_button_shadow(context, commands, widget->bounds,
                                    context->theme.control_radius))
       return false;
-    if (context->focused == widget) {
+    if (focused) {
       const float outer = context->theme.focus_width;
       if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           widget->bounds, context->theme.control_radius))
         return false;
-      lattice_ui_rect_v1 inner = widget->bounds;
-      inner.x += outer;
-      inner.y += outer;
-      inner.width = std::max(0.0F, inner.width - 2.0F * outer);
-      inner.height = std::max(0.0F, inner.height - 2.0F * outer);
-      outset_bounds = inner;
-      if (!emit_rectangle(context, commands,
-                          widget->button_style == LATTICE_UI_BUTTON_STYLE_RAISED
-                              ? static_cast<uint32_t>(LATTICE_UI_COLOR_ACCENT)
-                              : fill,
-                          inner,
-                          std::max(0.0F, context->theme.control_radius - outer)))
+      face.x += outer;
+      face.y += outer;
+      face.width = std::max(0.0F, face.width - 2.0F * outer);
+      face.height = std::max(0.0F, face.height - 2.0F * outer);
+      face_radius = std::max(0.0F, face_radius - outer);
+    }
+    if (!flat && outlined) {
+      const float border = std::min(
+          std::max(2.0F, context->theme.focus_width),
+          0.5F * std::min(face.width, face.height));
+      if (!emit_button_outline(context, commands, face, face_radius))
         return false;
-    } else if (!flat) {
-      if (!emit_rectangle(context, commands,
-                          outlined ? LATTICE_UI_COLOR_SURFACE_VARIANT
-                                   : LATTICE_UI_COLOR_ACCENT,
-                          widget->bounds, context->theme.control_radius))
-        return false;
-      if (outlined) {
-        lattice_ui_rect_v1 inner = widget->bounds;
-        inner.x += 1.0F;
-        inner.y += 1.0F;
-        inner.width = std::max(0.0F, inner.width - 2.0F);
-        inner.height = std::max(0.0F, inner.height - 2.0F);
+      if (face.width > 2.0F * border && face.height > 2.0F * border) {
+        lattice_ui_rect_v1 inner = face;
+        inner.x += border;
+        inner.y += border;
+        inner.width -= 2.0F * border;
+        inner.height -= 2.0F * border;
         if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE, inner,
-                            std::max(0.0F, context->theme.control_radius - 1.0F)))
+                            std::max(0.0F, face_radius - border)))
           return false;
       }
-    }
-    if (widget->button_style == LATTICE_UI_BUTTON_STYLE_RAISED &&
-        !emit_raised_button_outset(context, commands, outset_bounds,
-                                   context->theme.control_radius))
+    } else if (!flat &&
+               !emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
+                               face, face_radius)) {
       return false;
+    }
     if (!emit_text(context, widget, commands, foreground))
       return false;
     if (widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {

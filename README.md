@@ -9,7 +9,9 @@ event-loop integration, and coordination across these libraries.
 The current foundation provides:
 
 - built-in light, dark, and high-contrast semantic theme snapshots;
-- theme validation and semantic color lookup;
+- versioned theme contracts, theme validation, and semantic color lookup;
+- a customizable logical-unit spacing scale, with V1 themes mapped from their
+  existing base spacing value;
 - horizontal and vertical linear layout in logical units;
 - single-child padding and alignment containers;
 - equal-column grids with content-sized rows, insertion-order overlays, and
@@ -70,6 +72,24 @@ sizes when space permits. View switchers host alternate view trees, and tabs
 provide a first tabbed view container for settings pages and wizards. A tabs
 widget owns labeled page containers; Left/Right changes the active page and
 Tab moves between the tab strip and controls in that page.
+
+### Spacing and theme contract
+
+Theme V2 adds named spacing tokens while preserving the V1 theme and ABI.
+Defaults use a four-unit base step: `SPACE_1` is 4 logical units, `SPACE_2` is
+8, `SPACE_3` is 12, `SPACE_4` is 16, `SPACE_6` is 24, `SPACE_8` is 32, and
+`SPACE_12` is 48. `SPACE_0` is zero. Applications can adjust these values in
+their theme, then query them with `lattice_ui_theme_spacing_v2` or
+`lattice_ui_context_spacing_v2` for layout gaps and padding. Token values must
+remain nondecreasing. The `SPACE_2` value is also used as the compatibility
+spacing value for existing widgets.
+
+V1 contexts continue to derive the scale from `theme.spacing`. V3 context
+options accept a V2 theme directly, and `lattice_ui_context_set_theme_v2`
+updates an existing context while retaining its widget tree. Padding remains
+an explicit four-edge value; parent layout gaps are the standard way to add
+space between siblings, so a separate margin widget is not part of this
+contract.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

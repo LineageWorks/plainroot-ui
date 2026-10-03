@@ -4,6 +4,7 @@
 #include <lattice/ui/content.h>
 
 #include <chrono>
+#include <array>
 #include <memory>
 #include <utility>
 #include <string>
@@ -129,6 +130,7 @@ struct lattice_ui_widget {
 
 struct lattice_ui_context {
   lattice_ui_theme_v1 theme{};
+  std::array<float, LATTICE_UI_SPACING_COUNT_V2> spacing_tokens{};
   lattice_render_text_context* text_context = nullptr;
   std::string language;
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;

@@ -3,6 +3,7 @@
 
 #include "geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <new>
 #include <utility>
@@ -107,6 +108,9 @@ void mark_dirty(lattice_ui_context* context) {
 
 namespace {
 
+constexpr float kSpacingMultipliers[LATTICE_UI_SPACING_COUNT_V2] = {
+    0.0F, 0.5F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F, 6.0F};
+
 lattice_ui_widget* create_text_widget(lattice_ui_context* context,
                                      const char* utf8, uint32_t utf8_length,
                                      uint32_t role, uint32_t color_role,
@@ -145,7 +149,8 @@ lattice_ui_widget* create_text_widget(lattice_ui_context* context,
 lattice_ui_context* create_context(
     const lattice_ui_context_options_v1* options,
     const lattice_render_text_variation_v1* variations,
-    size_t variation_count, bool use_variation_options) {
+    size_t variation_count, bool use_variation_options,
+    const lattice_ui_theme_v2* theme_v2 = nullptr) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->font_data == nullptr || options->font_data_size == 0 ||
       (options->text_direction != LATTICE_UI_TEXT_LTR &&
@@ -153,7 +158,15 @@ lattice_ui_context* create_context(
     return nullptr;
   try {
     auto context = std::make_unique<lattice_ui_context>();
-    if (options->theme != nullptr) {
+    if (theme_v2 != nullptr) {
+      if (lattice_ui_theme_validate_v2(theme_v2) != LATTICE_UI_RESULT_OK)
+        return nullptr;
+      context->theme = theme_v2->base;
+      context->theme.spacing = theme_v2->spacing[LATTICE_UI_SPACE_2];
+      std::copy(theme_v2->spacing,
+                theme_v2->spacing + LATTICE_UI_SPACING_COUNT_V2,
+                context->spacing_tokens.begin());
+    } else if (options->theme != nullptr) {
       if (lattice_ui_theme_validate_v1(options->theme) != LATTICE_UI_RESULT_OK)
         return nullptr;
       context->theme = *options->theme;
@@ -162,6 +175,11 @@ lattice_ui_context* create_context(
       if (lattice_ui_theme_default_v1(LATTICE_UI_THEME_DARK,
                                       &context->theme) != LATTICE_UI_RESULT_OK)
         return nullptr;
+    }
+    if (theme_v2 == nullptr) {
+      for (uint32_t index = 0; index < LATTICE_UI_SPACING_COUNT_V2; ++index)
+        context->spacing_tokens[index] =
+            context->theme.spacing * kSpacingMultipliers[index];
     }
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
@@ -207,6 +225,17 @@ lattice_ui_context* lattice_ui_context_create_v2(
     return nullptr;
   return create_context(&options->base, options->font_variations,
                         options->font_variation_count, true);
+}
+
+lattice_ui_context* lattice_ui_context_create_v3(
+    const lattice_ui_context_options_v3* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base) ||
+      options->base.base.struct_size < sizeof(options->base.base))
+    return nullptr;
+  return create_context(&options->base.base, options->base.font_variations,
+                        options->base.font_variation_count, true,
+                        options->theme);
 }
 
 void lattice_ui_context_destroy(lattice_ui_context* context) { delete context; }
@@ -343,6 +372,9 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
         replacement.placeholder_layout = nullptr;
       }
     }
+    for (uint32_t index = 0; index < LATTICE_UI_SPACING_COUNT_V2; ++index)
+      context->spacing_tokens[index] =
+          theme->spacing * kSpacingMultipliers[index];
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -352,6 +384,30 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     context->theme = original_theme;
     return LATTICE_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
+    lattice_ui_context* context, const lattice_ui_theme_v2* theme) {
+  if (context == nullptr ||
+      lattice_ui_theme_validate_v2(theme) != LATTICE_UI_RESULT_OK)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  lattice_ui_theme_v1 base = theme->base;
+  base.spacing = theme->spacing[LATTICE_UI_SPACE_2];
+  const auto result = lattice_ui_context_set_theme_v1(context, &base);
+  if (result != LATTICE_UI_RESULT_OK) return result;
+  std::copy(theme->spacing,
+            theme->spacing + LATTICE_UI_SPACING_COUNT_V2,
+            context->spacing_tokens.begin());
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_context_spacing_v2(
+    const lattice_ui_context* context, uint32_t token, float* value) {
+  if (context == nullptr || token >= LATTICE_UI_SPACING_COUNT_V2 ||
+      value == nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  *value = context->spacing_tokens[token];
+  return LATTICE_UI_RESULT_OK;
 }
 
 lattice_ui_widget* lattice_ui_box_create_v1(lattice_ui_context* context,

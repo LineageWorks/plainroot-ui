@@ -36,6 +36,7 @@ ui_library = library(
     'src/layout.cpp',
     'src/surface.cpp',
     'src/theme.cpp',
+    'src/theme_v2.cpp',
     'src/widget_input.cpp',
     'src/widget_containers.cpp',
     'src/widget_layout.cpp',
@@ -68,6 +69,7 @@ ui_library = library(
 install_headers(
   'include/lattice/ui/ui.h',
   'include/lattice/ui/ui.hpp',
+  'include/lattice/ui/theme.h',
   'include/lattice/ui/widgets.h',
   'include/lattice/ui/content.h',
   subdir: 'lattice/ui',

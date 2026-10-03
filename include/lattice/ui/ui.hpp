@@ -1,6 +1,7 @@
 #pragma once
 
 #include <lattice/ui/ui.h>
+#include <lattice/ui/theme.h>
 #include <lattice/ui/content.h>
 
 #include <span>
@@ -10,6 +11,7 @@ namespace lattice::ui {
 
 using Result = ::lattice_ui_result_v1;
 using Theme = ::lattice_ui_theme_v1;
+using ThemeV2 = ::lattice_ui_theme_v2;
 using Rect = ::lattice_ui_rect_v1;
 using LinearItem = ::lattice_ui_linear_item_v1;
 using LinkActivated = ::lattice_ui_link_activated_fn;
@@ -18,6 +20,17 @@ enum class ThemePreset : uint32_t {
   light = LATTICE_UI_THEME_LIGHT,
   dark = LATTICE_UI_THEME_DARK,
   high_contrast = LATTICE_UI_THEME_HIGH_CONTRAST,
+};
+
+enum class SpacingToken : uint32_t {
+  space_0 = LATTICE_UI_SPACE_0,
+  space_1 = LATTICE_UI_SPACE_1,
+  space_2 = LATTICE_UI_SPACE_2,
+  space_3 = LATTICE_UI_SPACE_3,
+  space_4 = LATTICE_UI_SPACE_4,
+  space_6 = LATTICE_UI_SPACE_6,
+  space_8 = LATTICE_UI_SPACE_8,
+  space_12 = LATTICE_UI_SPACE_12,
 };
 
 enum class ColorRole : uint32_t {
@@ -41,6 +54,24 @@ inline Result default_theme(ThemePreset preset, Theme* theme) noexcept {
   if (theme == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   theme->struct_size = sizeof(*theme);
   return ::lattice_ui_theme_default_v1(static_cast<uint32_t>(preset), theme);
+}
+
+inline Result default_theme_v2(ThemePreset preset, ThemeV2* theme) noexcept {
+  if (theme == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  theme->struct_size = sizeof(*theme);
+  return ::lattice_ui_theme_default_v2(static_cast<uint32_t>(preset), theme);
+}
+
+inline Result theme_spacing(const ThemeV2& theme, SpacingToken token,
+                            float* value) noexcept {
+  return ::lattice_ui_theme_spacing_v2(
+      &theme, static_cast<uint32_t>(token), value);
+}
+
+inline Result context_spacing(::lattice_ui_context* context,
+                              SpacingToken token, float* value) noexcept {
+  return ::lattice_ui_context_spacing_v2(
+      context, static_cast<uint32_t>(token), value);
 }
 
 inline Rect make_rect(float x, float y, float width, float height) noexcept {

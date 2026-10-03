@@ -2,6 +2,7 @@
 #define LATTICE_UI_WIDGETS_H
 
 #include <lattice/ui/ui.h>
+#include <lattice/ui/theme.h>
 #include <lattice/render/text.h>
 
 #ifdef __cplusplus
@@ -140,6 +141,14 @@ typedef struct lattice_ui_context_options_v2 {
   size_t font_variation_count;
 } lattice_ui_context_options_v2;
 
+/* V3 adds the extensible theme contract. When theme is non-NULL it takes
+ * precedence over base.base.theme. A NULL theme preserves V2 behavior. */
+typedef struct lattice_ui_context_options_v3 {
+  uint32_t struct_size;
+  lattice_ui_context_options_v2 base;
+  const lattice_ui_theme_v2 *theme;
+} lattice_ui_context_options_v3;
+
 typedef struct lattice_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -194,11 +203,17 @@ LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v1(
     const lattice_ui_context_options_v1 *options);
 LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v2(
     const lattice_ui_context_options_v2 *options);
+LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v3(
+    const lattice_ui_context_options_v3 *options);
 LATTICE_UI_API void lattice_ui_context_destroy(lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_clear(
     lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     lattice_ui_context *context, const lattice_ui_theme_v1 *theme);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
+    lattice_ui_context *context, const lattice_ui_theme_v2 *theme);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_spacing_v2(
+    const lattice_ui_context *context, uint32_t token, float *value);
 
 LATTICE_UI_API lattice_ui_widget *lattice_ui_box_create_v1(
     lattice_ui_context *context, uint32_t axis, float spacing,

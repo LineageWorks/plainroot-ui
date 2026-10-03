@@ -16,6 +16,7 @@ bool contains(const lattice_ui_rect_v1& bounds, float x, float y) {
 bool focusable(const lattice_ui_widget* widget) {
   return widget->role == LATTICE_UI_WIDGET_BUTTON ||
          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
+         widget->role == LATTICE_UI_WIDGET_TEXT_AREA ||
          widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON;
 }
@@ -91,34 +92,137 @@ size_t next_character(const std::string& text, size_t position) {
   return position;
 }
 
-size_t cursor_from_x(const lattice_ui_widget* field, float x) {
-  if (field->owner->text_direction == LATTICE_UI_TEXT_RTL ||
-      field->text_layout == nullptr)
-    return field->text.size();
+size_t cursor_in_line(const lattice_ui_widget* field,
+                      lattice_render_text_layout* layout, size_t line_start,
+                      size_t line_length, float x) {
+  if (field->owner->text_direction == LATTICE_UI_TEXT_RTL || layout == nullptr)
+    return line_start + line_length;
   const float local_x = x - field->bounds.x -
                         field->owner->theme.spacing * 0.6F;
-  const size_t count =
-      lattice_render_text_layout_glyph_count(field->text_layout);
-  if (count == 0 || local_x <= 0.0F) return 0;
+  const size_t count = lattice_render_text_layout_glyph_count(layout);
+  if (count == 0 || local_x <= 0.0F) return line_start;
   float nearest = std::numeric_limits<float>::max();
   size_t result = 0;
   float right_edge = 0.0F;
   for (size_t index = 0; index < count; ++index) {
     lattice_render_text_glyph_v1 glyph{};
     glyph.struct_size = sizeof(glyph);
-    if (!lattice_render_text_layout_glyph_v1(field->text_layout, index,
-                                              &glyph))
+    if (!lattice_render_text_layout_glyph_v1(layout, index, &glyph))
       continue;
     const float midpoint = glyph.x + glyph.advance_x * 0.5F;
     const float distance = std::abs(local_x - midpoint);
     if (distance < nearest) {
       nearest = distance;
-      result = local_x <= midpoint ? glyph.cluster
-                                   : next_character(field->text, glyph.cluster);
+      const size_t cluster = line_start + glyph.cluster;
+      result = local_x <= midpoint ? cluster
+                                   : next_character(field->text, cluster);
     }
     right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
   }
-  return local_x >= right_edge ? field->text.size() : result;
+  return local_x >= right_edge ? line_start + line_length : result;
+}
+
+size_t cursor_from_x(const lattice_ui_widget* field, float x) {
+  return cursor_in_line(field, field->text_layout, 0, field->text.size(), x);
+}
+
+size_t cursor_from_xy(const lattice_ui_widget* field, float x, float y) {
+  if (field->role != LATTICE_UI_WIDGET_TEXT_AREA || field->text_lines.empty())
+    return cursor_from_x(field, x);
+  const float pad = field->owner->theme.spacing * 0.6F;
+  const auto& first = field->text_lines.front();
+  const float line_height = std::max(
+      1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
+  const float relative_y = std::max(0.0F, y - field->bounds.y - pad);
+  const size_t row = std::min(
+      static_cast<size_t>(relative_y / line_height),
+      std::max<size_t>(1, field->visible_lines) - 1);
+  const size_t line_index = std::min(
+      field->first_visible_line + row,
+      field->text_lines.size() - 1);
+  const auto& line = field->text_lines[line_index];
+  return cursor_in_line(field, line.layout, line.start, line.length, x);
+}
+
+size_t line_index_for_cursor(const lattice_ui_widget* widget, size_t cursor);
+
+size_t line_at_y(const lattice_ui_widget* widget, float y) {
+  if (widget->text_lines.empty()) return 0;
+  const auto& first = widget->text_lines.front();
+  const float pad = widget->owner->theme.spacing * 0.6F;
+  const float line_height = std::max(
+      1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
+  const float relative_y = std::max(0.0F, y - widget->bounds.y - pad);
+  const size_t row = std::min(
+      static_cast<size_t>(relative_y / line_height),
+      std::max<size_t>(1, widget->visible_lines) - 1);
+  return std::min(widget->first_visible_line + row,
+                  widget->text_lines.size() - 1);
+}
+
+void auto_scroll_text_area(lattice_ui_widget* widget, float y) {
+  if (widget->text_lines.size() <= widget->visible_lines) return;
+  const float pad = widget->owner->theme.spacing * 0.6F;
+  if (y < widget->bounds.y + pad && widget->first_visible_line > 0) {
+    --widget->first_visible_line;
+  } else if (y > widget->bounds.y + widget->bounds.height - pad &&
+             widget->first_visible_line + widget->visible_lines <
+                 widget->text_lines.size()) {
+    ++widget->first_visible_line;
+  }
+}
+
+void line_bounds(const lattice_ui_widget* widget, size_t line_index,
+                 size_t* begin, size_t* end) {
+  if (widget->text_lines.empty()) {
+    *begin = *end = 0;
+    return;
+  }
+  line_index = std::min(line_index, widget->text_lines.size() - 1);
+  const auto& line = widget->text_lines[line_index];
+  *begin = line.start;
+  *end = line.start + line.length;
+  if (line_index + 1 < widget->text_lines.size()) ++*end;
+}
+
+size_t line_index_for_cursor(const lattice_ui_widget* widget, size_t cursor) {
+  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
+    const auto& line = widget->text_lines[index];
+    if (cursor <= line.start + line.length ||
+        index + 1 == widget->text_lines.size())
+      return index;
+  }
+  return widget->text_lines.empty() ? 0 : widget->text_lines.size() - 1;
+}
+
+size_t cursor_in_line_column(const lattice_ui_widget* widget,
+                             const lattice_ui_text_line& line,
+                             size_t column) {
+  size_t cursor = line.start;
+  const size_t end = line.start + line.length;
+  while (column != 0 && cursor < end) {
+    cursor = next_character(widget->text, cursor);
+    --column;
+  }
+  return cursor;
+}
+
+void move_text_area_vertical(lattice_ui_widget* widget, bool down,
+                             bool extend_selection) {
+  const size_t current_index = line_index_for_cursor(widget, widget->cursor);
+  if ((down && current_index + 1 >= widget->text_lines.size()) ||
+      (!down && current_index == 0))
+    return;
+  const auto& current = widget->text_lines[current_index];
+  const size_t target_index = down ? current_index + 1 : current_index - 1;
+  size_t column = 0;
+  for (size_t position = current.start;
+       position < std::min(widget->cursor, current.start + current.length);
+       position = next_character(widget->text, position))
+    ++column;
+  widget->cursor = cursor_in_line_column(widget, widget->text_lines[target_index],
+                                          column);
+  if (!extend_selection) widget->selection_anchor = widget->cursor;
 }
 
 bool word_character(const std::string& text, size_t position) {
@@ -160,28 +264,60 @@ bool word_character(const std::string& text, size_t position) {
   return !punctuation_or_space;
 }
 
-void select_word(lattice_ui_widget* field, size_t position) {
-  if (field->text.empty()) return;
-  position = std::min(position, field->text.size());
-  if (position == field->text.size())
-    position = previous_character(field->text, position);
+void word_bounds(const std::string& text, size_t position, size_t* begin_out,
+                 size_t* end_out) {
+  if (text.empty()) {
+    *begin_out = *end_out = 0;
+    return;
+  }
+  position = std::min(position, text.size());
+  if (position == text.size()) position = previous_character(text, position);
   while (position > 0 &&
-         (static_cast<unsigned char>(field->text[position]) & 0xC0u) == 0x80u)
+         (static_cast<unsigned char>(text[position]) & 0xC0u) == 0x80u)
     --position;
+  if (position > 0 && !word_character(text, position) &&
+      word_character(text, previous_character(text, position)))
+    position = previous_character(text, position);
 
   size_t begin = position;
-  size_t end = next_character(field->text, begin);
-  if (word_character(field->text, begin)) {
+  size_t end = next_character(text, begin);
+  if (word_character(text, begin)) {
     while (begin > 0) {
-      const size_t previous = previous_character(field->text, begin);
-      if (!word_character(field->text, previous)) break;
+      const size_t previous = previous_character(text, begin);
+      if (!word_character(text, previous)) break;
       begin = previous;
     }
-    while (end < field->text.size() && word_character(field->text, end))
-      end = next_character(field->text, end);
+    while (end < text.size() && word_character(text, end))
+      end = next_character(text, end);
   }
+  *begin_out = begin;
+  *end_out = end;
+}
+
+void select_word(lattice_ui_widget* field, size_t position) {
+  size_t begin = 0;
+  size_t end = 0;
+  word_bounds(field->text, position, &begin, &end);
   field->selection_anchor = begin;
   field->cursor = end;
+}
+
+void extend_word_selection(lattice_ui_widget* field, float x, float y,
+                           size_t original_start, size_t original_end) {
+  size_t hovered_start = 0;
+  size_t hovered_end = 0;
+  word_bounds(field->text, cursor_from_xy(field, x, y), &hovered_start,
+              &hovered_end);
+  if (hovered_start >= original_end) {
+    field->selection_anchor = original_start;
+    field->cursor = hovered_end;
+  } else if (hovered_end <= original_start) {
+    field->selection_anchor = original_end;
+    field->cursor = hovered_start;
+  } else {
+    field->selection_anchor = original_start;
+    field->cursor = original_end;
+  }
 }
 
 void erase_selection(lattice_ui_widget* field) {
@@ -195,6 +331,8 @@ void erase_selection(lattice_ui_widget* field) {
   const auto result = lattice::ui::widgets::set_widget_text_internal(
       field, field->text);
   if (result != LATTICE_UI_RESULT_OK) return result;
+  if (field->role == LATTICE_UI_WIDGET_TEXT_AREA)
+    lattice::ui::widgets::ensure_text_area_cursor_visible_internal(field);
   if (field->value_changed != nullptr)
     field->value_changed(field->callback_data, field);
   return LATTICE_UI_RESULT_OK;
@@ -251,6 +389,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->focused = nullptr;
     context->pressed = nullptr;
     context->text_selection_dragging = false;
+    context->text_drag_mode = 0;
+    context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
     return LATTICE_UI_RESULT_OK;
   }
@@ -277,24 +417,52 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         context->focused = hit;
         context->pressed = hit;
         context->text_selection_dragging =
-            hit != nullptr && hit->role == LATTICE_UI_WIDGET_TEXT_FIELD;
+            hit != nullptr &&
+            (hit->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
+             hit->role == LATTICE_UI_WIDGET_TEXT_AREA);
         if (context->text_selection_dragging) {
-          hit->cursor = hit->selection_anchor = cursor_from_x(hit, event->x);
+          hit->cursor = hit->selection_anchor =
+              cursor_from_xy(hit, event->x, event->y);
           const auto now = std::chrono::steady_clock::now();
           const auto elapsed = now - context->last_text_click_time;
-          const bool is_double_click =
+          const bool is_consecutive_click =
               context->last_text_click_widget == hit &&
               elapsed <= std::chrono::milliseconds(500) &&
-              std::abs(event->x - context->last_text_click_x) <= 8.0F;
-          if (is_double_click) {
+              std::abs(event->x - context->last_text_click_x) <= 8.0F &&
+              std::abs(event->y - context->last_text_click_y) <= 8.0F;
+          context->text_click_count = is_consecutive_click
+              ? context->text_click_count + 1
+              : 1;
+          if (context->text_click_count > 3) context->text_click_count = 1;
+          context->text_drag_mode = 1;
+          if (context->text_click_count == 2) {
             select_word(hit, hit->cursor);
-            context->text_selection_dragging = false;
+            context->text_drag_mode = 2;
+            word_bounds(hit->text, hit->cursor, &context->text_drag_word_start,
+                        &context->text_drag_word_end);
+          } else if (context->text_click_count == 3) {
+            context->text_drag_mode = 3;
+            if (hit->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+              context->text_drag_line_index = line_at_y(hit, event->y);
+              line_bounds(hit, context->text_drag_line_index,
+                          &context->text_drag_line_start,
+                          &context->text_drag_line_end);
+            } else {
+              context->text_drag_line_index = 0;
+              context->text_drag_line_start = 0;
+              context->text_drag_line_end = hit->text.size();
+            }
+            hit->selection_anchor = context->text_drag_line_start;
+            hit->cursor = context->text_drag_line_end;
           }
           context->last_text_click_widget = hit;
           context->last_text_click_x = event->x;
+          context->last_text_click_y = event->y;
           context->last_text_click_time = now;
         } else {
           context->last_text_click_widget = nullptr;
+          context->text_click_count = 0;
+          context->text_drag_mode = 0;
         }
         return LATTICE_UI_RESULT_OK;
       }
@@ -314,8 +482,34 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
         if (context->text_selection_dragging && context->focused != nullptr &&
-            context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
-          context->focused->cursor = cursor_from_x(context->focused, event->x);
+            (context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
+             context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
+          if (context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
+            auto_scroll_text_area(context->focused, event->y);
+          if (context->text_drag_mode == 2) {
+            extend_word_selection(
+                context->focused, event->x, event->y,
+                context->text_drag_word_start, context->text_drag_word_end);
+          } else if (context->text_drag_mode == 3 &&
+                     context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+            const size_t hover_line = line_at_y(context->focused, event->y);
+            size_t hover_start = 0;
+            size_t hover_end = 0;
+            line_bounds(context->focused, hover_line, &hover_start, &hover_end);
+            if (hover_line < context->text_drag_line_index) {
+              context->focused->selection_anchor = context->text_drag_line_end;
+              context->focused->cursor = hover_start;
+            } else {
+              context->focused->selection_anchor = context->text_drag_line_start;
+              context->focused->cursor = hover_end;
+            }
+          } else if (context->text_drag_mode == 3) {
+            context->focused->selection_anchor = 0;
+            context->focused->cursor = context->focused->text.size();
+          } else {
+            context->focused->cursor = cursor_from_xy(
+                context->focused, event->x, event->y);
+          }
           lattice::ui::widgets::mark_dirty(context);
         }
         return LATTICE_UI_RESULT_OK;
@@ -330,18 +524,38 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                 context, LATTICE_UI_MODAL_DISMISS_ESCAPE);
         } else if ((event->key == LATTICE_UI_KEY_ENTER ||
                     event->key == LATTICE_UI_KEY_SPACE) &&
-                   focused != nullptr && focused->role != LATTICE_UI_WIDGET_TEXT_FIELD) {
+                   focused != nullptr &&
+                   focused->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
+                   focused->role != LATTICE_UI_WIDGET_TEXT_AREA) {
           activate(focused);
-        } else if (event->key == LATTICE_UI_KEY_UP ||
-                   event->key == LATTICE_UI_KEY_LEFT) {
+        } else if (focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+                   (event->key == LATTICE_UI_KEY_UP ||
+                    event->key == LATTICE_UI_KEY_DOWN)) {
+          move_text_area_vertical(
+              focused, event->key == LATTICE_UI_KEY_DOWN,
+              (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0);
+          lattice::ui::widgets::ensure_text_area_cursor_visible_internal(
+              focused);
+        } else if (focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+                   (event->key == LATTICE_UI_KEY_UP ||
+                    event->key == LATTICE_UI_KEY_LEFT)) {
           move_radio(context, true);
-        } else if (event->key == LATTICE_UI_KEY_DOWN ||
-                   event->key == LATTICE_UI_KEY_RIGHT) {
+        } else if (focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON &&
+                   (event->key == LATTICE_UI_KEY_DOWN ||
+                    event->key == LATTICE_UI_KEY_RIGHT)) {
           move_radio(context, false);
         } else if (focused != nullptr &&
-                   focused->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
+                   (focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
+                    focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
           const bool shift = (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0;
           switch (event->key) {
+            case LATTICE_UI_KEY_ENTER:
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
+                (void)lattice_ui_context_insert_text_v1(context, "\n", 1);
+              break;
             case LATTICE_UI_KEY_SPACE:
               (void)lattice_ui_context_insert_text_v1(context, " ", 1);
               break;
@@ -386,12 +600,31 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               if (!shift) focused->selection_anchor = focused->cursor;
               break;
             case LATTICE_UI_KEY_HOME:
-              focused->cursor = 0;
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+                const size_t index =
+                    line_index_for_cursor(focused, focused->cursor);
+                focused->cursor = focused->text_lines[index].start;
+              } else {
+                focused->cursor = 0;
+              }
               if (!shift) focused->selection_anchor = focused->cursor;
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
+                lattice::ui::widgets::ensure_text_area_cursor_visible_internal(
+                    focused);
               break;
             case LATTICE_UI_KEY_END:
-              focused->cursor = focused->text.size();
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+                const size_t index =
+                    line_index_for_cursor(focused, focused->cursor);
+                const auto& line = focused->text_lines[index];
+                focused->cursor = line.start + line.length;
+              } else {
+                focused->cursor = focused->text.size();
+              }
               if (!shift) focused->selection_anchor = focused->cursor;
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
+                lattice::ui::widgets::ensure_text_area_cursor_visible_internal(
+                    focused);
               break;
             case LATTICE_UI_KEY_SELECT_ALL:
               focused->selection_anchor = 0;

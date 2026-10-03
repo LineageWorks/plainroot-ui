@@ -123,6 +123,24 @@ bool DemoUi::build_screen(std::string* error) {
       !add_child(name_field, text_input, error))
     return false;
 
+  const char* notes_label = "Notes";
+  const char* notes_help =
+      "Double-click a word, triple-click a line, then drag to extend the selection.";
+  const char* notes_hint = "Write a few lines...";
+  const char* notes_text = "First line\nSecond line\nThird line";
+  auto* notes_field = lattice_ui_form_field_create_v1(
+      context_, notes_label,
+      static_cast<uint32_t>(std::string_view(notes_label).size()), notes_help,
+      static_cast<uint32_t>(std::string_view(notes_help).size()), 6.0F, 0.0F);
+  auto* notes_area = lattice_ui_text_area_create_v1(
+      context_, notes_text,
+      static_cast<uint32_t>(std::string_view(notes_text).size()), notes_hint,
+      static_cast<uint32_t>(std::string_view(notes_hint).size()), 2048, 3,
+      0.0F, nullptr, nullptr);
+  if (!add_child(root, notes_field, error) ||
+      !add_child(notes_field, notes_area, error))
+    return false;
+
   const char* checkbox_label = "Start with the desktop";
   auto* checkbox = lattice_ui_checkbox_create_v1(
       context_, checkbox_label,

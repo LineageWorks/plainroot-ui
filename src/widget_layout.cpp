@@ -32,6 +32,20 @@ NaturalSize natural_size(const lattice_ui_widget* widget) {
       return {std::max(minimum_width, text_width + 2.0F * pad),
               text_height + 2.0F * pad};
     }
+    if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+      float width = std::max(180.0F,
+          widget->placeholder_metrics.advance_x + 2.0F *
+              widget->owner->theme.spacing);
+      float height = 0.0F;
+      for (const auto& line : widget->text_lines) {
+        width = std::max(width, line.metrics.advance_x +
+                                    2.0F * widget->owner->theme.spacing);
+        height = std::max(height, line.metrics.ascent + line.metrics.descent +
+                                      line.metrics.line_gap);
+      }
+      const float pad = widget->owner->theme.spacing * 1.2F;
+      return {width, height * widget->visible_lines + 2.0F * pad};
+    }
     if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
         widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
       const float side = std::max(12.0F, widget->owner->theme.control_radius * 3.0F);

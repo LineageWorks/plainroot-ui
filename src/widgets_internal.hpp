@@ -2,10 +2,17 @@
 
 #include <lattice/ui/widgets.h>
 
+#include <chrono>
 #include <memory>
 #include <string>
-#include <chrono>
 #include <vector>
+
+struct lattice_ui_text_line {
+  size_t start = 0;
+  size_t length = 0;
+  lattice_render_text_layout* layout = nullptr;
+  lattice_render_text_metrics_v1 metrics{};
+};
 
 struct lattice_ui_widget {
   lattice_ui_context* owner = nullptr;
@@ -26,6 +33,9 @@ struct lattice_ui_widget {
   lattice_render_text_layout* placeholder_layout = nullptr;
   lattice_render_text_metrics_v1 text_metrics{};
   lattice_render_text_metrics_v1 placeholder_metrics{};
+  std::vector<lattice_ui_text_line> text_lines;
+  uint32_t visible_lines = 1;
+  size_t first_visible_line = 0;
   size_t cursor = 0;
   size_t selection_anchor = 0;
   uint32_t max_bytes = 0;
@@ -40,6 +50,8 @@ struct lattice_ui_widget {
   ~lattice_ui_widget() {
     lattice_render_text_layout_destroy(text_layout);
     lattice_render_text_layout_destroy(placeholder_layout);
+    for (const auto& line : text_lines)
+      lattice_render_text_layout_destroy(line.layout);
   }
 };
 
@@ -60,8 +72,16 @@ struct lattice_ui_context {
   void* modal_user_data = nullptr;
   bool laid_out = false;
   bool text_selection_dragging = false;
+  uint32_t text_drag_mode = 0;
+  uint32_t text_click_count = 0;
+  size_t text_drag_word_start = 0;
+  size_t text_drag_word_end = 0;
+  size_t text_drag_line_start = 0;
+  size_t text_drag_line_end = 0;
+  size_t text_drag_line_index = 0;
   lattice_ui_widget* last_text_click_widget = nullptr;
   float last_text_click_x = 0.0F;
+  float last_text_click_y = 0.0F;
   std::chrono::steady_clock::time_point last_text_click_time{};
 
   ~lattice_ui_context() {
@@ -86,6 +106,9 @@ lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
                                           float flex_weight);
 lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
                                               const std::string& text);
+lattice_ui_result_v1 set_text_area_internal(lattice_ui_widget* widget,
+                                            const std::string& text);
+void ensure_text_area_cursor_visible_internal(lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);
 lattice_ui_result_v1 dismiss_modal(lattice_ui_context* context,
                                    uint32_t reason);

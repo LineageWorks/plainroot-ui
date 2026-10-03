@@ -25,6 +25,7 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_RADIO_GROUP = 6,
   LATTICE_UI_WIDGET_RADIO_BUTTON = 7,
   LATTICE_UI_WIDGET_FORM_FIELD = 8,
+  LATTICE_UI_WIDGET_TEXT_AREA = 9,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_widget_state_v1 {
@@ -161,6 +162,14 @@ LATTICE_UI_API lattice_ui_widget *lattice_ui_text_field_create_v1(
     uint32_t initial_length, const char *placeholder_utf8,
     uint32_t placeholder_length, uint32_t max_bytes, float flex_weight,
     lattice_ui_value_changed_fn changed, void *user_data);
+/* Multiline UTF-8 editor. visible_lines sets its viewport height; the caret
+ * scrolls the viewport as it moves. Newlines define lines; wrapping is not
+ * currently performed. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_text_area_create_v1(
+    lattice_ui_context *context, const char *initial_utf8,
+    uint32_t initial_length, const char *placeholder_utf8,
+    uint32_t placeholder_length, uint32_t max_bytes, uint32_t visible_lines,
+    float flex_weight, lattice_ui_value_changed_fn changed, void *user_data);
 LATTICE_UI_API lattice_ui_widget *lattice_ui_checkbox_create_v1(
     lattice_ui_context *context, const char *label_utf8,
     uint32_t label_length, uint32_t checked, float flex_weight,

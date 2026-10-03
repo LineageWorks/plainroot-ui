@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <new>
 
@@ -29,7 +30,87 @@ void notify(lattice_ui_widget* widget) {
     group->value_changed(group->callback_data, group);
 }
 
+void destroy_lines(std::vector<lattice_ui_text_line>& lines) {
+  for (const auto& line : lines)
+    lattice_render_text_layout_destroy(line.layout);
+  lines.clear();
+}
+
 }  // namespace
+
+namespace lattice::ui::widgets {
+
+lattice_ui_result_v1 set_text_area_internal(lattice_ui_widget* widget,
+                                            const std::string& text) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_TEXT_AREA)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::string owned_text = text;
+    std::vector<lattice_ui_text_line> next_lines;
+    size_t start = 0;
+    do {
+      const size_t end = owned_text.find('\n', start);
+      const size_t length = (end == std::string::npos ? owned_text.size() : end) - start;
+      lattice_ui_text_line line{};
+      line.start = start;
+      line.length = length;
+      line.metrics.struct_size = sizeof(line.metrics);
+      const std::string line_text = owned_text.substr(start, length);
+      const auto result = make_text_layout(
+          widget->owner, line_text, widget->owner->text_context, &line.layout,
+          &line.metrics);
+      if (result != LATTICE_UI_RESULT_OK) {
+        destroy_lines(next_lines);
+        return result;
+      }
+      next_lines.push_back(line);
+      if (end == std::string::npos) break;
+      start = end + 1;
+    } while (start <= owned_text.size());
+
+    widget->text.swap(owned_text);
+    destroy_lines(widget->text_lines);
+    widget->text_lines = std::move(next_lines);
+    if (!widget->text_lines.empty()) {
+      widget->text_layout = nullptr;
+      widget->text_metrics = widget->text_lines.front().metrics;
+    }
+    mark_dirty(widget->owner);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+void ensure_text_area_cursor_visible_internal(lattice_ui_widget* widget) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_TEXT_AREA ||
+      widget->text_lines.empty()) {
+    if (widget != nullptr) widget->first_visible_line = 0;
+    return;
+  }
+  size_t cursor_line = widget->text_lines.size() - 1;
+  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
+    const auto& line = widget->text_lines[index];
+    if (widget->cursor <= line.start + line.length ||
+        index + 1 == widget->text_lines.size()) {
+      cursor_line = index;
+      break;
+    }
+  }
+  const size_t visible = std::max<size_t>(1, widget->visible_lines);
+  if (cursor_line < widget->first_visible_line)
+    widget->first_visible_line = cursor_line;
+  else if (cursor_line >= widget->first_visible_line + visible)
+    widget->first_visible_line = cursor_line - visible + 1;
+  const size_t max_first = widget->text_lines.size() > visible
+                               ? widget->text_lines.size() - visible
+                               : 0;
+  widget->first_visible_line = std::min(widget->first_visible_line, max_first);
+}
+
+}  // namespace lattice::ui::widgets
 
 extern "C" {
 
@@ -59,6 +140,47 @@ lattice_ui_widget* lattice_ui_text_field_create_v1(
           &widget->placeholder_layout, &widget->placeholder_metrics);
       if (result != LATTICE_UI_RESULT_OK) return nullptr;
     }
+    return widget;
+  } catch (...) {
+    return nullptr;
+  }
+}
+
+lattice_ui_widget* lattice_ui_text_area_create_v1(
+    lattice_ui_context* context, const char* initial_utf8,
+    uint32_t initial_length, const char* placeholder_utf8,
+    uint32_t placeholder_length, uint32_t max_bytes, uint32_t visible_lines,
+    float flex_weight, lattice_ui_value_changed_fn changed, void* user_data) {
+  if (context == nullptr || (initial_length != 0 && initial_utf8 == nullptr) ||
+      (placeholder_length != 0 && placeholder_utf8 == nullptr) ||
+      (max_bytes != 0 && initial_length > max_bytes) || visible_lines == 0 ||
+      visible_lines > 1000)
+    return nullptr;
+  auto* widget = lattice::ui::widgets::create_widget_internal(
+      context, LATTICE_UI_WIDGET_TEXT_AREA, flex_weight);
+  if (widget == nullptr) return nullptr;
+  try {
+    widget->max_bytes = max_bytes;
+    widget->visible_lines = visible_lines;
+    widget->placeholder.assign(placeholder_utf8 == nullptr ? ""
+                                                             : placeholder_utf8,
+                               placeholder_length);
+    widget->value_changed = changed;
+    widget->callback_data = user_data;
+    if (widget->placeholder.find('\n') != std::string::npos) return nullptr;
+    if (!widget->placeholder.empty()) {
+      const auto result = lattice::ui::widgets::make_text_layout(
+          context, widget->placeholder, context->text_context,
+          &widget->placeholder_layout, &widget->placeholder_metrics);
+      if (result != LATTICE_UI_RESULT_OK) return nullptr;
+    }
+    const std::string initial(initial_utf8 == nullptr ? "" : initial_utf8,
+                              initial_length);
+    if (lattice::ui::widgets::set_text_area_internal(widget, initial) !=
+        LATTICE_UI_RESULT_OK)
+      return nullptr;
+    widget->cursor = widget->selection_anchor = initial.size();
+    lattice::ui::widgets::ensure_text_area_cursor_visible_internal(widget);
     return widget;
   } catch (...) {
     return nullptr;
@@ -145,7 +267,8 @@ lattice_ui_result_v1 lattice_ui_text_field_get_text_v1(
     const lattice_ui_widget* widget, const char** utf8,
     uint32_t* utf8_length) {
   if (widget == nullptr || utf8 == nullptr || utf8_length == nullptr ||
-      widget->role != LATTICE_UI_WIDGET_TEXT_FIELD ||
+      (widget->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
+       widget->role != LATTICE_UI_WIDGET_TEXT_AREA) ||
       !lattice::ui::widgets::owns_widget(widget->owner, widget))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   *utf8 = widget->text.c_str();
@@ -212,7 +335,9 @@ lattice_ui_result_v1 lattice_ui_context_insert_text_v1(
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   auto* field = context->focused;
-  if (field == nullptr || field->role != LATTICE_UI_WIDGET_TEXT_FIELD)
+  if (field == nullptr ||
+      (field->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
+       field->role != LATTICE_UI_WIDGET_TEXT_AREA))
     return LATTICE_UI_RESULT_OK;
   try {
     const size_t begin = std::min(field->cursor, field->selection_anchor);
@@ -223,10 +348,12 @@ lattice_ui_result_v1 lattice_ui_context_insert_text_v1(
     std::string next = field->text;
     next.replace(begin, end - begin, utf8 == nullptr ? "" : utf8,
                  utf8_length);
-    const auto result = lattice::ui::widgets::set_widget_text_internal(
-        field, next);
+    const auto result = field->role == LATTICE_UI_WIDGET_TEXT_AREA
+        ? lattice::ui::widgets::set_text_area_internal(field, next)
+        : lattice::ui::widgets::set_widget_text_internal(field, next);
     if (result != LATTICE_UI_RESULT_OK) return result;
     field->cursor = field->selection_anchor = begin + utf8_length;
+    lattice::ui::widgets::ensure_text_area_cursor_visible_internal(field);
     if (field->value_changed != nullptr)
       field->value_changed(field->callback_data, field);
     return LATTICE_UI_RESULT_OK;

@@ -39,6 +39,24 @@ bool emit_scrim(lattice_render_command_list_v2* commands,
   return lattice_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_text_at(lattice_ui_context* context,
+                  lattice_render_command_list_v2* commands,
+                  lattice_render_text_layout* layout,
+                  const lattice_render_text_metrics_v1& metrics,
+                  uint32_t color_role, float x, float top) {
+  if (layout == nullptr) return true;
+  lattice_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = LATTICE_RENDER_COMMAND_TEXT_LAYOUT;
+  std::copy(context->theme.colors[color_role],
+            context->theme.colors[color_role] + 4, command.base.color);
+  command.base.x = x;
+  command.base.y = top + metrics.ascent;
+  command.layout = layout;
+  return lattice_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
                       lattice_render_command_list_v2* commands,
                       uint32_t color_role,
@@ -177,6 +195,114 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
                           caret, 0.0F))
         return false;
+    }
+  } else if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+    const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
+    if (outline > 0.0F &&
+        !emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+                        widget->bounds, context->theme.control_radius))
+      return false;
+    lattice_ui_rect_v1 area = widget->bounds;
+    area.x += outline;
+    area.y += outline;
+    area.width = std::max(0.0F, area.width - 2.0F * outline);
+    area.height = std::max(0.0F, area.height - 2.0F * outline);
+    if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_SURFACE_VARIANT,
+                        area, std::max(0.0F, context->theme.control_radius - outline)))
+      return false;
+    const float inset = context->theme.spacing * 0.6F;
+    const auto& first = widget->text_lines.front();
+    const float line_height = std::max(
+        1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
+    const size_t selection_start =
+        std::min(widget->cursor, widget->selection_anchor);
+    const size_t selection_end =
+        std::max(widget->cursor, widget->selection_anchor);
+    const size_t first_line = widget->first_visible_line;
+    const size_t last_line = std::min(
+        widget->text_lines.size(),
+        first_line + std::max<size_t>(1, widget->visible_lines));
+    for (size_t index = first_line; index < last_line; ++index) {
+      const auto& line = widget->text_lines[index];
+      const float top = area.y + inset +
+                        static_cast<float>(index - first_line) * line_height;
+      float x = area.x + inset;
+      if (context->text_direction == LATTICE_UI_TEXT_RTL)
+        x += std::max(0.0F, area.width - 2.0F * inset - line.metrics.advance_x);
+      const size_t line_end = line.start + line.length;
+      const size_t selected_begin = std::max(selection_start, line.start);
+      const size_t selected_end = std::min(selection_end, line_end);
+      if (selected_begin < selected_end &&
+          context->text_direction == LATTICE_UI_TEXT_LTR) {
+        const auto position_x = [&](size_t byte_offset) {
+          const size_t local = byte_offset - line.start;
+          const size_t glyph_count =
+              lattice_render_text_layout_glyph_count(line.layout);
+          float right_edge = 0.0F;
+          float next_x = line.metrics.advance_x;
+          bool found = false;
+          for (size_t glyph_index = 0; glyph_index < glyph_count;
+               ++glyph_index) {
+            lattice_render_text_glyph_v1 glyph{};
+            glyph.struct_size = sizeof(glyph);
+            if (!lattice_render_text_layout_glyph_v1(line.layout, glyph_index,
+                                                      &glyph))
+              continue;
+            right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
+            if (glyph.cluster >= local && (!found || glyph.x < next_x)) {
+              next_x = glyph.x;
+              found = true;
+            }
+          }
+          return found ? next_x : right_edge;
+        };
+        const float begin_x = position_x(selected_begin);
+        const float end_x = position_x(selected_end);
+        lattice_ui_rect_v1 selection{};
+        selection.struct_size = sizeof(selection);
+        selection.x = x + std::min(begin_x, end_x);
+        selection.y = top;
+        selection.width = std::max(1.0F, std::abs(end_x - begin_x));
+        selection.height = line_height;
+        if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_ACCENT,
+                            selection, 0.0F))
+          return false;
+      }
+      if (widget->text.empty() && index == 0 &&
+          widget->placeholder_layout != nullptr) {
+        if (!emit_text_at(context, commands, widget->placeholder_layout,
+                          widget->placeholder_metrics,
+                          LATTICE_UI_COLOR_TEXT_SECONDARY, x, top))
+          return false;
+      } else if (!emit_text_at(context, commands, line.layout, line.metrics,
+                               LATTICE_UI_COLOR_TEXT_PRIMARY, x, top)) {
+        return false;
+      }
+      if (context->focused == widget && widget->cursor == widget->selection_anchor &&
+          widget->cursor >= line.start && widget->cursor <= line_end &&
+          context->text_direction == LATTICE_UI_TEXT_LTR) {
+        const size_t local = widget->cursor - line.start;
+        float caret_offset = line.metrics.advance_x;
+        const size_t glyph_count =
+            lattice_render_text_layout_glyph_count(line.layout);
+        for (size_t glyph_index = 0; glyph_index < glyph_count; ++glyph_index) {
+          lattice_render_text_glyph_v1 glyph{};
+          glyph.struct_size = sizeof(glyph);
+          if (lattice_render_text_layout_glyph_v1(line.layout, glyph_index,
+                                                   &glyph) &&
+              glyph.cluster >= local)
+            caret_offset = std::min(caret_offset, glyph.x);
+        }
+        lattice_ui_rect_v1 caret{};
+        caret.struct_size = sizeof(caret);
+        caret.x = x + caret_offset;
+        caret.y = top;
+        caret.width = std::max(1.0F, context->theme.focus_width);
+        caret.height = line_height;
+        if (!emit_rectangle(commands, context->theme, LATTICE_UI_COLOR_FOCUS,
+                            caret, 0.0F))
+          return false;
+      }
     }
   } else if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
              widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {

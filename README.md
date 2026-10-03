@@ -40,7 +40,9 @@ double-click word selection, deletion, and bounded byte length. Checkboxes
 and switches toggle with Space/Enter or a pointer click. Buttons default to the
 raised accent style with a single drop shadow, and can use flat or outlined
 presentation. Outlined buttons use a higher-contrast two-logical-unit border
-and surface fill. Built-in themes use an eight-unit control corner radius.
+and surface fill. Rounded widget surfaces inherit the theme's control radius;
+applications can set or reset a per-widget radius in logical units. Built-in
+themes use an eight-unit control corner radius.
 Split buttons
 invoke the primary action from the main segment and the secondary action from
 the trailing menu segment; Down invokes that secondary action from the

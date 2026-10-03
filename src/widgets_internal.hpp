@@ -41,6 +41,7 @@ struct lattice_ui_widget {
   uint32_t color_role = LATTICE_UI_COLOR_TEXT_PRIMARY;
   float spacing = 0.0F;
   float flex_weight = 0.0F;
+  float corner_radius_override = -1.0F;
   lattice_ui_rect_v1 bounds{};
   lattice_ui_rect_v1 content_bounds{};
   float scroll_x = 0.0F;

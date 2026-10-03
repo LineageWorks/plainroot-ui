@@ -441,6 +441,17 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_dismiss_modal_v1(
     lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
     lattice_ui_widget *widget, float flex_weight);
+/* Rounded widget surfaces inherit the context theme radius by default. Set an
+ * override from 0 through 256 logical units, or reset to follow future theme
+ * changes. The getter returns the effective radius and whether it still
+ * follows the theme. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_corner_radius_v1(
+    lattice_ui_widget *widget, float corner_radius);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_reset_corner_radius_v1(
+    lattice_ui_widget *widget);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_get_corner_radius_v1(
+    const lattice_ui_widget *widget, float *corner_radius,
+    uint32_t *uses_theme_default);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget *widget, const char *utf8, uint32_t utf8_length);
 /* Set or clear a form field's visible error. Empty text clears the error. */

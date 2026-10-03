@@ -537,6 +537,41 @@ lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
   return LATTICE_UI_RESULT_OK;
 }
 
+lattice_ui_result_v1 lattice_ui_widget_set_corner_radius_v1(
+    lattice_ui_widget* widget, float corner_radius) {
+  if (widget == nullptr || !std::isfinite(corner_radius) ||
+      corner_radius < 0.0F || corner_radius > 256.0F ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  widget->corner_radius_override = corner_radius;
+  lattice::ui::widgets::mark_dirty(widget->owner);
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_widget_reset_corner_radius_v1(
+    lattice_ui_widget* widget) {
+  if (widget == nullptr ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  widget->corner_radius_override = -1.0F;
+  lattice::ui::widgets::mark_dirty(widget->owner);
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_widget_get_corner_radius_v1(
+    const lattice_ui_widget* widget, float* corner_radius,
+    uint32_t* uses_theme_default) {
+  if (widget == nullptr || corner_radius == nullptr ||
+      uses_theme_default == nullptr ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  const bool follows_theme = widget->corner_radius_override < 0.0F;
+  *corner_radius = follows_theme ? widget->owner->theme.control_radius
+                                 : widget->corner_radius_override;
+  *uses_theme_default = follows_theme ? 1U : 0U;
+  return LATTICE_UI_RESULT_OK;
+}
+
 lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || lattice::ui::widgets::is_container(widget) ||

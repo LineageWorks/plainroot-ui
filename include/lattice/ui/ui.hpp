@@ -78,6 +78,15 @@ inline Rect make_rect(float x, float y, float width, float height) noexcept {
   return {sizeof(Rect), x, y, width, height};
 }
 
+inline Result set_corner_radius(::lattice_ui_widget* widget,
+                               float corner_radius) noexcept {
+  return ::lattice_ui_widget_set_corner_radius_v1(widget, corner_radius);
+}
+
+inline Result reset_corner_radius(::lattice_ui_widget* widget) noexcept {
+  return ::lattice_ui_widget_reset_corner_radius_v1(widget);
+}
+
 inline LinearItem make_linear_item(float minimum_size, float preferred_size,
                                    float flex_weight = 0.0F) noexcept {
   return {sizeof(LinearItem), minimum_size, preferred_size, flex_weight};

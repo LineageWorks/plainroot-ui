@@ -3,9 +3,8 @@
 `lattice-ui` is the shared widget and UI foundation for LatticeDesktop
 applications. It is implemented in C++ behind a versioned C ABI. Vulkan and
 Wayland remain in their own libraries and are not exposed by the UI headers.
-The planned `lattice-toolkit` layer will provide application bootstrap,
-windowing, dialogs, event-loop integration, and coordination across these
-libraries.
+The `lattice-toolkit` layer provides application bootstrap, windowing, dialogs,
+event-loop integration, and coordination across these libraries.
 
 The current foundation provides:
 
@@ -25,9 +24,8 @@ Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. The Wayland/Vulkan showcase demonstrates this foundation, while
-its bootstrap and platform host are example code pending extraction into
-`lattice-toolkit`. See
+across runs. The Wayland/Vulkan showcase demonstrates the UI foundation as a
+consumer of `lattice-toolkit`. See
 [the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
 The planned input model treats keyboard navigation as a primary interaction
@@ -73,24 +71,28 @@ After changing render sources, rebuild render and UI; no install step is needed.
 
 The optional `lattice-ui-showcase` executable demonstrates the current UI
 library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
-uses `lattice-wayland` for display, window, input, and frame-callback handling.
-The showcase contains application bootstrap, a Vulkan presenter, and UI
-composition in separate files under `examples/showcase/`.
-The About dialog demonstrates the UI library's in-window modal behavior, and
-the theme switch exercises live theme changes. Shared platform lifecycle
-belongs in `lattice-wayland`; the higher-level application bootstrap and
-window/dialog integration is planned for `lattice-toolkit`. The modal API is
-kept separate from native window relationships so the toolkit can later offer
-a transient-window presentation where a compositor supports it.
+uses `lattice-toolkit` for application bootstrap, windows, input,
+and rendering; it owns only its UI composition. The About dialog demonstrates
+the UI library's in-window modal behavior, and the theme switch exercises live
+theme changes. The modal API is kept separate from native window relationships
+so the toolkit can later offer a transient-window presentation where a
+compositor supports it.
 
-Build `lattice-render` and `lattice-wayland`, then build the showcase against
-their uninstalled Meson metadata:
+Build the shared libraries first, then build the showcase against their
+uninstalled Meson metadata:
 
 ```sh
 meson compile -C ../lattice-render/build
 meson compile -C ../lattice-wayland/builddir
+meson compile -C ../lattice-gfx-vulkan/build
+meson setup builddir --prefix=/usr \
+  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
+meson compile -C builddir
+meson setup ../lattice-toolkit/builddir --prefix=/usr \
+  -Dpkg_config_path="$(realpath builddir/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled),$(realpath ../lattice-gfx-vulkan/build/meson-uninstalled),$(realpath ../lattice-render/build/meson-uninstalled)"
+meson compile -C ../lattice-toolkit/builddir
 meson setup build-showcase --prefix=/usr -Dbuild_showcase=true \
-  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled)"
+  -Dpkg_config_path="$(realpath ../lattice-toolkit/builddir/meson-uninstalled),$(realpath builddir/meson-uninstalled),$(realpath ../lattice-wayland/builddir/meson-uninstalled),$(realpath ../lattice-gfx-vulkan/build/meson-uninstalled),$(realpath ../lattice-render/build/meson-uninstalled)"
 meson compile -C build-showcase
 ./build-showcase/lattice-ui-showcase
 ```

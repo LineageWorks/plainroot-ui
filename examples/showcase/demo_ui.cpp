@@ -1,9 +1,9 @@
 #include "demo_ui.hpp"
 
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string_view>
-#include <utility>
 
 namespace showcase {
 namespace {
@@ -21,10 +21,9 @@ bool add_child(lattice_ui_widget* parent, lattice_ui_widget* child,
   return false;
 }
 
-}  // namespace
+} // namespace
 
 DemoUi::~DemoUi() {
-  if (commands_ != nullptr) lattice_render_command_list_v2_destroy(commands_);
   if (context_ != nullptr) lattice_ui_context_destroy(context_);
 }
 
@@ -56,48 +55,18 @@ bool DemoUi::initialize(const std::string& font_path, std::string* error) {
   options.text_direction = LATTICE_UI_TEXT_LTR;
   options.language = "en-US";
   context_ = lattice_ui_context_create_v1(&options);
-  commands_ = lattice_render_command_list_v2_create();
-  if (context_ == nullptr || commands_ == nullptr) {
-    set_error(error, "unable to create the UI context or command list");
+  if (context_ == nullptr) {
+    set_error(error, "unable to create the UI context");
     return false;
   }
   return build_screen(error);
 }
 
-bool DemoUi::set_size(uint32_t width, uint32_t height, std::string* error) {
-  width_ = width;
-  height_ = height;
-  lattice_ui_rect_v1 bounds{};
-  bounds.struct_size = sizeof(bounds);
-  bounds.width = static_cast<float>(width);
-  bounds.height = static_cast<float>(height);
-  if (lattice_ui_context_layout_v1(context_, &bounds) != LATTICE_UI_RESULT_OK) {
-    set_error(error, "unable to lay out the showcase window");
-    return false;
-  }
-  lattice_render_command_list_v2_clear(commands_);
-  if (lattice_ui_context_emit_v1(context_, commands_) != LATTICE_UI_RESULT_OK) {
-    set_error(error, "unable to emit showcase render commands");
-    return false;
-  }
-  return true;
-}
-
-bool DemoUi::handle_event(const lattice_ui_event_v1& event,
-                          std::string* error) {
-  const auto result = lattice_ui_context_handle_event_v1(context_, &event);
-  if (result != LATTICE_UI_RESULT_OK) {
-    set_error(error, "the UI rejected a Wayland input event");
-    return false;
-  }
-  const Action action = std::exchange(pending_action_, Action::none);
-  if (!apply_action(action, error)) return false;
-  return width_ == 0 || height_ == 0 || set_size(width_, height_, error);
-}
-
 void DemoUi::button_activated(void* data, lattice_ui_widget*) {
   auto* binding = static_cast<ButtonBinding*>(data);
-  binding->owner->pending_action_ = binding->action;
+  std::string error;
+  if (!binding->owner->apply_action(binding->action, &error))
+    std::fprintf(stderr, "lattice-ui-showcase: %s\n", error.c_str());
 }
 
 bool DemoUi::create_button(lattice_ui_widget* parent, const char* text,
@@ -118,18 +87,19 @@ bool DemoUi::build_screen(std::string* error) {
     return false;
   }
   button_bindings_.clear();
-  auto* root = lattice_ui_box_create_v1(
-      context_, LATTICE_UI_AXIS_VERTICAL, 22.0F, 1.0F);
+  auto* root =
+      lattice_ui_box_create_v1(context_, LATTICE_UI_AXIS_VERTICAL, 22.0F, 1.0F);
   if (root == nullptr) {
     set_error(error, "unable to create the showcase window layout");
     return false;
   }
 
   const char* heading = "Lattice UI Showcase";
-  const char* description =
-      "A Wayland window built from lattice-ui widgets. Use Tab and Enter to navigate.";
+  const char* description = "A Wayland window built from lattice-ui widgets. "
+                            "Use Tab and Enter to navigate.";
   auto* title = lattice_ui_label_create_v1(
-      context_, heading, static_cast<uint32_t>(std::string_view(heading).size()),
+      context_, heading,
+      static_cast<uint32_t>(std::string_view(heading).size()),
       LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
   auto* detail = lattice_ui_label_create_v1(
       context_, description,
@@ -151,8 +121,8 @@ bool DemoUi::build_screen(std::string* error) {
 
 bool DemoUi::build_dialog(std::string* error) {
   if (modal_root_ != nullptr) return true;
-  modal_root_ = lattice_ui_box_create_v1(
-      context_, LATTICE_UI_AXIS_VERTICAL, 14.0F, 0.0F);
+  modal_root_ =
+      lattice_ui_box_create_v1(context_, LATTICE_UI_AXIS_VERTICAL, 14.0F, 0.0F);
   if (modal_root_ == nullptr) {
     set_error(error, "unable to create the showcase modal dialog");
     return false;
@@ -161,7 +131,8 @@ bool DemoUi::build_dialog(std::string* error) {
   const char* description =
       "This in-window modal keeps focus here until you close it.";
   auto* title = lattice_ui_label_create_v1(
-      context_, heading, static_cast<uint32_t>(std::string_view(heading).size()),
+      context_, heading,
+      static_cast<uint32_t>(std::string_view(heading).size()),
       LATTICE_UI_COLOR_TEXT_PRIMARY, 0.0F);
   auto* detail = lattice_ui_label_create_v1(
       context_, description,
@@ -184,8 +155,8 @@ bool DemoUi::apply_action(Action action, std::string* error) {
         options.dismiss_on_escape = 1;
         options.dismiss_on_backdrop = 0;
         if (lattice_ui_context_show_modal_v1(context_, modal_root_, &options,
-                                             nullptr, nullptr) !=
-            LATTICE_UI_RESULT_OK) {
+                                             nullptr,
+                                             nullptr) != LATTICE_UI_RESULT_OK) {
           set_error(error, "unable to show the showcase modal dialog");
           return false;
         }
@@ -201,9 +172,9 @@ bool DemoUi::apply_action(Action action, std::string* error) {
     case Action::change_theme: {
       theme_preset_ = theme_preset_ == LATTICE_UI_THEME_DARK
                           ? LATTICE_UI_THEME_LIGHT
-                          : theme_preset_ == LATTICE_UI_THEME_LIGHT
-                                ? LATTICE_UI_THEME_HIGH_CONTRAST
-                                : LATTICE_UI_THEME_DARK;
+                      : theme_preset_ == LATTICE_UI_THEME_LIGHT
+                          ? LATTICE_UI_THEME_HIGH_CONTRAST
+                          : LATTICE_UI_THEME_DARK;
       lattice_ui_theme_v1 theme{};
       theme.struct_size = sizeof(theme);
       if (lattice_ui_theme_default_v1(theme_preset_, &theme) !=
@@ -215,10 +186,8 @@ bool DemoUi::apply_action(Action action, std::string* error) {
       }
       return true;
     }
-    case Action::none:
-      return true;
   }
   return false;
 }
 
-}  // namespace showcase
+} // namespace showcase

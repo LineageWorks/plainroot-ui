@@ -53,20 +53,15 @@ pkg.generate(
 )
 
 if get_option('build_showcase')
-  wayland_client_dep = dependency('lattice-wayland', version: '>= 0.1.0')
-  vulkan_dep = dependency('vulkan', version: '>= 1.2')
-  gfx_vulkan_dep = dependency('lattice-gfx-vulkan', version: '>= 0.2.0')
+  toolkit_dep = dependency('lattice-toolkit', version: '>= 0.1.0')
 
   executable(
     'lattice-ui-showcase',
     [
       'examples/showcase/main.cpp',
       'examples/showcase/demo_ui.cpp',
-      'examples/showcase/vulkan_presenter.cpp',
-      'examples/showcase/wayland_window.cpp',
     ],
-    dependencies: [wayland_client_dep, vulkan_dep, gfx_vulkan_dep, render_dep],
-    link_with: ui_library,
+    dependencies: toolkit_dep,
     include_directories: include_directories('include'),
     install: false,
   )

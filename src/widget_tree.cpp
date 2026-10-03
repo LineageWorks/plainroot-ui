@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_rich_text_internal.hpp"
 
 #include "geometry.hpp"
 
@@ -214,8 +215,10 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   context->modal_root = nullptr;
   context->open_dropdown = nullptr;
   context->focused = nullptr;
+  context->focused_link_run = static_cast<size_t>(-1);
   context->focus_before_modal = nullptr;
   context->pressed = nullptr;
+  context->pressed_link_run = static_cast<size_t>(-1);
   context->dropdown_dismissed_on_pointer_down = false;
   context->modal_panel_bounds = {};
   context->modal_dismissed = nullptr;
@@ -259,6 +262,16 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     context->theme = *theme;
     for (const auto& owned : context->widgets) {
       if (lattice::ui::widgets::is_container(owned.get())) continue;
+      if (owned->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+        const auto result =
+            lattice::ui::widgets::rebuild_rich_text_internal(
+                owned.get(), owned->preferred_text_width);
+        if (result != LATTICE_UI_RESULT_OK) {
+          context->theme = original_theme;
+          return result;
+        }
+        continue;
+      }
       if (owned->role == LATTICE_UI_WIDGET_TEXT_AREA) {
         const auto result = lattice::ui::widgets::set_text_area_internal(
             owned.get(), owned->text);
@@ -461,6 +474,7 @@ lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
 lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || lattice::ui::widgets::is_container(widget) ||
+      widget->role == LATTICE_UI_WIDGET_RICH_TEXT ||
       (utf8_length != 0 && utf8 == nullptr))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   try {

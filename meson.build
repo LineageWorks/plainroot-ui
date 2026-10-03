@@ -1,7 +1,7 @@
 project(
   'lattice-ui',
   ['c', 'cpp'],
-  version: '0.3.0',
+  version: '0.4.0',
   meson_version: '>= 1.3.0',
   default_options: [
     'warning_level=3',
@@ -10,7 +10,24 @@ project(
   ],
 )
 
-render_dep = dependency('lattice-render', version: '>= 0.2.0')
+render_source_dir = get_option('lattice_render_source_dir')
+render_build_dir = get_option('lattice_render_build_dir')
+if render_source_dir != '' or render_build_dir != ''
+  if render_source_dir == '' or render_build_dir == ''
+    error('set both lattice_render_source_dir and lattice_render_build_dir')
+  endif
+  cpp = meson.get_compiler('cpp')
+  render_library_dep = cpp.find_library(
+    'lattice-render', dirs: [render_build_dir], required: true)
+  render_dep = declare_dependency(
+    include_directories: include_directories(
+      join_paths(render_source_dir, 'include')),
+    dependencies: render_library_dep,
+    link_args: ['-Wl,-rpath,' + render_build_dir],
+  )
+else
+  render_dep = dependency('lattice-render', version: '>= 0.3.0')
+endif
 
 ui_library = library(
   'lattice-ui',
@@ -30,6 +47,7 @@ ui_library = library(
     'src/widget_extra_controls.cpp',
     'src/widget_dropdown.cpp',
     'src/widget_image.cpp',
+    'src/widget_rich_text.cpp',
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',
     'src/widget_views.cpp',
@@ -47,6 +65,7 @@ install_headers(
   'include/lattice/ui/ui.h',
   'include/lattice/ui/ui.hpp',
   'include/lattice/ui/widgets.h',
+  'include/lattice/ui/content.h',
   subdir: 'lattice/ui',
 )
 
@@ -57,7 +76,7 @@ pkg.generate(
   description: 'Retained widgets, themed layout, and scene emission for LatticeDesktop',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['lattice-render >= 0.2.0'],
+  requires: ['lattice-render >= 0.3.0'],
 )
 
 test_support = include_directories('tests')

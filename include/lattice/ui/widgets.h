@@ -43,6 +43,7 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_VIEW_SWITCHER = 24,
   LATTICE_UI_WIDGET_TABS = 25,
   LATTICE_UI_WIDGET_TAB = 26,
+  LATTICE_UI_WIDGET_RICH_TEXT = 27,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_alignment_v1 {

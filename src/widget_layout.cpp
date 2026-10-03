@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_rich_text_internal.hpp"
 
 #include "geometry.hpp"
 
@@ -87,7 +88,8 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
     const Size size = lattice::ui::widgets::natural_size_internal(
         widget->children[index]);
     const float child_height =
-        widget->children[index]->role == LATTICE_UI_WIDGET_WRAP
+        (widget->children[index]->role == LATTICE_UI_WIDGET_WRAP ||
+         widget->children[index]->role == LATTICE_UI_WIDGET_RICH_TEXT)
             ? lattice::ui::widgets::wrap_height_for_width_internal(
                   widget->children[index], width)
             : size.height;
@@ -279,7 +281,8 @@ void stage_layout_internal(lattice_ui_widget* widget,
     items[index].minimum_size = 0.0F;
     items[index].preferred_size = widget->axis == LATTICE_UI_AXIS_HORIZONTAL
         ? size.width
-        : (widget->children[index]->role == LATTICE_UI_WIDGET_WRAP
+        : ((widget->children[index]->role == LATTICE_UI_WIDGET_WRAP ||
+            widget->children[index]->role == LATTICE_UI_WIDGET_RICH_TEXT)
                ? wrap_height_for_width_internal(widget->children[index],
                                                  bounds.width)
                : size.height);
@@ -330,6 +333,13 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
                      modal_panel.height - 2.0F * inset_y), staged);
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
+    for (const auto& [widget, rect] : staged) {
+      if (widget->role != LATTICE_UI_WIDGET_RICH_TEXT || rect.width <= 0.0F)
+        continue;
+      const auto result =
+          lattice::ui::widgets::rebuild_rich_text_internal(widget, rect.width);
+      if (result != LATTICE_UI_RESULT_OK) return result;
+    }
     context->modal_panel_bounds = modal_panel;
     context->laid_out = true;
     return LATTICE_UI_RESULT_OK;

@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_rich_text_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -154,6 +155,9 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   }
   if (widget->role == LATTICE_UI_WIDGET_IMAGE)
     return {widget->preferred_image_width, widget->preferred_image_height};
+  if (widget->role == LATTICE_UI_WIDGET_RICH_TEXT)
+    return {widget->preferred_text_width,
+            widget->paragraph_metrics.height};
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)
     return {widget->preferred_viewport_width > 0.0F
                 ? widget->preferred_viewport_width : 320.0F,
@@ -222,10 +226,17 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
 
 float wrap_height_for_width_internal(const lattice_ui_widget* widget,
                                     float width) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_WRAP ||
-      widget->children.empty())
+  if (widget == nullptr)
     return 0.0F;
   width = std::max(0.0F, width);
+  if (widget->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+    const auto result = rebuild_rich_text_internal(
+        const_cast<lattice_ui_widget*>(widget), width);
+    return result == LATTICE_UI_RESULT_OK
+        ? widget->paragraph_metrics.height : 0.0F;
+  }
+  if (widget->role != LATTICE_UI_WIDGET_WRAP || widget->children.empty())
+    return 0.0F;
   float row_width = 0.0F;
   float row_height = 0.0F;
   float total_height = 0.0F;

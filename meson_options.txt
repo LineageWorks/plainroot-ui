@@ -1,0 +1,13 @@
+option(
+  'lattice_render_source_dir',
+  type: 'string',
+  value: '',
+  description: 'Use lattice-render headers from this source checkout',
+)
+
+option(
+  'lattice_render_build_dir',
+  type: 'string',
+  value: '',
+  description: 'Link against lattice-render built in this directory',
+)

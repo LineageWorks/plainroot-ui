@@ -1,8 +1,10 @@
 #pragma once
 
 #include <lattice/ui/ui.h>
+#include <lattice/ui/content.h>
 
 #include <span>
+#include <string_view>
 
 namespace lattice::ui {
 
@@ -10,6 +12,7 @@ using Result = ::lattice_ui_result_v1;
 using Theme = ::lattice_ui_theme_v1;
 using Rect = ::lattice_ui_rect_v1;
 using LinearItem = ::lattice_ui_linear_item_v1;
+using LinkActivated = ::lattice_ui_link_activated_fn;
 
 enum class ThemePreset : uint32_t {
   light = LATTICE_UI_THEME_LIGHT,
@@ -64,6 +67,25 @@ inline Result emit_surface(const Theme& theme, ColorRole role,
                            lattice_render_command_list* commands) noexcept {
   return ::lattice_ui_emit_surface_v1(
       &theme, static_cast<uint32_t>(role), &bounds, corner_radius, commands);
+}
+
+inline ::lattice_ui_widget* rich_text(::lattice_ui_context* context,
+                                      float preferred_width = 0.0F,
+                                      float flex_weight = 0.0F) noexcept {
+  return ::lattice_ui_rich_text_create_v1(context, preferred_width,
+                                          flex_weight);
+}
+
+inline Result append_rich_text(
+    ::lattice_ui_widget* widget, std::string_view text,
+    ColorRole color = ColorRole::text_primary, uint32_t decorations = 0,
+    std::string_view uri = {}, LinkActivated activated = nullptr,
+    void* user_data = nullptr) noexcept {
+  return ::lattice_ui_rich_text_append_v1(
+      widget, text.data(), static_cast<uint32_t>(text.size()),
+      static_cast<uint32_t>(color), decorations,
+      uri.empty() ? nullptr : uri.data(), static_cast<uint32_t>(uri.size()),
+      activated, user_data);
 }
 
 }  // namespace lattice::ui

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <lattice/ui/widgets.h>
+#include <lattice/ui/content.h>
 
 #include <chrono>
 #include <memory>
@@ -22,6 +23,16 @@ struct lattice_ui_text_line {
   lattice_render_text_metrics_v1 metrics{};
 };
 
+struct lattice_ui_rich_text_run {
+  std::string text;
+  std::string link_uri;
+  size_t text_offset = 0;
+  uint32_t color_role = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t decorations = 0;
+  lattice_ui_link_activated_fn activated = nullptr;
+  void* user_data = nullptr;
+};
+
 struct lattice_ui_widget {
   lattice_ui_context* owner = nullptr;
   uint32_t role = LATTICE_UI_WIDGET_CONTAINER;
@@ -37,6 +48,7 @@ struct lattice_ui_widget {
   float preferred_viewport_height = 0.0F;
   float preferred_image_width = 0.0F;
   float preferred_image_height = 0.0F;
+  float preferred_text_width = 0.0F;
   float padding_left = 0.0F;
   float padding_top = 0.0F;
   float padding_right = 0.0F;
@@ -63,6 +75,10 @@ struct lattice_ui_widget {
   std::string form_description;
   std::string form_error;
   std::string placeholder;
+  std::vector<lattice_ui_rich_text_run> rich_text_runs;
+  lattice_render_text_paragraph_layout* paragraph_layout = nullptr;
+  lattice_render_text_paragraph_metrics_v1 paragraph_metrics{};
+  size_t active_link_run = 0;
   lattice_render_text_layout* text_layout = nullptr;
   lattice_render_text_layout* placeholder_layout = nullptr;
   lattice_render_text_layout* display_layout = nullptr;
@@ -99,6 +115,7 @@ struct lattice_ui_widget {
     lattice_render_text_layout_destroy(display_layout);
     lattice_render_text_layout_destroy(form_error_layout);
     lattice_render_text_layout_destroy(range_display_layout);
+    lattice_render_text_paragraph_layout_destroy(paragraph_layout);
     for (const auto& line : text_lines)
       lattice_render_text_layout_destroy(line.layout);
   }
@@ -114,8 +131,10 @@ struct lattice_ui_context {
   lattice_ui_widget* modal_root = nullptr;
   lattice_ui_widget* open_dropdown = nullptr;
   lattice_ui_widget* focused = nullptr;
+  size_t focused_link_run = static_cast<size_t>(-1);
   lattice_ui_widget* focus_before_modal = nullptr;
   lattice_ui_widget* pressed = nullptr;
+  size_t pressed_link_run = static_cast<size_t>(-1);
   lattice_ui_widget* scroll_drag_widget = nullptr;
   float scroll_drag_grab_offset = 0.0F;
   lattice_ui_rect_v1 modal_panel_bounds{};

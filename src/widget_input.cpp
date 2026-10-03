@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_rich_text_internal.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -27,6 +28,11 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
          widget->role == LATTICE_UI_WIDGET_TABS;
 }
+
+struct FocusTarget {
+  lattice_ui_widget* widget = nullptr;
+  size_t link_run = static_cast<size_t>(-1);
+};
 
 bool on_split_divider(const lattice_ui_widget* widget, float x, float y) {
   if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SPLIT_PANE ||
@@ -84,11 +90,12 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
     for (auto* sibling : widget->parent->children)
       if (focusable(sibling)) return sibling;
   }
-  return focusable(widget) ? widget : nullptr;
+  return focusable(widget) || widget->role == LATTICE_UI_WIDGET_RICH_TEXT
+      ? widget : nullptr;
 }
 
 void collect_focusable(lattice_ui_widget* widget,
-                       std::vector<lattice_ui_widget*>& output) {
+                       std::vector<FocusTarget>& output) {
   if (widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
       widget->role == LATTICE_UI_WIDGET_LIST_BOX) {
     auto selected = std::find_if(widget->children.begin(), widget->children.end(),
@@ -98,10 +105,22 @@ void collect_focusable(lattice_ui_widget* widget,
         });
     if (selected == widget->children.end() && !widget->children.empty())
       selected = widget->children.begin();
-    if (selected != widget->children.end()) output.push_back(*selected);
+    if (selected != widget->children.end()) output.push_back({*selected});
     return;
   }
-  if (focusable(widget)) output.push_back(widget);
+  if (widget->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+    bool has_links = false;
+    for (size_t index = 0; index < widget->rich_text_runs.size(); ++index) {
+      const auto& run = widget->rich_text_runs[index];
+      if (run.activated != nullptr && !run.link_uri.empty()) {
+        output.push_back({widget, index});
+        has_links = true;
+      }
+    }
+    if (!has_links) output.push_back({widget});
+    return;
+  }
+  if (focusable(widget)) output.push_back({widget});
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) return;
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == LATTICE_UI_WIDGET_TABS) {
@@ -113,18 +132,26 @@ void collect_focusable(lattice_ui_widget* widget,
 }
 
 void focus_next(lattice_ui_context* context, bool backwards) {
-  std::vector<lattice_ui_widget*> focusables;
+  std::vector<FocusTarget> focusables;
   collect_focusable(context->modal_root == nullptr ? context->root
                                                     : context->modal_root,
                     focusables);
   if (focusables.empty()) {
     context->focused = nullptr;
+    context->focused_link_run = static_cast<size_t>(-1);
     return;
   }
-  auto current = std::find(focusables.begin(), focusables.end(),
-                           context->focused);
+  auto current = std::find_if(focusables.begin(), focusables.end(),
+      [context](const FocusTarget& target) {
+        return target.widget == context->focused &&
+               target.link_run == context->focused_link_run;
+      });
   if (current == focusables.end()) {
-    context->focused = backwards ? focusables.back() : focusables.front();
+    const auto& target = backwards ? focusables.back() : focusables.front();
+    context->focused = target.widget;
+    context->focused_link_run = target.link_run;
+    if (target.link_run != static_cast<size_t>(-1))
+      target.widget->active_link_run = target.link_run;
     lattice::ui::widgets::scroll_area_keep_visible_internal(
         context, context->focused);
     return;
@@ -133,7 +160,11 @@ void focus_next(lattice_ui_context* context, bool backwards) {
   const auto next = backwards
                         ? (index + focusables.size() - 1) % focusables.size()
                         : (index + 1) % focusables.size();
-  context->focused = focusables[next];
+  const auto& target = focusables[next];
+  context->focused = target.widget;
+  context->focused_link_run = target.link_run;
+  if (target.link_run != static_cast<size_t>(-1))
+    target.widget->active_link_run = target.link_run;
   lattice::ui::widgets::scroll_area_keep_visible_internal(
       context, context->focused);
 }
@@ -222,6 +253,9 @@ size_t cursor_from_x(const lattice_ui_widget* field, float x) {
 }
 
 size_t cursor_from_xy(const lattice_ui_widget* field, float x, float y) {
+  if (field->role == LATTICE_UI_WIDGET_RICH_TEXT)
+    return lattice::ui::widgets::rich_text_cursor_from_xy_internal(
+        field, x, y);
   if (field->role != LATTICE_UI_WIDGET_TEXT_AREA || field->text_lines.empty())
     return cursor_from_x(field, x);
   const float pad = field->owner->theme.spacing * 0.6F;
@@ -440,6 +474,11 @@ void activate(lattice_ui_widget* widget) {
                                           widget->dropdown_open ? 0u : 1u);
     return;
   }
+  if (widget->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+    (void)lattice::ui::widgets::rich_text_activate_link_internal(
+        widget, widget->active_link_run);
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
       widget->role == LATTICE_UI_WIDGET_SWITCH) {
     widget->checked = !widget->checked;
@@ -529,6 +568,13 @@ bool key_consumed_by_ui(const lattice_ui_context* context,
   if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TABS &&
       (key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT))
     return true;
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_RICH_TEXT &&
+      (key == LATTICE_UI_KEY_ENTER || key == LATTICE_UI_KEY_SPACE ||
+       key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT ||
+       key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN ||
+       key == LATTICE_UI_KEY_HOME || key == LATTICE_UI_KEY_END ||
+       key == LATTICE_UI_KEY_SELECT_ALL))
+    return true;
   if (key == LATTICE_UI_KEY_ESCAPE)
     return context->modal_root != nullptr &&
            context->modal_options.dismiss_on_escape != 0;
@@ -592,7 +638,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   if (event->type == LATTICE_UI_EVENT_FOCUS_LOST) {
     context->focused = nullptr;
+    context->focused_link_run = static_cast<size_t>(-1);
     context->pressed = nullptr;
+    context->pressed_link_run = static_cast<size_t>(-1);
     context->text_selection_dragging = false;
     context->text_drag_mode = 0;
     context->text_click_count = 0;
@@ -634,8 +682,19 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             hit, event->x, event->y);
         if (option_hit != nullptr) hit = option_hit;
         else hit = hit_test(hit, event->x, event->y);
-        if (hit == nullptr || hit->role != LATTICE_UI_WIDGET_SCROLL_AREA)
+        if (hit == nullptr || hit->role != LATTICE_UI_WIDGET_SCROLL_AREA) {
           context->focused = hit;
+          context->focused_link_run = static_cast<size_t>(-1);
+          if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+            const auto link =
+                lattice::ui::widgets::rich_text_link_at_internal(
+                    hit, event->x, event->y);
+            if (link != static_cast<size_t>(-1)) {
+              context->focused_link_run = link;
+              hit->active_link_run = link;
+            }
+          }
+        }
         if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
           if (event->x >= hit->bounds.x + hit->bounds.width - 14.0F &&
               lattice::ui::widgets::scroll_area_thumb_height_internal(hit) >
@@ -670,6 +729,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           }
         }
         context->pressed = hit;
+        context->pressed_link_run =
+            hit != nullptr && hit->role == LATTICE_UI_WIDGET_RICH_TEXT
+                ? lattice::ui::widgets::rich_text_link_at_internal(
+                      hit, event->x, event->y)
+                : static_cast<size_t>(-1);
         if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SPLIT_PANE)
           set_split_from_pointer(hit, event->x, event->y);
         set_slider_from_pointer(hit, event->x);
@@ -677,7 +741,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             context->scroll_drag_widget == nullptr &&
             hit != nullptr &&
             (hit->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
-             hit->role == LATTICE_UI_WIDGET_TEXT_AREA);
+             hit->role == LATTICE_UI_WIDGET_TEXT_AREA ||
+             hit->role == LATTICE_UI_WIDGET_RICH_TEXT);
         if (context->text_selection_dragging) {
           hit->cursor = hit->selection_anchor =
               cursor_from_xy(hit, event->x, event->y);
@@ -740,7 +805,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (option_hit != nullptr) hit = option_hit;
         else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
+        const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
+        context->pressed_link_run = static_cast<size_t>(-1);
         context->scroll_drag_widget = nullptr;
         context->text_selection_dragging = false;
         if (activated != nullptr &&
@@ -752,6 +819,14 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                    activated->role == LATTICE_UI_WIDGET_TABS) {
           lattice::ui::widgets::tabs_select_pointer_internal(activated,
                                                               event->x);
+        } else if (activated != nullptr &&
+                   activated->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+          const auto link =
+              lattice::ui::widgets::rich_text_link_at_internal(
+                  activated, event->x, event->y);
+          if (link != static_cast<size_t>(-1) && link == pressed_link_run)
+            (void)lattice::ui::widgets::rich_text_activate_link_internal(
+                activated, link);
         } else {
           activate(activated);
         }
@@ -771,7 +846,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               context, event->y);
         if (context->text_selection_dragging && context->focused != nullptr &&
             (context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
-             context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
+             context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA ||
+             context->focused->role == LATTICE_UI_WIDGET_RICH_TEXT)) {
           if (context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
             auto_scroll_text_area(context->focused, event->y);
           if (context->text_drag_mode == 2) {
@@ -814,6 +890,63 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (lattice::ui::widgets::dropdown_handle_key_internal(
                 context, event->key))
           return LATTICE_UI_RESULT_OK;
+        if (focused != nullptr &&
+            focused->role == LATTICE_UI_WIDGET_RICH_TEXT &&
+            (event->key == LATTICE_UI_KEY_ENTER ||
+             event->key == LATTICE_UI_KEY_SPACE ||
+             event->key == LATTICE_UI_KEY_LEFT ||
+             event->key == LATTICE_UI_KEY_RIGHT ||
+             event->key == LATTICE_UI_KEY_UP ||
+             event->key == LATTICE_UI_KEY_DOWN ||
+             event->key == LATTICE_UI_KEY_HOME ||
+             event->key == LATTICE_UI_KEY_END ||
+             event->key == LATTICE_UI_KEY_SELECT_ALL)) {
+          const bool shift =
+              (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0;
+          if (event->key == LATTICE_UI_KEY_ENTER) {
+            if (context->focused_link_run != static_cast<size_t>(-1))
+              (void)lattice::ui::widgets::rich_text_activate_link_internal(
+                  focused, context->focused_link_run);
+          } else if (event->key == LATTICE_UI_KEY_LEFT) {
+            focused->cursor = previous_character(focused->text,
+                                                  focused->cursor);
+            if (!shift) focused->selection_anchor = focused->cursor;
+          } else if (event->key == LATTICE_UI_KEY_RIGHT) {
+            focused->cursor = next_character(focused->text, focused->cursor);
+            if (!shift) focused->selection_anchor = focused->cursor;
+          } else if (event->key == LATTICE_UI_KEY_HOME ||
+                     event->key == LATTICE_UI_KEY_END) {
+            size_t begin = 0;
+            size_t end = 0;
+            const size_t line =
+                lattice::ui::widgets::rich_text_line_index_internal(
+                    focused, focused->cursor);
+            lattice::ui::widgets::rich_text_line_bounds_internal(
+                focused, line, &begin, &end);
+            focused->cursor = event->key == LATTICE_UI_KEY_HOME ? begin : end;
+            if (!shift) focused->selection_anchor = focused->cursor;
+          } else if (event->key == LATTICE_UI_KEY_UP ||
+                     event->key == LATTICE_UI_KEY_DOWN) {
+            size_t begin = 0;
+            size_t end = 0;
+            size_t line =
+                lattice::ui::widgets::rich_text_line_index_internal(
+                    focused, focused->cursor);
+            if (event->key == LATTICE_UI_KEY_UP && line > 0) --line;
+            else if (event->key == LATTICE_UI_KEY_DOWN &&
+                     line + 1 < focused->paragraph_metrics.line_count)
+              ++line;
+            lattice::ui::widgets::rich_text_line_bounds_internal(
+                focused, line, &begin, &end);
+            focused->cursor = std::clamp(focused->cursor, begin, end);
+            if (!shift) focused->selection_anchor = focused->cursor;
+          } else if (event->key == LATTICE_UI_KEY_SELECT_ALL) {
+            focused->selection_anchor = 0;
+            focused->cursor = focused->text.size();
+          }
+          lattice::ui::widgets::mark_dirty(context);
+          return LATTICE_UI_RESULT_OK;
+        }
         if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TABS &&
             (event->key == LATTICE_UI_KEY_LEFT ||
              event->key == LATTICE_UI_KEY_RIGHT) &&

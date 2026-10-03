@@ -115,6 +115,16 @@ namespace lattice::ui::widgets {
 
 lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
+    const float padding = widget->owner->theme.spacing;
+    const float indicator = widget->owner->theme.font_size * 0.9F;
+    float text_width = widget->text_metrics.advance_x;
+    for (const auto* option : widget->children)
+      text_width = std::max(text_width, option->text_metrics.advance_x);
+    return {std::max(180.0F, text_width + padding * 2.0F + indicator),
+            widget->text_metrics.ascent + widget->text_metrics.descent +
+                padding * 2.0F};
+  }
   if (widget->role == LATTICE_UI_WIDGET_IMAGE)
     return {widget->preferred_image_width, widget->preferred_image_height};
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)

@@ -21,6 +21,7 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_SWITCH ||
          widget->role == LATTICE_UI_WIDGET_SLIDER ||
          widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER ||
+         widget->role == LATTICE_UI_WIDGET_DROPDOWN ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
          widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE;
@@ -92,6 +93,7 @@ void collect_focusable(lattice_ui_widget* widget,
     return;
   }
   if (focusable(widget)) output.push_back(widget);
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) return;
   for (auto* child : widget->children) collect_focusable(child, output);
 }
 
@@ -418,6 +420,11 @@ void erase_selection(lattice_ui_widget* field) {
 
 void activate(lattice_ui_widget* widget) {
   if (widget == nullptr) return;
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
+    (void)lattice_ui_dropdown_set_open_v1(widget,
+                                          widget->dropdown_open ? 0u : 1u);
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
       widget->role == LATTICE_UI_WIDGET_SWITCH) {
     widget->checked = !widget->checked;
@@ -427,6 +434,10 @@ void activate(lattice_ui_widget* widget) {
   } else if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
               widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
              widget->parent != nullptr) {
+    if (widget->parent->role == LATTICE_UI_WIDGET_DROPDOWN) {
+      lattice::ui::widgets::dropdown_select_option_internal(widget);
+      return;
+    }
     auto* group = widget->parent;
     if (!group->has_selected_value ||
         group->selected_value != widget->radio_value) {
@@ -503,6 +514,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
     context->scroll_drag_widget = nullptr;
+    context->dropdown_dismissed_on_pointer_down = false;
+    if (context->open_dropdown != nullptr)
+      (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
     return LATTICE_UI_RESULT_OK;
   }
   if (context->root == nullptr || !context->laid_out)
@@ -522,9 +536,20 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                 context, LATTICE_UI_MODAL_DISMISS_BACKDROP);
           return LATTICE_UI_RESULT_OK;
         }
-        auto* hit = hit_test(context->modal_root == nullptr ? context->root
-                                                            : context->modal_root,
-                             event->x, event->y);
+        if (context->open_dropdown != nullptr &&
+            !lattice::ui::widgets::dropdown_contains_point_internal(
+                context->open_dropdown, event->x, event->y)) {
+          context->dropdown_dismissed_on_pointer_down = true;
+          context->pressed = nullptr;
+          return LATTICE_UI_RESULT_OK;
+        }
+        context->dropdown_dismissed_on_pointer_down = false;
+        auto* hit = context->modal_root == nullptr ? context->root
+                                                   : context->modal_root;
+        auto* option_hit = lattice::ui::widgets::dropdown_hit_option_internal(
+            hit, event->x, event->y);
+        if (option_hit != nullptr) hit = option_hit;
+        else hit = hit_test(hit, event->x, event->y);
         if (hit == nullptr || hit->role != LATTICE_UI_WIDGET_SCROLL_AREA)
           context->focused = hit;
         if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
@@ -618,9 +643,18 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_UP: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        auto* hit = hit_test(context->modal_root == nullptr ? context->root
-                                                            : context->modal_root,
-                             event->x, event->y);
+        if (context->dropdown_dismissed_on_pointer_down) {
+          context->dropdown_dismissed_on_pointer_down = false;
+          if (context->open_dropdown != nullptr)
+            (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+          return LATTICE_UI_RESULT_OK;
+        }
+        auto* hit = context->modal_root == nullptr ? context->root
+                                                   : context->modal_root;
+        auto* option_hit = lattice::ui::widgets::dropdown_hit_option_internal(
+            hit, event->x, event->y);
+        if (option_hit != nullptr) hit = option_hit;
+        else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
         context->pressed = nullptr;
         context->scroll_drag_widget = nullptr;
@@ -682,8 +716,17 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_KEY_DOWN: {
         auto* focused = context->focused;
         if (event->key == LATTICE_UI_KEY_TAB) {
+          if (focused != nullptr && focused->parent != nullptr &&
+              focused->parent->role == LATTICE_UI_WIDGET_DROPDOWN &&
+              context->open_dropdown == focused->parent)
+            (void)lattice_ui_dropdown_set_open_v1(focused->parent, 0);
           focus_next(context, (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0);
-        } else if (event->key == LATTICE_UI_KEY_ESCAPE) {
+          return LATTICE_UI_RESULT_OK;
+        }
+        if (lattice::ui::widgets::dropdown_handle_key_internal(
+                context, event->key))
+          return LATTICE_UI_RESULT_OK;
+        if (event->key == LATTICE_UI_KEY_ESCAPE) {
           if (context->modal_root != nullptr &&
               context->modal_options.dismiss_on_escape != 0)
             return lattice::ui::widgets::dismiss_modal(

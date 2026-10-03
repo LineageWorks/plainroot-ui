@@ -22,8 +22,8 @@ The current foundation provides:
 - raster image widgets with contain, cover, and stretch fitting over borrowed
   renderer-owned image resources;
 - retained box, label, button, single-line text field, checkbox, switch, radio
-  group, list box, slider, numeric stepper, search/password fields, multiline
-  text area, and form-field widgets with flex layout, theme snapshots,
+  group, list box, dropdown, slider, numeric stepper, search/password fields,
+  multiline text area, and form-field widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation/editing, and accessibility
   role/name/state queries;
 - in-window modal overlays with a dimmed backdrop, modal input routing,
@@ -45,6 +45,11 @@ word-wise drag after double-click, and line-wise drag after triple-click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
 clipboard operations remain future input capabilities.
+
+Dropdowns reuse list-box options and values. They open below the control,
+support pointer selection, arrow-key navigation, Enter/Space activation, Escape,
+and outside-click dismissal. A context keeps at most one dropdown open, and the
+expanded state is available through the accessibility query.
 
 Layout composition includes boxes, padding, alignment, equal-column grids,
 overlays, wrapping rows, split panes, and scroll areas. Grid children fill

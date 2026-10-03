@@ -39,6 +39,7 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_OVERLAY = 20,
   LATTICE_UI_WIDGET_WRAP = 21,
   LATTICE_UI_WIDGET_SPLIT_PANE = 22,
+  LATTICE_UI_WIDGET_DROPDOWN = 23,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_alignment_v1 {
@@ -61,6 +62,7 @@ typedef enum lattice_ui_widget_state_v1 {
   LATTICE_UI_WIDGET_STATE_CHECKED = 1u << 3,
   LATTICE_UI_WIDGET_STATE_SELECTED = 1u << 4,
   LATTICE_UI_WIDGET_STATE_INVALID = 1u << 5,
+  LATTICE_UI_WIDGET_STATE_EXPANDED = 1u << 6,
 } lattice_ui_widget_state_v1;
 
 typedef enum lattice_ui_event_type_v1 {
@@ -280,6 +282,22 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_list_box_get_value_v1(
     const lattice_ui_widget *list_box, int32_t *value, uint32_t *has_value);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_list_box_set_value_v1(
     lattice_ui_widget *list_box, int32_t value);
+/* A dropdown is a compact single-selection control with a popup option list.
+ * Options use the same value and label contract as list-box options. It is a
+ * single tab stop; arrows navigate its popup, Enter selects, and Escape
+ * closes it. Only one dropdown may be open in a context at a time. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_dropdown_create_v1(
+    lattice_ui_context *context, const char *placeholder_utf8,
+    uint32_t placeholder_length, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_get_value_v1(
+    const lattice_ui_widget *dropdown, int32_t *value, uint32_t *has_value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_set_value_v1(
+    lattice_ui_widget *dropdown, int32_t value);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_get_open_v1(
+    const lattice_ui_widget *dropdown, uint32_t *is_open);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_set_open_v1(
+    lattice_ui_widget *dropdown, uint32_t is_open);
 /* Slider values are clamped to [minimum, maximum]. A step of zero means
  * continuous values; otherwise values snap to the nearest step. */
 LATTICE_UI_API lattice_ui_widget *lattice_ui_slider_create_v1(

@@ -86,6 +86,7 @@ struct lattice_ui_widget {
   double range_value = 0.0;
   uint32_t field_mode = 0;
   bool checked = false;
+  bool dropdown_open = false;
   bool has_selected_value = false;
   lattice_ui_button_activated_fn callback = nullptr;
   lattice_ui_value_changed_fn value_changed = nullptr;
@@ -110,6 +111,7 @@ struct lattice_ui_context {
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
   lattice_ui_widget* root = nullptr;
   lattice_ui_widget* modal_root = nullptr;
+  lattice_ui_widget* open_dropdown = nullptr;
   lattice_ui_widget* focused = nullptr;
   lattice_ui_widget* focus_before_modal = nullptr;
   lattice_ui_widget* pressed = nullptr;
@@ -123,6 +125,7 @@ struct lattice_ui_context {
   bool has_active_clip = false;
   lattice_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;
+  bool dropdown_dismissed_on_pointer_down = false;
   uint32_t text_drag_mode = 0;
   uint32_t text_click_count = 0;
   size_t text_drag_word_start = 0;
@@ -176,6 +179,12 @@ void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
                                            float pointer_y);
 void scroll_area_page_internal(lattice_ui_context* context,
                                lattice_ui_widget* focused, float direction);
+void dropdown_select_option_internal(lattice_ui_widget* option);
+lattice_ui_widget* dropdown_hit_option_internal(lattice_ui_widget* root,
+                                                float x, float y);
+bool dropdown_contains_point_internal(const lattice_ui_widget* dropdown,
+                                      float x, float y);
+bool dropdown_handle_key_internal(lattice_ui_context* context, uint32_t key);
 float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
 float text_area_thumb_top_internal(const lattice_ui_widget* widget);

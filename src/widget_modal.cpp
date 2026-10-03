@@ -67,6 +67,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_show_modal_v1(
       content == context->root || context->modal_root != nullptr)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
 
+  if (context->open_dropdown != nullptr)
+    (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
   context->focus_before_modal = context->focused;
   context->modal_root = content;
   context->modal_options = *options;

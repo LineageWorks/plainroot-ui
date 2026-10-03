@@ -22,6 +22,7 @@ bool is_container(const lattice_ui_widget* widget) {
          (widget->role == LATTICE_UI_WIDGET_CONTAINER ||
           widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
           widget->role == LATTICE_UI_WIDGET_LIST_BOX ||
+          widget->role == LATTICE_UI_WIDGET_DROPDOWN ||
           widget->role == LATTICE_UI_WIDGET_SCROLL_AREA ||
           widget->role == LATTICE_UI_WIDGET_FORM_FIELD ||
           widget->role == LATTICE_UI_WIDGET_PADDING ||
@@ -208,9 +209,11 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   context->widgets.clear();
   context->root = nullptr;
   context->modal_root = nullptr;
+  context->open_dropdown = nullptr;
   context->focused = nullptr;
   context->focus_before_modal = nullptr;
   context->pressed = nullptr;
+  context->dropdown_dismissed_on_pointer_down = false;
   context->modal_panel_bounds = {};
   context->modal_dismissed = nullptr;
   context->modal_user_data = nullptr;
@@ -370,8 +373,11 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
         parent->role == LATTICE_UI_WIDGET_LIST_BOX) &&
        child->role != LATTICE_UI_WIDGET_RADIO_BUTTON &&
        child->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
+      (parent->role == LATTICE_UI_WIDGET_DROPDOWN &&
+       child->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
       (parent->role != LATTICE_UI_WIDGET_RADIO_GROUP &&
        parent->role != LATTICE_UI_WIDGET_LIST_BOX &&
+       parent->role != LATTICE_UI_WIDGET_DROPDOWN &&
        (child->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
         child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION)) ||
       (parent->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
@@ -391,7 +397,8 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
   for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
     if (ancestor == child) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   if (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
-      parent->role == LATTICE_UI_WIDGET_LIST_BOX) {
+      parent->role == LATTICE_UI_WIDGET_LIST_BOX ||
+      parent->role == LATTICE_UI_WIDGET_DROPDOWN) {
     for (const auto* existing : parent->children)
       if (existing->radio_value == child->radio_value)
         return LATTICE_UI_RESULT_INVALID_ARGUMENT;
@@ -417,6 +424,17 @@ lattice_ui_result_v1 lattice_ui_context_set_root_v1(
   if (!lattice::ui::widgets::owns_widget(context, root) ||
       !lattice::ui::widgets::is_container(root) || root->parent != nullptr)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  if (context->open_dropdown != nullptr && context->open_dropdown != root) {
+    const auto contains = [](const auto& self, const lattice_ui_widget* node,
+                             const lattice_ui_widget* target) -> bool {
+      if (node == target) return true;
+      for (const auto* child : node->children)
+        if (self(self, child, target)) return true;
+      return false;
+    };
+    if (!contains(contains, root, context->open_dropdown))
+      (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+  }
   context->root = root;
   lattice::ui::widgets::mark_dirty(context);
   return LATTICE_UI_RESULT_OK;
@@ -482,6 +500,8 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())
     information->state |= LATTICE_UI_WIDGET_STATE_INVALID;
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN && widget->dropdown_open)
+    information->state |= LATTICE_UI_WIDGET_STATE_EXPANDED;
   if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
        widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
        widget->parent != nullptr && widget->parent->has_selected_value &&

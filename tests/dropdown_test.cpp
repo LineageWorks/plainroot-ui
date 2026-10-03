@@ -1,0 +1,202 @@
+#include "test_support.hpp"
+
+using namespace ui_test;
+
+namespace {
+
+struct Changes {
+  int count = 0;
+};
+
+void changed(void* data, lattice_ui_widget*) {
+  ++static_cast<Changes*>(data)->count;
+}
+
+bool click(lattice_ui_context* context, lattice_ui_widget* widget) {
+  const auto rect = bounds(widget);
+  if (!require(rect.width > 0 && rect.height > 0,
+               "dropdown and option bounds are available")) return false;
+  auto down = event(LATTICE_UI_EVENT_POINTER_DOWN,
+                    rect.x + rect.width / 2, rect.y + rect.height / 2);
+  auto up = event(LATTICE_UI_EVENT_POINTER_UP, down.x, down.y);
+  return require(lattice_ui_context_handle_event_v1(context, &down) ==
+                     LATTICE_UI_RESULT_OK &&
+                     lattice_ui_context_handle_event_v1(context, &up) ==
+                     LATTICE_UI_RESULT_OK,
+                 "dropdown pointer activation succeeds");
+}
+
+bool is_open(lattice_ui_widget* dropdown, uint32_t expected) {
+  uint32_t value = 99;
+  const auto result = lattice_ui_dropdown_get_open_v1(dropdown, &value);
+  if (result != LATTICE_UI_RESULT_OK || value != expected)
+    std::cerr << "Dropdown state result=" << result << " actual=" << value
+              << " expected=" << expected << '\n';
+  return require(result == LATTICE_UI_RESULT_OK && value == expected,
+                 "dropdown reports popup state");
+}
+
+bool has_value(lattice_ui_widget* dropdown, int32_t expected) {
+  int32_t value = 0;
+  uint32_t has = 0;
+  return require(lattice_ui_dropdown_get_value_v1(dropdown, &value, &has) ==
+                     LATTICE_UI_RESULT_OK && has == 1 && value == expected,
+                 "dropdown reports its selected option");
+}
+
+}  // namespace
+
+int main() {
+  Context context;
+  if (!require(static_cast<bool>(context), "UI context creation")) return 1;
+  auto* ui = context.get();
+  Changes changes;
+  auto* root = lattice_ui_box_create_v1(ui, LATTICE_UI_AXIS_VERTICAL, 8, 0);
+  auto* dropdown = lattice_ui_dropdown_create_v1(
+      ui, "Choose a theme", 14, 0, changed, &changes);
+  auto* alpha = lattice_ui_list_box_option_create_v1(ui, "Alpha", 5, 1, 0);
+  auto* beta = lattice_ui_list_box_option_create_v1(ui, "Beta", 4, 2, 0);
+  auto* gamma = lattice_ui_list_box_option_create_v1(ui, "Gamma", 5, 3, 0);
+  auto* duplicate = lattice_ui_list_box_option_create_v1(
+      ui, "Duplicate", 9, 2, 0);
+  if (!require(root && dropdown && alpha && beta && gamma && duplicate,
+               "creates dropdown and options") ||
+      !add(dropdown, alpha) || !add(dropdown, beta) || !add(dropdown, gamma) ||
+      !add(root, dropdown) ||
+      !require(lattice_ui_widget_add_child_v1(dropdown, beta) ==
+                   LATTICE_UI_RESULT_INVALID_ARGUMENT,
+               "an option cannot be attached twice") ||
+      !require(lattice_ui_widget_add_child_v1(dropdown, duplicate) ==
+                   LATTICE_UI_RESULT_INVALID_ARGUMENT,
+               "duplicate option values are rejected") ||
+      !require(lattice_ui_context_set_root_v1(ui, root) ==
+                   LATTICE_UI_RESULT_OK,
+               "root is accepted")) return 1;
+
+  if (!layout(ui, 0, 0, 360, 240)) return 1;
+  lattice_ui_accessibility_info_v1 accessibility{};
+  accessibility.struct_size = sizeof(accessibility);
+  if (!require(lattice_ui_widget_accessibility_v1(dropdown, &accessibility) ==
+                   LATTICE_UI_RESULT_OK &&
+                   accessibility.role == LATTICE_UI_WIDGET_DROPDOWN &&
+                   std::string(accessibility.name_utf8,
+                               accessibility.name_length) == "Choose a theme",
+               "dropdown exposes role and placeholder") ||
+      !is_open(dropdown, 0)) return 1;
+  int32_t selected = 0;
+  uint32_t has_selection = 1;
+  if (!require(lattice_ui_dropdown_get_value_v1(
+                   dropdown, &selected, &has_selection) ==
+                   LATTICE_UI_RESULT_OK && has_selection == 0,
+               "dropdown starts without a selection")) return 1;
+
+  auto* commands = lattice_render_command_list_v2_create();
+  if (!require(commands != nullptr, "render list creation") ||
+      lattice_ui_context_emit_v1(ui, commands) != LATTICE_UI_RESULT_OK) {
+    lattice_render_command_list_v2_destroy(commands);
+    return 1;
+  }
+  const size_t closed_command_count =
+      lattice_render_command_list_v2_count(commands);
+
+  if (!click(ui, dropdown) || !is_open(dropdown, 1) ||
+      !layout(ui, 0, 0, 360, 240)) {
+    lattice_render_command_list_v2_destroy(commands);
+    return 1;
+  }
+  lattice_render_command_list_v2_clear(commands);
+  if (lattice_ui_context_emit_v1(ui, commands) != LATTICE_UI_RESULT_OK ||
+      !require(lattice_render_command_list_v2_count(commands) >
+                   closed_command_count,
+               "open dropdown emits its popup options")) {
+    lattice_render_command_list_v2_destroy(commands);
+    return 1;
+  }
+  lattice_render_command_list_v2_destroy(commands);
+  accessibility = {};
+  accessibility.struct_size = sizeof(accessibility);
+  if (!require(lattice_ui_widget_accessibility_v1(dropdown, &accessibility) ==
+                   LATTICE_UI_RESULT_OK &&
+                   (accessibility.state & LATTICE_UI_WIDGET_STATE_EXPANDED) != 0,
+               "expanded state is accessible")) return 1;
+  auto alpha_bounds = bounds(alpha);
+  auto beta_bounds = bounds(beta);
+  auto gamma_bounds = bounds(gamma);
+  if (!require(beta_bounds.y > alpha_bounds.y &&
+                   gamma_bounds.y > beta_bounds.y &&
+                   near(alpha_bounds.width, bounds(dropdown).width),
+               "popup options lay out below the control")) return 1;
+  if (!click(ui, gamma) || !has_value(dropdown, 3) ||
+      !is_open(dropdown, 0) || changes.count != 1 ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+
+  accessibility = {};
+  accessibility.struct_size = sizeof(accessibility);
+  if (!require(lattice_ui_widget_accessibility_v1(dropdown, &accessibility) ==
+                   LATTICE_UI_RESULT_OK &&
+                   std::string(accessibility.name_utf8,
+                               accessibility.name_length) == "Gamma",
+               "selected label becomes the accessible name")) return 1;
+
+  auto enter = event(LATTICE_UI_EVENT_KEY_DOWN, 0, 0, LATTICE_UI_KEY_ENTER);
+  if (lattice_ui_context_handle_event_v1(ui, &enter) != LATTICE_UI_RESULT_OK ||
+      !is_open(dropdown, 1) || !layout(ui, 0, 0, 360, 240)) return 1;
+  auto down = event(LATTICE_UI_EVENT_KEY_DOWN, 0, 0, LATTICE_UI_KEY_DOWN);
+  if (lattice_ui_context_handle_event_v1(ui, &down) != LATTICE_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+  auto select = event(LATTICE_UI_EVENT_KEY_DOWN, 0, 0, LATTICE_UI_KEY_ENTER);
+  if (lattice_ui_context_handle_event_v1(ui, &select) != LATTICE_UI_RESULT_OK ||
+      !has_value(dropdown, 1) || !is_open(dropdown, 0) || changes.count != 2 ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+
+  if (lattice_ui_dropdown_set_value_v1(dropdown, 2) != LATTICE_UI_RESULT_OK ||
+      !has_value(dropdown, 2) || changes.count != 3 ||
+      !require(lattice_ui_dropdown_set_value_v1(dropdown, 99) ==
+                   LATTICE_UI_RESULT_INVALID_ARGUMENT,
+               "unknown option values are rejected") ||
+      !layout(ui, 0, 0, 360, 240) ||
+      lattice_ui_dropdown_set_open_v1(dropdown, 1) != LATTICE_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+  auto escape = event(LATTICE_UI_EVENT_KEY_DOWN, 0, 0, LATTICE_UI_KEY_ESCAPE);
+  if (lattice_ui_context_handle_event_v1(ui, &escape) != LATTICE_UI_RESULT_OK ||
+      !is_open(dropdown, 0) || !layout(ui, 0, 0, 360, 240) ||
+      lattice_ui_dropdown_set_open_v1(dropdown, 1) != LATTICE_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+  auto outside_down = event(LATTICE_UI_EVENT_POINTER_DOWN, 350, 230);
+  auto outside_up = event(LATTICE_UI_EVENT_POINTER_UP, 350, 230);
+  if (lattice_ui_context_handle_event_v1(ui, &outside_down) !=
+          LATTICE_UI_RESULT_OK ||
+      lattice_ui_context_handle_event_v1(ui, &outside_up) !=
+          LATTICE_UI_RESULT_OK ||
+      !is_open(dropdown, 0) || !layout(ui, 0, 0, 360, 240)) return 1;
+
+  auto* second_dropdown = lattice_ui_dropdown_create_v1(
+      ui, "Another choice", 14, 0, nullptr, nullptr);
+  auto* second_option = lattice_ui_list_box_option_create_v1(
+      ui, "Only option", 11, 8, 0);
+  if (!require(second_dropdown != nullptr && second_option != nullptr,
+               "creates a second dropdown") ||
+      !add(second_dropdown, second_option) || !add(root, second_dropdown) ||
+      !layout(ui, 0, 0, 360, 240) ||
+      lattice_ui_dropdown_set_open_v1(dropdown, 1) != LATTICE_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240) ||
+      lattice_ui_dropdown_set_open_v1(second_dropdown, 1) !=
+          LATTICE_UI_RESULT_OK ||
+      !is_open(dropdown, 0) || !is_open(second_dropdown, 1) ||
+      !layout(ui, 0, 0, 360, 240) ||
+      lattice_ui_dropdown_set_open_v1(second_dropdown, 0) !=
+          LATTICE_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240)) return 1;
+
+  commands = lattice_render_command_list_v2_create();
+  if (!require(commands != nullptr, "render list creation") ||
+      lattice_ui_context_emit_v1(ui, commands) != LATTICE_UI_RESULT_OK ||
+      !require(lattice_render_command_list_v2_count(commands) > 0,
+               "dropdown emits render commands")) {
+    lattice_render_command_list_v2_destroy(commands);
+    return 1;
+  }
+  lattice_render_command_list_v2_destroy(commands);
+  std::cout << "UI dropdown menu tests passed\n";
+  return 0;
+}

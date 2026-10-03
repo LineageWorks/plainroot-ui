@@ -256,8 +256,38 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     context->has_active_clip = had_previous_clip;
     return result;
   }
-  if (widget->role == LATTICE_UI_WIDGET_BUTTON) {
-  if (context->focused == widget) {
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
+    const float outline = context->focused == widget
+                              ? context->theme.focus_width : 0.0F;
+    if (outline > 0.0F &&
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
+                        widget->bounds, context->theme.control_radius))
+      return false;
+    lattice_ui_rect_v1 control = widget->bounds;
+    control.x += outline;
+    control.y += outline;
+    control.width = std::max(0.0F, control.width - outline * 2.0F);
+    control.height = std::max(0.0F, control.height - outline * 2.0F);
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
+                        control,
+                        std::max(0.0F, context->theme.control_radius - outline)) ||
+        !emit_text(context, widget, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
+                   context->theme.spacing * 0.6F))
+      return false;
+    const float center_x = control.x + control.width -
+                           context->theme.spacing * 0.75F;
+    const float center_y = control.y + control.height * 0.5F;
+    for (int row = 0; row < 3; ++row) {
+      const float width = static_cast<float>((3 - row) * 2);
+      lattice_ui_rect_v1 mark{sizeof(mark), center_x - width * 0.5F,
+          center_y + static_cast<float>(row) * 2.0F - 2.0F,
+          width, 1.5F};
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
+                          mark, 0.75F))
+        return false;
+    }
+  } else if (widget->role == LATTICE_UI_WIDGET_BUTTON) {
+    if (context->focused == widget) {
       const float outer = context->theme.focus_width;
       if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           widget->bounds, context->theme.control_radius))
@@ -621,8 +651,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                    side + context->theme.spacing * 0.6F))
       return false;
   }
-  for (auto* child : widget->children)
+  for (auto* child : widget->children) {
+    if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) continue;
     if (!emit_widget(context, child, commands)) return false;
+  }
   if (widget->role == LATTICE_UI_WIDGET_SPLIT_PANE &&
       widget->children.size() == 2) {
     const auto divider =
@@ -645,6 +677,24 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
   return true;
 }
 
+bool emit_open_dropdown_popup(lattice_ui_context* context,
+                              lattice_render_command_list_v2* commands) {
+  auto* dropdown = context->open_dropdown;
+  if (dropdown == nullptr || !dropdown->dropdown_open) return true;
+  float popup_height = 0.0F;
+  for (const auto* option : dropdown->children)
+    popup_height += option->bounds.height;
+  lattice_ui_rect_v1 popup{sizeof(popup), dropdown->bounds.x,
+      dropdown->bounds.y + dropdown->bounds.height,
+      dropdown->bounds.width, popup_height};
+  if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE,
+                      popup, context->theme.control_radius))
+    return false;
+  for (auto* option : dropdown->children)
+    if (!emit_widget(context, option, commands)) return false;
+  return true;
+}
+
 }  // namespace
 
 extern "C" lattice_ui_result_v1 lattice_ui_context_emit_v1(
@@ -664,6 +714,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_emit_v1(
                          context->modal_panel_bounds,
                          context->theme.control_radius) ||
          !emit_widget(context, context->modal_root, commands)))
+      return LATTICE_UI_RESULT_RENDER_ERROR;
+    if (!emit_open_dropdown_popup(context, commands))
       return LATTICE_UI_RESULT_RENDER_ERROR;
     return LATTICE_UI_RESULT_OK;
   } catch (...) {

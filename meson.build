@@ -28,6 +28,7 @@ ui_library = library(
     'src/widget_controls.cpp',
     'src/widget_measure.cpp',
     'src/widget_extra_controls.cpp',
+    'src/widget_dropdown.cpp',
     'src/widget_image.cpp',
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',
@@ -76,3 +77,12 @@ widgets_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI widgets and controls', widgets_test)
+
+dropdown_test = executable(
+  'lattice-ui-dropdown-tests',
+  'tests/dropdown_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI dropdown menu', dropdown_test)

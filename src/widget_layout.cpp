@@ -173,6 +173,17 @@ void stage_layout_internal(lattice_ui_widget* widget,
         staged);
     return;
   }
+  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
+    float option_y = bounds.y + bounds.height;
+    for (auto* option : widget->children) {
+      const Size size = lattice::ui::widgets::natural_size_internal(option);
+      const float height = widget->dropdown_open ? size.height : 0.0F;
+      stage_layout_internal(option,
+          child_rect(bounds.x, option_y, bounds.width, height), staged);
+      option_y += height;
+    }
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_PADDING &&
       !widget->children.empty()) {
     stage_layout_internal(widget->children.front(),

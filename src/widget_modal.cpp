@@ -63,7 +63,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_show_modal_v1(
       options->height < 0.0F ||
       context->root == nullptr ||
       !lattice::ui::widgets::owns_widget(context, content) ||
-      content->role != LATTICE_UI_WIDGET_CONTAINER || content->parent != nullptr ||
+      !lattice::ui::widgets::is_container(content) || content->parent != nullptr ||
       content == context->root || context->modal_root != nullptr)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
 

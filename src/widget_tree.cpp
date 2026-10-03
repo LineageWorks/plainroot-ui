@@ -23,7 +23,13 @@ bool is_container(const lattice_ui_widget* widget) {
           widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
           widget->role == LATTICE_UI_WIDGET_LIST_BOX ||
           widget->role == LATTICE_UI_WIDGET_SCROLL_AREA ||
-          widget->role == LATTICE_UI_WIDGET_FORM_FIELD);
+          widget->role == LATTICE_UI_WIDGET_FORM_FIELD ||
+          widget->role == LATTICE_UI_WIDGET_PADDING ||
+          widget->role == LATTICE_UI_WIDGET_ALIGNMENT ||
+          widget->role == LATTICE_UI_WIDGET_GRID ||
+          widget->role == LATTICE_UI_WIDGET_OVERLAY ||
+          widget->role == LATTICE_UI_WIDGET_WRAP ||
+          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE);
 }
 
 lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
@@ -372,6 +378,11 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
        (!parent->children.empty() || child->role == LATTICE_UI_WIDGET_LIST_BOX ||
         child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
         child->role == LATTICE_UI_WIDGET_RADIO_BUTTON)) ||
+      ((parent->role == LATTICE_UI_WIDGET_PADDING ||
+        parent->role == LATTICE_UI_WIDGET_ALIGNMENT) &&
+       !parent->children.empty()) ||
+      (parent->role == LATTICE_UI_WIDGET_SPLIT_PANE &&
+       parent->children.size() >= 2) ||
       parent->owner != child->owner ||
       !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
       !lattice::ui::widgets::owns_widget(parent->owner, child) ||
@@ -482,6 +493,7 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
     information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
   static const std::string password_name = "Password";
   static const std::string search_name = "Search";
+  static const std::string split_name = "Split pane";
   const std::string& name = widget->role == LATTICE_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -490,6 +502,8 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
                                 ? password_name
                             : widget->field_mode == 1 && widget->text.empty()
                                 ? search_name
+                            : widget->role == LATTICE_UI_WIDGET_SPLIT_PANE
+                                ? split_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

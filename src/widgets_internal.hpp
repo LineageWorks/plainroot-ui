@@ -4,8 +4,16 @@
 
 #include <chrono>
 #include <memory>
+#include <utility>
 #include <string>
 #include <vector>
+
+struct lattice_ui_natural_size {
+  float width = 0.0F;
+  float height = 0.0F;
+};
+using lattice_ui_layout_stage =
+    std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>>;
 
 struct lattice_ui_text_line {
   size_t start = 0;
@@ -29,6 +37,19 @@ struct lattice_ui_widget {
   float preferred_viewport_height = 0.0F;
   float preferred_image_width = 0.0F;
   float preferred_image_height = 0.0F;
+  float padding_left = 0.0F;
+  float padding_top = 0.0F;
+  float padding_right = 0.0F;
+  float padding_bottom = 0.0F;
+  float column_spacing = 0.0F;
+  float row_spacing = 0.0F;
+  float split_ratio = 0.5F;
+  float split_first_minimum = 0.0F;
+  float split_second_minimum = 0.0F;
+  float split_divider_size = 8.0F;
+  uint32_t horizontal_alignment = LATTICE_UI_ALIGN_STRETCH;
+  uint32_t vertical_alignment = LATTICE_UI_ALIGN_STRETCH;
+  uint32_t grid_columns = 1;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;
@@ -131,6 +152,15 @@ lattice_ui_result_v1 make_text_layout(
 bool owns_widget(const lattice_ui_context* context,
                 const lattice_ui_widget* widget);
 bool is_container(const lattice_ui_widget* widget);
+lattice_ui_natural_size natural_size_internal(
+    const lattice_ui_widget* widget);
+float wrap_height_for_width_internal(const lattice_ui_widget* widget,
+                                    float width);
+void stage_layout_internal(lattice_ui_widget* widget,
+                           const lattice_ui_rect_v1& bounds,
+                           lattice_ui_layout_stage& staged);
+lattice_ui_rect_v1 split_divider_bounds_internal(
+    const lattice_ui_widget* widget);
 lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
                                           uint32_t role,
                                           float flex_weight);

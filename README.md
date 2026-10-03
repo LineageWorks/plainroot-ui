@@ -11,6 +11,11 @@ The current foundation provides:
 - built-in light, dark, and high-contrast semantic theme snapshots;
 - theme validation and semantic color lookup;
 - horizontal and vertical linear layout in logical units;
+- single-child padding and alignment containers;
+- equal-column grids with content-sized rows, insertion-order overlays, and
+  wrapping row layouts;
+- horizontal or vertical split panes with minimum sizes, a draggable divider,
+  arrow-key resizing, and programmatic ratio access;
 - emission of themed surfaces and text into `lattice-render` command lists;
 - scroll areas that clip one child, support wheel and Page Up/Down scrolling,
   expose programmatic offsets, and keep keyboard focus visible;
@@ -40,6 +45,16 @@ word-wise drag after double-click, and line-wise drag after triple-click;
 radio groups use arrow keys to move and select. `lattice-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
 clipboard operations remain future input capabilities.
+
+Layout composition includes boxes, padding, alignment, equal-column grids,
+overlays, wrapping rows, split panes, and scroll areas. Grid children fill
+equal-width columns and are placed in insertion order; wrap children flow
+left-to-right and form additional rows within the available width. Overlay
+children share the container bounds and later children paint above earlier
+ones. Padding and alignment each contain one child. Split panes contain two
+children and keep their requested ratio subject to the configured minimum
+sizes when space permits. A future view-switching container is planned for
+tabbed interfaces and multi-step wizards.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

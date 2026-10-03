@@ -6,167 +6,242 @@
 #include <cmath>
 #include <new>
 #include <stdexcept>
-#include <utility>
 
 namespace {
 
-struct NaturalSize {
-  float width = 0.0F;
-  float height = 0.0F;
-};
+using Size = lattice_ui_natural_size;
+using Stage = lattice_ui_layout_stage;
 
-NaturalSize natural_size(const lattice_ui_widget* widget) {
-  if (widget->role == LATTICE_UI_WIDGET_IMAGE)
-    return {widget->preferred_image_width, widget->preferred_image_height};
-  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)
-    return {widget->preferred_viewport_width > 0.0F
-                ? widget->preferred_viewport_width : 320.0F,
-            widget->preferred_viewport_height > 0.0F
-                ? widget->preferred_viewport_height : 240.0F};
-  if (!lattice::ui::widgets::is_container(widget)) {
-    const float text_height = widget->text_metrics.ascent +
-                              widget->text_metrics.descent;
-    if (widget->role == LATTICE_UI_WIDGET_BUTTON ||
-        widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
-      const float pad = widget->owner->theme.spacing;
-      const float text_width =
-          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD
-              ? std::max(widget->text_metrics.advance_x,
-                         widget->placeholder_metrics.advance_x)
-              : widget->text_metrics.advance_x;
-      const float minimum_width =
-          widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ? 180.0F : 0.0F;
-      return {std::max(minimum_width, text_width + 2.0F * pad),
-              text_height + 2.0F * pad};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
-      float width = std::max(180.0F,
-          widget->placeholder_metrics.advance_x + 2.0F *
-              widget->owner->theme.spacing);
-      float height = 0.0F;
-      for (const auto& line : widget->text_lines) {
-        width = std::max(width, line.metrics.advance_x +
-                                    2.0F * widget->owner->theme.spacing);
-        height = std::max(height, line.metrics.ascent + line.metrics.descent +
-                                      line.metrics.line_gap);
-      }
-      const float pad = widget->owner->theme.spacing * 1.2F;
-      return {width, height * widget->visible_lines + 2.0F * pad};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_SWITCH) {
-      const float height = std::max(18.0F, text_height);
-      return {34.0F + widget->owner->theme.spacing * 0.6F +
-                  widget->text_metrics.advance_x,
-              height};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) {
-      const float pad = widget->owner->theme.spacing * 0.6F;
-      return {widget->text_metrics.advance_x + 2.0F * pad,
-              text_height + 2.0F * pad};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_SLIDER) {
-      const float width = std::max(180.0F, widget->text_metrics.advance_x);
-      return {width, text_height + widget->owner->theme.spacing + 16.0F};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
-      const float side = 26.0F;
-      return {side * 2.0F + widget->owner->theme.spacing * 2.0F +
-                  widget->range_display_metrics.advance_x +
-                  widget->text_metrics.advance_x,
-              text_height + widget->owner->theme.spacing + side};
-    }
-    if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
-        widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
-      const float side = std::max(12.0F, widget->owner->theme.control_radius * 3.0F);
-      return {side + widget->owner->theme.spacing * 0.6F +
-                  widget->text_metrics.advance_x,
-              std::max(side, text_height)};
-    }
-    return {widget->text_metrics.advance_x, text_height};
-  }
-
-  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
-  double main = 0.0;
-  double cross = 0.0;
-  for (const auto* child : widget->children) {
-    const auto child_size = natural_size(child);
-    const double child_main = horizontal ? child_size.width : child_size.height;
-    const double child_cross = horizontal ? child_size.height : child_size.width;
-    main += child_main;
-    cross = std::max(cross, child_cross);
-  }
-  if (widget->children.size() > 1)
-    main += static_cast<double>(widget->spacing) *
-            static_cast<double>(widget->children.size() - 1);
-  if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
-      widget->form_error_layout != nullptr) {
-    const double error_height = widget->form_error_metrics.ascent +
-        widget->form_error_metrics.descent + widget->spacing;
-    main += error_height;
-    cross = std::max(cross,
-        static_cast<double>(widget->form_error_metrics.advance_x));
-  }
-  if (!std::isfinite(main) || !std::isfinite(cross) ||
-      main > 1.0e7 || cross > 1.0e7)
-    throw std::overflow_error("widget natural size overflow");
-  return horizontal ? NaturalSize{static_cast<float>(main),
-                                   static_cast<float>(cross)}
-                    : NaturalSize{static_cast<float>(cross),
-                                  static_cast<float>(main)};
+lattice_ui_rect_v1 child_rect(float x, float y, float width, float height) {
+  lattice_ui_rect_v1 result{};
+  result.struct_size = sizeof(result);
+  result.x = x;
+  result.y = y;
+  result.width = std::max(0.0F, width);
+  result.height = std::max(0.0F, height);
+  return result;
 }
 
-void stage_layout(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
-                  std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>>&
-                      staged) {
+float aligned_origin(float origin, float available, float wanted,
+                     uint32_t alignment) {
+  if (alignment == LATTICE_UI_ALIGN_CENTER)
+    return origin + std::max(0.0F, available - wanted) * 0.5F;
+  if (alignment == LATTICE_UI_ALIGN_END)
+    return origin + std::max(0.0F, available - wanted);
+  return origin;
+}
+
+void stage_split_pane(lattice_ui_widget* widget,
+                      const lattice_ui_rect_v1& bounds, Stage& staged) {
+  if (widget->children.size() != 2)
+    throw LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+  const float total = horizontal ? bounds.width : bounds.height;
+  const float divider = std::min(widget->split_divider_size, total);
+  const float available = std::max(0.0F, total - divider);
+  const float minimum_first = widget->split_first_minimum;
+  const float minimum_second = widget->split_second_minimum;
+  float first = available * widget->split_ratio;
+  if (available >= minimum_first + minimum_second) {
+    first = std::clamp(first, minimum_first, available - minimum_second);
+  } else if (minimum_first + minimum_second > 0.0F) {
+    first = available * minimum_first / (minimum_first + minimum_second);
+  }
+  const float second = std::max(0.0F, available - first);
+  if (horizontal) {
+    lattice::ui::widgets::stage_layout_internal(widget->children[0],
+        child_rect(bounds.x, bounds.y, first, bounds.height), staged);
+    lattice::ui::widgets::stage_layout_internal(widget->children[1],
+        child_rect(bounds.x + first + divider, bounds.y, second, bounds.height),
+        staged);
+  } else {
+    lattice::ui::widgets::stage_layout_internal(widget->children[0],
+        child_rect(bounds.x, bounds.y, bounds.width, first), staged);
+    lattice::ui::widgets::stage_layout_internal(widget->children[1],
+        child_rect(bounds.x, bounds.y + first + divider, bounds.width, second),
+        staged);
+  }
+}
+
+void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
+                Stage& staged) {
+  if (widget->children.empty()) return;
+  const size_t columns = widget->grid_columns;
+  const size_t rows = (widget->children.size() + columns - 1) / columns;
+  const float column_spacing = columns > 1
+      ? std::min(widget->column_spacing,
+                 bounds.width / static_cast<float>(columns - 1))
+      : 0.0F;
+  const float width = std::max(0.0F,
+      (bounds.width - column_spacing * static_cast<float>(columns - 1)) /
+          static_cast<float>(columns));
+  std::vector<float> row_heights(rows, 0.0F);
+  for (size_t index = 0; index < widget->children.size(); ++index) {
+    const Size size = lattice::ui::widgets::natural_size_internal(
+        widget->children[index]);
+    const float child_height =
+        widget->children[index]->role == LATTICE_UI_WIDGET_WRAP
+            ? lattice::ui::widgets::wrap_height_for_width_internal(
+                  widget->children[index], width)
+            : size.height;
+    row_heights[index / columns] = std::max(row_heights[index / columns],
+                                           child_height);
+  }
+  float y = bounds.y;
+  for (size_t row = 0; row < rows; ++row) {
+    for (size_t column = 0; column < columns; ++column) {
+      const size_t index = row * columns + column;
+      if (index >= widget->children.size()) break;
+      const float x = bounds.x + static_cast<float>(column) *
+          (width + column_spacing);
+      lattice::ui::widgets::stage_layout_internal(widget->children[index],
+          child_rect(x, y, width, row_heights[row]), staged);
+    }
+    y += row_heights[row] + widget->row_spacing;
+  }
+}
+
+void stage_wrap(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
+                Stage& staged) {
+  float x = bounds.x;
+  float y = bounds.y;
+  float row_height = 0.0F;
+  bool has_child = false;
+  for (auto* child : widget->children) {
+    const Size size = lattice::ui::widgets::natural_size_internal(child);
+    const float width = std::min(size.width, bounds.width);
+    if (has_child && x + width > bounds.x + bounds.width) {
+      x = bounds.x;
+      y += row_height + widget->row_spacing;
+      row_height = 0.0F;
+      has_child = false;
+    }
+    lattice::ui::widgets::stage_layout_internal(child,
+        child_rect(x, y, width, std::min(size.height, bounds.height)), staged);
+    x += width + widget->column_spacing;
+    row_height = std::max(row_height, size.height);
+    has_child = true;
+  }
+}
+
+}  // namespace
+
+namespace lattice::ui::widgets {
+
+lattice_ui_rect_v1 split_divider_bounds_internal(
+    const lattice_ui_widget* widget) {
+  lattice_ui_rect_v1 empty{};
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SPLIT_PANE ||
+      widget->children.size() != 2)
+    return empty;
+  const auto& first = widget->children[0]->bounds;
+  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+  if (horizontal)
+    return child_rect(first.x + first.width, widget->bounds.y,
+                      std::min(widget->split_divider_size,
+                               widget->bounds.x + widget->bounds.width -
+                                   first.x - first.width),
+                      widget->bounds.height);
+  return child_rect(widget->bounds.x, first.y + first.height,
+                    widget->bounds.width,
+                    std::min(widget->split_divider_size,
+                             widget->bounds.y + widget->bounds.height -
+                                 first.y - first.height));
+}
+
+void stage_layout_internal(lattice_ui_widget* widget,
+                           const lattice_ui_rect_v1& bounds, Stage& staged) {
   staged.emplace_back(widget, bounds);
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
     if (widget->children.empty()) {
       widget->content_bounds = bounds;
       return;
     }
-    const NaturalSize size = natural_size(widget->children.front());
+    const Size size = natural_size_internal(widget->children.front());
     const float content_width = std::max(bounds.width, size.width);
     const float content_height = std::max(bounds.height, size.height);
     widget->content_bounds = bounds;
     widget->content_bounds.width = content_width;
     widget->content_bounds.height = content_height;
-    widget->scroll_x = std::clamp(
-        widget->scroll_x, 0.0F, content_width - bounds.width);
-    widget->scroll_y = std::clamp(
-        widget->scroll_y, 0.0F, content_height - bounds.height);
-    lattice_ui_rect_v1 content{};
-    content.struct_size = sizeof(content);
-    content.x = bounds.x - widget->scroll_x;
-    content.y = bounds.y - widget->scroll_y;
-    content.width = content_width;
-    content.height = content_height;
-    stage_layout(widget->children.front(), content, staged);
+    widget->scroll_x = std::clamp(widget->scroll_x, 0.0F,
+                                  content_width - bounds.width);
+    widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
+                                  content_height - bounds.height);
+    stage_layout_internal(widget->children.front(),
+        child_rect(bounds.x - widget->scroll_x,
+                   bounds.y - widget->scroll_y, content_width, content_height),
+        staged);
     return;
   }
-  if (!lattice::ui::widgets::is_container(widget) || widget->children.empty())
+  if (widget->role == LATTICE_UI_WIDGET_PADDING &&
+      !widget->children.empty()) {
+    stage_layout_internal(widget->children.front(),
+        child_rect(bounds.x + widget->padding_left,
+                   bounds.y + widget->padding_top,
+                   bounds.width - widget->padding_left - widget->padding_right,
+                   bounds.height - widget->padding_top - widget->padding_bottom),
+        staged);
     return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_ALIGNMENT &&
+      !widget->children.empty()) {
+    auto* child = widget->children.front();
+    const Size size = natural_size_internal(child);
+    const float width = widget->horizontal_alignment == LATTICE_UI_ALIGN_STRETCH
+        ? bounds.width : std::min(size.width, bounds.width);
+    const float height = widget->vertical_alignment == LATTICE_UI_ALIGN_STRETCH
+        ? bounds.height : std::min(size.height, bounds.height);
+    stage_layout_internal(child,
+        child_rect(aligned_origin(bounds.x, bounds.width, width,
+                                  widget->horizontal_alignment),
+                   aligned_origin(bounds.y, bounds.height, height,
+                                  widget->vertical_alignment), width, height),
+        staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_OVERLAY) {
+    for (auto* child : widget->children)
+      stage_layout_internal(child, bounds, staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_GRID) {
+    stage_grid(widget, bounds, staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_WRAP) {
+    stage_wrap(widget, bounds, staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_SPLIT_PANE) {
+    stage_split_pane(widget, bounds, staged);
+    return;
+  }
+  if (!is_container(widget) || widget->children.empty()) return;
 
-  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
   std::vector<lattice_ui_linear_item_v1> items(widget->children.size());
   std::vector<lattice_ui_rect_v1> outputs(widget->children.size());
   for (size_t index = 0; index < widget->children.size(); ++index) {
-    const auto size = natural_size(widget->children[index]);
+    const Size size = natural_size_internal(widget->children[index]);
     items[index].struct_size = sizeof(items[index]);
     items[index].minimum_size = 0.0F;
-    items[index].preferred_size = horizontal ? size.width : size.height;
+    items[index].preferred_size = widget->axis == LATTICE_UI_AXIS_HORIZONTAL
+        ? size.width
+        : (widget->children[index]->role == LATTICE_UI_WIDGET_WRAP
+               ? wrap_height_for_width_internal(widget->children[index],
+                                                 bounds.width)
+               : size.height);
     items[index].flex_weight = widget->children[index]->flex_weight;
     outputs[index].struct_size = sizeof(outputs[index]);
   }
   const auto result = lattice_ui_layout_linear_v1(
       widget->axis, widget->spacing, &bounds, items.data(), items.size(),
       outputs.data());
-  if (result != LATTICE_UI_RESULT_OK)
-    throw result;
+  if (result != LATTICE_UI_RESULT_OK) throw result;
   for (size_t index = 0; index < widget->children.size(); ++index)
-    stage_layout(widget->children[index], outputs[index], staged);
+    stage_layout_internal(widget->children[index], outputs[index], staged);
 }
 
-}  // namespace
+}  // namespace lattice::ui::widgets
 
 extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
     lattice_ui_context* context, const lattice_ui_rect_v1* bounds) {
@@ -174,36 +249,32 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
       context->root == nullptr)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   try {
-    std::vector<std::pair<lattice_ui_widget*, lattice_ui_rect_v1>> staged;
+    lattice_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
-    stage_layout(context->root, *bounds, staged);
+    lattice::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
     lattice_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
       const float margin = std::min(context->theme.spacing, 16.0F);
       const float padding = context->theme.spacing * 2.0F;
       const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
       const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
-      const NaturalSize preferred = natural_size(context->modal_root);
+      const Size preferred = lattice::ui::widgets::natural_size_internal(
+          context->modal_root);
       const float wanted_width = context->modal_options.width > 0.0F
-          ? context->modal_options.width
-          : preferred.width + 2.0F * padding;
+          ? context->modal_options.width : preferred.width + 2.0F * padding;
       const float wanted_height = context->modal_options.height > 0.0F
-          ? context->modal_options.height
-          : preferred.height + 2.0F * padding;
+          ? context->modal_options.height : preferred.height + 2.0F * padding;
       modal_panel.struct_size = sizeof(modal_panel);
       modal_panel.width = std::min(wanted_width, available_width);
       modal_panel.height = std::min(wanted_height, available_height);
       modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
       modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
-      lattice_ui_rect_v1 modal_content{};
-      modal_content.struct_size = sizeof(modal_content);
       const float inset_x = std::min(padding, modal_panel.width * 0.5F);
       const float inset_y = std::min(padding, modal_panel.height * 0.5F);
-      modal_content.x = modal_panel.x + inset_x;
-      modal_content.y = modal_panel.y + inset_y;
-      modal_content.width = std::max(0.0F, modal_panel.width - 2.0F * inset_x);
-      modal_content.height = std::max(0.0F, modal_panel.height - 2.0F * inset_y);
-      stage_layout(context->modal_root, modal_content, staged);
+      lattice::ui::widgets::stage_layout_internal(context->modal_root,
+          child_rect(modal_panel.x + inset_x, modal_panel.y + inset_y,
+                     modal_panel.width - 2.0F * inset_x,
+                     modal_panel.height - 2.0F * inset_y), staged);
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     context->modal_panel_bounds = modal_panel;

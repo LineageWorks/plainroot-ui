@@ -33,7 +33,20 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_LIST_BOX_OPTION = 14,
   LATTICE_UI_WIDGET_SCROLL_AREA = 15,
   LATTICE_UI_WIDGET_IMAGE = 16,
+  LATTICE_UI_WIDGET_PADDING = 17,
+  LATTICE_UI_WIDGET_ALIGNMENT = 18,
+  LATTICE_UI_WIDGET_GRID = 19,
+  LATTICE_UI_WIDGET_OVERLAY = 20,
+  LATTICE_UI_WIDGET_WRAP = 21,
+  LATTICE_UI_WIDGET_SPLIT_PANE = 22,
 } lattice_ui_widget_role_v1;
+
+typedef enum lattice_ui_alignment_v1 {
+  LATTICE_UI_ALIGN_START = 1,
+  LATTICE_UI_ALIGN_CENTER = 2,
+  LATTICE_UI_ALIGN_END = 3,
+  LATTICE_UI_ALIGN_STRETCH = 4,
+} lattice_ui_alignment_v1;
 
 typedef enum lattice_ui_image_fit_v1 {
   LATTICE_UI_IMAGE_FIT_CONTAIN = 1,
@@ -164,6 +177,40 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
 LATTICE_UI_API lattice_ui_widget *lattice_ui_box_create_v1(
     lattice_ui_context *context, uint32_t axis, float spacing,
     float flex_weight);
+/* Padding and alignment containers each accept one child. Padding values use
+ * logical UI units. Alignment stretches a child on the selected axis or keeps
+ * its natural size at the start, center, or end. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_padding_create_v1(
+    lattice_ui_context *context, float left, float top, float right,
+    float bottom, float flex_weight);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_alignment_create_v1(
+    lattice_ui_context *context, uint32_t horizontal, uint32_t vertical,
+    float flex_weight);
+/* Grid places children in insertion order, left to right and then top to
+ * bottom, with equal-width flexible columns and content-sized rows. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_grid_create_v1(
+    lattice_ui_context *context, uint32_t columns, float column_spacing,
+    float row_spacing, float flex_weight);
+/* Overlay draws children in insertion order in the same bounds; later
+ * children appear above earlier ones. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_overlay_create_v1(
+    lattice_ui_context *context, float flex_weight);
+/* Wrap lays children left-to-right and starts a new row when one no longer
+ * fits. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_wrap_create_v1(
+    lattice_ui_context *context, float column_spacing, float row_spacing,
+    float flex_weight);
+/* Split pane has two children and a keyboard- and pointer-adjustable divider.
+ * Ratio is the requested first-child share after the divider; configured
+ * minimum sizes take precedence when the available space permits. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_split_pane_create_v1(
+    lattice_ui_context *context, uint32_t axis, float ratio,
+    float first_minimum, float second_minimum, float divider_size,
+    float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_split_pane_get_ratio_v1(
+    const lattice_ui_widget *split_pane, float *ratio);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_split_pane_set_ratio_v1(
+    lattice_ui_widget *split_pane, float ratio);
 /* A scroll area clips one child to its viewport. Wheel input and Page Up/Down
  * move the content; pointer scrolling uses logical units, positive right/down. */
 LATTICE_UI_API lattice_ui_widget *lattice_ui_scroll_area_create_v1(

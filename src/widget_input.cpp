@@ -22,11 +22,41 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_SLIDER ||
          widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
-         widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION;
+         widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
+         widget->role == LATTICE_UI_WIDGET_SPLIT_PANE;
+}
+
+bool on_split_divider(const lattice_ui_widget* widget, float x, float y) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SPLIT_PANE ||
+      widget->children.size() != 2)
+    return false;
+  const auto divider =
+      lattice::ui::widgets::split_divider_bounds_internal(widget);
+  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+  const float center = horizontal ? divider.x + divider.width * 0.5F
+                                  : divider.y + divider.height * 0.5F;
+  const float coordinate = horizontal ? x : y;
+  return coordinate >= center - 5.0F && coordinate <= center + 5.0F &&
+         (horizontal ? y >= divider.y && y <= divider.y + divider.height
+                     : x >= divider.x && x <= divider.x + divider.width);
+}
+
+void set_split_from_pointer(lattice_ui_widget* widget, float x, float y) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SPLIT_PANE)
+    return;
+  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+  const float extent = horizontal ? widget->bounds.width : widget->bounds.height;
+  const float origin = horizontal ? widget->bounds.x : widget->bounds.y;
+  const float pointer = horizontal ? x : y;
+  const float available = std::max(1.0F, extent - widget->split_divider_size);
+  const float next = (pointer - origin - widget->split_divider_size * 0.5F) /
+                     available;
+  (void)lattice_ui_split_pane_set_ratio_v1(widget, next);
 }
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (on_split_divider(widget, x, y)) return widget;
   if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
       lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
@@ -531,6 +561,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           }
         }
         context->pressed = hit;
+        if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SPLIT_PANE)
+          set_split_from_pointer(hit, event->x, event->y);
         set_slider_from_pointer(hit, event->x);
         context->text_selection_dragging =
             context->scroll_drag_widget == nullptr &&
@@ -609,6 +641,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (context->pressed != nullptr &&
             context->pressed->role == LATTICE_UI_WIDGET_SLIDER)
           set_slider_from_pointer(context->pressed, event->x);
+        if (context->pressed != nullptr &&
+            context->pressed->role == LATTICE_UI_WIDGET_SPLIT_PANE)
+          set_split_from_pointer(context->pressed, event->x, event->y);
         if (context->scroll_drag_widget != nullptr)
           lattice::ui::widgets::scroll_area_set_from_pointer_internal(
               context, event->y);
@@ -661,6 +696,18 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                    context->focused != nullptr) {
           lattice::ui::widgets::scroll_area_page_internal(
               context, context->focused, 1.0F);
+        } else if (focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_SPLIT_PANE) {
+          const bool horizontal = focused->axis == LATTICE_UI_AXIS_HORIZONTAL;
+          const bool decrease = horizontal
+              ? event->key == LATTICE_UI_KEY_LEFT
+              : event->key == LATTICE_UI_KEY_UP;
+          const bool increase = horizontal
+              ? event->key == LATTICE_UI_KEY_RIGHT
+              : event->key == LATTICE_UI_KEY_DOWN;
+          if (decrease || increase)
+            (void)lattice_ui_split_pane_set_ratio_v1(
+                focused, focused->split_ratio + (increase ? 0.02F : -0.02F));
         } else if ((event->key == LATTICE_UI_KEY_ENTER ||
                     event->key == LATTICE_UI_KEY_SPACE) &&
                    focused != nullptr &&

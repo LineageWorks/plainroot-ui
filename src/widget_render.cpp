@@ -623,6 +623,16 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
   }
   for (auto* child : widget->children)
     if (!emit_widget(context, child, commands)) return false;
+  if (widget->role == LATTICE_UI_WIDGET_SPLIT_PANE &&
+      widget->children.size() == 2) {
+    const auto divider =
+        lattice::ui::widgets::split_divider_bounds_internal(widget);
+    const uint32_t color = context->focused == widget
+        ? LATTICE_UI_COLOR_FOCUS : LATTICE_UI_COLOR_SURFACE_VARIANT;
+    if (!emit_rectangle(context, commands, color, divider,
+                        context->theme.control_radius))
+      return false;
+  }
   if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
       widget->form_error_layout != nullptr &&
       !emit_text_at(context, commands, widget->form_error_layout,

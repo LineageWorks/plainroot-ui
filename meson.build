@@ -1,6 +1,6 @@
 project(
   'lattice-ui',
-  'cpp',
+  ['c', 'cpp'],
   version: '0.2.0',
   meson_version: '>= 1.3.0',
   default_options: [
@@ -50,3 +50,46 @@ pkg.generate(
   subdirs: '.',
   requires: ['lattice-render >= 0.2.0'],
 )
+
+if get_option('build_showcase')
+  wayland_dep = dependency('wayland-client', version: '>= 1.22')
+  vulkan_dep = dependency('vulkan', version: '>= 1.2')
+  gfx_vulkan_dep = dependency('lattice-gfx-vulkan', version: '>= 0.2.0')
+  xkbcommon_dep = dependency('xkbcommon', version: '>= 1.0')
+  wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.31')
+  wayland_scanner = find_program('wayland-scanner')
+
+  xdg_shell_xml = files(
+    wayland_protocols_dep.get_variable('pkgdatadir') /
+    'stable/xdg-shell/xdg-shell.xml',
+  )
+  xdg_shell_header = custom_target(
+    'showcase-xdg-shell-client-header',
+    input: xdg_shell_xml,
+    output: 'showcase-xdg-shell-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  xdg_shell_code = custom_target(
+    'showcase-xdg-shell-private-code',
+    input: xdg_shell_xml,
+    output: 'showcase-xdg-shell-protocol.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+
+  executable(
+    'lattice-ui-showcase',
+    [
+      'examples/showcase/main.cpp',
+      'examples/showcase/demo_ui.cpp',
+      'examples/showcase/vulkan_presenter.cpp',
+      'examples/showcase/wayland_window.cpp',
+      xdg_shell_header,
+      xdg_shell_code,
+    ],
+    dependencies: [wayland_dep, vulkan_dep, gfx_vulkan_dep, xkbcommon_dep,
+                   render_dep],
+    link_with: ui_library,
+    include_directories: include_directories('include'),
+    install: false,
+  )
+endif

@@ -56,3 +56,25 @@ meson compile -C builddir
 For an existing UI build directory, update the option with
 `meson configure builddir -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"`.
 After changing render sources, rebuild render and UI; no install step is needed.
+
+## Wayland showcase
+
+The optional `lattice-ui-showcase` executable demonstrates the current UI
+library in a real Wayland toplevel rendered through `lattice-gfx-vulkan`. It
+contains the application bootstrap, Wayland window host, Vulkan presenter, and
+UI composition in separate files under `examples/showcase/`. The About view
+and theme switch provide starting points for adding common screens and dialog
+flows. This host is example code; shared Wayland lifecycle support belongs in
+the planned `lattice-wayland` project.
+
+Build it against the render checkout with:
+
+```sh
+meson setup build-showcase --prefix=/usr -Dbuild_showcase=true \
+  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
+meson compile -C build-showcase
+./build-showcase/lattice-ui-showcase
+```
+
+The showcase is not installed by the Meson target. An alternate font file may
+be passed as its first argument; the default is DejaVu Sans from `/usr/share`.

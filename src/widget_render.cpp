@@ -201,6 +201,15 @@ float text_position_x(const lattice_ui_widget* widget, size_t position) {
 
 bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                  lattice_render_command_list_v2* commands) {
+  if (context->has_active_clip) {
+    const auto& clip = context->active_clip;
+    if (clip.width <= 0.0F || clip.height <= 0.0F ||
+        widget->bounds.x + widget->bounds.width <= clip.x ||
+        widget->bounds.y + widget->bounds.height <= clip.y ||
+        widget->bounds.x >= clip.x + clip.width ||
+        widget->bounds.y >= clip.y + clip.height)
+      return true;
+  }
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
     const lattice_ui_rect_v1 previous_clip = context->active_clip;
     const bool had_previous_clip = context->has_active_clip;

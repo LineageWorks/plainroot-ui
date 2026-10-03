@@ -40,6 +40,9 @@ typedef enum lattice_ui_widget_role_v1 {
   LATTICE_UI_WIDGET_WRAP = 21,
   LATTICE_UI_WIDGET_SPLIT_PANE = 22,
   LATTICE_UI_WIDGET_DROPDOWN = 23,
+  LATTICE_UI_WIDGET_VIEW_SWITCHER = 24,
+  LATTICE_UI_WIDGET_TABS = 25,
+  LATTICE_UI_WIDGET_TAB = 26,
 } lattice_ui_widget_role_v1;
 
 typedef enum lattice_ui_alignment_v1 {
@@ -298,6 +301,26 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_get_open_v1(
     const lattice_ui_widget *dropdown, uint32_t *is_open);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_dropdown_set_open_v1(
     lattice_ui_widget *dropdown, uint32_t is_open);
+/* View switchers keep several child trees and expose only the active child to
+ * layout, rendering, input, and focus traversal. Indices are zero-based. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_view_switcher_create_v1(
+    lattice_ui_context *context, float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_view_switcher_get_active_v1(
+    const lattice_ui_widget *switcher, uint32_t *index);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_view_switcher_set_active_v1(
+    lattice_ui_widget *switcher, uint32_t index);
+/* Tabs are a view switcher with a keyboard and pointer tab strip. Create each
+ * page with a UTF-8 label, attach its content as its single child, then attach
+ * the page to the tabs widget. Left/Right changes the active tab. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_tabs_create_v1(
+    lattice_ui_context *context, float flex_weight);
+LATTICE_UI_API lattice_ui_widget *lattice_ui_tab_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_tabs_get_active_v1(
+    const lattice_ui_widget *tabs, uint32_t *index);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_tabs_set_active_v1(
+    lattice_ui_widget *tabs, uint32_t index);
 /* Slider values are clamped to [minimum, maximum]. A step of zero means
  * continuous values; otherwise values snap to the nearest step. */
 LATTICE_UI_API lattice_ui_widget *lattice_ui_slider_create_v1(

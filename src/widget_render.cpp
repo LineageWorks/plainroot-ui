@@ -651,8 +651,66 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                    side + context->theme.spacing * 0.6F))
       return false;
   }
+  if (widget->role == LATTICE_UI_WIDGET_TABS &&
+      !widget->children.empty()) {
+    const float header_height = std::min(
+        widget->bounds.height,
+        lattice::ui::widgets::tabs_header_height_internal(widget));
+    const float tab_width = widget->bounds.width /
+                            static_cast<float>(widget->children.size());
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const float left = widget->bounds.x + tab_width *
+                         static_cast<float>(index);
+      lattice_ui_rect_v1 tab_bounds{sizeof(tab_bounds), left, widget->bounds.y,
+          index + 1 == widget->children.size()
+              ? widget->bounds.x + widget->bounds.width - left : tab_width,
+          header_height};
+      const bool selected = index == widget->active_index;
+      if (!emit_rectangle(context, commands,
+              selected ? LATTICE_UI_COLOR_ACCENT
+                       : LATTICE_UI_COLOR_SURFACE_VARIANT,
+              tab_bounds, context->theme.control_radius))
+        return false;
+      auto* page = widget->children[index];
+      const float label_width = page->text_metrics.advance_x;
+      const float label_height = page->text_metrics.ascent +
+                                 page->text_metrics.descent;
+      const float text_x = left + std::max(0.0F,
+          (tab_bounds.width - label_width) * 0.5F);
+      const float text_y = widget->bounds.y +
+          std::max(0.0F, (header_height - label_height) * 0.5F);
+      if (!emit_text_at(context, commands, page->text_layout,
+              page->text_metrics,
+              selected ? LATTICE_UI_COLOR_ON_ACCENT
+                       : LATTICE_UI_COLOR_TEXT_PRIMARY,
+              text_x, text_y))
+        return false;
+    }
+    if (context->focused == widget) {
+      const float focus = std::max(1.0F, context->theme.focus_width);
+      const lattice_ui_rect_v1 edges[] = {
+          {sizeof(lattice_ui_rect_v1), widget->bounds.x, widget->bounds.y,
+           widget->bounds.width, focus},
+          {sizeof(lattice_ui_rect_v1), widget->bounds.x,
+           widget->bounds.y + header_height - focus, widget->bounds.width,
+           focus},
+          {sizeof(lattice_ui_rect_v1), widget->bounds.x, widget->bounds.y,
+           focus, header_height},
+          {sizeof(lattice_ui_rect_v1), widget->bounds.x + widget->bounds.width -
+               focus, widget->bounds.y, focus, header_height},
+      };
+      for (const auto& edge : edges)
+        if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS, edge,
+                            0.0F))
+          return false;
+    }
+  }
   for (auto* child : widget->children) {
     if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) continue;
+    if ((widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+         widget->role == LATTICE_UI_WIDGET_TABS) &&
+        child != widget->children[widget->active_index])
+      continue;
     if (!emit_widget(context, child, commands)) return false;
   }
   if (widget->role == LATTICE_UI_WIDGET_SPLIT_PANE &&

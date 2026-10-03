@@ -58,8 +58,10 @@ left-to-right and form additional rows within the available width. Overlay
 children share the container bounds and later children paint above earlier
 ones. Padding and alignment each contain one child. Split panes contain two
 children and keep their requested ratio subject to the configured minimum
-sizes when space permits. A future view-switching container is planned for
-tabbed interfaces and multi-step wizards.
+sizes when space permits. View switchers host alternate view trees, and tabs
+provide a first tabbed view container for settings pages and wizards. A tabs
+widget owns labeled page containers; Left/Right changes the active page and
+Tab moves between the tab strip and controls in that page.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

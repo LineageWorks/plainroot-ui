@@ -32,6 +32,7 @@ ui_library = library(
     'src/widget_image.cpp',
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',
+    'src/widget_views.cpp',
   ],
   dependencies: render_dep,
   include_directories: include_directories('include'),
@@ -86,3 +87,12 @@ dropdown_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI dropdown menu', dropdown_test)
+
+views_test = executable(
+  'lattice-ui-views-tests',
+  'tests/views_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI view switcher and tabs', views_test)

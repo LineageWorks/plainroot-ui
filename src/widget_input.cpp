@@ -24,7 +24,8 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_DROPDOWN ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
          widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
-         widget->role == LATTICE_UI_WIDGET_SPLIT_PANE;
+         widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
+         widget->role == LATTICE_UI_WIDGET_TABS;
 }
 
 bool on_split_divider(const lattice_ui_widget* widget, float x, float y) {
@@ -57,6 +58,8 @@ void set_split_from_pointer(lattice_ui_widget* widget, float x, float y) {
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (lattice::ui::widgets::tabs_header_contains_internal(widget, x, y))
+    return widget;
   if (on_split_divider(widget, x, y)) return widget;
   if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
@@ -66,9 +69,15 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
       lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
-  for (auto child = widget->children.rbegin(); child != widget->children.rend();
-       ++child) {
-    if (auto* hit = hit_test(*child, x, y)) return hit;
+  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == LATTICE_UI_WIDGET_TABS) {
+    if (widget->active_index < widget->children.size())
+      return hit_test(widget->children[widget->active_index], x, y);
+  } else {
+    for (auto child = widget->children.rbegin();
+         child != widget->children.rend(); ++child) {
+      if (auto* hit = hit_test(*child, x, y)) return hit;
+    }
   }
   if (widget->role == LATTICE_UI_WIDGET_LABEL && widget->parent != nullptr &&
       widget->parent->role == LATTICE_UI_WIDGET_FORM_FIELD) {
@@ -94,6 +103,12 @@ void collect_focusable(lattice_ui_widget* widget,
   }
   if (focusable(widget)) output.push_back(widget);
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) return;
+  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == LATTICE_UI_WIDGET_TABS) {
+    if (widget->active_index < widget->children.size())
+      collect_focusable(widget->children[widget->active_index], output);
+    return;
+  }
   for (auto* child : widget->children) collect_focusable(child, output);
 }
 
@@ -664,6 +679,10 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           const double direction = event->x < activated->bounds.x +
                   activated->bounds.width * 0.5F ? -1.0 : 1.0;
           adjust_range(activated, direction);
+        } else if (activated != nullptr &&
+                   activated->role == LATTICE_UI_WIDGET_TABS) {
+          lattice::ui::widgets::tabs_select_pointer_internal(activated,
+                                                              event->x);
         } else {
           activate(activated);
         }
@@ -726,6 +745,17 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         if (lattice::ui::widgets::dropdown_handle_key_internal(
                 context, event->key))
           return LATTICE_UI_RESULT_OK;
+        if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TABS &&
+            (event->key == LATTICE_UI_KEY_LEFT ||
+             event->key == LATTICE_UI_KEY_RIGHT) &&
+            !focused->children.empty()) {
+          const uint32_t count = static_cast<uint32_t>(focused->children.size());
+          const uint32_t next = event->key == LATTICE_UI_KEY_LEFT
+              ? (focused->active_index + count - 1) % count
+              : (focused->active_index + 1) % count;
+          lattice::ui::widgets::view_switch_set_active_internal(focused, next);
+          return LATTICE_UI_RESULT_OK;
+        }
         if (event->key == LATTICE_UI_KEY_ESCAPE) {
           if (context->modal_root != nullptr &&
               context->modal_options.dismiss_on_escape != 0)

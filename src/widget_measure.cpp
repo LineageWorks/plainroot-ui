@@ -115,6 +115,33 @@ namespace lattice::ui::widgets {
 
 lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->role == LATTICE_UI_WIDGET_TAB) {
+    return widget->children.empty() ? Size{} :
+        natural_size_internal(widget->children.front());
+  }
+  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == LATTICE_UI_WIDGET_TABS) {
+    Size content{};
+    for (const auto* child : widget->children) {
+      const Size size = widget->role == LATTICE_UI_WIDGET_TABS &&
+                                child->role == LATTICE_UI_WIDGET_TAB
+                            ? (child->children.empty() ? Size{} :
+                               natural_size_internal(child->children.front()))
+                            : natural_size_internal(child);
+      content.width = std::max(content.width, size.width);
+      content.height = std::max(content.height, size.height);
+    }
+    if (widget->role == LATTICE_UI_WIDGET_TABS && !widget->children.empty()) {
+      float labels_width = 0.0F;
+      for (const auto* tab : widget->children)
+        labels_width = std::max(labels_width, tab->text_metrics.advance_x);
+      const float header = tabs_header_height_internal(widget);
+      const float min_width = static_cast<float>(widget->children.size()) *
+          std::max(80.0F, labels_width + widget->owner->theme.spacing * 2.0F);
+      return {std::max(content.width, min_width), content.height + header};
+    }
+    return content;
+  }
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
     const float padding = widget->owner->theme.spacing;
     const float indicator = widget->owner->theme.font_size * 0.9F;

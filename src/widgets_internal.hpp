@@ -50,6 +50,7 @@ struct lattice_ui_widget {
   uint32_t horizontal_alignment = LATTICE_UI_ALIGN_STRETCH;
   uint32_t vertical_alignment = LATTICE_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
+  uint32_t active_index = 0;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;
@@ -185,6 +186,12 @@ lattice_ui_widget* dropdown_hit_option_internal(lattice_ui_widget* root,
 bool dropdown_contains_point_internal(const lattice_ui_widget* dropdown,
                                       float x, float y);
 bool dropdown_handle_key_internal(lattice_ui_context* context, uint32_t key);
+float tabs_header_height_internal(const lattice_ui_widget* tabs);
+bool tabs_header_contains_internal(const lattice_ui_widget* tabs,
+                                   float x, float y);
+void tabs_select_pointer_internal(lattice_ui_widget* tabs, float x);
+void view_switch_set_active_internal(lattice_ui_widget* switcher,
+                                     uint32_t index);
 float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
 float text_area_thumb_top_internal(const lattice_ui_widget* widget);

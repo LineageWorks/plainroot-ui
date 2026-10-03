@@ -30,7 +30,10 @@ bool is_container(const lattice_ui_widget* widget) {
           widget->role == LATTICE_UI_WIDGET_GRID ||
           widget->role == LATTICE_UI_WIDGET_OVERLAY ||
           widget->role == LATTICE_UI_WIDGET_WRAP ||
-          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE);
+          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
+          widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+          widget->role == LATTICE_UI_WIDGET_TABS ||
+          widget->role == LATTICE_UI_WIDGET_TAB);
 }
 
 lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
@@ -389,6 +392,12 @@ lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
        !parent->children.empty()) ||
       (parent->role == LATTICE_UI_WIDGET_SPLIT_PANE &&
        parent->children.size() >= 2) ||
+      (parent->role == LATTICE_UI_WIDGET_TABS &&
+       child->role != LATTICE_UI_WIDGET_TAB) ||
+      (parent->role == LATTICE_UI_WIDGET_TAB &&
+       !parent->children.empty()) ||
+      (parent->role != LATTICE_UI_WIDGET_TABS &&
+       child->role == LATTICE_UI_WIDGET_TAB) ||
       parent->owner != child->owner ||
       !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
       !lattice::ui::widgets::owns_widget(parent->owner, child) ||
@@ -507,6 +516,16 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
        widget->parent != nullptr && widget->parent->has_selected_value &&
        widget->parent->selected_value == widget->radio_value)
     information->state |= LATTICE_UI_WIDGET_STATE_SELECTED;
+  if (widget->role == LATTICE_UI_WIDGET_TAB &&
+      widget->parent != nullptr &&
+      widget->parent->role == LATTICE_UI_WIDGET_TABS) {
+    const auto found = std::find(widget->parent->children.begin(),
+                                 widget->parent->children.end(), widget);
+    if (found != widget->parent->children.end() &&
+        static_cast<uint32_t>(found - widget->parent->children.begin()) ==
+            widget->parent->active_index)
+      information->state |= LATTICE_UI_WIDGET_STATE_SELECTED;
+  }
   if (widget->owner->focused == widget)
     information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
   if (widget->owner->pressed == widget)
@@ -514,6 +533,8 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   static const std::string password_name = "Password";
   static const std::string search_name = "Search";
   static const std::string split_name = "Split pane";
+  static const std::string tabs_name = "Tabs";
+  static const std::string view_switcher_name = "View switcher";
   const std::string& name = widget->role == LATTICE_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -524,6 +545,10 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
                                 ? search_name
                             : widget->role == LATTICE_UI_WIDGET_SPLIT_PANE
                                 ? split_name
+                            : widget->role == LATTICE_UI_WIDGET_TABS
+                                ? tabs_name
+                            : widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER
+                                ? view_switcher_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

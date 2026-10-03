@@ -184,6 +184,33 @@ void stage_layout_internal(lattice_ui_widget* widget,
     }
     return;
   }
+  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER) {
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const bool active = index == widget->active_index;
+      stage_layout_internal(widget->children[index],
+          child_rect(bounds.x, bounds.y, active ? bounds.width : 0.0F,
+                     active ? bounds.height : 0.0F), staged);
+    }
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_TAB) {
+    if (!widget->children.empty())
+      stage_layout_internal(widget->children.front(), bounds, staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_TABS) {
+    const float header = std::min(bounds.height,
+        tabs_header_height_internal(widget));
+    const auto page_bounds = child_rect(bounds.x, bounds.y + header,
+                                        bounds.width, bounds.height - header);
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const bool active = index == widget->active_index;
+      stage_layout_internal(widget->children[index],
+          active ? page_bounds : child_rect(bounds.x, bounds.y + header,
+                                            0.0F, 0.0F), staged);
+    }
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_PADDING &&
       !widget->children.empty()) {
     stage_layout_internal(widget->children.front(),

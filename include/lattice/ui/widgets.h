@@ -92,11 +92,18 @@ typedef enum lattice_ui_key_v1 {
   LATTICE_UI_KEY_SELECT_ALL = 13,
   LATTICE_UI_KEY_PAGE_UP = 14,
   LATTICE_UI_KEY_PAGE_DOWN = 15,
+  LATTICE_UI_KEY_PASTE = 16,
 } lattice_ui_key_v1;
+
+/* Printable layout-aware key identifiers use this base plus a Unicode scalar
+ * value. They are for key events; text input still uses insert_text(). */
+#define LATTICE_UI_KEY_CHARACTER_BASE_V1 0x200000u
 
 enum {
   LATTICE_UI_MODIFIER_SHIFT = 1u << 0,
   LATTICE_UI_MODIFIER_CONTROL = 1u << 1,
+  LATTICE_UI_MODIFIER_ALT = 1u << 2,
+  LATTICE_UI_MODIFIER_SUPER = 1u << 3,
 };
 
 typedef struct lattice_ui_context_options_v1 {
@@ -417,6 +424,14 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_emit_v1(
     lattice_ui_context *context, lattice_render_command_list_v2 *commands);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     lattice_ui_context *context, const lattice_ui_event_v1 *event);
+/* V2 reports whether a valid event was consumed by UI behavior. A valid but
+ * unhandled key event returns OK with handled set to zero, allowing toolkit
+ * shortcuts to run after focused controls have first refusal. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_handle_event_v2(
+    lattice_ui_context *context, const lattice_ui_event_v1 *event,
+    uint8_t *handled);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_has_modal_v1(
+    const lattice_ui_context *context, uint8_t *is_open);
 
 #ifdef __cplusplus
 }

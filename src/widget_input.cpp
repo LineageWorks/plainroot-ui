@@ -512,6 +512,75 @@ void move_radio(lattice_ui_context* context, bool backwards) {
   activate(context->focused);
 }
 
+bool key_consumed_by_ui(const lattice_ui_context* context,
+                        const lattice_ui_event_v1* event) {
+  if (context == nullptr || event == nullptr ||
+      event->type != LATTICE_UI_EVENT_KEY_DOWN)
+    return false;
+  const auto key = event->key;
+  const auto* focused = context->focused;
+  if (key == LATTICE_UI_KEY_TAB) return true;
+  if (context->open_dropdown != nullptr &&
+      (key == LATTICE_UI_KEY_ESCAPE || key == LATTICE_UI_KEY_ENTER ||
+       key == LATTICE_UI_KEY_SPACE || key == LATTICE_UI_KEY_UP ||
+       key == LATTICE_UI_KEY_DOWN || key == LATTICE_UI_KEY_LEFT ||
+       key == LATTICE_UI_KEY_RIGHT))
+    return true;
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TABS &&
+      (key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT))
+    return true;
+  if (key == LATTICE_UI_KEY_ESCAPE)
+    return context->modal_root != nullptr &&
+           context->modal_options.dismiss_on_escape != 0;
+  if ((key == LATTICE_UI_KEY_PAGE_UP || key == LATTICE_UI_KEY_PAGE_DOWN) &&
+      focused != nullptr)
+    return true;
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_SPLIT_PANE) {
+    const bool horizontal = focused->axis == LATTICE_UI_AXIS_HORIZONTAL;
+    return horizontal ? key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT
+                      : key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN;
+  }
+  if (focused != nullptr && focused->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
+      focused->role != LATTICE_UI_WIDGET_TEXT_AREA &&
+      (key == LATTICE_UI_KEY_ENTER || key == LATTICE_UI_KEY_SPACE))
+    return true;
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+      (key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN))
+    return true;
+  if (focused != nullptr &&
+      (focused->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
+       focused->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
+      (key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN ||
+       key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT))
+    return true;
+  if (focused != nullptr &&
+      (focused->role == LATTICE_UI_WIDGET_SLIDER ||
+       focused->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) &&
+      (key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN ||
+       key == LATTICE_UI_KEY_LEFT || key == LATTICE_UI_KEY_RIGHT))
+    return true;
+  if (focused != nullptr &&
+      (focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
+       focused->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
+    const bool alt_or_super =
+        (event->modifiers & (LATTICE_UI_MODIFIER_ALT |
+                             LATTICE_UI_MODIFIER_SUPER)) != 0;
+    if (key == LATTICE_UI_KEY_PASTE || key == LATTICE_UI_KEY_BACKSPACE ||
+        key == LATTICE_UI_KEY_DELETE || key == LATTICE_UI_KEY_LEFT ||
+        key == LATTICE_UI_KEY_RIGHT || key == LATTICE_UI_KEY_HOME ||
+        key == LATTICE_UI_KEY_END || key == LATTICE_UI_KEY_SELECT_ALL)
+      return true;
+    if (key == LATTICE_UI_KEY_SPACE && !alt_or_super &&
+        (event->modifiers & LATTICE_UI_MODIFIER_CONTROL) == 0)
+      return true;
+    if (key == LATTICE_UI_KEY_ENTER &&
+        focused->role == LATTICE_UI_WIDGET_TEXT_AREA && !alt_or_super &&
+        (event->modifiers & LATTICE_UI_MODIFIER_CONTROL) == 0)
+      return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
@@ -826,11 +895,17 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           const bool shift = (event->modifiers & LATTICE_UI_MODIFIER_SHIFT) != 0;
           switch (event->key) {
             case LATTICE_UI_KEY_ENTER:
-              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA)
+              if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+                  (event->modifiers & (LATTICE_UI_MODIFIER_CONTROL |
+                                       LATTICE_UI_MODIFIER_ALT |
+                                       LATTICE_UI_MODIFIER_SUPER)) == 0)
                 (void)lattice_ui_context_insert_text_v1(context, "\n", 1);
               break;
             case LATTICE_UI_KEY_SPACE:
-              (void)lattice_ui_context_insert_text_v1(context, " ", 1);
+              if ((event->modifiers & (LATTICE_UI_MODIFIER_CONTROL |
+                                       LATTICE_UI_MODIFIER_ALT |
+                                       LATTICE_UI_MODIFIER_SUPER)) == 0)
+                (void)lattice_ui_context_insert_text_v1(context, " ", 1);
               break;
             case LATTICE_UI_KEY_BACKSPACE:
               if (focused->cursor != focused->selection_anchor) {
@@ -903,6 +978,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               focused->selection_anchor = 0;
               focused->cursor = focused->text.size();
               break;
+            case LATTICE_UI_KEY_PASTE:
+              /* Reserved for the toolkit clipboard path. Consuming it here
+               * prevents application shortcuts from hijacking Ctrl+V while
+               * an editable control owns focus. */
+              break;
             default: break;
           }
         } else if (event->key != LATTICE_UI_KEY_ENTER &&
@@ -918,7 +998,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                    event->key != LATTICE_UI_KEY_END &&
                    event->key != LATTICE_UI_KEY_SELECT_ALL &&
                    event->key != LATTICE_UI_KEY_PAGE_UP &&
-                   event->key != LATTICE_UI_KEY_PAGE_DOWN) {
+                   event->key != LATTICE_UI_KEY_PAGE_DOWN &&
+                   event->key != LATTICE_UI_KEY_PASTE) {
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
         }
         return LATTICE_UI_RESULT_OK;
@@ -928,4 +1009,31 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
   } catch (...) {
     return LATTICE_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v2(
+    lattice_ui_context* context, const lattice_ui_event_v1* event,
+    uint8_t* handled) {
+  if (handled == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  *handled = 0;
+  if (context == nullptr || event == nullptr ||
+      event->struct_size < sizeof(*event) ||
+      event->type < LATTICE_UI_EVENT_POINTER_DOWN ||
+      event->type > LATTICE_UI_EVENT_POINTER_MOVE)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  const bool consumed = key_consumed_by_ui(context, event);
+  const auto result = lattice_ui_context_handle_event_v1(context, event);
+  if (result == LATTICE_UI_RESULT_INVALID_ARGUMENT &&
+      event->type == LATTICE_UI_EVENT_KEY_DOWN)
+    return LATTICE_UI_RESULT_OK;
+  if (result == LATTICE_UI_RESULT_OK) *handled = consumed ? 1 : 0;
+  return result;
+}
+
+extern "C" lattice_ui_result_v1 lattice_ui_context_has_modal_v1(
+    const lattice_ui_context* context, uint8_t* is_open) {
+  if (context == nullptr || is_open == nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  *is_open = context->modal_root == nullptr ? 0 : 1;
+  return LATTICE_UI_RESULT_OK;
 }

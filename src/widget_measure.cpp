@@ -12,6 +12,19 @@ using Size = lattice_ui_natural_size;
 
 Size measure_layout(const lattice_ui_widget* widget) {
   if (widget->children.empty()) return {};
+  if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
+    float width = 0.0F;
+    float height = 0.0F;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const Size child = lattice::ui::widgets::natural_size_internal(
+          widget->children[index]);
+      width = std::max(width, child.width);
+      height += child.height;
+      if (index != 0) height += widget->spacing;
+    }
+    return {width + widget->padding_left + widget->padding_right,
+            height + widget->padding_top + widget->padding_bottom};
+  }
   if (widget->role == LATTICE_UI_WIDGET_PADDING) {
     const Size child = lattice::ui::widgets::natural_size_internal(
         widget->children.front());
@@ -158,6 +171,24 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   if (widget->role == LATTICE_UI_WIDGET_RICH_TEXT)
     return {widget->preferred_text_width,
             widget->paragraph_metrics.height};
+  if (widget->role == LATTICE_UI_WIDGET_DIVIDER)
+    return widget->axis == LATTICE_UI_AXIS_HORIZONTAL
+        ? Size{0.0F, 1.0F} : Size{1.0F, 0.0F};
+  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+    const float title_height = widget->text_metrics.ascent +
+                               widget->text_metrics.descent;
+    Size result{widget->text_metrics.advance_x +
+                    widget->owner->theme.font_size * 1.4F,
+                title_height + widget->owner->theme.spacing};
+    if (!widget->expanded) return result;
+    for (const auto* child : widget->children) {
+      const Size child_size = natural_size_internal(child);
+      result.width = std::max(result.width, child_size.width);
+      result.height += child_size.height;
+      result.height += widget->spacing;
+    }
+    return result;
+  }
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA)
     return {widget->preferred_viewport_width > 0.0F
                 ? widget->preferred_viewport_width : 320.0F,
@@ -234,6 +265,40 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
         const_cast<lattice_ui_widget*>(widget), width);
     return result == LATTICE_UI_RESULT_OK
         ? widget->paragraph_metrics.height : 0.0F;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+    const float body_width = std::max(0.0F,
+        width - widget->owner->theme.font_size * 1.4F);
+    float height = widget->text_metrics.ascent +
+        widget->text_metrics.descent + widget->spacing;
+    if (!widget->expanded) return height;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const auto* child = widget->children[index];
+      const Size size = natural_size_internal(child);
+      height += child->role == LATTICE_UI_WIDGET_WRAP ||
+                        child->role == LATTICE_UI_WIDGET_RICH_TEXT ||
+                        child->role == LATTICE_UI_WIDGET_DISCLOSURE ||
+                        child->role == LATTICE_UI_WIDGET_CALLOUT
+          ? wrap_height_for_width_internal(child, body_width) : size.height;
+      if (index != 0) height += widget->spacing;
+    }
+    return height;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
+    const float content_width = std::max(0.0F,
+        width - widget->padding_left - widget->padding_right);
+    float height = widget->padding_top + widget->padding_bottom;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const auto* child = widget->children[index];
+      const Size size = natural_size_internal(child);
+      height += child->role == LATTICE_UI_WIDGET_WRAP ||
+                        child->role == LATTICE_UI_WIDGET_RICH_TEXT ||
+                        child->role == LATTICE_UI_WIDGET_DISCLOSURE ||
+                        child->role == LATTICE_UI_WIDGET_CALLOUT
+          ? wrap_height_for_width_internal(child, content_width) : size.height;
+      if (index != 0) height += widget->spacing;
+    }
+    return height;
   }
   if (widget->role != LATTICE_UI_WIDGET_WRAP || widget->children.empty())
     return 0.0F;

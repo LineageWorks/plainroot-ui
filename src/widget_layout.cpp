@@ -13,6 +13,13 @@ namespace {
 using Size = lattice_ui_natural_size;
 using Stage = lattice_ui_layout_stage;
 
+bool needs_width_aware_height(const lattice_ui_widget* widget) {
+  return widget->role == LATTICE_UI_WIDGET_WRAP ||
+         widget->role == LATTICE_UI_WIDGET_RICH_TEXT ||
+         widget->role == LATTICE_UI_WIDGET_DISCLOSURE ||
+         widget->role == LATTICE_UI_WIDGET_CALLOUT;
+}
+
 lattice_ui_rect_v1 child_rect(float x, float y, float width, float height) {
   lattice_ui_rect_v1 result{};
   result.struct_size = sizeof(result);
@@ -88,8 +95,7 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
     const Size size = lattice::ui::widgets::natural_size_internal(
         widget->children[index]);
     const float child_height =
-        (widget->children[index]->role == LATTICE_UI_WIDGET_WRAP ||
-         widget->children[index]->role == LATTICE_UI_WIDGET_RICH_TEXT)
+        needs_width_aware_height(widget->children[index])
             ? lattice::ui::widgets::wrap_height_for_width_internal(
                   widget->children[index], width)
             : size.height;
@@ -180,6 +186,61 @@ void stage_layout_internal(lattice_ui_widget* widget,
         child_rect(bounds.x - widget->scroll_x,
                    bounds.y - widget->scroll_y, content_width, content_height),
         staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_CALLOUT &&
+      !widget->children.empty()) {
+    const auto inner = child_rect(
+        bounds.x + widget->padding_left, bounds.y + widget->padding_top,
+        bounds.width - widget->padding_left - widget->padding_right,
+        bounds.height - widget->padding_top - widget->padding_bottom);
+    std::vector<lattice_ui_linear_item_v1> items(widget->children.size());
+    std::vector<lattice_ui_rect_v1> outputs(widget->children.size());
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const Size size = lattice::ui::widgets::natural_size_internal(
+          widget->children[index]);
+      const auto* child = widget->children[index];
+      items[index].struct_size = sizeof(items[index]);
+      items[index].minimum_size = 0.0F;
+      items[index].preferred_size =
+          needs_width_aware_height(child)
+              ? lattice::ui::widgets::wrap_height_for_width_internal(
+                    child, inner.width)
+              : size.height;
+      items[index].flex_weight = child->flex_weight;
+      outputs[index].struct_size = sizeof(outputs[index]);
+    }
+    const auto result = lattice_ui_layout_linear_v1(
+        LATTICE_UI_AXIS_VERTICAL, widget->spacing, &inner, items.data(),
+        items.size(), outputs.data());
+    if (result != LATTICE_UI_RESULT_OK) throw result;
+    for (size_t index = 0; index < widget->children.size(); ++index)
+      lattice::ui::widgets::stage_layout_internal(widget->children[index],
+                                                  outputs[index], staged);
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+    const float header_height = widget->text_metrics.ascent +
+        widget->text_metrics.descent + widget->spacing;
+    const float body_x = bounds.x + widget->owner->theme.font_size * 1.4F;
+    const float body_width = std::max(0.0F, bounds.width -
+        widget->owner->theme.font_size * 1.4F);
+    float y = bounds.y + header_height;
+    for (auto* child : widget->children) {
+      if (!widget->expanded) {
+        stage_hidden(child, child_rect(body_x, y, 0.0F, 0.0F), staged);
+        continue;
+      }
+      const Size size = lattice::ui::widgets::natural_size_internal(child);
+      const float height =
+          needs_width_aware_height(child)
+              ? lattice::ui::widgets::wrap_height_for_width_internal(
+                    child, body_width)
+              : size.height;
+      const auto child_bounds = child_rect(body_x, y, body_width, height);
+      lattice::ui::widgets::stage_layout_internal(child, child_bounds, staged);
+      y += height + widget->spacing;
+    }
     return;
   }
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
@@ -281,8 +342,7 @@ void stage_layout_internal(lattice_ui_widget* widget,
     items[index].minimum_size = 0.0F;
     items[index].preferred_size = widget->axis == LATTICE_UI_AXIS_HORIZONTAL
         ? size.width
-        : ((widget->children[index]->role == LATTICE_UI_WIDGET_WRAP ||
-            widget->children[index]->role == LATTICE_UI_WIDGET_RICH_TEXT)
+        : (needs_width_aware_height(widget->children[index])
                ? wrap_height_for_width_internal(widget->children[index],
                                                  bounds.width)
                : size.height);

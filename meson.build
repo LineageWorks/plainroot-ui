@@ -1,7 +1,7 @@
 project(
   'lattice-ui',
   ['c', 'cpp'],
-  version: '0.4.0',
+  version: '0.5.0',
   meson_version: '>= 1.3.0',
   default_options: [
     'warning_level=3',
@@ -46,7 +46,10 @@ ui_library = library(
     'src/widget_measure.cpp',
     'src/widget_extra_controls.cpp',
     'src/widget_dropdown.cpp',
+    'src/widget_disclosure.cpp',
+    'src/widget_content_blocks.cpp',
     'src/widget_image.cpp',
+    'src/widget_link.cpp',
     'src/widget_rich_text.cpp',
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',

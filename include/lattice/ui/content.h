@@ -35,6 +35,43 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_rich_text_get_selection_v1(
     const lattice_ui_widget *rich_text, char *output, size_t capacity,
     size_t *required_length);
 
+/* Standalone link for short inline actions outside a rich text paragraph. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_link_create_v1(
+    lattice_ui_context *context, const char *label_utf8,
+    uint32_t label_length, const char *uri_utf8, uint32_t uri_length,
+    float flex_weight, lattice_ui_link_activated_fn activated,
+    void *user_data);
+
+/* Callout is a themed container with a colored leading edge. Add its content
+ * as children using lattice_ui_widget_add_child_v1. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_callout_create_v1(
+    lattice_ui_context *context, uint32_t accent_color_role,
+    float flex_weight);
+
+/* Divider occupies one logical unit on its cross axis. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_divider_create_v1(
+    lattice_ui_context *context, uint32_t axis, uint32_t color_role,
+    float flex_weight);
+
+/* Disclosure is a focusable titled container. Children form its collapsible
+ * body. Expanded state changes synchronously and calls changed when toggled. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_disclosure_create_v1(
+    lattice_ui_context *context, const char *title_utf8,
+    uint32_t title_length, uint32_t expanded, float flex_weight,
+    lattice_ui_value_changed_fn changed, void *user_data);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_disclosure_get_expanded_v1(
+    const lattice_ui_widget *disclosure, uint32_t *expanded);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_disclosure_set_expanded_v1(
+    lattice_ui_widget *disclosure, uint32_t expanded);
+
+/* Code block is read-only and selectable. It owns a scroll viewport and a
+ * rich text child with code styling; the child handle is borrowed. */
+LATTICE_UI_API lattice_ui_widget *lattice_ui_code_block_create_v1(
+    lattice_ui_context *context, const char *utf8, uint32_t utf8_length,
+    float viewport_width, uint32_t visible_lines, float flex_weight);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_code_block_get_text_widget_v1(
+    const lattice_ui_widget *code_block, lattice_ui_widget **text_widget);
+
 #ifdef __cplusplus
 }
 #endif

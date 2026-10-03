@@ -399,6 +399,78 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     context->has_active_clip = had_previous_clip;
     return result;
   }
+  if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
+                        widget->bounds, context->theme.control_radius))
+      return false;
+    lattice_ui_rect_v1 accent{sizeof(accent), widget->bounds.x,
+        widget->bounds.y, std::max(2.0F, context->theme.focus_width * 2.0F),
+        widget->bounds.height};
+    if (!emit_rectangle(context, commands, widget->color_role, accent,
+                        context->theme.control_radius))
+      return false;
+  } else if (widget->role == LATTICE_UI_WIDGET_DIVIDER) {
+    lattice_ui_rect_v1 line = widget->bounds;
+    if (widget->axis == LATTICE_UI_AXIS_HORIZONTAL) {
+      line.height = std::min(1.0F, line.height);
+      line.y += std::max(0.0F, (widget->bounds.height - line.height) * 0.5F);
+    } else {
+      line.width = std::min(1.0F, line.width);
+      line.x += std::max(0.0F, (widget->bounds.width - line.width) * 0.5F);
+    }
+    if (!emit_rectangle(context, commands, widget->divider_color_role, line,
+                        0.0F))
+      return false;
+  } else if (widget->role == LATTICE_UI_WIDGET_LINK) {
+    if (context->focused == widget &&
+        !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
+                        widget->bounds, context->theme.control_radius))
+      return false;
+    if (!emit_text(context, widget, commands, LATTICE_UI_COLOR_ACCENT))
+      return false;
+    const float thickness = std::max(1.0F, context->theme.focus_width);
+    lattice_ui_rect_v1 underline{sizeof(underline), widget->bounds.x,
+        widget->bounds.y + (widget->bounds.height +
+                            widget->text_metrics.ascent) * 0.5F,
+        widget->text_metrics.advance_x, thickness};
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT, underline,
+                        0.0F))
+      return false;
+  } else if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+    const float header_height = widget->text_metrics.ascent +
+        widget->text_metrics.descent + widget->spacing;
+    lattice_ui_rect_v1 header{sizeof(header), widget->bounds.x,
+        widget->bounds.y, widget->bounds.width,
+        std::min(header_height, widget->bounds.height)};
+    if (!emit_rectangle(context, commands,
+            context->focused == widget ? LATTICE_UI_COLOR_SURFACE_VARIANT
+                                       : LATTICE_UI_COLOR_CANVAS,
+            header, context->theme.control_radius) ||
+        !emit_text_at(context, commands, widget->text_layout,
+                      widget->text_metrics, LATTICE_UI_COLOR_TEXT_PRIMARY,
+                      widget->bounds.x + context->theme.font_size * 1.4F,
+                      widget->bounds.y + context->theme.spacing * 0.2F))
+      return false;
+    const float indicator_size = std::max(2.0F, context->theme.focus_width);
+    const float center_x = widget->bounds.x + context->theme.font_size * 0.55F;
+    const float center_y = widget->bounds.y + header_height * 0.5F;
+    lattice_ui_rect_v1 horizontal{sizeof(horizontal),
+        center_x - context->theme.font_size * 0.18F,
+        center_y - indicator_size * 0.5F, context->theme.font_size * 0.36F,
+        indicator_size};
+    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_SECONDARY,
+                        horizontal, 0.0F))
+      return false;
+    if (!widget->expanded) {
+      lattice_ui_rect_v1 vertical{sizeof(vertical),
+          center_x - indicator_size * 0.5F,
+          center_y - context->theme.font_size * 0.18F, indicator_size,
+          context->theme.font_size * 0.36F};
+      if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_TEXT_SECONDARY,
+                          vertical, 0.0F))
+        return false;
+    }
+  }
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
     const float outline = context->focused == widget
                               ? context->theme.focus_width : 0.0F;

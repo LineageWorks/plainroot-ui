@@ -63,6 +63,7 @@ struct lattice_ui_widget {
   uint32_t vertical_alignment = LATTICE_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
   uint32_t active_index = 0;
+  uint32_t divider_color_role = LATTICE_UI_COLOR_SURFACE_VARIANT;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;
@@ -75,6 +76,7 @@ struct lattice_ui_widget {
   std::string form_description;
   std::string form_error;
   std::string placeholder;
+  std::string link_uri;
   std::vector<lattice_ui_rich_text_run> rich_text_runs;
   lattice_render_text_paragraph_layout* paragraph_layout = nullptr;
   lattice_render_text_paragraph_metrics_v1 paragraph_metrics{};
@@ -104,8 +106,10 @@ struct lattice_ui_widget {
   uint32_t field_mode = 0;
   bool checked = false;
   bool dropdown_open = false;
+  bool expanded = false;
   bool has_selected_value = false;
   lattice_ui_button_activated_fn callback = nullptr;
+  lattice_ui_link_activated_fn link_activated = nullptr;
   lattice_ui_value_changed_fn value_changed = nullptr;
   void* callback_data = nullptr;
 

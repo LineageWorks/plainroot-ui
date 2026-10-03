@@ -23,6 +23,8 @@ bool focusable(const lattice_ui_widget* widget) {
          widget->role == LATTICE_UI_WIDGET_SLIDER ||
          widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER ||
          widget->role == LATTICE_UI_WIDGET_DROPDOWN ||
+         widget->role == LATTICE_UI_WIDGET_LINK ||
+         widget->role == LATTICE_UI_WIDGET_DISCLOSURE ||
          widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
          widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
@@ -121,6 +123,8 @@ void collect_focusable(lattice_ui_widget* widget,
     return;
   }
   if (focusable(widget)) output.push_back({widget});
+  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE && !widget->expanded)
+    return;
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) return;
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == LATTICE_UI_WIDGET_TABS) {
@@ -479,6 +483,17 @@ void activate(lattice_ui_widget* widget) {
         widget, widget->active_link_run);
     return;
   }
+  if (widget->role == LATTICE_UI_WIDGET_LINK) {
+    if (widget->link_activated != nullptr)
+      widget->link_activated(widget->callback_data, widget->link_uri.data(),
+                             static_cast<uint32_t>(widget->link_uri.size()));
+    return;
+  }
+  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+    (void)lattice_ui_disclosure_set_expanded_v1(widget,
+                                               widget->expanded ? 0u : 1u);
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
       widget->role == LATTICE_UI_WIDGET_SWITCH) {
     widget->checked = !widget->checked;
@@ -588,7 +603,11 @@ bool key_consumed_by_ui(const lattice_ui_context* context,
   }
   if (focused != nullptr && focused->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
       focused->role != LATTICE_UI_WIDGET_TEXT_AREA &&
+      focused->role != LATTICE_UI_WIDGET_LINK &&
       (key == LATTICE_UI_KEY_ENTER || key == LATTICE_UI_KEY_SPACE))
+    return true;
+  if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_LINK &&
+      key == LATTICE_UI_KEY_ENTER)
     return true;
   if (focused != nullptr && focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&
       (key == LATTICE_UI_KEY_UP || key == LATTICE_UI_KEY_DOWN))
@@ -987,7 +1006,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                     event->key == LATTICE_UI_KEY_SPACE) &&
                    focused != nullptr &&
                    focused->role != LATTICE_UI_WIDGET_TEXT_FIELD &&
-                   focused->role != LATTICE_UI_WIDGET_TEXT_AREA) {
+                   focused->role != LATTICE_UI_WIDGET_TEXT_AREA &&
+                   focused->role != LATTICE_UI_WIDGET_LINK) {
+          activate(focused);
+        } else if (event->key == LATTICE_UI_KEY_ENTER && focused != nullptr &&
+                   focused->role == LATTICE_UI_WIDGET_LINK) {
           activate(focused);
         } else if (focused != nullptr &&
                    focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&

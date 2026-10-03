@@ -34,7 +34,9 @@ bool is_container(const lattice_ui_widget* widget) {
           widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
           widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
           widget->role == LATTICE_UI_WIDGET_TABS ||
-          widget->role == LATTICE_UI_WIDGET_TAB);
+          widget->role == LATTICE_UI_WIDGET_TAB ||
+          widget->role == LATTICE_UI_WIDGET_CALLOUT ||
+          widget->role == LATTICE_UI_WIDGET_DISCLOSURE);
 }
 
 lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
@@ -261,7 +263,9 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     ReplacementCleanup cleanup{replacements};
     context->theme = *theme;
     for (const auto& owned : context->widgets) {
-      if (lattice::ui::widgets::is_container(owned.get())) continue;
+      if (lattice::ui::widgets::is_container(owned.get()) &&
+          owned->role != LATTICE_UI_WIDGET_DISCLOSURE)
+        continue;
       if (owned->role == LATTICE_UI_WIDGET_RICH_TEXT) {
         const auto result =
             lattice::ui::widgets::rebuild_rich_text_internal(
@@ -523,7 +527,8 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())
     information->state |= LATTICE_UI_WIDGET_STATE_INVALID;
-  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN && widget->dropdown_open)
+  if ((widget->role == LATTICE_UI_WIDGET_DROPDOWN && widget->dropdown_open) ||
+      (widget->role == LATTICE_UI_WIDGET_DISCLOSURE && widget->expanded))
     information->state |= LATTICE_UI_WIDGET_STATE_EXPANDED;
   if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
        widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
@@ -549,6 +554,8 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   static const std::string split_name = "Split pane";
   static const std::string tabs_name = "Tabs";
   static const std::string view_switcher_name = "View switcher";
+  static const std::string callout_name = "Callout";
+  static const std::string divider_name = "Divider";
   const std::string& name = widget->role == LATTICE_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -563,6 +570,10 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
                                 ? tabs_name
                             : widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER
                                 ? view_switcher_name
+                            : widget->role == LATTICE_UI_WIDGET_CALLOUT
+                                ? callout_name
+                            : widget->role == LATTICE_UI_WIDGET_DIVIDER
+                                ? divider_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

@@ -383,6 +383,8 @@ float text_position_x(const lattice_ui_widget* widget, size_t position) {
 
 bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                  lattice_render_command_list_v2* commands) {
+  if (widget->bounds.width <= 0.0F || widget->bounds.height <= 0.0F)
+    return true;
   if (context->has_active_clip) {
     const auto& clip = context->active_clip;
     if (clip.width <= 0.0F || clip.height <= 0.0F ||

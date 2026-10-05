@@ -150,3 +150,7 @@ The Wayland/Vulkan showcase is part of `lattice-toolkit` because it demonstrates
 application lifecycle, windowing, event routing, rendering, and UI composition.
 See the toolkit README for build instructions. `lattice-ui` remains
 independently buildable with `lattice-render` as its only library dependency.
+
+## License
+
+Copyright © 2026 Alexei Nasra. This project is licensed under the GNU Lesser General Public License, version 3 or any later version. See [LICENSE](LICENSE) and [COPYING](COPYING).

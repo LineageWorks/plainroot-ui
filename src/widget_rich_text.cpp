@@ -35,6 +35,20 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
       !std::isfinite(width) || width < 0.0F)
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   try {
+    const auto& context = *widget->owner;
+    const float font_size = context.theme.font_size;
+    const uint32_t direction = context.text_direction;
+    const std::string& language = context.language;
+    for (auto& entry : widget->paragraph_layout_cache) {
+      if (entry.text_revision == widget->rich_text_revision &&
+          entry.width == width && entry.font_size == font_size &&
+          entry.direction == direction && entry.language == language) {
+        widget->paragraph_layout = entry.layout;
+        widget->paragraph_metrics = entry.metrics;
+        return LATTICE_UI_RESULT_OK;
+      }
+    }
+
     std::vector<lattice_render_text_run_v1> runs(
         widget->rich_text_runs.size());
     for (size_t i = 0; i < runs.size(); ++i) {
@@ -46,11 +60,16 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
     lattice_render_text_paragraph_options_v1 options{};
     options.struct_size = sizeof(options);
     options.max_width = width;
-    options.font_size = widget->owner->theme.font_size;
-    options.direction = widget->owner->text_direction == LATTICE_UI_TEXT_RTL
+    options.font_size = font_size;
+    options.direction = direction == LATTICE_UI_TEXT_RTL
         ? LATTICE_RENDER_TEXT_RTL : LATTICE_RENDER_TEXT_LTR;
-    options.language = widget->owner->language.empty()
-        ? nullptr : widget->owner->language.c_str();
+    options.language = language.empty() ? nullptr : language.c_str();
+    lattice_ui_rich_text_layout_cache_entry entry;
+    entry.text_revision = widget->rich_text_revision;
+    entry.width = width;
+    entry.font_size = font_size;
+    entry.direction = direction;
+    entry.language = language;
     auto* next = lattice_render_text_paragraph_layout_create_v1(
         widget->owner->text_context, &options, runs.data(), runs.size());
     if (next == nullptr) return LATTICE_UI_RESULT_RENDER_ERROR;
@@ -60,9 +79,36 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
       lattice_render_text_paragraph_layout_destroy(next);
       return LATTICE_UI_RESULT_RENDER_ERROR;
     }
-    lattice_render_text_paragraph_layout_destroy(widget->paragraph_layout);
+    entry.layout = next;
+    entry.metrics = metrics;
+    try {
+      widget->paragraph_layout_cache.push_back(std::move(entry));
+    } catch (...) {
+      lattice_render_text_paragraph_layout_destroy(next);
+      throw;
+    }
     widget->paragraph_layout = next;
     widget->paragraph_metrics = metrics;
+
+    for (auto current = widget->paragraph_layout_cache.begin();
+         current != widget->paragraph_layout_cache.end();) {
+      if (current->layout != next &&
+          (current->text_revision != widget->rich_text_revision ||
+           current->font_size != font_size || current->direction != direction ||
+           current->language != language)) {
+        lattice_render_text_paragraph_layout_destroy(current->layout);
+        current = widget->paragraph_layout_cache.erase(current);
+      } else {
+        ++current;
+      }
+    }
+    constexpr size_t maximum_cached_widths = 4;
+    while (widget->paragraph_layout_cache.size() > maximum_cached_widths) {
+      auto oldest = widget->paragraph_layout_cache.begin();
+      if (oldest->layout == next) ++oldest;
+      lattice_render_text_paragraph_layout_destroy(oldest->layout);
+      widget->paragraph_layout_cache.erase(oldest);
+    }
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
     return LATTICE_UI_RESULT_OUT_OF_MEMORY;
@@ -274,6 +320,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_rich_text_append_v1(
     run.activated = activated;
     run.user_data = user_data;
     const size_t old_length = widget->text.size();
+    const uint64_t old_revision = widget->rich_text_revision;
     widget->text.append(run.text);
     try {
       widget->rich_text_runs.push_back(std::move(run));
@@ -281,12 +328,14 @@ extern "C" lattice_ui_result_v1 lattice_ui_rich_text_append_v1(
       widget->text.resize(old_length);
       throw;
     }
+    ++widget->rich_text_revision;
     const auto result = lattice::ui::widgets::rebuild_rich_text_internal(
         widget, widget->preferred_text_width > 0.0F
             ? widget->preferred_text_width : 480.0F);
     if (result != LATTICE_UI_RESULT_OK) {
       widget->rich_text_runs.pop_back();
       widget->text.resize(old_length);
+      widget->rich_text_revision = old_revision;
       return result;
     }
     lattice::ui::widgets::mark_dirty(widget->owner);
@@ -306,6 +355,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_rich_text_clear_v1(
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   widget->rich_text_runs.clear();
   widget->text.clear();
+  ++widget->rich_text_revision;
   widget->cursor = widget->selection_anchor = 0;
   widget->active_link_run = 0;
   const auto result = lattice::ui::widgets::rebuild_rich_text_internal(

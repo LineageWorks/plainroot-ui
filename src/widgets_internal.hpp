@@ -2,6 +2,7 @@
 
 #include <lattice/ui/widgets.h>
 #include <lattice/ui/content.h>
+#include <lattice/ui/style.h>
 
 #include <chrono>
 #include <array>
@@ -85,6 +86,7 @@ struct lattice_ui_widget {
   lattice_ui_widget* parent = nullptr;
   std::vector<lattice_ui_widget*> children;
   std::string text;
+  std::vector<std::string> style_classes;
   std::string accessible_name;
   std::string form_label;
   std::string form_description;
@@ -144,6 +146,14 @@ struct lattice_ui_widget {
   }
 };
 
+struct lattice_ui_style_rule_data {
+  uint32_t widget_role = 0;
+  std::vector<std::string> classes;
+  uint32_t state_mask = 0;
+  uint32_t state_values = 0;
+  lattice_ui_style_declarations_v1 declarations{};
+};
+
 struct lattice_ui_context {
   lattice_ui_theme_v1 theme{};
   std::array<float, LATTICE_UI_SPACING_COUNT_V2> spacing_tokens{};
@@ -151,6 +161,7 @@ struct lattice_ui_context {
   std::string language;
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
+  std::vector<lattice_ui_style_rule_data> style_rules;
   lattice_ui_widget* root = nullptr;
   lattice_ui_widget* modal_root = nullptr;
   lattice_ui_widget* open_dropdown = nullptr;
@@ -189,6 +200,9 @@ struct lattice_ui_context {
 };
 
 namespace lattice::ui::widgets {
+
+lattice_ui_style_declarations_v1 resolve_style_internal(
+    const lattice_ui_widget* widget);
 
 lattice_ui_result_v1 make_text_layout(
     const lattice_ui_context* context, const std::string& text,

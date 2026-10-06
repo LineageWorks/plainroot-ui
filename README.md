@@ -95,6 +95,44 @@ an explicit four-edge value; parent layout gaps are the standard way to add
 space between siblings, so a separate margin widget is not part of this
 contract.
 
+### Declarative style rules
+
+`<lattice/ui/style.h>` provides an in-memory, versioned stylesheet contract.
+Applications assign whitespace-separated classes to widgets and replace a
+context's ordered rule list. Rules can match a widget role, all listed classes,
+and selected accessibility states. More specific matches win; later rules win
+when specificity is equal. Rule data and strings are copied, so callers may
+release them after the API call.
+
+The first style contract supports semantic text-color roles and per-widget
+corner radius. Color roles resolve through the context's current theme, so
+changing appearance colors updates styled widgets without rebuilding the rule
+list. CSS custom-property lookups expose the current values as
+`--lattice-color-*` and `--lattice-space-*`; for example,
+`--lattice-color-primary` maps to the theme's accent role and
+`--lattice-space-4` resolves through the context spacing scale.
+
+```c
+lattice_ui_style_declarations_v1 declarations = {0};
+declarations.struct_size = sizeof(declarations);
+declarations.property_mask = LATTICE_UI_STYLE_CORNER_RADIUS;
+declarations.corner_radius = 12.0f;
+
+lattice_ui_style_rule_v1 rule = {0};
+rule.struct_size = sizeof(rule);
+rule.widget_role = LATTICE_UI_WIDGET_BUTTON;
+rule.classes_utf8 = "rounded";
+rule.classes_length = 7;
+rule.declarations = declarations;
+lattice_ui_context_set_style_rules_v1(context, &rule, 1);
+lattice_ui_widget_set_style_classes_v1(button, "rounded", 7);
+```
+
+This contract is ready for a separate CSS loader, but does not parse CSS or
+SCSS yet. Padding, backgrounds, borders, typography roles, and hover-state
+rules remain future style properties. Layout still uses the box, grid, and
+padding APIs described above.
+
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer
 axis deltas with `lattice_ui_context_handle_scroll_v1`; scroll areas and text

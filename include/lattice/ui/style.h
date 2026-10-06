@@ -1,0 +1,64 @@
+#ifndef LATTICE_UI_STYLE_H
+#define LATTICE_UI_STYLE_H
+
+#include <lattice/ui/widgets.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum lattice_ui_style_property_v1 {
+  LATTICE_UI_STYLE_TEXT_COLOR_ROLE = 1u << 0,
+  LATTICE_UI_STYLE_CORNER_RADIUS = 1u << 1,
+} lattice_ui_style_property_v1;
+
+/* Properties omitted from property_mask keep their theme or widget default.
+ * Color values refer to semantic roles so appearance changes remain live. */
+typedef struct lattice_ui_style_declarations_v1 {
+  uint32_t struct_size;
+  uint32_t property_mask;
+  uint32_t text_color_role;
+  float corner_radius;
+} lattice_ui_style_declarations_v1;
+
+/* Rules match a widget role, every whitespace-separated ASCII class name, and
+ * the specified state values. widget_role == 0 and an empty class list are
+ * wildcards. At equal selector specificity, later rules win per property. */
+typedef struct lattice_ui_style_rule_v1 {
+  uint32_t struct_size;
+  uint32_t widget_role;
+  const char *classes_utf8;
+  uint32_t classes_length;
+  uint32_t state_mask;
+  uint32_t state_values;
+  lattice_ui_style_declarations_v1 declarations;
+} lattice_ui_style_rule_v1;
+
+/* Replaces the context stylesheet. Rules and strings are copied. An empty
+ * class string clears widget classes; a zero rule count clears all rules. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
+    lattice_ui_context *context, const lattice_ui_style_rule_v1 *rules,
+    size_t rule_count);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_style_classes_v1(
+    lattice_ui_widget *widget, const char *classes_utf8,
+    uint32_t classes_length);
+
+/* Canonical CSS custom properties map to semantic theme roles, including
+ * --lattice-color-canvas, --lattice-color-primary, and
+ * --lattice-color-text-primary. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_color_variable_v1(
+    const lattice_ui_context *context, const char *variable_utf8,
+    uint32_t variable_length, float rgba[4]);
+/* Spacing variables --lattice-space-0, --lattice-space-1,
+ * --lattice-space-2, --lattice-space-3, --lattice-space-4,
+ * --lattice-space-6, --lattice-space-8, and --lattice-space-12 resolve
+ * against the context's current spacing scale. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_spacing_variable_v2(
+    const lattice_ui_context *context, const char *variable_utf8,
+    uint32_t variable_length, float *value);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

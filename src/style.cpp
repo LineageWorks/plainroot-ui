@@ -214,6 +214,16 @@ float styled_gap_internal(const lattice_ui_widget* widget, float fallback) {
       ? style.gap : fallback;
 }
 
+bool color_role_for_variable_internal(std::string_view name, uint32_t* role) {
+  if (role == nullptr) return false;
+  const auto found = std::find_if(
+      color_variables.begin(), color_variables.end(),
+      [name](const color_variable& variable) { return variable.name == name; });
+  if (found == color_variables.end()) return false;
+  *role = found->role;
+  return true;
+}
+
 }  // namespace lattice::ui::widgets
 
 extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
@@ -253,6 +263,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
           return specificity(left) < specificity(right);
         });
     context->style_rules.swap(replacement);
+    context->stylesheet_source.clear();
+    context->stylesheet_active = false;
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -299,6 +311,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
           return specificity(left) < specificity(right);
         });
     context->style_rules.swap(replacement);
+    context->stylesheet_source.clear();
+    context->stylesheet_active = false;
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {

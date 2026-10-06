@@ -76,6 +76,10 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
     lattice_ui_context *context, const lattice_ui_style_rule_v2 *rules,
     size_t rule_count);
+/* Parses the supported CSS subset and replaces the context stylesheet. The
+ * UTF-8 source is copied. Theme variables are resolved against this context. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_stylesheet_v1(
+    lattice_ui_context *context, const char *css_utf8, size_t css_length);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_style_classes_v1(
     lattice_ui_widget *widget, const char *classes_utf8,
     uint32_t classes_length);

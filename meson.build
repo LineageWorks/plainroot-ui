@@ -38,6 +38,7 @@ ui_library = library(
     'src/layout.cpp',
     'src/surface.cpp',
     'src/style.cpp',
+    'src/style_parser.cpp',
     'src/theme.cpp',
     'src/theme_v2.cpp',
     'src/widget_input.cpp',

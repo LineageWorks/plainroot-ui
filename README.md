@@ -141,11 +141,38 @@ hit-tested pointer target and bubbles through its widget ancestors. Disabled
 state is available for rule matching, and `lattice_ui_widget_set_enabled_v1`
 makes a widget and its subtree skip pointer and keyboard interaction.
 
-This is a structured styling API, not a CSS parser. A separate loader can map
-CSS-like declarations into these rules later. It does not parse CSS or SCSS,
-and it does not yet provide selector inheritance, typography, transitions, or
-per-side borders. The toolkit showcase demonstrates themed surfaces and hover,
-focus, pressed, and disabled states.
+`lattice_ui_context_set_stylesheet_v1` accepts a small CSS subset and maps it
+onto the same versioned rules. It supports a single role selector, `*`, any
+number of `.class` selectors, and state selectors from `:hover`, `:focus`,
+`:active`, `:disabled`, `:enabled`, `:checked`, `:selected`, `:invalid`, and
+`:expanded`. Class selectors on one rule all have to match. Supported
+declarations are `color`, `background-color`, `border-color`, `border-width`,
+`border-radius`, `padding`, and `gap`. Color values use a semantic variable
+such as `var(--lattice-color-primary)`; lengths accept nonnegative numbers with
+optional `px` or one of the `--lattice-space-*` variables. Padding follows the
+one-to-four value CSS shorthand.
+
+The loader supports comments and ordinary rule blocks. It does not implement
+comma selector lists, combinators, inheritance, arbitrary CSS colors, custom
+property definitions, media queries, or SCSS. Invalid or unsupported syntax
+leaves the existing stylesheet in place. Theme updates re-resolve color and
+spacing variables from the current context. Typography, transitions, and
+per-side borders are not part of this subset.
+
+```css
+.card {
+  background-color: var(--lattice-color-surface-variant);
+  border-radius: 12px;
+  padding: var(--lattice-space-4);
+}
+button.primary:hover {
+  color: var(--lattice-color-on-primary);
+  background-color: var(--lattice-color-primary);
+}
+```
+
+The toolkit showcase demonstrates themed surfaces and hover, focus, pressed,
+and disabled states using the stylesheet loader.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct lattice_ui_natural_size {
@@ -165,6 +166,8 @@ struct lattice_ui_context {
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
   std::vector<lattice_ui_style_rule_data> style_rules;
+  std::string stylesheet_source;
+  bool stylesheet_active = false;
   lattice_ui_widget* hovered = nullptr;
   lattice_ui_widget* root = nullptr;
   lattice_ui_widget* modal_root = nullptr;
@@ -218,6 +221,8 @@ lattice_ui_result_v1 make_text_layout(
     lattice_render_text_context* text_context,
     lattice_render_text_layout** layout,
     lattice_render_text_metrics_v1* metrics);
+
+bool color_role_for_variable_internal(std::string_view name, uint32_t* role);
 
 bool owns_widget(const lattice_ui_context* context,
                 const lattice_ui_widget* widget);

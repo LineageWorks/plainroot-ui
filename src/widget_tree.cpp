@@ -1,6 +1,8 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
 
+#include <lattice/ui/style.h>
+
 #include "geometry.hpp"
 
 #include <algorithm>
@@ -375,6 +377,15 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     for (uint32_t index = 0; index < LATTICE_UI_SPACING_COUNT_V2; ++index)
       context->spacing_tokens[index] =
           theme->spacing * kSpacingMultipliers[index];
+    if (context->stylesheet_active) {
+      const std::string stylesheet = context->stylesheet_source;
+      const auto style_result = lattice_ui_context_set_stylesheet_v1(
+          context, stylesheet.data(), stylesheet.size());
+      if (style_result != LATTICE_UI_RESULT_OK) {
+        context->theme = original_theme;
+        return style_result;
+      }
+    }
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -398,6 +409,17 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
   std::copy(theme->spacing,
             theme->spacing + LATTICE_UI_SPACING_COUNT_V2,
             context->spacing_tokens.begin());
+  if (context->stylesheet_active) {
+    try {
+      const std::string stylesheet = context->stylesheet_source;
+      return lattice_ui_context_set_stylesheet_v1(
+          context, stylesheet.data(), stylesheet.size());
+    } catch (const std::bad_alloc&) {
+      return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    } catch (...) {
+      return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    }
+  }
   return LATTICE_UI_RESULT_OK;
 }
 

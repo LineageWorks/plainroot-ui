@@ -56,6 +56,7 @@ struct lattice_ui_widget {
   float flex_weight = 0.0F;
   float corner_radius_override = -1.0F;
   lattice_ui_rect_v1 bounds{};
+  lattice_ui_rect_v1 viewport_bounds{};
   lattice_ui_rect_v1 content_bounds{};
   float scroll_x = 0.0F;
   float scroll_y = 0.0F;
@@ -211,6 +212,8 @@ struct lattice_ui_context {
 
 namespace lattice::ui::widgets {
 
+inline constexpr float kScrollBarSize = 10.0F;
+
 lattice_ui_style_declarations_v1 resolve_style_internal(
     const lattice_ui_widget* widget);
 lattice_ui_style_declarations_v2 resolve_style_internal_v2(
@@ -276,6 +279,8 @@ float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_left_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_width_internal(const lattice_ui_widget* widget);
+bool scroll_area_viewport_contains_internal(const lattice_ui_widget* widget,
+                                           float x, float y);
 float text_area_thumb_top_internal(const lattice_ui_widget* widget);
 float text_area_thumb_height_internal(const lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);

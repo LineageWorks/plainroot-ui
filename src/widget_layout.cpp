@@ -184,23 +184,54 @@ void stage_layout_internal(lattice_ui_widget* widget,
       allocation.height - margin_top - margin_bottom);
   staged.emplace_back(widget, bounds);
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+    bool horizontal_scrollbar = false;
+    bool vertical_scrollbar = false;
     if (widget->children.empty()) {
+      widget->viewport_bounds = bounds;
       widget->content_bounds = bounds;
       return;
     }
     const Size size = natural_size_internal(widget->children.front());
-    const float content_width = std::max(bounds.width, size.width);
-    const float content_height = std::max(bounds.height, size.height);
+    for (size_t pass = 0; pass < 3; ++pass) {
+      const float viewport_width = std::max(
+          0.0F, bounds.width -
+                    (vertical_scrollbar ?
+                         lattice::ui::widgets::kScrollBarSize : 0.0F));
+      const float viewport_height = std::max(
+          0.0F, bounds.height -
+                    (horizontal_scrollbar ?
+                         lattice::ui::widgets::kScrollBarSize : 0.0F));
+      const bool next_horizontal = size.width > viewport_width;
+      const bool next_vertical = size.height > viewport_height;
+      if (next_horizontal == horizontal_scrollbar &&
+          next_vertical == vertical_scrollbar)
+        break;
+      horizontal_scrollbar = next_horizontal;
+      vertical_scrollbar = next_vertical;
+    }
+    widget->viewport_bounds = child_rect(
+        bounds.x, bounds.y,
+        std::max(0.0F, bounds.width -
+                           (vertical_scrollbar ?
+                                lattice::ui::widgets::kScrollBarSize : 0.0F)),
+        std::max(0.0F, bounds.height -
+                           (horizontal_scrollbar ?
+                                lattice::ui::widgets::kScrollBarSize : 0.0F)));
+    const float content_width = std::max(widget->viewport_bounds.width,
+                                         size.width);
+    const float content_height = std::max(widget->viewport_bounds.height,
+                                          size.height);
     widget->content_bounds = bounds;
     widget->content_bounds.width = content_width;
     widget->content_bounds.height = content_height;
     widget->scroll_x = std::clamp(widget->scroll_x, 0.0F,
-                                  content_width - bounds.width);
+        content_width - widget->viewport_bounds.width);
     widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
-                                  content_height - bounds.height);
+        content_height - widget->viewport_bounds.height);
     stage_layout_internal(widget->children.front(),
-        child_rect(bounds.x - widget->scroll_x,
-                   bounds.y - widget->scroll_y, content_width, content_height),
+        child_rect(widget->viewport_bounds.x - widget->scroll_x,
+                   widget->viewport_bounds.y - widget->scroll_y,
+                   content_width, content_height),
         staged);
     return;
   }

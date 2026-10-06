@@ -77,13 +77,17 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
       lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
-      y >= widget->bounds.y + widget->bounds.height - 14.0F &&
+      y >= widget->viewport_bounds.y + widget->viewport_bounds.height &&
       lattice::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
-      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      x >= widget->viewport_bounds.x + widget->viewport_bounds.width &&
       lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      !lattice::ui::widgets::scroll_area_viewport_contains_internal(
+          widget, x, y))
+    return nullptr;
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == LATTICE_UI_WIDGET_TABS) {
     if (widget->active_index < widget->children.size())
@@ -115,13 +119,17 @@ lattice_ui_widget* hover_test(lattice_ui_widget* widget, float x, float y) {
       lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
-      y >= widget->bounds.y + widget->bounds.height - 14.0F &&
+      y >= widget->viewport_bounds.y + widget->viewport_bounds.height &&
       lattice::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
-      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      x >= widget->viewport_bounds.x + widget->viewport_bounds.width &&
       lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      !lattice::ui::widgets::scroll_area_viewport_contains_internal(
+          widget, x, y))
+    return nullptr;
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == LATTICE_UI_WIDGET_TABS) {
     if (widget->active_index < widget->children.size()) {
@@ -803,7 +811,10 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           const float horizontal_thumb_width =
               lattice::ui::widgets::scroll_area_thumb_width_internal(hit);
           if (horizontal_thumb_width > 0.0F &&
-              event->y >= hit->bounds.y + hit->bounds.height - 14.0F) {
+              event->y >= hit->viewport_bounds.y +
+                              hit->viewport_bounds.height &&
+              event->x < hit->viewport_bounds.x +
+                             hit->viewport_bounds.width) {
             const float thumb_left =
                 lattice::ui::widgets::scroll_area_thumb_left_internal(hit);
             context->scroll_drag_widget = hit;
@@ -814,7 +825,10 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
                     ? event->x - thumb_left : horizontal_thumb_width * 0.5F;
             lattice::ui::widgets::scroll_area_set_from_pointer_internal(
                 context, event->x, event->y);
-          } else if (event->x >= hit->bounds.x + hit->bounds.width - 14.0F &&
+          } else if (event->x >= hit->viewport_bounds.x +
+                                   hit->viewport_bounds.width &&
+              event->y < hit->viewport_bounds.y +
+                             hit->viewport_bounds.height &&
               lattice::ui::widgets::scroll_area_thumb_height_internal(hit) >
                   0.0F) {
             const float thumb_top =

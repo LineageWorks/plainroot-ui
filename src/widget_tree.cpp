@@ -54,6 +54,8 @@ lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
     widget->role = role;
     widget->flex_weight = flex_weight;
     widget->bounds.struct_size = sizeof(widget->bounds);
+    widget->viewport_bounds.struct_size = sizeof(widget->viewport_bounds);
+    widget->content_bounds.struct_size = sizeof(widget->content_bounds);
     auto* result = widget.get();
     context->widgets.push_back(std::move(widget));
     mark_dirty(context);

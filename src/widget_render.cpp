@@ -447,15 +447,6 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     return emit_rectangle(context, commands, fill_role(fallback), bounds,
                           radius);
   };
-  const auto emit_opaque_fill = [&](uint32_t fallback,
-                                    const lattice_ui_rect_v1& bounds,
-                                    float radius) {
-    float color[4]{};
-    const auto& source = context->theme.colors[fill_role(fallback)];
-    std::copy(source, source + 4, color);
-    color[3] = 1.0F;
-    return emit_rectangle_rgba(context, commands, color, bounds, radius);
-  };
   if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -467,14 +458,16 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                    widget_corner_radius(widget)))
       return false;
     if (!had_previous_clip) {
-      context->active_clip = widget->bounds;
+      context->active_clip = widget->viewport_bounds;
     } else {
-      const float left = std::max(previous_clip.x, widget->bounds.x);
-      const float top = std::max(previous_clip.y, widget->bounds.y);
+      const float left = std::max(previous_clip.x,
+                                  widget->viewport_bounds.x);
+      const float top = std::max(previous_clip.y,
+                                 widget->viewport_bounds.y);
       const float right = std::min(previous_clip.x + previous_clip.width,
-                                   widget->bounds.x + widget->bounds.width);
+          widget->viewport_bounds.x + widget->viewport_bounds.width);
       const float bottom = std::min(previous_clip.y + previous_clip.height,
-                                    widget->bounds.y + widget->bounds.height);
+          widget->viewport_bounds.y + widget->viewport_bounds.height);
       context->active_clip = lattice_ui_rect_v1{
           sizeof(lattice_ui_rect_v1), left, top,
           std::max(0.0F, right - left), std::max(0.0F, bottom - top)};
@@ -487,37 +480,20 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         break;
       }
     }
+    context->active_clip = previous_clip;
+    context->has_active_clip = had_previous_clip;
     const float thumb_height =
         lattice::ui::widgets::scroll_area_thumb_height_internal(widget);
     const float horizontal_thumb_width =
         lattice::ui::widgets::scroll_area_thumb_width_internal(widget);
     if (result && thumb_height > 0.0F) {
-      lattice_ui_rect_v1 gutter{sizeof(gutter),
-          widget->bounds.x + widget->bounds.width - 10.0F,
-          widget->bounds.y, 10.0F,
-          widget->bounds.height - (horizontal_thumb_width > 0.0F ? 10.0F : 0.0F)};
-      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, gutter, 0.0F);
-    }
-    if (result && horizontal_thumb_width > 0.0F) {
-      lattice_ui_rect_v1 gutter{sizeof(gutter), widget->bounds.x,
-          widget->bounds.y + widget->bounds.height - 10.0F,
-          widget->bounds.width - (thumb_height > 0.0F ? 10.0F : 0.0F),
-          10.0F};
-      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, gutter, 0.0F);
-    }
-    if (result && thumb_height > 0.0F && horizontal_thumb_width > 0.0F) {
-      lattice_ui_rect_v1 corner{sizeof(corner),
-          widget->bounds.x + widget->bounds.width - 10.0F,
-          widget->bounds.y + widget->bounds.height - 10.0F, 10.0F, 10.0F};
-      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, corner, 0.0F);
-    }
-    if (result && thumb_height > 0.0F) {
       const float track_width = 8.0F;
-      const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
-      lattice_ui_rect_v1 track{sizeof(track), track_x, widget->bounds.y,
-          track_width, widget->bounds.height -
-              (lattice::ui::widgets::scroll_area_thumb_width_internal(widget) >
-                       0.0F ? 10.0F : 0.0F)};
+      const float track_x = widget->viewport_bounds.x +
+          widget->viewport_bounds.width +
+          (lattice::ui::widgets::kScrollBarSize - track_width) * 0.5F;
+      lattice_ui_rect_v1 track{sizeof(track), track_x,
+          widget->viewport_bounds.y, track_width,
+          widget->viewport_bounds.height};
       lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
           lattice::ui::widgets::scroll_area_thumb_top_internal(widget),
           track_width, thumb_height};
@@ -528,12 +504,11 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     }
     if (result && horizontal_thumb_width > 0.0F) {
       const float track_height = 8.0F;
-      const float track_width = widget->bounds.width -
-          (lattice::ui::widgets::scroll_area_thumb_height_internal(widget) >
-                   0.0F ? 10.0F : 0.0F);
-      const float track_y = widget->bounds.y + widget->bounds.height - 10.0F;
-      lattice_ui_rect_v1 track{sizeof(track), widget->bounds.x, track_y,
-                               track_width, track_height};
+      const float track_y = widget->viewport_bounds.y +
+          widget->viewport_bounds.height +
+          (lattice::ui::widgets::kScrollBarSize - track_height) * 0.5F;
+      lattice_ui_rect_v1 track{sizeof(track), widget->viewport_bounds.x,
+          track_y, widget->viewport_bounds.width, track_height};
       lattice_ui_rect_v1 thumb{sizeof(thumb),
           lattice::ui::widgets::scroll_area_thumb_left_internal(widget),
           track_y, horizontal_thumb_width, track_height};

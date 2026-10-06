@@ -484,10 +484,30 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       const float track_width = 8.0F;
       const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
       lattice_ui_rect_v1 track{sizeof(track), track_x, widget->bounds.y,
-                               track_width, widget->bounds.height};
+          track_width, widget->bounds.height -
+              (lattice::ui::widgets::scroll_area_thumb_width_internal(widget) >
+                       0.0F ? 10.0F : 0.0F)};
       lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
           lattice::ui::widgets::scroll_area_thumb_top_internal(widget),
           track_width, thumb_height};
+      result = emit_rectangle(context, commands,
+                              LATTICE_UI_COLOR_SURFACE_VARIANT, track, 4.0F) &&
+               emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
+                              thumb, 4.0F);
+    }
+    const float horizontal_thumb_width =
+        lattice::ui::widgets::scroll_area_thumb_width_internal(widget);
+    if (result && horizontal_thumb_width > 0.0F) {
+      const float track_height = 8.0F;
+      const float track_width = widget->bounds.width -
+          (lattice::ui::widgets::scroll_area_thumb_height_internal(widget) >
+                   0.0F ? 10.0F : 0.0F);
+      const float track_y = widget->bounds.y + widget->bounds.height - 10.0F;
+      lattice_ui_rect_v1 track{sizeof(track), widget->bounds.x, track_y,
+                               track_width, track_height};
+      lattice_ui_rect_v1 thumb{sizeof(thumb),
+          lattice::ui::widgets::scroll_area_thumb_left_internal(widget),
+          track_y, horizontal_thumb_width, track_height};
       result = emit_rectangle(context, commands,
                               LATTICE_UI_COLOR_SURFACE_VARIANT, track, 4.0F) &&
                emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,

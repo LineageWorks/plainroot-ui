@@ -181,6 +181,7 @@ struct lattice_ui_context {
   size_t pressed_link_run = static_cast<size_t>(-1);
   lattice_ui_widget* scroll_drag_widget = nullptr;
   float scroll_drag_grab_offset = 0.0F;
+  bool scroll_drag_horizontal = false;
   lattice_ui_rect_v1 modal_panel_bounds{};
   lattice_ui_modal_options_v1 modal_options{};
   lattice_ui_modal_dismissed_fn modal_dismissed = nullptr;
@@ -256,7 +257,7 @@ void scroll_area_keep_visible_internal(lattice_ui_context* context,
                                        lattice_ui_widget* widget);
 void scroll_area_by_internal(lattice_ui_widget* widget, float dx, float dy);
 void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
-                                           float pointer_y);
+                                           float pointer_x, float pointer_y);
 void scroll_area_page_internal(lattice_ui_context* context,
                                lattice_ui_widget* focused, float direction);
 void dropdown_select_option_internal(lattice_ui_widget* option);
@@ -273,6 +274,8 @@ void view_switch_set_active_internal(lattice_ui_widget* switcher,
                                      uint32_t index);
 float scroll_area_thumb_top_internal(const lattice_ui_widget* widget);
 float scroll_area_thumb_height_internal(const lattice_ui_widget* widget);
+float scroll_area_thumb_left_internal(const lattice_ui_widget* widget);
+float scroll_area_thumb_width_internal(const lattice_ui_widget* widget);
 float text_area_thumb_top_internal(const lattice_ui_widget* widget);
 float text_area_thumb_height_internal(const lattice_ui_widget* widget);
 void mark_dirty(lattice_ui_context* context);

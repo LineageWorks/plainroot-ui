@@ -75,19 +75,45 @@ float scroll_area_thumb_height_internal(const lattice_ui_widget* widget) {
       widget->content_bounds.height <= widget->bounds.height ||
       widget->bounds.height <= 0.0F)
     return 0.0F;
-  return std::min(widget->bounds.height, std::max(
+  const float track_height = std::max(0.0F, widget->bounds.height -
+      (widget->content_bounds.width > widget->bounds.width ? 10.0F : 0.0F));
+  return std::min(track_height, std::max(
       kScrollThumbMinimum,
-      widget->bounds.height * widget->bounds.height /
-          widget->content_bounds.height));
+      track_height * widget->bounds.height / widget->content_bounds.height));
 }
 
 float scroll_area_thumb_top_internal(const lattice_ui_widget* widget) {
   const float thumb_height = scroll_area_thumb_height_internal(widget);
-  const float travel = std::max(0.0F, widget->bounds.height - thumb_height);
+  const float track_height = std::max(0.0F, widget->bounds.height -
+      (widget->content_bounds.width > widget->bounds.width ? 10.0F : 0.0F));
+  const float travel = std::max(0.0F, track_height - thumb_height);
   const float max_scroll = std::max(
       0.0F, widget->content_bounds.height - widget->bounds.height);
   return widget->bounds.y +
       (max_scroll > 0.0F ? widget->scroll_y / max_scroll * travel : 0.0F);
+}
+
+float scroll_area_thumb_width_internal(const lattice_ui_widget* widget) {
+  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SCROLL_AREA ||
+      widget->content_bounds.width <= widget->bounds.width ||
+      widget->bounds.width <= 0.0F)
+    return 0.0F;
+  const float track_width = std::max(0.0F, widget->bounds.width -
+      (widget->content_bounds.height > widget->bounds.height ? 10.0F : 0.0F));
+  return std::min(track_width, std::max(
+      kScrollThumbMinimum,
+      track_width * widget->bounds.width / widget->content_bounds.width));
+}
+
+float scroll_area_thumb_left_internal(const lattice_ui_widget* widget) {
+  const float thumb_width = scroll_area_thumb_width_internal(widget);
+  const float track_width = std::max(0.0F, widget->bounds.width -
+      (widget->content_bounds.height > widget->bounds.height ? 10.0F : 0.0F));
+  const float travel = std::max(0.0F, track_width - thumb_width);
+  const float max_scroll = std::max(
+      0.0F, widget->content_bounds.width - widget->bounds.width);
+  return widget->bounds.x +
+      (max_scroll > 0.0F ? widget->scroll_x / max_scroll * travel : 0.0F);
 }
 
 float text_area_thumb_height_internal(const lattice_ui_widget* widget) {
@@ -115,9 +141,25 @@ float text_area_thumb_top_internal(const lattice_ui_widget* widget) {
 }
 
 void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
-                                           float pointer_y) {
+                                           float pointer_x, float pointer_y) {
   if (context == nullptr || context->scroll_drag_widget == nullptr) return;
   auto* widget = context->scroll_drag_widget;
+  if (context->scroll_drag_horizontal) {
+    const float thumb_width = scroll_area_thumb_width_internal(widget);
+    const float track_width = std::max(0.0F, widget->bounds.width -
+        (widget->content_bounds.height > widget->bounds.height ? 10.0F : 0.0F));
+    const float travel = track_width - thumb_width;
+    const float max_scroll = std::max(
+        0.0F, widget->content_bounds.width - widget->bounds.width);
+    if (travel <= 0.0F || max_scroll <= 0.0F) return;
+    const float left = std::clamp(
+        pointer_x - context->scroll_drag_grab_offset,
+        widget->bounds.x, widget->bounds.x + travel);
+    const float ratio = (left - widget->bounds.x) / travel;
+    scroll_area_by_internal(widget, ratio * max_scroll - widget->scroll_x,
+                            0.0F);
+    return;
+  }
   if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
     const float thumb_height = text_area_thumb_height_internal(widget);
     const float travel = widget->bounds.height - thumb_height;
@@ -137,7 +179,9 @@ void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
     return;
   }
   const float thumb_height = scroll_area_thumb_height_internal(widget);
-  const float travel = widget->bounds.height - thumb_height;
+  const float track_height = std::max(0.0F, widget->bounds.height -
+      (widget->content_bounds.width > widget->bounds.width ? 10.0F : 0.0F));
+  const float travel = track_height - thumb_height;
   const float max_scroll = std::max(
       0.0F, widget->content_bounds.height - widget->bounds.height);
   if (travel <= 0.0F || max_scroll <= 0.0F) return;

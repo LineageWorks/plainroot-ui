@@ -77,6 +77,10 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
       lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      y >= widget->bounds.y + widget->bounds.height - 14.0F &&
+      lattice::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
+    return widget;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
       lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
@@ -109,6 +113,10 @@ lattice_ui_widget* hover_test(lattice_ui_widget* widget, float x, float y) {
   if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
       lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
+    return widget;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      y >= widget->bounds.y + widget->bounds.height - 14.0F &&
+      lattice::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
     return widget;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
       x >= widget->bounds.x + widget->bounds.width - 14.0F &&
@@ -738,6 +746,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
     context->scroll_drag_widget = nullptr;
+    context->scroll_drag_horizontal = false;
     context->hovered = nullptr;
     context->dropdown_dismissed_on_pointer_down = false;
     if (context->open_dropdown != nullptr)
@@ -791,7 +800,21 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           }
         }
         if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
-          if (event->x >= hit->bounds.x + hit->bounds.width - 14.0F &&
+          const float horizontal_thumb_width =
+              lattice::ui::widgets::scroll_area_thumb_width_internal(hit);
+          if (horizontal_thumb_width > 0.0F &&
+              event->y >= hit->bounds.y + hit->bounds.height - 14.0F) {
+            const float thumb_left =
+                lattice::ui::widgets::scroll_area_thumb_left_internal(hit);
+            context->scroll_drag_widget = hit;
+            context->scroll_drag_horizontal = true;
+            context->scroll_drag_grab_offset =
+                event->x >= thumb_left &&
+                        event->x <= thumb_left + horizontal_thumb_width
+                    ? event->x - thumb_left : horizontal_thumb_width * 0.5F;
+            lattice::ui::widgets::scroll_area_set_from_pointer_internal(
+                context, event->x, event->y);
+          } else if (event->x >= hit->bounds.x + hit->bounds.width - 14.0F &&
               lattice::ui::widgets::scroll_area_thumb_height_internal(hit) >
                   0.0F) {
             const float thumb_top =
@@ -799,12 +822,13 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             const float thumb_height =
                 lattice::ui::widgets::scroll_area_thumb_height_internal(hit);
             context->scroll_drag_widget = hit;
+            context->scroll_drag_horizontal = false;
             context->scroll_drag_grab_offset =
                 event->y >= thumb_top && event->y <= thumb_top + thumb_height
                     ? event->y - thumb_top
                     : thumb_height * 0.5F;
             lattice::ui::widgets::scroll_area_set_from_pointer_internal(
-                context, event->y);
+                context, event->x, event->y);
           }
         }
         if (hit != nullptr && hit->role == LATTICE_UI_WIDGET_TEXT_AREA &&
@@ -815,12 +839,13 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             const float thumb_top =
                 lattice::ui::widgets::text_area_thumb_top_internal(hit);
             context->scroll_drag_widget = hit;
+            context->scroll_drag_horizontal = false;
             context->scroll_drag_grab_offset =
                 event->y >= thumb_top && event->y <= thumb_top + thumb_height
                     ? event->y - thumb_top
                     : thumb_height * 0.5F;
             lattice::ui::widgets::scroll_area_set_from_pointer_internal(
-                context, event->y);
+                context, event->x, event->y);
           }
         }
         context->pressed = hit;
@@ -911,6 +936,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);
         context->scroll_drag_widget = nullptr;
+        context->scroll_drag_horizontal = false;
         context->text_selection_dragging = false;
         if (activated != nullptr &&
             activated->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
@@ -947,7 +973,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
           set_split_from_pointer(context->pressed, event->x, event->y);
         if (context->scroll_drag_widget != nullptr)
           lattice::ui::widgets::scroll_area_set_from_pointer_internal(
-              context, event->y);
+              context, event->x, event->y);
         if (context->text_selection_dragging && context->focused != nullptr &&
             (context->focused->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
              context->focused->role == LATTICE_UI_WIDGET_TEXT_AREA ||

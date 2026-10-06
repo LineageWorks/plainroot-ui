@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <string>
@@ -32,6 +33,16 @@ struct lattice_ui_rich_text_run {
   uint32_t decorations = 0;
   lattice_ui_link_activated_fn activated = nullptr;
   void* user_data = nullptr;
+};
+
+struct lattice_ui_rich_text_layout_cache_entry {
+  uint64_t text_revision = 0;
+  float width = 0.0F;
+  float font_size = 0.0F;
+  uint32_t direction = LATTICE_UI_TEXT_LTR;
+  std::string language;
+  lattice_render_text_paragraph_layout* layout = nullptr;
+  lattice_render_text_paragraph_metrics_v1 metrics{};
 };
 
 struct lattice_ui_widget {
@@ -81,6 +92,9 @@ struct lattice_ui_widget {
   std::string placeholder;
   std::string link_uri;
   std::vector<lattice_ui_rich_text_run> rich_text_runs;
+  std::vector<lattice_ui_rich_text_layout_cache_entry>
+      paragraph_layout_cache;
+  uint64_t rich_text_revision = 0;
   lattice_render_text_paragraph_layout* paragraph_layout = nullptr;
   lattice_render_text_paragraph_metrics_v1 paragraph_metrics{};
   size_t active_link_run = 0;
@@ -123,7 +137,8 @@ struct lattice_ui_widget {
     lattice_render_text_layout_destroy(display_layout);
     lattice_render_text_layout_destroy(form_error_layout);
     lattice_render_text_layout_destroy(range_display_layout);
-    lattice_render_text_paragraph_layout_destroy(paragraph_layout);
+    for (const auto& entry : paragraph_layout_cache)
+      lattice_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)
       lattice_render_text_layout_destroy(line.layout);
   }

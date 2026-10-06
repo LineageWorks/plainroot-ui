@@ -246,8 +246,13 @@ size_t cursor_in_line(const lattice_ui_widget* field,
                       size_t line_length, float x) {
   if (field->owner->text_direction == LATTICE_UI_TEXT_RTL || layout == nullptr)
     return line_start + line_length;
+  const uint32_t horizontal_padding =
+      field->role == LATTICE_UI_WIDGET_TEXT_AREA ? LATTICE_UI_SPACE_2
+                                                : LATTICE_UI_SPACE_4;
   const float local_x = x - field->bounds.x -
-                        field->owner->theme.spacing * 0.6F;
+      lattice::ui::widgets::styled_padding_internal(
+          field, 0, lattice::ui::widgets::spacing_token_internal(
+                       field->owner, horizontal_padding));
   const size_t count = lattice_render_text_layout_glyph_count(layout);
   if (count == 0 || local_x <= 0.0F) return line_start;
   float nearest = std::numeric_limits<float>::max();
@@ -274,7 +279,9 @@ size_t cursor_in_line(const lattice_ui_widget* field,
 size_t cursor_from_x(const lattice_ui_widget* field, float x) {
   if (field->field_mode == 2 && field->display_layout != nullptr) {
     const float local_x = x - field->bounds.x -
-                          field->owner->theme.spacing * 0.6F;
+        lattice::ui::widgets::styled_padding_internal(
+            field, 0, lattice::ui::widgets::spacing_token_internal(
+                          field->owner, LATTICE_UI_SPACE_4));
     const size_t glyph_count =
         lattice_render_text_layout_glyph_count(field->display_layout);
     std::vector<size_t> byte_positions{0};
@@ -312,7 +319,9 @@ size_t cursor_from_xy(const lattice_ui_widget* field, float x, float y) {
         field, x, y);
   if (field->role != LATTICE_UI_WIDGET_TEXT_AREA || field->text_lines.empty())
     return cursor_from_x(field, x);
-  const float pad = field->owner->theme.spacing * 0.6F;
+  const float pad = lattice::ui::widgets::styled_padding_internal(
+      field, 1, lattice::ui::widgets::spacing_token_internal(
+                    field->owner, LATTICE_UI_SPACE_2));
   const auto& first = field->text_lines.front();
   const float line_height = std::max(
       1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
@@ -332,7 +341,9 @@ size_t line_index_for_cursor(const lattice_ui_widget* widget, size_t cursor);
 size_t line_at_y(const lattice_ui_widget* widget, float y) {
   if (widget->text_lines.empty()) return 0;
   const auto& first = widget->text_lines.front();
-  const float pad = widget->owner->theme.spacing * 0.6F;
+  const float pad = lattice::ui::widgets::styled_padding_internal(
+      widget, 1, lattice::ui::widgets::spacing_token_internal(
+                     widget->owner, LATTICE_UI_SPACE_2));
   const float line_height = std::max(
       1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
   const float relative_y = std::max(0.0F, y - widget->bounds.y - pad);
@@ -345,10 +356,15 @@ size_t line_at_y(const lattice_ui_widget* widget, float y) {
 
 void auto_scroll_text_area(lattice_ui_widget* widget, float y) {
   if (widget->text_lines.size() <= widget->visible_lines) return;
-  const float pad = widget->owner->theme.spacing * 0.6F;
-  if (y < widget->bounds.y + pad && widget->first_visible_line > 0) {
+  const float pad_top = lattice::ui::widgets::styled_padding_internal(
+      widget, 1, lattice::ui::widgets::spacing_token_internal(
+                     widget->owner, LATTICE_UI_SPACE_2));
+  const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+      widget, 3, lattice::ui::widgets::spacing_token_internal(
+                     widget->owner, LATTICE_UI_SPACE_2));
+  if (y < widget->bounds.y + pad_top && widget->first_visible_line > 0) {
     --widget->first_visible_line;
-  } else if (y > widget->bounds.y + widget->bounds.height - pad &&
+  } else if (y > widget->bounds.y + widget->bounds.height - pad_bottom &&
              widget->first_visible_line + widget->visible_lines <
                  widget->text_lines.size()) {
     ++widget->first_visible_line;
@@ -889,7 +905,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
             activated->role == LATTICE_UI_WIDGET_SPLIT_BUTTON &&
             event->x >= activated->bounds.x + activated->bounds.width -
                             std::max(24.0F,
-                                     activated->owner->theme.spacing * 2.0F);
+                                lattice::ui::widgets::spacing_token_internal(
+                                    activated->owner, LATTICE_UI_SPACE_6));
         const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);

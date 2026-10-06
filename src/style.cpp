@@ -146,6 +146,23 @@ bool valid_declarations_v2(const lattice_ui_style_declarations_v2& style) {
       (std::isfinite(style.gap) && style.gap >= 0.0F && style.gap <= 4096.0F);
 }
 
+bool valid_declarations_v3(const lattice_ui_style_declarations_v3& style) {
+  if (style.struct_size < sizeof(style) ||
+      !valid_declarations_v2(style.base) ||
+      (style.property_mask & ~LATTICE_UI_STYLE_MARGIN_V3) != 0)
+    return false;
+  if ((style.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0) return true;
+  constexpr float maximum_margin = 4096.0F;
+  return std::isfinite(style.margin_left) && style.margin_left >= 0.0F &&
+      style.margin_left <= maximum_margin &&
+      std::isfinite(style.margin_top) && style.margin_top >= 0.0F &&
+      style.margin_top <= maximum_margin &&
+      std::isfinite(style.margin_right) && style.margin_right >= 0.0F &&
+      style.margin_right <= maximum_margin &&
+      std::isfinite(style.margin_bottom) && style.margin_bottom >= 0.0F &&
+      style.margin_bottom <= maximum_margin;
+}
+
 }  // namespace
 
 namespace lattice::ui::widgets {
@@ -165,8 +182,9 @@ lattice_ui_style_declarations_v2 resolve_style_internal_v2(
   const uint32_t state = widget_state(widget);
   for (const auto& rule : widget->owner->style_rules) {
     if (!matches(rule, widget, state)) continue;
-    const auto& base = rule.is_v2 ? rule.declarations_v2.base
-                                  : rule.declarations;
+    const auto& v2 = rule.is_v3 ? rule.declarations_v3.base
+                                : rule.declarations_v2;
+    const auto& base = rule.is_v2 ? v2.base : rule.declarations;
     if ((base.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0) {
       result.base.text_color_role = base.text_color_role;
       result.base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
@@ -176,7 +194,7 @@ lattice_ui_style_declarations_v2 resolve_style_internal_v2(
       result.base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
     }
     if (!rule.is_v2) continue;
-    const auto& declarations = rule.declarations_v2;
+    const auto& declarations = v2;
     if ((declarations.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
       result.surface_color_role = declarations.surface_color_role;
     if ((declarations.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0)
@@ -192,6 +210,31 @@ lattice_ui_style_declarations_v2 resolve_style_internal_v2(
     if ((declarations.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0)
       result.gap = declarations.gap;
     result.property_mask |= declarations.property_mask;
+  }
+  return result;
+}
+
+lattice_ui_style_declarations_v3 resolve_style_internal_v3(
+    const lattice_ui_widget* widget) {
+  lattice_ui_style_declarations_v3 result{};
+  result.struct_size = sizeof(result);
+  result.base.struct_size = sizeof(result.base);
+  result.base.base.struct_size = sizeof(result.base.base);
+  if (widget == nullptr || widget->owner == nullptr) return result;
+  const auto base = resolve_style_internal_v2(widget);
+  result.base = base;
+
+  const uint32_t state = widget_state(widget);
+  for (const auto& rule : widget->owner->style_rules) {
+    if (!rule.is_v3 || !matches(rule, widget, state)) continue;
+    const auto& declarations = rule.declarations_v3;
+    if ((declarations.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0)
+      continue;
+    result.margin_left = declarations.margin_left;
+    result.margin_top = declarations.margin_top;
+    result.margin_right = declarations.margin_right;
+    result.margin_bottom = declarations.margin_bottom;
+    result.property_mask |= LATTICE_UI_STYLE_MARGIN_V3;
   }
   return result;
 }
@@ -212,6 +255,24 @@ float styled_gap_internal(const lattice_ui_widget* widget, float fallback) {
   const auto style = resolve_style_internal_v2(widget);
   return (style.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0
       ? style.gap : fallback;
+}
+
+float styled_margin_internal(const lattice_ui_widget* widget, uint32_t edge,
+                             float fallback) {
+  const auto style = resolve_style_internal_v3(widget);
+  if ((style.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0) return fallback;
+  switch (edge) {
+    case 0: return style.margin_left;
+    case 1: return style.margin_top;
+    case 2: return style.margin_right;
+    default: return style.margin_bottom;
+  }
+}
+
+float spacing_token_internal(const lattice_ui_context* context,
+                             uint32_t token) {
+  if (context == nullptr || token >= LATTICE_UI_SPACING_COUNT_V2) return 0.0F;
+  return context->spacing_tokens[token];
 }
 
 bool color_role_for_variable_internal(std::string_view name, uint32_t* role) {
@@ -298,6 +359,55 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
       rule.state_values = source.state_values;
       rule.declarations_v2 = source.declarations;
       rule.is_v2 = true;
+      if (!parse_class_list(
+              std::string_view(source.classes_utf8 == nullptr
+                                   ? "" : source.classes_utf8,
+                               source.classes_length),
+              &rule.classes))
+        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      replacement.push_back(std::move(rule));
+    }
+    std::stable_sort(replacement.begin(), replacement.end(),
+        [](const auto& left, const auto& right) {
+          return specificity(left) < specificity(right);
+        });
+    context->style_rules.swap(replacement);
+    context->stylesheet_source.clear();
+    context->stylesheet_active = false;
+    lattice::ui::widgets::mark_dirty(context);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v3(
+    lattice_ui_context* context, const lattice_ui_style_rule_v3* rules,
+    size_t rule_count) {
+  if (context == nullptr || (rule_count != 0 && rules == nullptr) ||
+      rule_count > 100000)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::vector<lattice_ui_style_rule_data> replacement;
+    replacement.reserve(rule_count);
+    for (size_t index = 0; index < rule_count; ++index) {
+      const auto& source = rules[index];
+      if (source.struct_size < sizeof(source) ||
+          (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
+          source.widget_role > LATTICE_UI_WIDGET_SPLIT_BUTTON ||
+          (source.state_mask & ~widget_states) != 0 ||
+          (source.state_values & ~source.state_mask) != 0 ||
+          !valid_declarations_v3(source.declarations))
+        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      lattice_ui_style_rule_data rule;
+      rule.widget_role = source.widget_role;
+      rule.state_mask = source.state_mask;
+      rule.state_values = source.state_values;
+      rule.declarations_v3 = source.declarations;
+      rule.is_v2 = true;
+      rule.is_v3 = true;
       if (!parse_class_list(
               std::string_view(source.classes_utf8 == nullptr
                                    ? "" : source.classes_utf8,

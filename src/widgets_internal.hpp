@@ -155,7 +155,9 @@ struct lattice_ui_style_rule_data {
   uint32_t state_values = 0;
   lattice_ui_style_declarations_v1 declarations{};
   lattice_ui_style_declarations_v2 declarations_v2{};
+  lattice_ui_style_declarations_v3 declarations_v3{};
   bool is_v2 = false;
+  bool is_v3 = false;
 };
 
 struct lattice_ui_context {
@@ -212,9 +214,15 @@ lattice_ui_style_declarations_v1 resolve_style_internal(
     const lattice_ui_widget* widget);
 lattice_ui_style_declarations_v2 resolve_style_internal_v2(
     const lattice_ui_widget* widget);
+lattice_ui_style_declarations_v3 resolve_style_internal_v3(
+    const lattice_ui_widget* widget);
 float styled_padding_internal(const lattice_ui_widget* widget,
                               uint32_t edge, float fallback);
 float styled_gap_internal(const lattice_ui_widget* widget, float fallback);
+float styled_margin_internal(const lattice_ui_widget* widget,
+                             uint32_t edge, float fallback);
+float spacing_token_internal(const lattice_ui_context* context,
+                            uint32_t token);
 
 lattice_ui_result_v1 make_text_layout(
     const lattice_ui_context* context, const std::string& text,

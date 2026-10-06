@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
+#include "material_metrics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -147,7 +148,8 @@ Size measure_layout(const lattice_ui_widget* widget) {
 
 namespace lattice::ui::widgets {
 
-lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
+lattice_ui_natural_size natural_content_size_internal(
+    const lattice_ui_widget* widget) {
   if (widget == nullptr) return {};
   if (widget->role == LATTICE_UI_WIDGET_TAB) {
     return widget->children.empty() ? Size{} :
@@ -171,20 +173,32 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
         labels_width = std::max(labels_width, tab->text_metrics.advance_x);
       const float header = tabs_header_height_internal(widget);
       const float min_width = static_cast<float>(widget->children.size()) *
-          std::max(80.0F, labels_width + widget->owner->theme.spacing * 2.0F);
+          std::max(80.0F, labels_width +
+              lattice::ui::widgets::spacing_token_internal(
+                  widget->owner, LATTICE_UI_SPACE_6) * 2.0F);
       return {std::max(content.width, min_width), content.height + header};
     }
     return content;
   }
   if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
-    const float padding = widget->owner->theme.spacing;
+    const float default_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_4);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, default_padding);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, default_padding);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, default_padding);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, default_padding);
     const float indicator = widget->owner->theme.font_size * 0.9F;
     float text_width = widget->text_metrics.advance_x;
     for (const auto* option : widget->children)
       text_width = std::max(text_width, option->text_metrics.advance_x);
-    return {std::max(180.0F, text_width + padding * 2.0F + indicator),
-            widget->text_metrics.ascent + widget->text_metrics.descent +
-                padding * 2.0F};
+    return {std::max(180.0F, text_width + pad_left + pad_right + indicator),
+            std::max(lattice::ui::material::kDropdownHeight,
+                widget->text_metrics.ascent + widget->text_metrics.descent +
+                    pad_top + pad_bottom)};
   }
   if (widget->role == LATTICE_UI_WIDGET_IMAGE)
     return {widget->preferred_image_width, widget->preferred_image_height};
@@ -199,7 +213,8 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
                                widget->text_metrics.descent;
     Size result{widget->text_metrics.advance_x +
                     widget->owner->theme.font_size * 1.4F,
-                title_height + widget->owner->theme.spacing};
+                title_height + lattice::ui::widgets::spacing_token_internal(
+                    widget->owner, LATTICE_UI_SPACE_2)};
     if (!widget->expanded) return result;
     for (const auto* child : widget->children) {
       const Size child_size = natural_size_internal(child);
@@ -222,65 +237,153 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
   if (widget->role == LATTICE_UI_WIDGET_BUTTON ||
       widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON ||
       widget->role == LATTICE_UI_WIDGET_TEXT_FIELD) {
-    const float pad = widget->owner->theme.spacing;
+    const bool field = widget->role == LATTICE_UI_WIDGET_TEXT_FIELD;
+    const float horizontal_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, field ? LATTICE_UI_SPACE_4 : LATTICE_UI_SPACE_6);
+    const float vertical_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_2);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, horizontal_padding);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, vertical_padding);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, horizontal_padding);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, vertical_padding);
     const float text_width = widget->role == LATTICE_UI_WIDGET_TEXT_FIELD
         ? std::max(widget->text_metrics.advance_x,
                    widget->placeholder_metrics.advance_x)
         : widget->text_metrics.advance_x +
-              (widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON ? 20.0F : 0.0F);
+              (widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON
+                   ? lattice::ui::widgets::spacing_token_internal(
+                         widget->owner, LATTICE_UI_SPACE_6)
+                   : 0.0F);
     const float minimum_width =
-        widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ? 180.0F : 0.0F;
-    return {std::max(minimum_width, text_width + 2.0F * pad),
-            text_height + 2.0F * pad};
+        field ? 180.0F : 0.0F;
+    const float minimum_height = field ? lattice::ui::material::kTextFieldHeight
+                                       : lattice::ui::material::kButtonHeight;
+    return {std::max(minimum_width, text_width + pad_left + pad_right),
+            std::max(minimum_height, text_height + pad_top + pad_bottom)};
   }
   if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
-    float width = std::max(180.0F, widget->placeholder_metrics.advance_x +
-                                      2.0F * widget->owner->theme.spacing);
+    const float horizontal_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_2);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, horizontal_padding);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, horizontal_padding);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, horizontal_padding);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, horizontal_padding);
+    float text_width = widget->placeholder_metrics.advance_x;
     float height = 0.0F;
     for (const auto& line : widget->text_lines) {
-      width = std::max(width, line.metrics.advance_x +
-                                  2.0F * widget->owner->theme.spacing);
+      text_width = std::max(text_width, line.metrics.advance_x);
       height = std::max(height, line.metrics.ascent + line.metrics.descent +
                                     line.metrics.line_gap);
     }
-    const float pad = widget->owner->theme.spacing * 1.2F;
-    return {width, height * widget->visible_lines + 2.0F * pad};
+    return {std::max(180.0F, text_width + pad_left + pad_right),
+            height * widget->visible_lines + pad_top + pad_bottom};
   }
   if (widget->role == LATTICE_UI_WIDGET_SWITCH) {
-    return {34.0F + widget->owner->theme.spacing * 0.6F +
-                widget->text_metrics.advance_x,
-            std::max(18.0F, text_height)};
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, 0.0F);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, 0.0F);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, 0.0F);
+    return {pad_left + lattice::ui::material::kSwitchTrackWidth +
+                lattice::ui::widgets::spacing_token_internal(
+                    widget->owner, LATTICE_UI_SPACE_3) +
+                widget->text_metrics.advance_x + pad_right,
+            pad_top + std::max(lattice::ui::material::kListItemHeight,
+                               text_height) + pad_bottom};
   }
   if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
       widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION) {
-    const float pad = widget->owner->theme.spacing * 0.6F;
-    return {widget->text_metrics.advance_x + 2.0F * pad,
-            text_height + 2.0F * pad};
+    const float horizontal_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_4);
+    const float vertical_padding = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_3);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, horizontal_padding);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, vertical_padding);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, horizontal_padding);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, vertical_padding);
+    return {widget->text_metrics.advance_x + pad_left + pad_right,
+            std::max(lattice::ui::material::kListItemHeight,
+                     text_height + pad_top + pad_bottom)};
   }
   if (widget->role == LATTICE_UI_WIDGET_SLIDER)
-    return {std::max(180.0F, widget->text_metrics.advance_x),
-            text_height + widget->owner->theme.spacing + 16.0F};
+    return {std::max(180.0F, widget->text_metrics.advance_x) +
+                lattice::ui::widgets::styled_padding_internal(
+                    widget, 0, 0.0F) +
+                lattice::ui::widgets::styled_padding_internal(
+                    widget, 2, 0.0F),
+            text_height + lattice::ui::material::kSliderTargetHeight +
+                lattice::ui::widgets::styled_padding_internal(
+                    widget, 1, 0.0F) +
+                lattice::ui::widgets::styled_padding_internal(
+                    widget, 3, 0.0F)};
   if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
-    constexpr float side = 26.0F;
+    constexpr float side = lattice::ui::material::kStepperButtonSize;
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, 0.0F);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, 0.0F);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, 0.0F);
     const float controls_width = side * 2.0F +
-        widget->owner->theme.spacing * 2.0F +
+        lattice::ui::widgets::spacing_token_internal(
+            widget->owner, LATTICE_UI_SPACE_2) * 2.0F +
         widget->range_display_metrics.advance_x;
-    return {std::max(controls_width, widget->text_metrics.advance_x),
-            text_height + widget->owner->theme.spacing + side};
+    return {std::max(controls_width, widget->text_metrics.advance_x) +
+                pad_left + pad_right,
+            text_height + lattice::ui::widgets::spacing_token_internal(
+                widget->owner, LATTICE_UI_SPACE_2) + side + pad_top + pad_bottom};
   }
   if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
       widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
-    const float side = std::max(12.0F,
-        widget->owner->theme.control_radius * 3.0F);
-    return {side + widget->owner->theme.spacing * 0.6F +
-                widget->text_metrics.advance_x,
-            std::max(side, text_height)};
+    const float side = widget->role == LATTICE_UI_WIDGET_CHECKBOX
+        ? lattice::ui::material::kCheckboxSize
+        : lattice::ui::material::kRadioSize;
+    const float gap = lattice::ui::widgets::spacing_token_internal(
+        widget->owner, LATTICE_UI_SPACE_3);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, 0.0F);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, 0.0F);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, 0.0F);
+    return {pad_left + side + gap + widget->text_metrics.advance_x + pad_right,
+            pad_top + std::max(lattice::ui::material::kListItemHeight,
+                               text_height) + pad_bottom};
   }
   return {widget->text_metrics.advance_x, text_height};
 }
 
-float wrap_height_for_width_internal(const lattice_ui_widget* widget,
-                                    float width) {
+lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
+  if (widget == nullptr) return {};
+  const Size content = natural_content_size_internal(widget);
+  const float left = lattice::ui::widgets::styled_margin_internal(widget, 0, 0);
+  const float top = lattice::ui::widgets::styled_margin_internal(widget, 1, 0);
+  const float right = lattice::ui::widgets::styled_margin_internal(widget, 2, 0);
+  const float bottom = lattice::ui::widgets::styled_margin_internal(widget, 3, 0);
+  return {content.width + left + right, content.height + top + bottom};
+}
+
+float wrap_content_height_for_width_internal(const lattice_ui_widget* widget,
+                                             float width) {
   if (widget == nullptr)
     return 0.0F;
   width = std::max(0.0F, width);
@@ -358,6 +461,17 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
     has_row = true;
   }
   return total_height + row_height;
+}
+
+float wrap_height_for_width_internal(const lattice_ui_widget* widget,
+                                    float width) {
+  if (widget == nullptr) return 0.0F;
+  const float left = lattice::ui::widgets::styled_margin_internal(widget, 0, 0);
+  const float right = lattice::ui::widgets::styled_margin_internal(widget, 2, 0);
+  const float top = lattice::ui::widgets::styled_margin_internal(widget, 1, 0);
+  const float bottom = lattice::ui::widgets::styled_margin_internal(widget, 3, 0);
+  return wrap_content_height_for_width_internal(
+             widget, std::max(0.0F, width - left - right)) + top + bottom;
 }
 
 }  // namespace lattice::ui::widgets

@@ -86,14 +86,18 @@ Defaults use a four-unit base step: `SPACE_1` is 4 logical units, `SPACE_2` is
 their theme, then query them with `lattice_ui_theme_spacing_v2` or
 `lattice_ui_context_spacing_v2` for layout gaps and padding. Token values must
 remain nondecreasing. The `SPACE_2` value is also used as the compatibility
-spacing value for existing widgets.
+spacing value for existing widgets. Built-in component dimensions are
+Material-inspired logical-unit defaults: buttons are at least 40 units high,
+single-line fields and dropdowns 56, and list options, checkbox/radio rows,
+switch rows, sliders, and tab headers provide at least a 48-unit interaction
+target. Control padding uses the named spacing tokens and follows the active
+theme scale.
 
 V1 contexts continue to derive the scale from `theme.spacing`. V3 context
 options accept a V2 theme directly, and `lattice_ui_context_set_theme_v2`
-updates an existing context while retaining its widget tree. Padding remains
-an explicit four-edge value; parent layout gaps are the standard way to add
-space between siblings, so a separate margin widget is not part of this
-contract.
+updates an existing context while retaining its widget tree. Padding is an
+explicit four-edge value. Stylesheet V3 adds per-widget outer margins; parent
+layout gaps remain the simplest way to set consistent space between siblings.
 
 ### Declarative style rules
 
@@ -106,7 +110,8 @@ release them after the API call.
 
 The V1 style contract supports semantic text-color roles and per-widget
 corner radius. V2 adds semantic surface and border colors, border width,
-four-edge padding, and a shared layout gap. Color roles resolve through the
+four-edge padding, and a shared layout gap. V3 adds per-widget outer margins.
+Color roles resolve through the
 context's current theme, so changing appearance colors updates styled widgets
 without rebuilding the rule list. CSS custom-property lookups expose the
 current values as
@@ -147,10 +152,13 @@ number of `.class` selectors, and state selectors from `:hover`, `:focus`,
 `:active`, `:disabled`, `:enabled`, `:checked`, `:selected`, `:invalid`, and
 `:expanded`. Class selectors on one rule all have to match. Supported
 declarations are `color`, `background-color`, `border-color`, `border-width`,
-`border-radius`, `padding`, and `gap`. Color values use a semantic variable
+`border-radius`, `padding`, `margin`, and `gap`. Padding adds space inside a
+container; margin reserves space outside a widget in its parent's layout.
+Color values use a semantic variable
 such as `var(--lattice-color-primary)`; lengths accept nonnegative numbers with
-optional `px` or one of the `--lattice-space-*` variables. Padding follows the
-one-to-four value CSS shorthand.
+optional `px` or one of the `--lattice-space-*` variables. Padding and margin
+follow the one-to-four value CSS shorthand. Spacing tokens follow a 4-unit
+base step: 0, 4, 8, 12, 16, 24, 32, and 48 logical units by default.
 
 The loader supports comments and ordinary rule blocks. It does not implement
 comma selector lists, combinators, inheritance, arbitrary CSS colors, custom

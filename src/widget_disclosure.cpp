@@ -26,7 +26,8 @@ extern "C" lattice_ui_widget* lattice_ui_disclosure_create_v1(
       return nullptr;
     }
     widget->axis = LATTICE_UI_AXIS_VERTICAL;
-    widget->spacing = context->theme.spacing;
+    widget->spacing = lattice::ui::widgets::spacing_token_internal(
+        context, LATTICE_UI_SPACE_2);
     widget->text = std::move(title);
     widget->text_layout = layout;
     widget->text_metrics = metrics;

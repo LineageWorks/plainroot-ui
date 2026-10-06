@@ -14,11 +14,14 @@ extern "C" lattice_ui_widget* lattice_ui_callout_create_v1(
       context, LATTICE_UI_WIDGET_CALLOUT, flex_weight);
   if (widget == nullptr) return nullptr;
   widget->axis = LATTICE_UI_AXIS_VERTICAL;
-  widget->spacing = context->theme.spacing;
-  widget->padding_left = context->theme.spacing * 1.5F;
-  widget->padding_top = context->theme.spacing;
-  widget->padding_right = context->theme.spacing;
-  widget->padding_bottom = context->theme.spacing;
+  widget->spacing = lattice::ui::widgets::spacing_token_internal(
+      context, LATTICE_UI_SPACE_3);
+  widget->padding_left = lattice::ui::widgets::spacing_token_internal(
+      context, LATTICE_UI_SPACE_4);
+  widget->padding_top = lattice::ui::widgets::spacing_token_internal(
+      context, LATTICE_UI_SPACE_2);
+  widget->padding_right = widget->padding_left;
+  widget->padding_bottom = widget->padding_top;
   widget->color_role = accent_color_role;
   return widget;
 }
@@ -74,7 +77,8 @@ extern "C" lattice_ui_widget* lattice_ui_code_block_create_v1(
     const float line_height = context->theme.font_size *
                               context->theme.line_height;
     const float height = static_cast<float>(rows) * line_height +
-                         2.0F * context->theme.spacing;
+        2.0F * lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_2);
     auto* scroll = lattice_ui_scroll_area_create_v1(
         context, width, height, flex_weight);
     if (scroll == nullptr) return nullptr;

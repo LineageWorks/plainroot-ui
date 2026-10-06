@@ -169,7 +169,19 @@ lattice_ui_rect_v1 split_divider_bounds_internal(
 }
 
 void stage_layout_internal(lattice_ui_widget* widget,
-                           const lattice_ui_rect_v1& bounds, Stage& staged) {
+                           const lattice_ui_rect_v1& allocation, Stage& staged) {
+  const float margin_left = lattice::ui::widgets::styled_margin_internal(
+      widget, 0, 0.0F);
+  const float margin_top = lattice::ui::widgets::styled_margin_internal(
+      widget, 1, 0.0F);
+  const float margin_right = lattice::ui::widgets::styled_margin_internal(
+      widget, 2, 0.0F);
+  const float margin_bottom = lattice::ui::widgets::styled_margin_internal(
+      widget, 3, 0.0F);
+  const auto bounds = child_rect(
+      allocation.x + margin_left, allocation.y + margin_top,
+      allocation.width - margin_left - margin_right,
+      allocation.height - margin_top - margin_bottom);
   staged.emplace_back(widget, bounds);
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
     if (widget->children.empty()) {
@@ -394,8 +406,13 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
     lattice::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
     lattice_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
-      const float margin = std::min(context->theme.spacing, 16.0F);
-      const float padding = context->theme.spacing * 2.0F;
+      const float margin = std::min(
+          lattice::ui::widgets::spacing_token_internal(
+              context, LATTICE_UI_SPACE_2),
+          lattice::ui::widgets::spacing_token_internal(
+              context, LATTICE_UI_SPACE_4));
+      const float padding = lattice::ui::widgets::spacing_token_internal(
+          context, LATTICE_UI_SPACE_4);
       const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
       const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
       const Size preferred = lattice::ui::widgets::natural_size_internal(

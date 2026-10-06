@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "material_metrics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -27,7 +28,9 @@ namespace lattice::ui::widgets {
 float tabs_header_height_internal(const lattice_ui_widget* tabs) {
   if (tabs == nullptr || tabs->owner == nullptr) return 0.0F;
   const float label_height = tabs->owner->theme.font_size * 1.25F;
-  return label_height + tabs->owner->theme.spacing * 2.0F;
+  return std::max(lattice::ui::material::kTabHeight,
+      label_height + lattice::ui::widgets::spacing_token_internal(
+          tabs->owner, LATTICE_UI_SPACE_6));
 }
 
 bool tabs_header_contains_internal(const lattice_ui_widget* tabs,

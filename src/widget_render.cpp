@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "material_metrics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -546,7 +547,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         !emit_text_at(context, widget, commands, widget->text_layout,
                       widget->text_metrics, LATTICE_UI_COLOR_TEXT_PRIMARY,
                       widget->bounds.x + context->theme.font_size * 1.4F,
-                      widget->bounds.y + context->theme.spacing * 0.2F))
+                      widget->bounds.y + 2.0F))
       return false;
     const float indicator_size = std::max(2.0F, context->theme.focus_width);
     const float center_x = widget->bounds.x + context->theme.font_size * 0.55F;
@@ -583,10 +584,14 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, control,
                    std::max(0.0F, widget_corner_radius(widget) - outline)) ||
         !emit_text(context, widget, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
-                   context->theme.spacing * 0.6F))
+                   lattice::ui::widgets::styled_padding_internal(
+                       widget, 0, lattice::ui::widgets::spacing_token_internal(
+                           context, LATTICE_UI_SPACE_4))))
       return false;
     const float center_x = control.x + control.width -
-                           context->theme.spacing * 0.75F;
+        lattice::ui::widgets::styled_padding_internal(
+            widget, 2, lattice::ui::widgets::spacing_token_internal(
+                context, LATTICE_UI_SPACE_4));
     const float center_y = control.y + control.height * 0.5F;
     for (int row = 0; row < 3; ++row) {
       const float width = static_cast<float>((3 - row) * 2);
@@ -642,7 +647,20 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                !emit_fill(LATTICE_UI_COLOR_ACCENT, face, face_radius)) {
       return false;
     }
-    if (!emit_text(context, widget, commands, foreground))
+    const float split_reserve = widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON
+        ? lattice::ui::widgets::spacing_token_internal(
+              context, LATTICE_UI_SPACE_6)
+        : 0.0F;
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_6));
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_6));
+    const float text_x = pad_left + std::max(0.0F,
+        (widget->bounds.width - pad_left - pad_right - split_reserve -
+         widget->text_metrics.advance_x) * 0.5F);
+    if (!emit_text(context, widget, commands, foreground, text_x))
       return false;
     if (widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {
       const float divider_x = widget->bounds.x + widget->bounds.width - 25.0F;
@@ -679,7 +697,9 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, field,
                    std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
-    const float inset = context->theme.spacing * 0.6F;
+    const float inset = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_4));
     if (!widget->text.empty() &&
         widget->owner->text_direction == LATTICE_UI_TEXT_LTR &&
         widget->cursor != widget->selection_anchor) {
@@ -736,7 +756,15 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, area,
                    std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
-    const float inset = context->theme.spacing * 0.6F;
+    const float inset_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_2));
+    const float inset_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_2));
+    const float inset_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_2));
     const auto& first = widget->text_lines.front();
     const float line_height = std::max(
         1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
@@ -750,11 +778,12 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         first_line + std::max<size_t>(1, widget->visible_lines));
     for (size_t index = first_line; index < last_line; ++index) {
       const auto& line = widget->text_lines[index];
-      const float top = area.y + inset +
+      const float top = area.y + inset_top +
                         static_cast<float>(index - first_line) * line_height;
-      float x = area.x + inset;
+      float x = area.x + inset_left;
       if (context->text_direction == LATTICE_UI_TEXT_RTL)
-        x += std::max(0.0F, area.width - 2.0F * inset - line.metrics.advance_x);
+        x += std::max(0.0F, area.width - inset_left - inset_right -
+                              line.metrics.advance_x);
       const size_t line_end = line.start + line.length;
       const size_t selected_begin = std::max(selection_start, line.start);
       const size_t selected_end = std::min(selection_end, line_end);
@@ -847,11 +876,18 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         return false;
     }
   } else if (widget->role == LATTICE_UI_WIDGET_SWITCH) {
-    const float track_width = 34.0F;
-    const float track_height = 18.0F;
-    const float x = widget->bounds.x;
-    const float y = widget->bounds.y +
-        std::max(0.0F, (widget->bounds.height - track_height) * 0.5F);
+    const float track_width = lattice::ui::material::kSwitchTrackWidth;
+    const float track_height = lattice::ui::material::kSwitchTrackHeight;
+    const float x = widget->bounds.x + lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, 0.0F);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, 0.0F);
+    const float content_height = std::max(0.0F,
+        widget->bounds.height - pad_top - pad_bottom);
+    const float y = widget->bounds.y + pad_top +
+        std::max(0.0F, (content_height - track_height) * 0.5F);
     lattice_ui_rect_v1 track{sizeof(track), x, y, track_width, track_height};
     if (context->focused == widget &&
         !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
@@ -862,29 +898,43 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                             : LATTICE_UI_COLOR_SURFACE_VARIANT,
             track, track_height * 0.5F))
       return false;
-    const float knob_size = track_height - 4.0F;
+    const float knob_size = 24.0F;
+    const float knob_inset = (track_height - knob_size) * 0.5F;
     lattice_ui_rect_v1 knob{sizeof(knob),
-        x + (widget->checked ? track_width - knob_size - 2.0F : 2.0F),
-        y + 2.0F, knob_size, knob_size};
+        x + (widget->checked ? track_width - knob_size - knob_inset
+                             : knob_inset),
+        y + knob_inset, knob_size, knob_size};
     if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ON_ACCENT,
                         knob, knob_size * 0.5F) ||
         !emit_text_layout(context, widget, commands,
                           LATTICE_UI_COLOR_TEXT_PRIMARY, widget->text_layout,
                           widget->text_metrics,
-                          track_width + context->theme.spacing * 0.6F))
+                          lattice::ui::widgets::styled_padding_internal(
+                              widget, 0, 0.0F) + track_width +
+                              lattice::ui::widgets::spacing_token_internal(
+                                  context, LATTICE_UI_SPACE_3)))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_SLIDER) {
     const float label_height = widget->text_metrics.ascent +
                                widget->text_metrics.descent;
     if (!emit_text_at(context, widget, commands, widget->text_layout,
                       widget->text_metrics, LATTICE_UI_COLOR_TEXT_PRIMARY,
-                      widget->bounds.x,
-                      widget->bounds.y + context->theme.spacing * 0.2F))
+                      widget->bounds.x + lattice::ui::widgets::styled_padding_internal(
+                          widget, 0, 0.0F),
+                      widget->bounds.y + lattice::ui::widgets::styled_padding_internal(
+                          widget, 1, 0.0F) + 2.0F))
       return false;
-    const float left = widget->bounds.x + 7.0F;
-    const float width = std::max(0.0F, widget->bounds.width - 14.0F);
-    const float y = widget->bounds.y + label_height +
-                    context->theme.spacing + 5.0F;
+    const float left = widget->bounds.x + lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F) + 10.0F;
+    const float right_padding = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, 0.0F);
+    const float width = std::max(0.0F, widget->bounds.x + widget->bounds.width -
+        right_padding - 10.0F - left);
+    const float track_height = 4.0F;
+    const float y = widget->bounds.y +
+        lattice::ui::widgets::styled_padding_internal(widget, 1, 0.0F) +
+        label_height +
+        (lattice::ui::material::kSliderTargetHeight - track_height) * 0.5F;
     const float ratio = static_cast<float>((widget->range_value -
         widget->range_minimum) / (widget->range_maximum -
         widget->range_minimum));
@@ -895,28 +945,37 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                         track, 2.0F))
       return false;
-    lattice_ui_rect_v1 thumb{sizeof(thumb), left + width * ratio - 7.0F,
-                             y - 5.0F, 14.0F, 14.0F};
+    constexpr float thumb_size = 20.0F;
+    lattice_ui_rect_v1 thumb{sizeof(thumb),
+        left + width * ratio - thumb_size * 0.5F,
+        y - (thumb_size - track_height) * 0.5F, thumb_size, thumb_size};
     if (context->focused == widget &&
         !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
-                        thumb, 7.0F))
+                        thumb, thumb_size * 0.5F))
       return false;
     if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
-                        thumb, 7.0F))
+                        thumb, thumb_size * 0.5F))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_NUMBER_STEPPER) {
     if (!emit_text_at(context, widget, commands, widget->text_layout,
                       widget->text_metrics, LATTICE_UI_COLOR_TEXT_PRIMARY,
-                      widget->bounds.x,
-                      widget->bounds.y + context->theme.spacing * 0.2F))
+                      widget->bounds.x + lattice::ui::widgets::styled_padding_internal(
+                          widget, 0, 0.0F),
+                      widget->bounds.y + lattice::ui::widgets::styled_padding_internal(
+                          widget, 1, 0.0F) + 2.0F))
       return false;
-    const float side = 26.0F;
-    const float row_y = widget->bounds.y + widget->text_metrics.ascent +
-        widget->text_metrics.descent + context->theme.spacing;
+    const float side = lattice::ui::material::kStepperButtonSize;
+    const float row_y = widget->bounds.y + lattice::ui::widgets::styled_padding_internal(
+            widget, 1, 0.0F) + widget->text_metrics.ascent +
+        widget->text_metrics.descent + lattice::ui::widgets::spacing_token_internal(
+            context, LATTICE_UI_SPACE_2);
     lattice_ui_rect_v1 decrement{sizeof(decrement), widget->bounds.x,
         row_y, side, side};
     lattice_ui_rect_v1 increment = decrement;
-    increment.x = widget->bounds.x + widget->bounds.width - side;
+    increment.x = widget->bounds.x + widget->bounds.width -
+        lattice::ui::widgets::styled_padding_internal(widget, 2, 0.0F) - side;
+    decrement.x += lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
     const float value_slot_left = decrement.x + decrement.width;
     const float value_slot_width = std::max(0.0F,
         increment.x - value_slot_left);
@@ -978,7 +1037,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (!emit_text(context, widget, commands,
                    selected ? LATTICE_UI_COLOR_ON_ACCENT
                              : LATTICE_UI_COLOR_TEXT_PRIMARY,
-                   context->theme.spacing * 0.6F))
+                   lattice::ui::widgets::styled_padding_internal(
+                       widget, 0,
+                       lattice::ui::widgets::spacing_token_internal(
+                           context, LATTICE_UI_SPACE_4))))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) {
     const bool selected = widget->parent != nullptr &&
@@ -991,22 +1053,32 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       return false;
     if (!emit_text(context, widget, commands,
                    selected ? LATTICE_UI_COLOR_ON_ACCENT
-                            : LATTICE_UI_COLOR_TEXT_PRIMARY,
-                   context->theme.spacing * 0.6F))
+                             : LATTICE_UI_COLOR_TEXT_PRIMARY,
+                   lattice::ui::widgets::styled_padding_internal(
+                       widget, 0,
+                       lattice::ui::widgets::spacing_token_internal(
+                           context, LATTICE_UI_SPACE_4))))
       return false;
   } else if (widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
              widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON) {
-    const float side = std::max(
-        12.0F, widget->owner->theme.control_radius * 3.0F);
-    const float y = widget->bounds.y +
-                    std::max(0.0F, (widget->bounds.height - side) * 0.5F);
+    const bool radio = widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON;
+    const float side = radio ? lattice::ui::material::kRadioSize
+                             : lattice::ui::material::kCheckboxSize;
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, 0.0F);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, 0.0F);
+    const float content_height = std::max(0.0F,
+        widget->bounds.height - pad_top - pad_bottom);
+    const float y = widget->bounds.y + pad_top +
+        std::max(0.0F, (content_height - side) * 0.5F);
     lattice_ui_rect_v1 indicator{};
     indicator.struct_size = sizeof(indicator);
-    indicator.x = widget->bounds.x;
+    indicator.x = widget->bounds.x + lattice::ui::widgets::styled_padding_internal(
+        widget, 0, 0.0F);
     indicator.y = y;
     indicator.width = side;
     indicator.height = side;
-    const bool radio = widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON;
     if (context->focused == widget) {
       lattice_ui_rect_v1 focus = indicator;
       const float outer = context->theme.focus_width;
@@ -1039,7 +1111,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         return false;
     }
     if (!emit_text(context, widget, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
-                   side + context->theme.spacing * 0.6F))
+                   lattice::ui::widgets::styled_padding_internal(
+                       widget, 0, 0.0F) + side +
+                       lattice::ui::widgets::spacing_token_internal(
+                           context, LATTICE_UI_SPACE_3)))
       return false;
   }
   if (widget->role == LATTICE_UI_WIDGET_TABS &&

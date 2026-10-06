@@ -68,6 +68,32 @@ typedef struct lattice_ui_style_rule_v2 {
   lattice_ui_style_declarations_v2 declarations;
 } lattice_ui_style_rule_v2;
 
+enum {
+  LATTICE_UI_STYLE_MARGIN_V3 = 1u << 7,
+};
+
+/* V3 adds per-edge outer spacing, measured and laid out around each widget.
+ * Margin values use logical UI units from the active theme spacing scale. */
+typedef struct lattice_ui_style_declarations_v3 {
+  uint32_t struct_size;
+  lattice_ui_style_declarations_v2 base;
+  uint32_t property_mask;
+  float margin_left;
+  float margin_top;
+  float margin_right;
+  float margin_bottom;
+} lattice_ui_style_declarations_v3;
+
+typedef struct lattice_ui_style_rule_v3 {
+  uint32_t struct_size;
+  uint32_t widget_role;
+  const char *classes_utf8;
+  uint32_t classes_length;
+  uint32_t state_mask;
+  uint32_t state_values;
+  lattice_ui_style_declarations_v3 declarations;
+} lattice_ui_style_rule_v3;
+
 /* Replaces the context stylesheet. Rules and strings are copied. An empty
  * class string clears widget classes; a zero rule count clears all rules. */
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
@@ -75,6 +101,9 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
     size_t rule_count);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
     lattice_ui_context *context, const lattice_ui_style_rule_v2 *rules,
+    size_t rule_count);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v3(
+    lattice_ui_context *context, const lattice_ui_style_rule_v3 *rules,
     size_t rule_count);
 /* Parses the supported CSS subset and replaces the context stylesheet. The
  * UTF-8 source is copied. Theme variables are resolved against this context. */

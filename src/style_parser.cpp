@@ -16,7 +16,7 @@ struct parsed_rule {
   std::string classes;
   uint32_t state_mask = 0;
   uint32_t state_values = 0;
-  lattice_ui_style_declarations_v2 declarations{};
+  lattice_ui_style_declarations_v3 declarations{};
 };
 
 constexpr std::array<std::pair<std::string_view, uint32_t>, 34> widget_roles{{
@@ -187,7 +187,7 @@ bool parse_padding(lattice_ui_context* context, std::string_view value,
 }
 
 bool parse_declarations(lattice_ui_context* context, std::string_view block,
-                        lattice_ui_style_declarations_v2* declarations) {
+                        lattice_ui_style_declarations_v3* declarations) {
   size_t position = 0;
   while (position < block.size()) {
     while (position < block.size() &&
@@ -208,30 +208,40 @@ bool parse_declarations(lattice_ui_context* context, std::string_view block,
     float length = 0.0F;
     if (property == "color") {
       if (!parse_color_role(value, &role)) return false;
-      declarations->base.text_color_role = role;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
+      declarations->base.base.text_color_role = role;
+      declarations->base.base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
     } else if (property == "background-color") {
       if (!parse_color_role(value, &role)) return false;
-      declarations->surface_color_role = role;
-      declarations->property_mask |= LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2;
+      declarations->base.surface_color_role = role;
+      declarations->base.property_mask |= LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2;
     } else if (property == "border-color") {
       if (!parse_color_role(value, &role)) return false;
-      declarations->border_color_role = role;
-      declarations->property_mask |= LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2;
+      declarations->base.border_color_role = role;
+      declarations->base.property_mask |= LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2;
     } else if (property == "border-width") {
       if (!parse_length(context, value, &length)) return false;
-      declarations->border_width = length;
-      declarations->property_mask |= LATTICE_UI_STYLE_BORDER_WIDTH_V2;
+      declarations->base.border_width = length;
+      declarations->base.property_mask |= LATTICE_UI_STYLE_BORDER_WIDTH_V2;
     } else if (property == "border-radius") {
       if (!parse_length(context, value, &length)) return false;
-      declarations->base.corner_radius = length;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
+      declarations->base.base.corner_radius = length;
+      declarations->base.base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
     } else if (property == "padding") {
-      if (!parse_padding(context, value, declarations)) return false;
+      if (!parse_padding(context, value, &declarations->base)) return false;
     } else if (property == "gap") {
       if (!parse_length(context, value, &length)) return false;
-      declarations->gap = length;
-      declarations->property_mask |= LATTICE_UI_STYLE_GAP_V2;
+      declarations->base.gap = length;
+      declarations->base.property_mask |= LATTICE_UI_STYLE_GAP_V2;
+    } else if (property == "margin") {
+      lattice_ui_style_declarations_v2 box{};
+      box.struct_size = sizeof(box);
+      box.base.struct_size = sizeof(box.base);
+      if (!parse_padding(context, value, &box)) return false;
+      declarations->margin_left = box.padding_left;
+      declarations->margin_top = box.padding_top;
+      declarations->margin_right = box.padding_right;
+      declarations->margin_bottom = box.padding_bottom;
+      declarations->property_mask |= LATTICE_UI_STYLE_MARGIN_V3;
     } else {
       return false;
     }
@@ -279,6 +289,8 @@ bool parse_stylesheet(lattice_ui_context* context, std::string_view source,
     parsed_rule rule;
     rule.declarations.struct_size = sizeof(rule.declarations);
     rule.declarations.base.struct_size = sizeof(rule.declarations.base);
+    rule.declarations.base.base.struct_size =
+        sizeof(rule.declarations.base.base);
     if (!parse_selector(css.substr(position, open - position), &rule) ||
         !parse_declarations(context, css.substr(open + 1, close - open - 1),
                             &rule.declarations))
@@ -302,7 +314,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_stylesheet_v1(
     std::vector<parsed_rule> parsed;
     if (!parse_stylesheet(context, source, &parsed))
       return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-    std::vector<lattice_ui_style_rule_v2> rules(parsed.size());
+    std::vector<lattice_ui_style_rule_v3> rules(parsed.size());
     for (size_t index = 0; index < parsed.size(); ++index) {
       const auto& item = parsed[index];
       auto& rule = rules[index];
@@ -314,7 +326,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_stylesheet_v1(
       rule.state_values = item.state_values;
       rule.declarations = item.declarations;
     }
-    const auto result = lattice_ui_context_set_style_rules_v2(
+    const auto result = lattice_ui_context_set_style_rules_v3(
         context, rules.data(), rules.size());
     if (result != LATTICE_UI_RESULT_OK) return result;
     context->stylesheet_source = std::move(source);

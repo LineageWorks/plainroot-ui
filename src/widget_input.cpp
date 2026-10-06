@@ -67,7 +67,8 @@ void set_split_from_pointer(lattice_ui_widget* widget, float x, float y) {
 }
 
 lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
-  if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (widget == nullptr || !widget->enabled ||
+      !contains(widget->bounds, x, y)) return nullptr;
   if (lattice::ui::widgets::tabs_header_contains_internal(widget, x, y))
     return widget;
   if (on_split_divider(widget, x, y)) return widget;
@@ -100,6 +101,7 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
 
 void collect_focusable(lattice_ui_widget* widget,
                        std::vector<FocusTarget>& output) {
+  if (widget == nullptr || !widget->enabled) return;
   if (widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
       widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP ||
       widget->role == LATTICE_UI_WIDGET_LIST_BOX) {
@@ -675,6 +677,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
     context->scroll_drag_widget = nullptr;
+    context->pointer_x = -1.0F;
+    context->pointer_y = -1.0F;
     context->dropdown_dismissed_on_pointer_down = false;
     if (context->open_dropdown != nullptr)
       (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
@@ -688,6 +692,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_DOWN: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        context->pointer_x = event->x;
+        context->pointer_y = event->y;
         if (context->modal_root != nullptr &&
             !contains(context->modal_panel_bounds, event->x, event->y)) {
           context->focused = nullptr;
@@ -821,6 +827,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_UP: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        context->pointer_x = event->x;
+        context->pointer_y = event->y;
         if (context->dropdown_dismissed_on_pointer_down) {
           context->dropdown_dismissed_on_pointer_down = false;
           if (context->open_dropdown != nullptr)
@@ -869,6 +877,9 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_MOVE:
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        context->pointer_x = event->x;
+        context->pointer_y = event->y;
+        lattice::ui::widgets::mark_dirty(context);
         if (context->pressed != nullptr &&
             context->pressed->role == LATTICE_UI_WIDGET_SLIDER)
           set_slider_from_pointer(context->pressed, event->x);

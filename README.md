@@ -104,10 +104,11 @@ and selected accessibility states. More specific matches win; later rules win
 when specificity is equal. Rule data and strings are copied, so callers may
 release them after the API call.
 
-The first style contract supports semantic text-color roles and per-widget
-corner radius. Color roles resolve through the context's current theme, so
-changing appearance colors updates styled widgets without rebuilding the rule
-list. CSS custom-property lookups expose the current values as
+The V1 style contract supports semantic text-color roles and per-widget
+corner radius. V2 adds semantic surface and border colors, border width,
+four-edge padding, and a shared layout gap. Color roles resolve through the
+context's current theme, so changing appearance colors updates styled widgets
+without rebuilding the rule list. CSS custom-property lookups expose the current values as
 `--lattice-color-*` and `--lattice-space-*`; for example,
 `--lattice-color-primary` maps to the theme's accent role and
 `--lattice-space-4` resolves through the context spacing scale.
@@ -128,10 +129,18 @@ lattice_ui_context_set_style_rules_v1(context, &rule, 1);
 lattice_ui_widget_set_style_classes_v1(button, "rounded", 7);
 ```
 
-This contract is ready for a separate CSS loader, but does not parse CSS or
-SCSS yet. Padding, backgrounds, borders, typography roles, and hover-state
-rules remain future style properties. Layout still uses the box, grid, and
-padding APIs described above.
+V2 rules use `lattice_ui_style_rule_v2` and
+`lattice_ui_style_declarations_v2`; they preserve the V1 declarations in the
+`base` member and add the layout and surface properties. Padding and gaps are
+logical units. Padding applies to padding and callout containers; gap replaces
+the container's configured sibling spacing. Hovered and disabled states are
+available for rule matching, and `lattice_ui_widget_set_enabled_v1` makes a
+widget and its subtree skip pointer and keyboard interaction.
+
+This is a structured styling API, not a CSS parser. A separate loader can map
+CSS-like declarations into these rules later. It does not parse CSS or SCSS,
+and it does not yet provide selector inheritance, typography, transitions, or
+per-side borders. The toolkit showcase includes an interactive style example.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

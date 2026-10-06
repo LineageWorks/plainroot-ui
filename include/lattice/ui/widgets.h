@@ -81,6 +81,8 @@ typedef enum lattice_ui_widget_state_v1 {
   LATTICE_UI_WIDGET_STATE_SELECTED = 1u << 4,
   LATTICE_UI_WIDGET_STATE_INVALID = 1u << 5,
   LATTICE_UI_WIDGET_STATE_EXPANDED = 1u << 6,
+  LATTICE_UI_WIDGET_STATE_HOVERED = 1u << 7,
+  LATTICE_UI_WIDGET_STATE_DISABLED = 1u << 8,
 } lattice_ui_widget_state_v1;
 
 typedef enum lattice_ui_event_type_v1 {

@@ -34,14 +34,53 @@ typedef struct lattice_ui_style_rule_v1 {
   lattice_ui_style_declarations_v1 declarations;
 } lattice_ui_style_rule_v1;
 
+enum {
+  LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2 = 1u << 2,
+  LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2 = 1u << 3,
+  LATTICE_UI_STYLE_BORDER_WIDTH_V2 = 1u << 4,
+  LATTICE_UI_STYLE_PADDING_V2 = 1u << 5,
+  LATTICE_UI_STYLE_GAP_V2 = 1u << 6,
+};
+
+/* V2 adds semantic surfaces and borders plus logical-unit layout spacing.
+ * The V1 declarations remain available unchanged in base. */
+typedef struct lattice_ui_style_declarations_v2 {
+  uint32_t struct_size;
+  lattice_ui_style_declarations_v1 base;
+  uint32_t property_mask;
+  uint32_t surface_color_role;
+  uint32_t border_color_role;
+  float border_width;
+  float padding_left;
+  float padding_top;
+  float padding_right;
+  float padding_bottom;
+  float gap;
+} lattice_ui_style_declarations_v2;
+
+typedef struct lattice_ui_style_rule_v2 {
+  uint32_t struct_size;
+  uint32_t widget_role;
+  const char *classes_utf8;
+  uint32_t classes_length;
+  uint32_t state_mask;
+  uint32_t state_values;
+  lattice_ui_style_declarations_v2 declarations;
+} lattice_ui_style_rule_v2;
+
 /* Replaces the context stylesheet. Rules and strings are copied. An empty
  * class string clears widget classes; a zero rule count clears all rules. */
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
     lattice_ui_context *context, const lattice_ui_style_rule_v1 *rules,
     size_t rule_count);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
+    lattice_ui_context *context, const lattice_ui_style_rule_v2 *rules,
+    size_t rule_count);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_style_classes_v1(
     lattice_ui_widget *widget, const char *classes_utf8,
     uint32_t classes_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
+    lattice_ui_widget *widget, uint32_t enabled);
 
 /* Canonical CSS custom properties map to semantic theme roles, including
  * --lattice-color-canvas, --lattice-color-primary, and

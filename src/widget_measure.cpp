@@ -20,16 +20,29 @@ Size measure_layout(const lattice_ui_widget* widget) {
           widget->children[index]);
       width = std::max(width, child.width);
       height += child.height;
-      if (index != 0) height += widget->spacing;
+      if (index != 0) height += lattice::ui::widgets::styled_gap_internal(
+          widget, widget->spacing);
     }
-    return {width + widget->padding_left + widget->padding_right,
-            height + widget->padding_top + widget->padding_bottom};
+    return {width + lattice::ui::widgets::styled_padding_internal(
+                        widget, 0, widget->padding_left) +
+                    lattice::ui::widgets::styled_padding_internal(
+                        widget, 2, widget->padding_right),
+            height + lattice::ui::widgets::styled_padding_internal(
+                         widget, 1, widget->padding_top) +
+                    lattice::ui::widgets::styled_padding_internal(
+                        widget, 3, widget->padding_bottom)};
   }
   if (widget->role == LATTICE_UI_WIDGET_PADDING) {
     const Size child = lattice::ui::widgets::natural_size_internal(
         widget->children.front());
-    return {child.width + widget->padding_left + widget->padding_right,
-            child.height + widget->padding_top + widget->padding_bottom};
+    return {child.width + lattice::ui::widgets::styled_padding_internal(
+                               widget, 0, widget->padding_left) +
+                               lattice::ui::widgets::styled_padding_internal(
+                                   widget, 2, widget->padding_right),
+            child.height + lattice::ui::widgets::styled_padding_internal(
+                                widget, 1, widget->padding_top) +
+                               lattice::ui::widgets::styled_padding_internal(
+                                   widget, 3, widget->padding_bottom)};
   }
   if (widget->role == LATTICE_UI_WIDGET_ALIGNMENT)
     return lattice::ui::widgets::natural_size_internal(widget->children.front());
@@ -53,8 +66,12 @@ Size measure_layout(const lattice_ui_widget* widget) {
       widths[index % columns] = std::max(widths[index % columns], size.width);
       heights[index / columns] = std::max(heights[index / columns], size.height);
     }
-    float width = widget->column_spacing * static_cast<float>(columns - 1);
-    float height = widget->row_spacing * static_cast<float>(rows - 1);
+    const float column_gap = lattice::ui::widgets::styled_gap_internal(
+        widget, widget->column_spacing);
+    const float row_gap = lattice::ui::widgets::styled_gap_internal(
+        widget, widget->row_spacing);
+    float width = column_gap * static_cast<float>(columns - 1);
+    float height = row_gap * static_cast<float>(rows - 1);
     for (float value : widths) width += value;
     for (float value : heights) height += value;
     return {width, height};
@@ -66,7 +83,8 @@ Size measure_layout(const lattice_ui_widget* widget) {
       const Size size = lattice::ui::widgets::natural_size_internal(
           widget->children[index]);
       width += size.width;
-      if (index != 0) width += widget->column_spacing;
+      if (index != 0) width += lattice::ui::widgets::styled_gap_internal(
+          widget, widget->column_spacing);
       height = std::max(height, size.height);
     }
     return {width, height};
@@ -101,12 +119,14 @@ Size measure_layout(const lattice_ui_widget* widget) {
     cross = std::max(cross, child_cross);
   }
   if (widget->children.size() > 1)
-    main += static_cast<double>(widget->spacing) *
+    main += static_cast<double>(lattice::ui::widgets::styled_gap_internal(
+                widget, widget->spacing)) *
             static_cast<double>(widget->children.size() - 1);
   if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
       widget->form_error_layout != nullptr) {
     main += widget->form_error_metrics.ascent +
-            widget->form_error_metrics.descent + widget->spacing;
+            widget->form_error_metrics.descent +
+            lattice::ui::widgets::styled_gap_internal(widget, widget->spacing);
     cross = std::max(cross,
         static_cast<double>(widget->form_error_metrics.advance_x));
   }
@@ -185,7 +205,8 @@ lattice_ui_natural_size natural_size_internal(const lattice_ui_widget* widget) {
       const Size child_size = natural_size_internal(child);
       result.width = std::max(result.width, child_size.width);
       result.height += child_size.height;
-      result.height += widget->spacing;
+      result.height += lattice::ui::widgets::styled_gap_internal(
+          widget, widget->spacing);
     }
     return result;
   }
@@ -273,7 +294,8 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
     const float body_width = std::max(0.0F,
         width - widget->owner->theme.font_size * 1.4F);
     float height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + widget->spacing;
+        widget->text_metrics.descent + lattice::ui::widgets::styled_gap_internal(
+            widget, widget->spacing);
     if (!widget->expanded) return height;
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const auto* child = widget->children[index];
@@ -283,14 +305,21 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
                         child->role == LATTICE_UI_WIDGET_DISCLOSURE ||
                         child->role == LATTICE_UI_WIDGET_CALLOUT
           ? wrap_height_for_width_internal(child, body_width) : size.height;
-      if (index != 0) height += widget->spacing;
+      if (index != 0) height += lattice::ui::widgets::styled_gap_internal(
+          widget, widget->spacing);
     }
     return height;
   }
   if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
-    const float content_width = std::max(0.0F,
-        width - widget->padding_left - widget->padding_right);
-    float height = widget->padding_top + widget->padding_bottom;
+    const float content_width = std::max(0.0F, width -
+        lattice::ui::widgets::styled_padding_internal(
+            widget, 0, widget->padding_left) -
+        lattice::ui::widgets::styled_padding_internal(
+            widget, 2, widget->padding_right));
+    float height = lattice::ui::widgets::styled_padding_internal(
+                       widget, 1, widget->padding_top) +
+                   lattice::ui::widgets::styled_padding_internal(
+                       widget, 3, widget->padding_bottom);
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const auto* child = widget->children[index];
       const Size size = natural_size_internal(child);
@@ -299,7 +328,8 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
                         child->role == LATTICE_UI_WIDGET_DISCLOSURE ||
                         child->role == LATTICE_UI_WIDGET_CALLOUT
           ? wrap_height_for_width_internal(child, content_width) : size.height;
-      if (index != 0) height += widget->spacing;
+      if (index != 0) height += lattice::ui::widgets::styled_gap_internal(
+          widget, widget->spacing);
     }
     return height;
   }
@@ -312,13 +342,17 @@ float wrap_height_for_width_internal(const lattice_ui_widget* widget,
   for (const auto* child : widget->children) {
     const Size size = natural_size_internal(child);
     const float child_width = std::min(size.width, width);
-    if (has_row && row_width + widget->column_spacing + child_width > width) {
-      total_height += row_height + widget->row_spacing;
+    const float column_gap = lattice::ui::widgets::styled_gap_internal(
+        widget, widget->column_spacing);
+    const float row_gap = lattice::ui::widgets::styled_gap_internal(
+        widget, widget->row_spacing);
+    if (has_row && row_width + column_gap + child_width > width) {
+      total_height += row_height + row_gap;
       row_width = 0.0F;
       row_height = 0.0F;
       has_row = false;
     }
-    if (has_row) row_width += widget->column_spacing;
+    if (has_row) row_width += column_gap;
     row_width += child_width;
     row_height = std::max(row_height, size.height);
     has_row = true;

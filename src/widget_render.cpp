@@ -50,6 +50,31 @@ bool emit_rectangle(lattice_ui_context* context,
                              context->theme.colors[color_role], bounds, radius);
 }
 
+bool emit_style_border(lattice_ui_context* context,
+                       lattice_render_command_list_v2* commands,
+                       const lattice_ui_widget* widget,
+                       const lattice_ui_style_declarations_v2& style) {
+  constexpr uint32_t required = LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2 |
+                                LATTICE_UI_STYLE_BORDER_WIDTH_V2;
+  if ((style.property_mask & required) != required || style.border_width <= 0.0F)
+    return true;
+  const auto& bounds = widget->bounds;
+  const float width = std::min(style.border_width,
+      std::min(bounds.width, bounds.height) * 0.5F);
+  const lattice_ui_rect_v1 edges[] = {
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, bounds.width, width},
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y + bounds.height - width,
+       bounds.width, width},
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, width, bounds.height},
+      {sizeof(lattice_ui_rect_v1), bounds.x + bounds.width - width, bounds.y,
+       width, bounds.height},
+  };
+  for (const auto& edge : edges)
+    if (!emit_rectangle(context, commands, style.border_color_role, edge, 0.0F))
+      return false;
+  return true;
+}
+
 bool emit_button_outline(lattice_ui_context* context,
                          lattice_render_command_list_v2* commands,
                          const lattice_ui_rect_v1& bounds, float radius) {
@@ -402,6 +427,11 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->bounds.y >= clip.y + clip.height)
       return true;
   }
+  const auto style = lattice::ui::widgets::resolve_style_internal_v2(widget);
+  if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
+      !emit_rectangle(context, commands, style.surface_color_role,
+                      widget->bounds, widget_corner_radius(widget)))
+    return false;
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
     const lattice_ui_rect_v1 previous_clip = context->active_clip;
     const bool had_previous_clip = context->has_active_clip;
@@ -446,7 +476,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     }
     context->active_clip = previous_clip;
     context->has_active_clip = had_previous_clip;
-    return result;
+    return result && emit_style_border(context, commands, widget, style);
   }
   if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
     if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
@@ -1078,7 +1108,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                         widget->form_error_metrics.ascent -
                         widget->form_error_metrics.descent))
     return false;
-  return true;
+  return emit_style_border(context, commands, widget, style);
 }
 
 bool emit_open_dropdown_popup(lattice_ui_context* context,

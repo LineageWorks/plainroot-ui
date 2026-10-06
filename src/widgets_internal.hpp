@@ -87,6 +87,7 @@ struct lattice_ui_widget {
   std::vector<lattice_ui_widget*> children;
   std::string text;
   std::vector<std::string> style_classes;
+  bool enabled = true;
   std::string accessible_name;
   std::string form_label;
   std::string form_description;
@@ -152,6 +153,8 @@ struct lattice_ui_style_rule_data {
   uint32_t state_mask = 0;
   uint32_t state_values = 0;
   lattice_ui_style_declarations_v1 declarations{};
+  lattice_ui_style_declarations_v2 declarations_v2{};
+  bool is_v2 = false;
 };
 
 struct lattice_ui_context {
@@ -162,6 +165,8 @@ struct lattice_ui_context {
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
   std::vector<lattice_ui_style_rule_data> style_rules;
+  float pointer_x = -1.0F;
+  float pointer_y = -1.0F;
   lattice_ui_widget* root = nullptr;
   lattice_ui_widget* modal_root = nullptr;
   lattice_ui_widget* open_dropdown = nullptr;
@@ -203,6 +208,11 @@ namespace lattice::ui::widgets {
 
 lattice_ui_style_declarations_v1 resolve_style_internal(
     const lattice_ui_widget* widget);
+lattice_ui_style_declarations_v2 resolve_style_internal_v2(
+    const lattice_ui_widget* widget);
+float styled_padding_internal(const lattice_ui_widget* widget,
+                              uint32_t edge, float fallback);
+float styled_gap_internal(const lattice_ui_widget* widget, float fallback);
 
 lattice_ui_result_v1 make_text_layout(
     const lattice_ui_context* context, const std::string& text,

@@ -15,7 +15,8 @@ constexpr uint32_t widget_states =
     LATTICE_UI_WIDGET_STATE_FOCUSED | LATTICE_UI_WIDGET_STATE_PRESSED |
     LATTICE_UI_WIDGET_STATE_ENABLED | LATTICE_UI_WIDGET_STATE_CHECKED |
     LATTICE_UI_WIDGET_STATE_SELECTED | LATTICE_UI_WIDGET_STATE_INVALID |
-    LATTICE_UI_WIDGET_STATE_EXPANDED;
+    LATTICE_UI_WIDGET_STATE_EXPANDED | LATTICE_UI_WIDGET_STATE_HOVERED |
+    LATTICE_UI_WIDGET_STATE_DISABLED;
 
 struct color_variable {
   std::string_view name;
@@ -117,30 +118,100 @@ bool valid_declarations(const lattice_ui_style_declarations_v1& style) {
            style.corner_radius <= 256.0F));
 }
 
+bool valid_declarations_v2(const lattice_ui_style_declarations_v2& style) {
+  constexpr uint32_t properties = LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2 |
+      LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2 |
+      LATTICE_UI_STYLE_BORDER_WIDTH_V2 | LATTICE_UI_STYLE_PADDING_V2 |
+      LATTICE_UI_STYLE_GAP_V2;
+  if (style.struct_size < sizeof(style) || !valid_declarations(style.base) ||
+      (style.property_mask & ~properties) != 0)
+    return false;
+  if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
+      style.surface_color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+    return false;
+  if ((style.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0 &&
+      style.border_color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+    return false;
+  if ((style.property_mask & LATTICE_UI_STYLE_BORDER_WIDTH_V2) != 0 &&
+      (!std::isfinite(style.border_width) || style.border_width < 0.0F ||
+       style.border_width > 64.0F))
+    return false;
+  if ((style.property_mask & LATTICE_UI_STYLE_PADDING_V2) != 0 &&
+      (!std::isfinite(style.padding_left) || style.padding_left < 0.0F ||
+       !std::isfinite(style.padding_top) || style.padding_top < 0.0F ||
+       !std::isfinite(style.padding_right) || style.padding_right < 0.0F ||
+       !std::isfinite(style.padding_bottom) || style.padding_bottom < 0.0F))
+    return false;
+  return (style.property_mask & LATTICE_UI_STYLE_GAP_V2) == 0 ||
+      (std::isfinite(style.gap) && style.gap >= 0.0F && style.gap <= 4096.0F);
+}
+
 }  // namespace
 
 namespace lattice::ui::widgets {
 
 lattice_ui_style_declarations_v1 resolve_style_internal(
     const lattice_ui_widget* widget) {
-  lattice_ui_style_declarations_v1 result{};
+  return resolve_style_internal_v2(widget).base;
+}
+
+lattice_ui_style_declarations_v2 resolve_style_internal_v2(
+    const lattice_ui_widget* widget) {
+  lattice_ui_style_declarations_v2 result{};
   result.struct_size = sizeof(result);
+  result.base.struct_size = sizeof(result.base);
   if (widget == nullptr || widget->owner == nullptr) return result;
 
   const uint32_t state = widget_state(widget);
   for (const auto& rule : widget->owner->style_rules) {
     if (!matches(rule, widget, state)) continue;
-    const auto& declarations = rule.declarations;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0) {
-      result.text_color_role = declarations.text_color_role;
-      result.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
+    const auto& base = rule.is_v2 ? rule.declarations_v2.base
+                                  : rule.declarations;
+    if ((base.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0) {
+      result.base.text_color_role = base.text_color_role;
+      result.base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
     }
-    if ((declarations.property_mask & LATTICE_UI_STYLE_CORNER_RADIUS) != 0) {
-      result.corner_radius = declarations.corner_radius;
-      result.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
+    if ((base.property_mask & LATTICE_UI_STYLE_CORNER_RADIUS) != 0) {
+      result.base.corner_radius = base.corner_radius;
+      result.base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
     }
+    if (!rule.is_v2) continue;
+    const auto& declarations = rule.declarations_v2;
+    if ((declarations.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
+      result.surface_color_role = declarations.surface_color_role;
+    if ((declarations.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0)
+      result.border_color_role = declarations.border_color_role;
+    if ((declarations.property_mask & LATTICE_UI_STYLE_BORDER_WIDTH_V2) != 0)
+      result.border_width = declarations.border_width;
+    if ((declarations.property_mask & LATTICE_UI_STYLE_PADDING_V2) != 0) {
+      result.padding_left = declarations.padding_left;
+      result.padding_top = declarations.padding_top;
+      result.padding_right = declarations.padding_right;
+      result.padding_bottom = declarations.padding_bottom;
+    }
+    if ((declarations.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0)
+      result.gap = declarations.gap;
+    result.property_mask |= declarations.property_mask;
   }
   return result;
+}
+
+float styled_padding_internal(const lattice_ui_widget* widget, uint32_t edge,
+                              float fallback) {
+  const auto style = resolve_style_internal_v2(widget);
+  if ((style.property_mask & LATTICE_UI_STYLE_PADDING_V2) == 0) return fallback;
+  switch (edge) {
+    case 0: return style.padding_left;
+    case 1: return style.padding_top;
+    case 2: return style.padding_right;
+    default: return style.padding_bottom;
+  }
+}
+
+float styled_gap_internal(const lattice_ui_widget* widget, float fallback) {
+  const auto style = resolve_style_internal_v2(widget);
+  return (style.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0
+      ? style.gap : fallback;
 }
 
 }  // namespace lattice::ui::widgets
@@ -168,6 +239,53 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
       rule.state_mask = source.state_mask;
       rule.state_values = source.state_values;
       rule.declarations = source.declarations;
+      rule.is_v2 = false;
+      if (!parse_class_list(
+              std::string_view(source.classes_utf8 == nullptr
+                                   ? "" : source.classes_utf8,
+                               source.classes_length),
+              &rule.classes))
+        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      replacement.push_back(std::move(rule));
+    }
+    std::stable_sort(replacement.begin(), replacement.end(),
+        [](const auto& left, const auto& right) {
+          return specificity(left) < specificity(right);
+        });
+    context->style_rules.swap(replacement);
+    lattice::ui::widgets::mark_dirty(context);
+    return LATTICE_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
+    lattice_ui_context* context, const lattice_ui_style_rule_v2* rules,
+    size_t rule_count) {
+  if (context == nullptr || (rule_count != 0 && rules == nullptr) ||
+      rule_count > 100000)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::vector<lattice_ui_style_rule_data> replacement;
+    replacement.reserve(rule_count);
+    for (size_t index = 0; index < rule_count; ++index) {
+      const auto& source = rules[index];
+      if (source.struct_size < sizeof(source) ||
+          (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
+          source.widget_role > LATTICE_UI_WIDGET_SPLIT_BUTTON ||
+          (source.state_mask & ~widget_states) != 0 ||
+          (source.state_values & ~source.state_mask) != 0 ||
+          !valid_declarations_v2(source.declarations))
+        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      lattice_ui_style_rule_data rule;
+      rule.widget_role = source.widget_role;
+      rule.state_mask = source.state_mask;
+      rule.state_values = source.state_values;
+      rule.declarations_v2 = source.declarations;
+      rule.is_v2 = true;
       if (!parse_class_list(
               std::string_view(source.classes_utf8 == nullptr
                                    ? "" : source.classes_utf8,
@@ -212,6 +330,30 @@ extern "C" lattice_ui_result_v1 lattice_ui_widget_set_style_classes_v1(
   } catch (...) {
     return LATTICE_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+extern "C" lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
+    lattice_ui_widget* widget, uint32_t enabled) {
+  if (widget == nullptr || enabled > 1 ||
+      !lattice::ui::widgets::owns_widget(widget->owner, widget))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  widget->enabled = enabled != 0;
+  const auto contains = [widget](const lattice_ui_widget* candidate) {
+    for (auto* current = candidate; current != nullptr;
+         current = current->parent)
+      if (current == widget) return true;
+    return false;
+  };
+  if (!widget->enabled && contains(widget->owner->focused)) {
+    widget->owner->focused = nullptr;
+    widget->owner->focused_link_run = static_cast<size_t>(-1);
+  }
+  if (!widget->enabled && contains(widget->owner->pressed)) {
+    widget->owner->pressed = nullptr;
+    widget->owner->pressed_link_run = static_cast<size_t>(-1);
+  }
+  lattice::ui::widgets::mark_dirty(widget->owner);
+  return LATTICE_UI_RESULT_OK;
 }
 
 extern "C" lattice_ui_result_v1 lattice_ui_context_color_variable_v1(

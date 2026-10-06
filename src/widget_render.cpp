@@ -447,6 +447,15 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     return emit_rectangle(context, commands, fill_role(fallback), bounds,
                           radius);
   };
+  const auto emit_opaque_fill = [&](uint32_t fallback,
+                                    const lattice_ui_rect_v1& bounds,
+                                    float radius) {
+    float color[4]{};
+    const auto& source = context->theme.colors[fill_role(fallback)];
+    std::copy(source, source + 4, color);
+    color[3] = 1.0F;
+    return emit_rectangle_rgba(context, commands, color, bounds, radius);
+  };
   if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -480,6 +489,28 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     }
     const float thumb_height =
         lattice::ui::widgets::scroll_area_thumb_height_internal(widget);
+    const float horizontal_thumb_width =
+        lattice::ui::widgets::scroll_area_thumb_width_internal(widget);
+    if (result && thumb_height > 0.0F) {
+      lattice_ui_rect_v1 gutter{sizeof(gutter),
+          widget->bounds.x + widget->bounds.width - 10.0F,
+          widget->bounds.y, 10.0F,
+          widget->bounds.height - (horizontal_thumb_width > 0.0F ? 10.0F : 0.0F)};
+      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, gutter, 0.0F);
+    }
+    if (result && horizontal_thumb_width > 0.0F) {
+      lattice_ui_rect_v1 gutter{sizeof(gutter), widget->bounds.x,
+          widget->bounds.y + widget->bounds.height - 10.0F,
+          widget->bounds.width - (thumb_height > 0.0F ? 10.0F : 0.0F),
+          10.0F};
+      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, gutter, 0.0F);
+    }
+    if (result && thumb_height > 0.0F && horizontal_thumb_width > 0.0F) {
+      lattice_ui_rect_v1 corner{sizeof(corner),
+          widget->bounds.x + widget->bounds.width - 10.0F,
+          widget->bounds.y + widget->bounds.height - 10.0F, 10.0F, 10.0F};
+      result = emit_opaque_fill(LATTICE_UI_COLOR_SURFACE, corner, 0.0F);
+    }
     if (result && thumb_height > 0.0F) {
       const float track_width = 8.0F;
       const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
@@ -495,8 +526,6 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
                               thumb, 4.0F);
     }
-    const float horizontal_thumb_width =
-        lattice::ui::widgets::scroll_area_thumb_width_internal(widget);
     if (result && horizontal_thumb_width > 0.0F) {
       const float track_height = 8.0F;
       const float track_width = widget->bounds.width -

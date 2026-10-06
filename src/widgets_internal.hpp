@@ -2,11 +2,13 @@
 
 #include <lattice/ui/widgets.h>
 #include <lattice/ui/content.h>
+#include <lattice/ui/style.h>
 
 #include <chrono>
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
 #include <string>
 #include <vector>
@@ -23,6 +25,11 @@ struct lattice_ui_text_line {
   size_t length = 0;
   lattice_render_text_layout* layout = nullptr;
   lattice_render_text_metrics_v1 metrics{};
+};
+
+struct lattice_ui_owned_style_rule {
+  lattice_ui_style_rule_v1 rule{};
+  std::string style_class;
 };
 
 struct lattice_ui_rich_text_run {
@@ -125,6 +132,8 @@ struct lattice_ui_widget {
   bool dropdown_open = false;
   bool expanded = false;
   bool has_selected_value = false;
+  bool enabled = true;
+  std::string style_class;
   lattice_ui_button_activated_fn callback = nullptr;
   lattice_ui_button_activated_fn secondary_callback = nullptr;
   lattice_ui_link_activated_fn link_activated = nullptr;
@@ -146,6 +155,7 @@ struct lattice_ui_widget {
 
 struct lattice_ui_context {
   lattice_ui_theme_v1 theme{};
+  std::vector<lattice_ui_owned_style_rule> style_rules;
   std::array<float, LATTICE_UI_SPACING_COUNT_V2> spacing_tokens{};
   lattice_render_text_context* text_context = nullptr;
   std::string language;
@@ -180,6 +190,8 @@ struct lattice_ui_context {
   lattice_ui_widget* last_text_click_widget = nullptr;
   float last_text_click_x = 0.0F;
   float last_text_click_y = 0.0F;
+  float pointer_x = -1.0F;
+  float pointer_y = -1.0F;
   std::chrono::steady_clock::time_point last_text_click_time{};
 
   ~lattice_ui_context() {
@@ -189,6 +201,13 @@ struct lattice_ui_context {
 };
 
 namespace lattice::ui::widgets {
+
+lattice_ui_style_rule_v1 resolve_style_internal(
+    const lattice_ui_widget* widget);
+uint32_t widget_state_internal(const lattice_ui_widget* widget);
+float styled_padding_internal(const lattice_ui_widget* widget,
+                              uint32_t edge, float fallback);
+float styled_gap_internal(const lattice_ui_widget* widget, float fallback);
 
 lattice_ui_result_v1 make_text_layout(
     const lattice_ui_context* context, const std::string& text,

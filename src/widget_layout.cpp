@@ -84,7 +84,8 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
   const size_t columns = widget->grid_columns;
   const size_t rows = (widget->children.size() + columns - 1) / columns;
   const float column_spacing = columns > 1
-      ? std::min(widget->column_spacing,
+      ? std::min(lattice::ui::widgets::styled_gap_internal(
+                     widget, widget->column_spacing),
                  bounds.width / static_cast<float>(columns - 1))
       : 0.0F;
   const float width = std::max(0.0F,
@@ -112,7 +113,8 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
       lattice::ui::widgets::stage_layout_internal(widget->children[index],
           child_rect(x, y, width, row_heights[row]), staged);
     }
-    y += row_heights[row] + widget->row_spacing;
+    y += row_heights[row] + lattice::ui::widgets::styled_gap_internal(
+        widget, widget->row_spacing);
   }
 }
 
@@ -127,13 +129,15 @@ void stage_wrap(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
     const float width = std::min(size.width, bounds.width);
     if (has_child && x + width > bounds.x + bounds.width) {
       x = bounds.x;
-      y += row_height + widget->row_spacing;
+      y += row_height + lattice::ui::widgets::styled_gap_internal(
+          widget, widget->row_spacing);
       row_height = 0.0F;
       has_child = false;
     }
     lattice::ui::widgets::stage_layout_internal(child,
         child_rect(x, y, width, std::min(size.height, bounds.height)), staged);
-    x += width + widget->column_spacing;
+    x += width + lattice::ui::widgets::styled_gap_internal(
+        widget, widget->column_spacing);
     row_height = std::max(row_height, size.height);
     has_child = true;
   }
@@ -190,10 +194,17 @@ void stage_layout_internal(lattice_ui_widget* widget,
   }
   if (widget->role == LATTICE_UI_WIDGET_CALLOUT &&
       !widget->children.empty()) {
-    const auto inner = child_rect(
-        bounds.x + widget->padding_left, bounds.y + widget->padding_top,
-        bounds.width - widget->padding_left - widget->padding_right,
-        bounds.height - widget->padding_top - widget->padding_bottom);
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
+    const auto inner = child_rect(bounds.x + pad_left, bounds.y + pad_top,
+        bounds.width - pad_left - pad_right,
+        bounds.height - pad_top - pad_bottom);
     std::vector<lattice_ui_linear_item_v1> items(widget->children.size());
     std::vector<lattice_ui_rect_v1> outputs(widget->children.size());
     for (size_t index = 0; index < widget->children.size(); ++index) {
@@ -211,7 +222,9 @@ void stage_layout_internal(lattice_ui_widget* widget,
       outputs[index].struct_size = sizeof(outputs[index]);
     }
     const auto result = lattice_ui_layout_linear_v1(
-        LATTICE_UI_AXIS_VERTICAL, widget->spacing, &inner, items.data(),
+        LATTICE_UI_AXIS_VERTICAL,
+        lattice::ui::widgets::styled_gap_internal(widget, widget->spacing),
+        &inner, items.data(),
         items.size(), outputs.data());
     if (result != LATTICE_UI_RESULT_OK) throw result;
     for (size_t index = 0; index < widget->children.size(); ++index)
@@ -221,7 +234,8 @@ void stage_layout_internal(lattice_ui_widget* widget,
   }
   if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
     const float header_height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + widget->spacing;
+        widget->text_metrics.descent + lattice::ui::widgets::styled_gap_internal(
+            widget, widget->spacing);
     const float body_x = bounds.x + widget->owner->theme.font_size * 1.4F;
     const float body_width = std::max(0.0F, bounds.width -
         widget->owner->theme.font_size * 1.4F);
@@ -239,7 +253,8 @@ void stage_layout_internal(lattice_ui_widget* widget,
               : size.height;
       const auto child_bounds = child_rect(body_x, y, body_width, height);
       lattice::ui::widgets::stage_layout_internal(child, child_bounds, staged);
-      y += height + widget->spacing;
+      y += height + lattice::ui::widgets::styled_gap_internal(
+          widget, widget->spacing);
     }
     return;
   }
@@ -291,11 +306,18 @@ void stage_layout_internal(lattice_ui_widget* widget,
   }
   if (widget->role == LATTICE_UI_WIDGET_PADDING &&
       !widget->children.empty()) {
+    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
     stage_layout_internal(widget->children.front(),
-        child_rect(bounds.x + widget->padding_left,
-                   bounds.y + widget->padding_top,
-                   bounds.width - widget->padding_left - widget->padding_right,
-                   bounds.height - widget->padding_top - widget->padding_bottom),
+        child_rect(bounds.x + pad_left, bounds.y + pad_top,
+                   bounds.width - pad_left - pad_right,
+                   bounds.height - pad_top - pad_bottom),
         staged);
     return;
   }
@@ -350,7 +372,9 @@ void stage_layout_internal(lattice_ui_widget* widget,
     outputs[index].struct_size = sizeof(outputs[index]);
   }
   const auto result = lattice_ui_layout_linear_v1(
-      widget->axis, widget->spacing, &bounds, items.data(), items.size(),
+      widget->axis, lattice::ui::widgets::styled_gap_internal(
+                        widget, widget->spacing),
+      &bounds, items.data(), items.size(),
       outputs.data());
   if (result != LATTICE_UI_RESULT_OK) throw result;
   for (size_t index = 0; index < widget->children.size(); ++index)

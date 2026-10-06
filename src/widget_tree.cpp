@@ -617,7 +617,11 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t struct_size = information->struct_size;
   information->role = widget->role;
-  information->state = LATTICE_UI_WIDGET_STATE_ENABLED;
+  bool enabled = true;
+  for (auto* current = widget; current != nullptr; current = current->parent)
+    enabled = enabled && current->enabled;
+  information->state = enabled ? LATTICE_UI_WIDGET_STATE_ENABLED
+                               : LATTICE_UI_WIDGET_STATE_DISABLED;
   if ((widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
        widget->role == LATTICE_UI_WIDGET_SWITCH) && widget->checked)
     information->state |= LATTICE_UI_WIDGET_STATE_CHECKED;
@@ -647,6 +651,11 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
     information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
   if (widget->owner->pressed == widget)
     information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
+  if (widget->owner->pointer_x >= widget->bounds.x &&
+      widget->owner->pointer_y >= widget->bounds.y &&
+      widget->owner->pointer_x < widget->bounds.x + widget->bounds.width &&
+      widget->owner->pointer_y < widget->bounds.y + widget->bounds.height)
+    information->state |= LATTICE_UI_WIDGET_STATE_HOVERED;
   static const std::string password_name = "Password";
   static const std::string search_name = "Search";
   static const std::string split_name = "Split pane";

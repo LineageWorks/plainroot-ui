@@ -95,6 +95,17 @@ an explicit four-edge value; parent layout gaps are the standard way to add
 space between siblings, so a separate margin widget is not part of this
 contract.
 
+`<lattice/ui/style.h>` adds copied, ordered style rules. Rules can match a
+widget role, one optional class name, and required or forbidden state bits.
+Later matching rules override earlier values. The first contract supports
+semantic theme color roles, surface and border colors, border width, corner
+radius, four-edge padding on padding/callout containers, and layout gaps.
+Hover is derived from the last logical pointer position. Widgets can be
+disabled with `lattice_ui_widget_set_enabled_v1`; disabled widgets leave
+pointer and keyboard navigation and expose the disabled accessibility state.
+This is an in-memory styling API, not a CSS parser. A future CSS adapter can
+translate declarations to these stable widget and theme properties.
+
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer
 axis deltas with `lattice_ui_context_handle_scroll_v1`; scroll areas and text
@@ -123,8 +134,8 @@ meson install -C builddir
 ```
 
 Consumers can depend on the `lattice-ui` Meson/pkg-config module and include
-`<lattice/ui/ui.h>` or `<lattice/ui/widgets.h>` from C, or
-`<lattice/ui/ui.hpp>` from C++.
+`<lattice/ui/ui.h>`, `<lattice/ui/widgets.h>`, or `<lattice/ui/style.h>` from C,
+or `<lattice/ui/ui.hpp>` from C++.
 
 ### Build against the lattice-render checkout
 

@@ -7,6 +7,9 @@ namespace {
 
 float widget_corner_radius(const lattice_ui_widget* widget) {
   if (widget == nullptr || widget->owner == nullptr) return 0.0F;
+  const auto style = lattice::ui::widgets::resolve_style_internal(widget);
+  if ((style.properties & LATTICE_UI_STYLE_CORNER_RADIUS) != 0)
+    return style.corner_radius;
   return widget->corner_radius_override >= 0.0F
              ? widget->corner_radius_override
              : widget->owner->theme.control_radius;
@@ -194,6 +197,9 @@ bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
 bool emit_text(lattice_ui_context* context, lattice_ui_widget* widget,
                lattice_render_command_list_v2* commands, uint32_t color_role,
                float x_offset = 0.0F) {
+  const auto style = lattice::ui::widgets::resolve_style_internal(widget);
+  if ((style.properties & LATTICE_UI_STYLE_TEXT_COLOR) != 0)
+    color_role = style.text_color_role;
   if (widget->field_mode == 2)
     return emit_text_layout(context, widget, commands, color_role,
                             widget->display_layout,
@@ -382,7 +388,10 @@ float text_position_x(const lattice_ui_widget* widget, size_t position) {
 }
 
 bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
-                 lattice_render_command_list_v2* commands) {
+                 lattice_render_command_list_v2* commands);
+
+bool emit_widget_content(lattice_ui_context* context, lattice_ui_widget* widget,
+                         lattice_render_command_list_v2* commands) {
   if (context->has_active_clip) {
     const auto& clip = context->active_clip;
     if (clip.width <= 0.0F || clip.height <= 0.0F ||
@@ -1068,6 +1077,35 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
                         widget->form_error_metrics.ascent -
                         widget->form_error_metrics.descent))
     return false;
+  return true;
+}
+
+bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
+                 lattice_render_command_list_v2* commands) {
+  const auto style = lattice::ui::widgets::resolve_style_internal(widget);
+  if ((style.properties & LATTICE_UI_STYLE_SURFACE_COLOR) != 0 &&
+      !emit_rectangle(context, commands, style.surface_color_role,
+                      widget->bounds, widget_corner_radius(widget)))
+    return false;
+  if (!emit_widget_content(context, widget, commands)) return false;
+  if ((style.properties & LATTICE_UI_STYLE_BORDER_COLOR) == 0 ||
+      (style.properties & LATTICE_UI_STYLE_BORDER_WIDTH) == 0 ||
+      style.border_width <= 0.0F)
+    return true;
+  const float width = std::min(style.border_width,
+      std::min(widget->bounds.width, widget->bounds.height) * 0.5F);
+  const auto& bounds = widget->bounds;
+  const lattice_ui_rect_v1 edges[] = {
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, bounds.width, width},
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y + bounds.height - width,
+       bounds.width, width},
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, width, bounds.height},
+      {sizeof(lattice_ui_rect_v1), bounds.x + bounds.width - width, bounds.y,
+       width, bounds.height},
+  };
+  for (const auto& edge : edges)
+    if (!emit_rectangle(context, commands, style.border_color_role, edge, 0.0F))
+      return false;
   return true;
 }
 

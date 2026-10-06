@@ -99,6 +99,51 @@ lattice_ui_widget* hit_test(lattice_ui_widget* widget, float x, float y) {
       ? widget : nullptr;
 }
 
+lattice_ui_widget* hover_test(lattice_ui_widget* widget, float x, float y) {
+  if (widget == nullptr || !widget->enabled ||
+      !contains(widget->bounds, x, y))
+    return nullptr;
+  if (lattice::ui::widgets::tabs_header_contains_internal(widget, x, y) ||
+      on_split_divider(widget, x, y))
+    return widget;
+  if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      lattice::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
+    return widget;
+  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      lattice::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
+    return widget;
+  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == LATTICE_UI_WIDGET_TABS) {
+    if (widget->active_index < widget->children.size()) {
+      if (auto* child = hover_test(widget->children[widget->active_index], x, y))
+        return child;
+    }
+  } else {
+    for (auto child = widget->children.rbegin();
+         child != widget->children.rend(); ++child) {
+      if (auto* hit = hover_test(*child, x, y)) return hit;
+    }
+  }
+  return widget;
+}
+
+void update_hover(lattice_ui_context* context, float x, float y) {
+  auto* previous = context->hovered;
+  if (context->modal_root != nullptr &&
+      !contains(context->modal_panel_bounds, x, y)) {
+    context->hovered = nullptr;
+  } else {
+    auto* root = context->modal_root == nullptr ? context->root
+                                                : context->modal_root;
+    auto* option = lattice::ui::widgets::dropdown_hit_option_internal(root, x, y);
+    context->hovered = option == nullptr ? hover_test(root, x, y) : option;
+  }
+  if (context->hovered != previous)
+    lattice::ui::widgets::mark_dirty(context);
+}
+
 void collect_focusable(lattice_ui_widget* widget,
                        std::vector<FocusTarget>& output) {
   if (widget == nullptr || !widget->enabled) return;
@@ -677,11 +722,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     context->text_click_count = 0;
     context->last_text_click_widget = nullptr;
     context->scroll_drag_widget = nullptr;
-    context->pointer_x = -1.0F;
-    context->pointer_y = -1.0F;
+    context->hovered = nullptr;
     context->dropdown_dismissed_on_pointer_down = false;
     if (context->open_dropdown != nullptr)
       (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+    lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   }
   if (context->root == nullptr || !context->laid_out)
@@ -692,8 +737,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_DOWN: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        context->pointer_x = event->x;
-        context->pointer_y = event->y;
+        update_hover(context, event->x, event->y);
         if (context->modal_root != nullptr &&
             !contains(context->modal_panel_bounds, event->x, event->y)) {
           context->focused = nullptr;
@@ -827,8 +871,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_UP: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        context->pointer_x = event->x;
-        context->pointer_y = event->y;
+        update_hover(context, event->x, event->y);
         if (context->dropdown_dismissed_on_pointer_down) {
           context->dropdown_dismissed_on_pointer_down = false;
           if (context->open_dropdown != nullptr)
@@ -877,8 +920,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
       case LATTICE_UI_EVENT_POINTER_MOVE:
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-        context->pointer_x = event->x;
-        context->pointer_y = event->y;
+        update_hover(context, event->x, event->y);
         lattice::ui::widgets::mark_dirty(context);
         if (context->pressed != nullptr &&
             context->pressed->role == LATTICE_UI_WIDGET_SLIDER)

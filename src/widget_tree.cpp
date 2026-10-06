@@ -651,11 +651,13 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
     information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
   if (widget->owner->pressed == widget)
     information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
-  if (widget->owner->pointer_x >= widget->bounds.x &&
-      widget->owner->pointer_y >= widget->bounds.y &&
-      widget->owner->pointer_x < widget->bounds.x + widget->bounds.width &&
-      widget->owner->pointer_y < widget->bounds.y + widget->bounds.height)
-    information->state |= LATTICE_UI_WIDGET_STATE_HOVERED;
+  for (auto* current = widget->owner->hovered; current != nullptr;
+       current = current->parent) {
+    if (current == widget) {
+      information->state |= LATTICE_UI_WIDGET_STATE_HOVERED;
+      break;
+    }
+  }
   static const std::string password_name = "Password";
   static const std::string search_name = "Search";
   static const std::string split_name = "Split pane";

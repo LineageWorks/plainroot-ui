@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace {
 
@@ -61,17 +62,25 @@ bool emit_style_border(lattice_ui_context* context,
   const auto& bounds = widget->bounds;
   const float width = std::min(style.border_width,
       std::min(bounds.width, bounds.height) * 0.5F);
+  const float radius = std::min(widget_corner_radius(widget),
+                                std::min(bounds.width, bounds.height) * 0.5F);
   const lattice_ui_rect_v1 edges[] = {
       {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, bounds.width, width},
       {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y + bounds.height - width,
        bounds.width, width},
-      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y, width, bounds.height},
-      {sizeof(lattice_ui_rect_v1), bounds.x + bounds.width - width, bounds.y,
-       width, bounds.height},
+      {sizeof(lattice_ui_rect_v1), bounds.x, bounds.y + width, width,
+       std::max(0.0F, bounds.height - 2.0F * width)},
+      {sizeof(lattice_ui_rect_v1), bounds.x + bounds.width - width,
+       bounds.y + width, width,
+       std::max(0.0F, bounds.height - 2.0F * width)},
   };
-  for (const auto& edge : edges)
-    if (!emit_rectangle(context, commands, style.border_color_role, edge, 0.0F))
+  for (size_t index = 0; index < std::size(edges); ++index) {
+    const float edge_radius = index < 2
+        ? std::min(radius, width * 0.5F) : 0.0F;
+    if (!emit_rectangle(context, commands, style.border_color_role,
+                        edges[index], edge_radius))
       return false;
+  }
   return true;
 }
 
@@ -428,6 +437,15 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       return true;
   }
   const auto style = lattice::ui::widgets::resolve_style_internal_v2(widget);
+  const auto fill_role = [&](uint32_t fallback) {
+    return (style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0
+        ? style.surface_color_role : fallback;
+  };
+  const auto emit_fill = [&](uint32_t fallback,
+                             const lattice_ui_rect_v1& bounds, float radius) {
+    return emit_rectangle(context, commands, fill_role(fallback), bounds,
+                          radius);
+  };
   if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -435,8 +453,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
   if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
     const lattice_ui_rect_v1 previous_clip = context->active_clip;
     const bool had_previous_clip = context->has_active_clip;
-    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE,
-                        widget->bounds, widget_corner_radius(widget)))
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE, widget->bounds,
+                   widget_corner_radius(widget)))
       return false;
     if (!had_previous_clip) {
       context->active_clip = widget->bounds;
@@ -479,8 +497,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     return result && emit_style_border(context, commands, widget, style);
   }
   if (widget->role == LATTICE_UI_WIDGET_CALLOUT) {
-    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
-                        widget->bounds, widget_corner_radius(widget)))
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, widget->bounds,
+                   widget_corner_radius(widget)))
       return false;
     lattice_ui_rect_v1 accent{sizeof(accent), widget->bounds.x,
         widget->bounds.y, std::max(2.0F, context->theme.focus_width * 2.0F),
@@ -521,7 +539,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     lattice_ui_rect_v1 header{sizeof(header), widget->bounds.x,
         widget->bounds.y, widget->bounds.width,
         std::min(header_height, widget->bounds.height)};
-    if (!emit_rectangle(context, commands,
+    if (!emit_fill(
             context->focused == widget ? LATTICE_UI_COLOR_SURFACE_VARIANT
                                        : LATTICE_UI_COLOR_CANVAS,
             header, widget_corner_radius(widget)) ||
@@ -562,9 +580,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     control.y += outline;
     control.width = std::max(0.0F, control.width - outline * 2.0F);
     control.height = std::max(0.0F, control.height - outline * 2.0F);
-    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
-                        control,
-                        std::max(0.0F, widget_corner_radius(widget) - outline)) ||
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, control,
+                   std::max(0.0F, widget_corner_radius(widget) - outline)) ||
         !emit_text(context, widget, commands, LATTICE_UI_COLOR_TEXT_PRIMARY,
                    context->theme.spacing * 0.6F))
       return false;
@@ -584,7 +601,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
              widget->role == LATTICE_UI_WIDGET_SPLIT_BUTTON) {
     const bool flat = widget->button_style == LATTICE_UI_BUTTON_STYLE_FLAT;
     const bool outlined = widget->button_style == LATTICE_UI_BUTTON_STYLE_OUTLINED;
-    const uint32_t foreground = flat || outlined
+    const uint32_t foreground = (flat || outlined ||
+        (style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
         ? LATTICE_UI_COLOR_TEXT_PRIMARY : LATTICE_UI_COLOR_ON_ACCENT;
     const bool focused = context->focused == widget;
     lattice_ui_rect_v1 face = widget->bounds;
@@ -616,13 +634,12 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         inner.y += border;
         inner.width -= 2.0F * border;
         inner.height -= 2.0F * border;
-        if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE, inner,
-                            std::max(0.0F, face_radius - border)))
+        if (!emit_fill(LATTICE_UI_COLOR_SURFACE, inner,
+                       std::max(0.0F, face_radius - border)))
           return false;
       }
     } else if (!flat &&
-               !emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
-                               face, face_radius)) {
+               !emit_fill(LATTICE_UI_COLOR_ACCENT, face, face_radius)) {
       return false;
     }
     if (!emit_text(context, widget, commands, foreground))
@@ -659,8 +676,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     field.y += outline;
     field.width = std::max(0.0F, field.width - 2.0F * outline);
     field.height = std::max(0.0F, field.height - 2.0F * outline);
-    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
-                        field, std::max(0.0F, widget_corner_radius(widget) - outline)))
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, field,
+                   std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
     const float inset = context->theme.spacing * 0.6F;
     if (!widget->text.empty() &&
@@ -716,8 +733,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     area.y += outline;
     area.width = std::max(0.0F, area.width - 2.0F * outline);
     area.height = std::max(0.0F, area.height - 2.0F * outline);
-    if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_SURFACE_VARIANT,
-                        area, std::max(0.0F, widget_corner_radius(widget) - outline)))
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, area,
+                   std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
     const float inset = context->theme.spacing * 0.6F;
     const auto& first = widget->text_lines.front();
@@ -840,7 +857,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         !emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
-    if (!emit_rectangle(context, commands,
+    if (!emit_fill(
             widget->checked ? LATTICE_UI_COLOR_ACCENT
                             : LATTICE_UI_COLOR_SURFACE_VARIANT,
             track, track_height * 0.5F))
@@ -872,8 +889,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->range_minimum) / (widget->range_maximum -
         widget->range_minimum));
     lattice_ui_rect_v1 track{sizeof(track), left, y, width, 4.0F};
-    if (!emit_rectangle(context, commands,
-                        LATTICE_UI_COLOR_SURFACE_VARIANT, track, 2.0F))
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, track, 2.0F))
       return false;
     track.width *= ratio;
     if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_ACCENT,
@@ -910,12 +926,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         (value_slot_width - widget->range_display_metrics.advance_x) * 0.5F);
     const float value_y = row_y + std::max(0.0F,
         (side - value_text_height) * 0.5F);
-    if (!emit_rectangle(context, commands,
-                        LATTICE_UI_COLOR_SURFACE_VARIANT, decrement,
-                        widget_corner_radius(widget)) ||
-        !emit_rectangle(context, commands,
-                        LATTICE_UI_COLOR_SURFACE_VARIANT, increment,
-                        widget_corner_radius(widget)) ||
+    if (!emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, decrement,
+                   widget_corner_radius(widget)) ||
+        !emit_fill(LATTICE_UI_COLOR_SURFACE_VARIANT, increment,
+                   widget_corner_radius(widget)) ||
         !emit_text_at(context, widget, commands, widget->range_display_layout,
                       widget->range_display_metrics,
                       LATTICE_UI_COLOR_TEXT_PRIMARY,
@@ -940,8 +954,8 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->parent->has_selected_value &&
         widget->parent->selected_value == widget->radio_value;
     const bool focused = context->focused == widget;
-    const uint32_t fill = selected ? LATTICE_UI_COLOR_ACCENT
-                                   : LATTICE_UI_COLOR_SURFACE_VARIANT;
+    const uint32_t fill = fill_role(selected ? LATTICE_UI_COLOR_ACCENT
+                                             : LATTICE_UI_COLOR_SURFACE_VARIANT);
     if (focused) {
       if (!emit_rectangle(context, commands, LATTICE_UI_COLOR_FOCUS,
                           widget->bounds, widget_corner_radius(widget)))
@@ -971,7 +985,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         widget->parent->has_selected_value &&
         widget->parent->selected_value == widget->radio_value;
     if ((selected || context->focused == widget) &&
-        !emit_rectangle(context, commands,
+        !emit_fill(
             selected ? LATTICE_UI_COLOR_ACCENT : LATTICE_UI_COLOR_FOCUS,
             widget->bounds, widget_corner_radius(widget)))
       return false;
@@ -1009,8 +1023,9 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
         ? widget->parent != nullptr && widget->parent->has_selected_value &&
               widget->parent->selected_value == widget->radio_value
         : widget->checked;
-    const uint32_t role = selected ? LATTICE_UI_COLOR_ACCENT
-                                   : LATTICE_UI_COLOR_SURFACE_VARIANT;
+    const uint32_t role = selected
+        ? static_cast<uint32_t>(LATTICE_UI_COLOR_ACCENT)
+        : fill_role(LATTICE_UI_COLOR_SURFACE_VARIANT);
     if (!emit_rectangle(context, commands, role, indicator,
                         radio ? side * 0.5F : widget_corner_radius(widget)))
       return false;
@@ -1042,7 +1057,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
               ? widget->bounds.x + widget->bounds.width - left : tab_width,
           header_height};
       const bool selected = index == widget->active_index;
-      if (!emit_rectangle(context, commands,
+      if (!emit_fill(
               selected ? LATTICE_UI_COLOR_ACCENT
                        : LATTICE_UI_COLOR_SURFACE_VARIANT,
               tab_bounds, widget_corner_radius(widget)))

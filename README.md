@@ -108,7 +108,8 @@ The V1 style contract supports semantic text-color roles and per-widget
 corner radius. V2 adds semantic surface and border colors, border width,
 four-edge padding, and a shared layout gap. Color roles resolve through the
 context's current theme, so changing appearance colors updates styled widgets
-without rebuilding the rule list. CSS custom-property lookups expose the current values as
+without rebuilding the rule list. CSS custom-property lookups expose the
+current values as
 `--lattice-color-*` and `--lattice-space-*`; for example,
 `--lattice-color-primary` maps to the theme's accent role and
 `--lattice-space-4` resolves through the context spacing scale.
@@ -133,14 +134,18 @@ V2 rules use `lattice_ui_style_rule_v2` and
 `lattice_ui_style_declarations_v2`; they preserve the V1 declarations in the
 `base` member and add the layout and surface properties. Padding and gaps are
 logical units. Padding applies to padding and callout containers; gap replaces
-the container's configured sibling spacing. Hovered and disabled states are
-available for rule matching, and `lattice_ui_widget_set_enabled_v1` makes a
-widget and its subtree skip pointer and keyboard interaction.
+the container's configured sibling spacing. Surface roles override the
+background fill of built-in controls and containers. Borders use the selected
+semantic color, width, and widget corner radius. Hover state follows the
+hit-tested pointer target and bubbles through its widget ancestors. Disabled
+state is available for rule matching, and `lattice_ui_widget_set_enabled_v1`
+makes a widget and its subtree skip pointer and keyboard interaction.
 
 This is a structured styling API, not a CSS parser. A separate loader can map
 CSS-like declarations into these rules later. It does not parse CSS or SCSS,
 and it does not yet provide selector inheritance, typography, transitions, or
-per-side borders. The toolkit showcase includes an interactive style example.
+per-side borders. The toolkit showcase demonstrates themed surfaces and hover,
+focus, pressed, and disabled states.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer

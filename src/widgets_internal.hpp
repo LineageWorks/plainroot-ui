@@ -165,8 +165,7 @@ struct lattice_ui_context {
   uint32_t text_direction = LATTICE_UI_TEXT_LTR;
   std::vector<std::unique_ptr<lattice_ui_widget>> widgets;
   std::vector<lattice_ui_style_rule_data> style_rules;
-  float pointer_x = -1.0F;
-  float pointer_y = -1.0F;
+  lattice_ui_widget* hovered = nullptr;
   lattice_ui_widget* root = nullptr;
   lattice_ui_widget* modal_root = nullptr;
   lattice_ui_widget* open_dropdown = nullptr;

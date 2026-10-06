@@ -352,6 +352,8 @@ extern "C" lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
     widget->owner->pressed = nullptr;
     widget->owner->pressed_link_run = static_cast<size_t>(-1);
   }
+  if (!widget->enabled && contains(widget->owner->hovered))
+    widget->owner->hovered = nullptr;
   lattice::ui::widgets::mark_dirty(widget->owner);
   return LATTICE_UI_RESULT_OK;
 }

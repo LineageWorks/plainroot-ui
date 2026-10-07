@@ -213,6 +213,7 @@ struct lattice_ui_context {
 namespace lattice::ui::widgets {
 
 inline constexpr float kScrollBarSize = 10.0F;
+inline constexpr float kScrollBarEndMargin = 4.0F;
 
 lattice_ui_style_declarations_v1 resolve_style_internal(
     const lattice_ui_widget* widget);

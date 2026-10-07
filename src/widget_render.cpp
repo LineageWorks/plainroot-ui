@@ -492,8 +492,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
           widget->viewport_bounds.width +
           (lattice::ui::widgets::kScrollBarSize - track_width) * 0.5F;
       lattice_ui_rect_v1 track{sizeof(track), track_x,
-          widget->viewport_bounds.y, track_width,
-          widget->viewport_bounds.height};
+          widget->viewport_bounds.y +
+              lattice::ui::widgets::kScrollBarEndMargin,
+          track_width, std::max(0.0F, widget->viewport_bounds.height -
+              2.0F * lattice::ui::widgets::kScrollBarEndMargin)};
       lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
           lattice::ui::widgets::scroll_area_thumb_top_internal(widget),
           track_width, thumb_height};
@@ -507,8 +509,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
       const float track_y = widget->viewport_bounds.y +
           widget->viewport_bounds.height +
           (lattice::ui::widgets::kScrollBarSize - track_height) * 0.5F;
-      lattice_ui_rect_v1 track{sizeof(track), widget->viewport_bounds.x,
-          track_y, widget->viewport_bounds.width, track_height};
+      lattice_ui_rect_v1 track{sizeof(track), widget->viewport_bounds.x +
+          lattice::ui::widgets::kScrollBarEndMargin, track_y,
+          std::max(0.0F, widget->viewport_bounds.width -
+              2.0F * lattice::ui::widgets::kScrollBarEndMargin), track_height};
       lattice_ui_rect_v1 thumb{sizeof(thumb),
           lattice::ui::widgets::scroll_area_thumb_left_internal(widget),
           track_y, horizontal_thumb_width, track_height};
@@ -888,8 +892,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     if (text_thumb_height > 0.0F) {
       const float track_width = 8.0F;
       const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
-      lattice_ui_rect_v1 track{sizeof(track), track_x, widget->bounds.y,
-                               track_width, widget->bounds.height};
+      lattice_ui_rect_v1 track{sizeof(track), track_x,
+          widget->bounds.y + lattice::ui::widgets::kScrollBarEndMargin,
+          track_width, std::max(0.0F, widget->bounds.height -
+              2.0F * lattice::ui::widgets::kScrollBarEndMargin)};
       lattice_ui_rect_v1 thumb{sizeof(thumb), track_x,
           lattice::ui::widgets::text_area_thumb_top_internal(widget),
           track_width, text_thumb_height};

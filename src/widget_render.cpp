@@ -451,6 +451,11 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
     return emit_rectangle(context, commands, fill_role(fallback), bounds,
                           radius);
   };
+  const auto emit_custom_render = [&]() {
+    return widget->render_callback == nullptr ||
+        widget->render_callback(widget->callback_data, &widget->bounds,
+                                &context->theme, commands) != 0;
+  };
   if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -477,8 +482,9 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
           std::max(0.0F, right - left), std::max(0.0F, bottom - top)};
     }
     context->has_active_clip = true;
-    bool result = true;
+    bool result = emit_custom_render();
     for (auto* child : widget->children) {
+      if (!result) break;
       if (!emit_widget(context, child, commands)) {
         result = false;
         break;
@@ -1205,10 +1211,7 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
           return false;
     }
   }
-  if (widget->render_callback != nullptr &&
-      widget->render_callback(widget->callback_data, &widget->bounds,
-                              &context->theme, commands) == 0)
-    return false;
+  if (!emit_custom_render()) return false;
   for (auto* child : widget->children) {
     if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) continue;
     if ((widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||

@@ -158,14 +158,13 @@ lattice_ui_natural_size natural_content_size_internal(
   if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == LATTICE_UI_WIDGET_TABS) {
     Size content{};
-    for (const auto* child : widget->children) {
-      const Size size = widget->role == LATTICE_UI_WIDGET_TABS &&
-                                child->role == LATTICE_UI_WIDGET_TAB
-                            ? (child->children.empty() ? Size{} :
-                               natural_size_internal(child->children.front()))
-                            : natural_size_internal(child);
-      content.width = std::max(content.width, size.width);
-      content.height = std::max(content.height, size.height);
+    if (widget->active_index < widget->children.size()) {
+      const auto* active = widget->children[widget->active_index];
+      content = widget->role == LATTICE_UI_WIDGET_TABS &&
+                        active->role == LATTICE_UI_WIDGET_TAB
+                    ? (active->children.empty() ? Size{} :
+                       natural_size_internal(active->children.front()))
+                    : natural_size_internal(active);
     }
     if (widget->role == LATTICE_UI_WIDGET_TABS && !widget->children.empty()) {
       float labels_width = 0.0F;
@@ -193,8 +192,10 @@ lattice_ui_natural_size natural_content_size_internal(
         widget, 3, default_padding);
     const float indicator = widget->owner->theme.font_size * 0.9F;
     float text_width = widget->text_metrics.advance_x;
-    for (const auto* option : widget->children)
-      text_width = std::max(text_width, option->text_metrics.advance_x);
+    if (widget->dropdown_open) {
+      for (const auto* option : widget->children)
+        text_width = std::max(text_width, option->text_metrics.advance_x);
+    }
     return {std::max(180.0F, text_width + pad_left + pad_right + indicator),
             std::max(lattice::ui::material::kDropdownHeight,
                 widget->text_metrics.ascent + widget->text_metrics.descent +

@@ -25,6 +25,48 @@ size_t global_fragment_begin(const lattice_ui_widget* widget,
   return widget->rich_text_runs[f.run_index].text_offset + f.source_offset;
 }
 
+size_t fragment_cursor_at_x(
+    const lattice_render_text_paragraph_fragment_v1& fragment,
+    const lattice_render_text_metrics_v1& metrics, size_t begin, size_t end,
+    float local_x, bool rtl) {
+  const size_t glyph_count =
+      lattice_render_text_layout_glyph_count(fragment.layout);
+  if (glyph_count == 0) {
+    const float midpoint = fragment.x + metrics.advance_x * 0.5F;
+    return rtl ? (local_x < midpoint ? end : begin)
+               : (local_x > midpoint ? end : begin);
+  }
+  float nearest = std::numeric_limits<float>::max();
+  size_t result = rtl ? end : begin;
+  for (size_t glyph_index = 0; glyph_index < glyph_count; ++glyph_index) {
+    lattice_render_text_glyph_v1 glyph{};
+    glyph.struct_size = sizeof(glyph);
+    if (!lattice_render_text_layout_glyph_v1(fragment.layout, glyph_index,
+                                              &glyph))
+      continue;
+    const float midpoint = fragment.x + glyph.x + glyph.advance_x * 0.5F;
+    const float distance = std::abs(local_x - midpoint);
+    if (distance >= nearest) continue;
+    nearest = distance;
+    size_t cluster_end = fragment.source_length;
+    for (size_t next_index = 0; next_index < glyph_count; ++next_index) {
+      lattice_render_text_glyph_v1 next{};
+      next.struct_size = sizeof(next);
+      if (lattice_render_text_layout_glyph_v1(fragment.layout, next_index,
+                                               &next) &&
+          next.cluster > glyph.cluster)
+        cluster_end = std::min(cluster_end,
+                               static_cast<size_t>(next.cluster));
+    }
+    const size_t cluster_begin = begin + glyph.cluster;
+    const size_t cluster_limit = std::min(end, begin + cluster_end);
+    const bool toward_logical_end = rtl ? local_x < midpoint
+                                        : local_x > midpoint;
+    result = toward_logical_end ? cluster_limit : cluster_begin;
+  }
+  return std::clamp(result, begin, end);
+}
+
 }  // namespace
 
 namespace lattice::ui::widgets {
@@ -143,8 +185,10 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
     }
   }
 
-  size_t before = widget->text.size();
-  size_t after = 0;
+  size_t logical_begin = widget->text.size();
+  size_t logical_end = 0;
+  float visual_left = std::numeric_limits<float>::max();
+  float visual_right = std::numeric_limits<float>::lowest();
   bool has_fragment = false;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
@@ -156,48 +200,27 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
       continue;
     const size_t begin = global_fragment_begin(widget, fragment);
     const size_t end = begin + fragment.source_length;
-    before = std::min(before, begin);
-    after = std::max(after, end);
+    logical_begin = std::min(logical_begin, begin);
+    logical_end = std::max(logical_end, end);
     has_fragment = true;
     lattice_render_text_metrics_v1 metrics{};
     if (!fragment_metrics(fragment, &metrics)) continue;
-    const float right = fragment.x + metrics.advance_x;
-    if (local_x < fragment.x) return begin;
-    if (local_x > right) continue;
-    if (widget->owner->text_direction == LATTICE_UI_TEXT_RTL)
-      return end;
-    const size_t glyph_count =
-        lattice_render_text_layout_glyph_count(fragment.layout);
-    float nearest = std::numeric_limits<float>::max();
-    size_t result = begin;
-    for (size_t glyph_index = 0; glyph_index < glyph_count; ++glyph_index) {
-      lattice_render_text_glyph_v1 glyph{};
-      glyph.struct_size = sizeof(glyph);
-      if (!lattice_render_text_layout_glyph_v1(fragment.layout, glyph_index,
-                                                &glyph))
-        continue;
-      const float midpoint = glyph.x + glyph.advance_x * 0.5F;
-      const float distance = std::abs(local_x - fragment.x - midpoint);
-      if (distance < nearest) {
-        nearest = distance;
-        size_t cluster_end = fragment.source_length;
-        for (size_t next_index = 0; next_index < glyph_count; ++next_index) {
-          lattice_render_text_glyph_v1 next{};
-          next.struct_size = sizeof(next);
-          if (lattice_render_text_layout_glyph_v1(fragment.layout, next_index,
-                                                   &next) &&
-              next.cluster > glyph.cluster)
-            cluster_end = std::min(cluster_end,
-                                   static_cast<size_t>(next.cluster));
-        }
-        result = begin + glyph.cluster +
-            (local_x - fragment.x > midpoint ? cluster_end - glyph.cluster : 0);
-      }
-    }
-    return std::clamp(result, begin, end);
+    const float fragment_left = std::min(fragment.x,
+                                         fragment.x + metrics.advance_x);
+    const float fragment_right = std::max(fragment.x,
+                                          fragment.x + metrics.advance_x);
+    visual_left = std::min(visual_left, fragment_left);
+    visual_right = std::max(visual_right, fragment_right);
+    if (local_x >= fragment_left && local_x <= fragment_right)
+      return fragment_cursor_at_x(
+          fragment, metrics, begin, end, local_x,
+          widget->owner->text_direction == LATTICE_UI_TEXT_RTL);
   }
   if (!has_fragment) return 0;
-  return local_x < 0.0F ? before : after;
+  const bool rtl = widget->owner->text_direction == LATTICE_UI_TEXT_RTL;
+  if (local_x < visual_left) return rtl ? logical_end : logical_begin;
+  if (local_x > visual_right) return rtl ? logical_begin : logical_end;
+  return rtl ? logical_end : logical_begin;
 }
 
 size_t rich_text_line_index_internal(const lattice_ui_widget* widget,

@@ -1052,11 +1052,14 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
               (void)lattice::ui::widgets::rich_text_activate_link_internal(
                   focused, context->focused_link_run);
           } else if (event->key == LATTICE_UI_KEY_LEFT) {
-            focused->cursor = previous_character(focused->text,
-                                                  focused->cursor);
+            focused->cursor = context->text_direction == LATTICE_UI_TEXT_RTL
+                ? next_character(focused->text, focused->cursor)
+                : previous_character(focused->text, focused->cursor);
             if (!shift) focused->selection_anchor = focused->cursor;
           } else if (event->key == LATTICE_UI_KEY_RIGHT) {
-            focused->cursor = next_character(focused->text, focused->cursor);
+            focused->cursor = context->text_direction == LATTICE_UI_TEXT_RTL
+                ? previous_character(focused->text, focused->cursor)
+                : next_character(focused->text, focused->cursor);
             if (!shift) focused->selection_anchor = focused->cursor;
           } else if (event->key == LATTICE_UI_KEY_HOME ||
                      event->key == LATTICE_UI_KEY_END) {

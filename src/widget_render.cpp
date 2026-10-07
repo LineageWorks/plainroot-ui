@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <limits>
 
 namespace {
 
@@ -280,10 +281,12 @@ bool emit_rich_text(lattice_ui_context* context, lattice_ui_widget* widget,
       const size_t local_end = selection_end >= source_end
           ? fragment.source_length
           : std::min(fragment.source_length, selection_end - source_begin);
+      const bool rtl = context->text_direction == LATTICE_UI_TEXT_RTL;
       const auto position_x = [&](size_t byte_offset) {
-        if (byte_offset >= fragment.source_length) return metrics.advance_x;
-        float position = metrics.advance_x;
-        float right_edge = 0.0F;
+        if (byte_offset >= fragment.source_length)
+          return rtl ? 0.0F : metrics.advance_x;
+        float nearest_cluster = std::numeric_limits<float>::max();
+        float position = rtl ? 0.0F : metrics.advance_x;
         bool found = false;
         for (size_t glyph_index = 0;
              glyph_index < lattice_render_text_layout_glyph_count(
@@ -293,13 +296,14 @@ bool emit_rich_text(lattice_ui_context* context, lattice_ui_widget* widget,
           if (!lattice_render_text_layout_glyph_v1(fragment.layout, glyph_index,
                                                     &glyph))
             continue;
-          right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
-          if (glyph.cluster >= byte_offset && glyph.x < position) {
-            position = glyph.x;
+          if (glyph.cluster >= byte_offset &&
+              glyph.cluster < nearest_cluster) {
+            nearest_cluster = glyph.cluster;
+            position = rtl ? glyph.x + glyph.advance_x : glyph.x;
             found = true;
           }
         }
-        return found ? position : right_edge;
+        return found ? position : (rtl ? 0.0F : metrics.advance_x);
       };
       const float begin_x = position_x(local_begin);
       const float end_x = position_x(local_end);

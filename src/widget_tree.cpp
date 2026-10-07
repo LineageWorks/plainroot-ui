@@ -264,6 +264,7 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   context->text_drag_mode = 0;
   context->text_click_count = 0;
   context->laid_out = false;
+  context->has_layout = false;
   return LATTICE_UI_RESULT_OK;
 }
 
@@ -548,6 +549,7 @@ lattice_ui_result_v1 lattice_ui_context_set_root_v1(
       (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
   }
   context->root = root;
+  context->has_layout = false;
   lattice::ui::widgets::mark_dirty(context);
   return LATTICE_UI_RESULT_OK;
 }
@@ -625,7 +627,8 @@ lattice_ui_result_v1 lattice_ui_widget_bounds_v1(
       bounds->struct_size < sizeof(*bounds) ||
       !lattice::ui::widgets::owns_widget(widget->owner, widget))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (!widget->owner->laid_out) return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+  if (!widget->owner->has_layout)
+    return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
   const uint32_t output_size = bounds->struct_size;
   *bounds = widget->bounds;
   bounds->struct_size = output_size;

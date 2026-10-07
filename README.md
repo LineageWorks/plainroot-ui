@@ -210,8 +210,8 @@ meson install -C builddir
 ```
 
 Consumers can depend on the `lattice-ui` Meson/pkg-config module and include
-`<lattice/ui/ui.h>` or `<lattice/ui/widgets.h>` from C, or
-`<lattice/ui/ui.hpp>` from C++.
+`<lattice/ui/ui.h>`, `<lattice/ui/widgets.h>`, or `<lattice/ui/style.h>` from C,
+or `<lattice/ui/ui.hpp>` from C++.
 
 ### Build against the lattice-render checkout
 

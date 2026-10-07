@@ -301,7 +301,7 @@ lattice_ui_result_v1 lattice_ui_context_handle_scroll_v1(
       !std::isfinite(pointer_y) || !std::isfinite(delta_x) ||
       !std::isfinite(delta_y))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (!context->laid_out || context->root == nullptr)
+  if (!context->has_layout || context->root == nullptr)
     return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
   auto* hit = deepest_widget_at(context->modal_root == nullptr
                                     ? context->root : context->modal_root,

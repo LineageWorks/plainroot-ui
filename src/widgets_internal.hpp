@@ -188,6 +188,7 @@ struct lattice_ui_context {
   lattice_ui_modal_dismissed_fn modal_dismissed = nullptr;
   void* modal_user_data = nullptr;
   bool laid_out = false;
+  bool has_layout = false;
   bool has_active_clip = false;
   lattice_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;

@@ -479,6 +479,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
     }
     context->modal_panel_bounds = modal_panel;
     context->laid_out = true;
+    context->has_layout = true;
     return LATTICE_UI_RESULT_OK;
   } catch (lattice_ui_result_v1 result) {
     return result;

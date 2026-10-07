@@ -762,7 +762,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_handle_event_v1(
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   }
-  if (context->root == nullptr || !context->laid_out)
+  if (context->root == nullptr || !context->has_layout)
     return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
 
   try {

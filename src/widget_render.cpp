@@ -1205,6 +1205,10 @@ bool emit_widget(lattice_ui_context* context, lattice_ui_widget* widget,
           return false;
     }
   }
+  if (widget->render_callback != nullptr &&
+      widget->render_callback(widget->callback_data, &widget->bounds,
+                              &context->theme, commands) == 0)
+    return false;
   for (auto* child : widget->children) {
     if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) continue;
     if ((widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||

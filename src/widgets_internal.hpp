@@ -134,6 +134,7 @@ struct lattice_ui_widget {
   lattice_ui_button_activated_fn secondary_callback = nullptr;
   lattice_ui_link_activated_fn link_activated = nullptr;
   lattice_ui_value_changed_fn value_changed = nullptr;
+  lattice_ui_widget_render_fn render_callback = nullptr;
   void* callback_data = nullptr;
 
   ~lattice_ui_widget() {

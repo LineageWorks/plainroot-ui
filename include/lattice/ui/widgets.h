@@ -12,6 +12,13 @@ extern "C" {
 typedef struct lattice_ui_context lattice_ui_context;
 typedef struct lattice_ui_widget lattice_ui_widget;
 
+/* Custom retained drawing hook. The callback runs during UI emission on the
+ * UI thread and may append commands within the widget's assigned bounds. */
+typedef int (*lattice_ui_widget_render_fn)(
+    void *user_data, const lattice_ui_rect_v1 *bounds,
+    const lattice_ui_theme_v1 *theme,
+    lattice_render_command_list_v2 *commands);
+
 typedef enum lattice_ui_text_direction_v1 {
   LATTICE_UI_TEXT_LTR = 1,
   LATTICE_UI_TEXT_RTL = 2,
@@ -456,6 +463,9 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_get_corner_radius_v1(
     uint32_t *uses_theme_default);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
     lattice_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_render_callback_v1(
+    lattice_ui_widget *widget, lattice_ui_widget_render_fn callback,
+    void *user_data);
 /* Set or clear a form field's visible error. Empty text clears the error. */
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_form_field_set_error_v1(
     lattice_ui_widget *field, const char *utf8, uint32_t utf8_length);

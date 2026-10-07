@@ -110,6 +110,17 @@ void mark_dirty(lattice_ui_context* context) {
 
 }  // namespace lattice::ui::widgets
 
+extern "C" lattice_ui_result_v1 lattice_ui_widget_set_render_callback_v1(
+    lattice_ui_widget* widget, lattice_ui_widget_render_fn callback,
+    void* user_data) {
+  if (widget == nullptr || widget->owner == nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  widget->render_callback = callback;
+  widget->callback_data = user_data;
+  lattice::ui::widgets::mark_dirty(widget->owner);
+  return LATTICE_UI_RESULT_OK;
+}
+
 namespace {
 
 constexpr float kSpacingMultipliers[LATTICE_UI_SPACING_COUNT_V2] = {

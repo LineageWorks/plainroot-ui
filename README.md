@@ -99,6 +99,16 @@ updates an existing context while retaining its widget tree. Padding is an
 explicit four-edge value. Stylesheet V3 adds per-widget outer margins; parent
 layout gaps remain the simplest way to set consistent space between siblings.
 
+Theme V3 adds the Material 3 semantic roles, including primary/on-primary,
+their containers, secondary and tertiary pairs, error, surface families,
+outlines, inverse colors, fixed colors, shadow, scrim, and surface tint. Its
+first nine color slots project onto the V1 API so existing controls continue
+to work. `lattice_ui_context_create_v4` and
+`lattice_ui_context_set_theme_v3` accept the full role set. The CSS variables
+`--lattice-color-primary` and `--lattice-color-on-primary` are canonical;
+`--lattice-color-accent` and `--lattice-color-on-accent` remain aliases for
+older stylesheets.
+
 ### Declarative style rules
 
 `<lattice/ui/style.h>` provides an in-memory, versioned stylesheet contract.
@@ -116,7 +126,7 @@ context's current theme, so changing appearance colors updates styled widgets
 without rebuilding the rule list. CSS custom-property lookups expose the
 current values as
 `--lattice-color-*` and `--lattice-space-*`; for example,
-`--lattice-color-primary` maps to the theme's accent role and
+`--lattice-color-primary` maps to the Material primary role and
 `--lattice-space-4` resolves through the context spacing scale.
 
 ```c

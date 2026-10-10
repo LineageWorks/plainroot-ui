@@ -50,7 +50,8 @@ bool emit_rectangle(lattice_ui_context* context,
                     uint32_t color_role, const lattice_ui_rect_v1& bounds,
                     float radius) {
   return emit_rectangle_rgba(context, commands,
-                             context->theme.colors[color_role], bounds, radius);
+                             context->semantic_colors[color_role].data(),
+                             bounds, radius);
 }
 
 bool emit_style_border(lattice_ui_context* context,
@@ -197,8 +198,8 @@ bool emit_text_at(lattice_ui_context* context, lattice_ui_widget* widget,
   const auto style = lattice::ui::widgets::resolve_style_internal(widget);
   if ((style.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0)
     color_role = style.text_color_role;
-  std::copy(context->theme.colors[color_role],
-            context->theme.colors[color_role] + 4, command.base.color);
+  std::copy(context->semantic_colors[color_role].begin(),
+            context->semantic_colors[color_role].end(), command.base.color);
   command.base.x = x;
   command.base.y = top + metrics.ascent;
   command.layout = layout;
@@ -220,8 +221,8 @@ bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
   const auto style = lattice::ui::widgets::resolve_style_internal(widget);
   if ((style.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0)
     color_role = style.text_color_role;
-  std::copy(context->theme.colors[color_role],
-            context->theme.colors[color_role] + 4, command.base.color);
+  std::copy(context->semantic_colors[color_role].begin(),
+            context->semantic_colors[color_role].end(), command.base.color);
   const float advance = metrics.advance_x;
   command.base.x = widget->bounds.x + x_offset;
   if (context->text_direction == LATTICE_UI_TEXT_RTL)

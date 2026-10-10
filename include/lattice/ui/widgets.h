@@ -158,6 +158,14 @@ typedef struct lattice_ui_context_options_v3 {
   const lattice_ui_theme_v2 *theme;
 } lattice_ui_context_options_v3;
 
+/* V4 adds the full V3 semantic-color theme while retaining V3's V2 fallback.
+ * A non-NULL V4 theme takes precedence over base.theme. */
+typedef struct lattice_ui_context_options_v4 {
+  uint32_t struct_size;
+  lattice_ui_context_options_v3 base;
+  const lattice_ui_theme_v3 *theme;
+} lattice_ui_context_options_v4;
+
 typedef struct lattice_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -214,6 +222,8 @@ LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v2(
     const lattice_ui_context_options_v2 *options);
 LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v3(
     const lattice_ui_context_options_v3 *options);
+LATTICE_UI_API lattice_ui_context *lattice_ui_context_create_v4(
+    const lattice_ui_context_options_v4 *options);
 LATTICE_UI_API void lattice_ui_context_destroy(lattice_ui_context *context);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_clear(
     lattice_ui_context *context);
@@ -221,6 +231,12 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     lattice_ui_context *context, const lattice_ui_theme_v1 *theme);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
     lattice_ui_context *context, const lattice_ui_theme_v2 *theme);
+/* V3 supplies the complete Material semantic color set. Its V1 color slots
+ * are projected into existing widgets, so older controls keep working. */
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_set_theme_v3(
+    lattice_ui_context *context, const lattice_ui_theme_v3 *theme);
+LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_theme_color_v3(
+    const lattice_ui_context *context, uint32_t role, float rgba[4]);
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_spacing_v2(
     const lattice_ui_context *context, uint32_t token, float *value);
 

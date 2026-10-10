@@ -8,7 +8,8 @@
 extern "C" lattice_ui_widget* lattice_ui_callout_create_v1(
     lattice_ui_context* context, uint32_t accent_color_role,
     float flex_weight) {
-  if (context == nullptr || accent_color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+  if (context == nullptr ||
+      accent_color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
     return nullptr;
   auto* widget = lattice::ui::widgets::create_widget_internal(
       context, LATTICE_UI_WIDGET_CALLOUT, flex_weight);
@@ -32,7 +33,7 @@ extern "C" lattice_ui_widget* lattice_ui_divider_create_v1(
   if (context == nullptr ||
       (axis != LATTICE_UI_AXIS_HORIZONTAL &&
        axis != LATTICE_UI_AXIS_VERTICAL) ||
-      color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+      color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
     return nullptr;
   auto* widget = lattice::ui::widgets::create_widget_internal(
       context, LATTICE_UI_WIDGET_DIVIDER, flex_weight);

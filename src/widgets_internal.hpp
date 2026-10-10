@@ -164,6 +164,8 @@ struct lattice_ui_style_rule_data {
 
 struct lattice_ui_context {
   lattice_ui_theme_v1 theme{};
+  std::array<std::array<float, 4>, LATTICE_UI_COLOR_ROLE_COUNT_V3>
+      semantic_colors{};
   std::array<float, LATTICE_UI_SPACING_COUNT_V2> spacing_tokens{};
   lattice_render_text_context* text_context = nullptr;
   std::string language;

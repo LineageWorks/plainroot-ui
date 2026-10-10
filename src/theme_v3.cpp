@@ -1,0 +1,234 @@
+#include <lattice/ui/theme.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace {
+
+using Rgba = std::array<float, 4>;
+
+void set_color(lattice_ui_theme_v3* theme, uint32_t role, float red,
+               float green, float blue, float alpha = 1.0F) {
+  const float value[4]{red, green, blue, alpha};
+  std::copy(value, value + 4, theme->colors[role]);
+}
+
+void set_color(lattice_ui_theme_v3* theme, uint32_t role,
+               const Rgba& color) {
+  std::copy(color.begin(), color.end(), theme->colors[role]);
+}
+
+void set_color(lattice_ui_theme_v3* theme, uint32_t role,
+               const float color[4]) {
+  std::copy_n(color, 4, theme->colors[role]);
+}
+
+}  // namespace
+
+extern "C" {
+
+lattice_ui_result_v1 lattice_ui_theme_default_v3(
+    uint32_t preset, lattice_ui_theme_v3* theme) {
+  if (theme == nullptr || theme->struct_size < sizeof(*theme))
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+
+  lattice_ui_theme_v3 value{};
+  value.struct_size = sizeof(value);
+  value.base.struct_size = sizeof(value.base);
+  value.base.base.struct_size = sizeof(value.base.base);
+  const auto result = lattice_ui_theme_default_v2(preset, &value.base);
+  if (result != LATTICE_UI_RESULT_OK) return result;
+  for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT; ++role)
+    std::copy(value.base.base.colors[role], value.base.base.colors[role] + 4,
+              value.colors[role]);
+
+  const bool dark = preset == LATTICE_UI_THEME_DARK;
+  const Rgba primary_container = dark ? Rgba{0.22F, 0.29F, 0.48F, 1.0F}
+                                      : Rgba{0.85F, 0.89F, 0.99F, 1.0F};
+  const Rgba on_primary_container = dark ? Rgba{0.88F, 0.90F, 1.0F, 1.0F}
+                                         : Rgba{0.08F, 0.15F, 0.34F, 1.0F};
+  const Rgba secondary = dark ? Rgba{0.70F, 0.78F, 0.93F, 1.0F}
+                              : Rgba{0.29F, 0.37F, 0.55F, 1.0F};
+  const Rgba on_secondary = dark ? Rgba{0.09F, 0.13F, 0.22F, 1.0F}
+                                 : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
+  const Rgba secondary_container = dark ? Rgba{0.25F, 0.32F, 0.45F, 1.0F}
+                                        : Rgba{0.88F, 0.91F, 0.97F, 1.0F};
+  const Rgba on_secondary_container = dark ? Rgba{0.87F, 0.90F, 0.98F, 1.0F}
+                                           : Rgba{0.10F, 0.15F, 0.25F, 1.0F};
+  const Rgba tertiary = dark ? Rgba{0.84F, 0.67F, 0.84F, 1.0F}
+                             : Rgba{0.45F, 0.27F, 0.46F, 1.0F};
+  const Rgba on_tertiary = dark ? Rgba{0.20F, 0.10F, 0.21F, 1.0F}
+                                : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
+  const Rgba tertiary_container = dark ? Rgba{0.40F, 0.26F, 0.42F, 1.0F}
+                                       : Rgba{0.95F, 0.86F, 0.96F, 1.0F};
+  const Rgba on_tertiary_container = dark ? Rgba{0.96F, 0.87F, 0.97F, 1.0F}
+                                          : Rgba{0.20F, 0.10F, 0.22F, 1.0F};
+  const Rgba error_container = dark ? Rgba{0.55F, 0.15F, 0.18F, 1.0F}
+                                    : Rgba{1.0F, 0.85F, 0.84F, 1.0F};
+  const Rgba on_error = dark ? Rgba{0.25F, 0.0F, 0.04F, 1.0F}
+                             : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
+  const Rgba on_error_container = dark ? Rgba{1.0F, 0.87F, 0.87F, 1.0F}
+                                       : Rgba{0.36F, 0.04F, 0.07F, 1.0F};
+
+  set_color(&value, LATTICE_UI_COLOR_PRIMARY_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_ACCENT]);
+  set_color(&value, LATTICE_UI_COLOR_ON_PRIMARY_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_ON_ACCENT]);
+  set_color(&value, LATTICE_UI_COLOR_PRIMARY_CONTAINER_V3,
+            primary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_PRIMARY_CONTAINER_V3,
+            on_primary_container);
+  set_color(&value, LATTICE_UI_COLOR_SECONDARY_V3, secondary);
+  set_color(&value, LATTICE_UI_COLOR_ON_SECONDARY_V3, on_secondary);
+  set_color(&value, LATTICE_UI_COLOR_SECONDARY_CONTAINER_V3,
+            secondary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_SECONDARY_CONTAINER_V3,
+            on_secondary_container);
+  set_color(&value, LATTICE_UI_COLOR_TERTIARY_V3, tertiary);
+  set_color(&value, LATTICE_UI_COLOR_ON_TERTIARY_V3, on_tertiary);
+  set_color(&value, LATTICE_UI_COLOR_TERTIARY_CONTAINER_V3,
+            tertiary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_TERTIARY_CONTAINER_V3,
+            on_tertiary_container);
+  set_color(&value, LATTICE_UI_COLOR_ERROR_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_DANGER]);
+  set_color(&value, LATTICE_UI_COLOR_ON_ERROR_V3, on_error);
+  set_color(&value, LATTICE_UI_COLOR_ERROR_CONTAINER_V3, error_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_ERROR_CONTAINER_V3,
+            on_error_container);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_CANVAS]);
+  set_color(&value, LATTICE_UI_COLOR_ON_SURFACE_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_TEXT_PRIMARY]);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_VARIANT_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+  set_color(&value, LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_DIM_V3,
+            dark ? 0.035F : 0.84F, dark ? 0.045F : 0.85F,
+            dark ? 0.070F : 0.88F);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_BRIGHT_V3,
+            dark ? 0.24F : 1.0F, dark ? 0.27F : 1.0F,
+            dark ? 0.34F : 1.0F);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_LOWEST_V3,
+            dark ? 0.02F : 1.0F, dark ? 0.03F : 1.0F,
+            dark ? 0.05F : 1.0F);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_SURFACE]);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGH_V3,
+            dark ? 0.16F : 0.94F, dark ? 0.19F : 0.95F,
+            dark ? 0.26F : 0.97F);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3,
+            dark ? 0.20F : 0.91F, dark ? 0.23F : 0.93F,
+            dark ? 0.30F : 0.95F);
+  set_color(&value, LATTICE_UI_COLOR_OUTLINE_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
+  set_color(&value, LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
+            value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+  set_color(&value, LATTICE_UI_COLOR_INVERSE_SURFACE_V3,
+            dark ? 0.90F : 0.18F, dark ? 0.91F : 0.19F,
+            dark ? 0.96F : 0.25F);
+  set_color(&value, LATTICE_UI_COLOR_INVERSE_ON_SURFACE_V3,
+            dark ? 0.10F : 0.96F, dark ? 0.11F : 0.96F,
+            dark ? 0.16F : 0.98F);
+  set_color(&value, LATTICE_UI_COLOR_INVERSE_PRIMARY_V3,
+            dark ? 0.20F : 0.67F, dark ? 0.37F : 0.76F,
+            dark ? 0.74F : 1.0F);
+  set_color(&value, LATTICE_UI_COLOR_SHADOW_V3, 0.0F, 0.0F, 0.0F);
+  set_color(&value, LATTICE_UI_COLOR_SCRIM_V3, 0.0F, 0.0F, 0.0F);
+  set_color(&value, LATTICE_UI_COLOR_SURFACE_TINT_V3,
+            value.colors[LATTICE_UI_COLOR_PRIMARY_V3]);
+  set_color(&value, LATTICE_UI_COLOR_PRIMARY_FIXED_V3, primary_container);
+  set_color(&value, LATTICE_UI_COLOR_PRIMARY_FIXED_DIM_V3,
+            value.colors[LATTICE_UI_COLOR_PRIMARY_V3]);
+  set_color(&value, LATTICE_UI_COLOR_ON_PRIMARY_FIXED_V3,
+            on_primary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_PRIMARY_FIXED_VARIANT_V3,
+            value.colors[LATTICE_UI_COLOR_ON_PRIMARY_V3]);
+  set_color(&value, LATTICE_UI_COLOR_SECONDARY_FIXED_V3,
+            secondary_container);
+  set_color(&value, LATTICE_UI_COLOR_SECONDARY_FIXED_DIM_V3, secondary);
+  set_color(&value, LATTICE_UI_COLOR_ON_SECONDARY_FIXED_V3,
+            on_secondary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_SECONDARY_FIXED_VARIANT_V3,
+            value.colors[LATTICE_UI_COLOR_ON_SECONDARY_V3]);
+  set_color(&value, LATTICE_UI_COLOR_TERTIARY_FIXED_V3,
+            tertiary_container);
+  set_color(&value, LATTICE_UI_COLOR_TERTIARY_FIXED_DIM_V3, tertiary);
+  set_color(&value, LATTICE_UI_COLOR_ON_TERTIARY_FIXED_V3,
+            on_tertiary_container);
+  set_color(&value, LATTICE_UI_COLOR_ON_TERTIARY_FIXED_VARIANT_V3,
+            value.colors[LATTICE_UI_COLOR_ON_TERTIARY_V3]);
+
+  const auto project = [&value](uint32_t legacy, uint32_t semantic) {
+    std::copy(value.colors[semantic], value.colors[semantic] + 4,
+              value.base.base.colors[legacy]);
+    std::copy(value.colors[semantic], value.colors[semantic] + 4,
+              value.colors[legacy]);
+  };
+  project(LATTICE_UI_COLOR_CANVAS, LATTICE_UI_COLOR_SURFACE_V3);
+  project(LATTICE_UI_COLOR_SURFACE,
+          LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3);
+  project(LATTICE_UI_COLOR_SURFACE_VARIANT,
+          LATTICE_UI_COLOR_SURFACE_VARIANT_V3);
+  project(LATTICE_UI_COLOR_TEXT_PRIMARY, LATTICE_UI_COLOR_ON_SURFACE_V3);
+  project(LATTICE_UI_COLOR_TEXT_SECONDARY,
+          LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3);
+  project(LATTICE_UI_COLOR_ACCENT, LATTICE_UI_COLOR_PRIMARY_V3);
+  project(LATTICE_UI_COLOR_ON_ACCENT, LATTICE_UI_COLOR_ON_PRIMARY_V3);
+  project(LATTICE_UI_COLOR_FOCUS, LATTICE_UI_COLOR_PRIMARY_V3);
+  project(LATTICE_UI_COLOR_DANGER, LATTICE_UI_COLOR_ERROR_V3);
+
+  *theme = value;
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_theme_validate_v3(
+    const lattice_ui_theme_v3* theme) {
+  if (theme == nullptr || theme->struct_size < sizeof(*theme) ||
+      lattice_ui_theme_validate_v2(&theme->base) != LATTICE_UI_RESULT_OK)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  for (const auto& color : theme->colors)
+    for (const float component : color)
+      if (!std::isfinite(component) || component < 0.0F || component > 1.0F)
+        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_theme_color_v3(
+    const lattice_ui_theme_v3* theme, uint32_t role, float rgba[4]) {
+  if (lattice_ui_theme_validate_v3(theme) != LATTICE_UI_RESULT_OK ||
+      role >= LATTICE_UI_COLOR_ROLE_COUNT_V3 || rgba == nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  if (role < LATTICE_UI_COLOR_ROLE_COUNT) {
+    switch (role) {
+      case LATTICE_UI_COLOR_CANVAS: role = LATTICE_UI_COLOR_SURFACE_V3; break;
+      case LATTICE_UI_COLOR_SURFACE:
+        role = LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3;
+        break;
+      case LATTICE_UI_COLOR_SURFACE_VARIANT:
+        role = LATTICE_UI_COLOR_SURFACE_VARIANT_V3;
+        break;
+      case LATTICE_UI_COLOR_TEXT_PRIMARY:
+        role = LATTICE_UI_COLOR_ON_SURFACE_V3;
+        break;
+      case LATTICE_UI_COLOR_TEXT_SECONDARY:
+        role = LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3;
+        break;
+      case LATTICE_UI_COLOR_ACCENT: role = LATTICE_UI_COLOR_PRIMARY_V3; break;
+      case LATTICE_UI_COLOR_ON_ACCENT:
+        role = LATTICE_UI_COLOR_ON_PRIMARY_V3;
+        break;
+      case LATTICE_UI_COLOR_FOCUS: role = LATTICE_UI_COLOR_PRIMARY_V3; break;
+      case LATTICE_UI_COLOR_DANGER: role = LATTICE_UI_COLOR_ERROR_V3; break;
+      default: return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    }
+  }
+  std::copy(theme->colors[role], theme->colors[role] + 4, rgba);
+  return LATTICE_UI_RESULT_OK;
+}
+
+}  // extern "C"

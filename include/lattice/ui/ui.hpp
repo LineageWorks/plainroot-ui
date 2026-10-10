@@ -12,6 +12,8 @@ namespace lattice::ui {
 using Result = ::lattice_ui_result_v1;
 using Theme = ::lattice_ui_theme_v1;
 using ThemeV2 = ::lattice_ui_theme_v2;
+using ThemeV3 = ::lattice_ui_theme_v3;
+using MaterialColorRole = ::lattice_ui_color_role_v3;
 using Rect = ::lattice_ui_rect_v1;
 using LinearItem = ::lattice_ui_linear_item_v1;
 using LinkActivated = ::lattice_ui_link_activated_fn;
@@ -60,6 +62,12 @@ inline Result default_theme_v2(ThemePreset preset, ThemeV2* theme) noexcept {
   if (theme == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   theme->struct_size = sizeof(*theme);
   return ::lattice_ui_theme_default_v2(static_cast<uint32_t>(preset), theme);
+}
+
+inline Result default_theme_v3(ThemePreset preset, ThemeV3* theme) noexcept {
+  if (theme == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  theme->struct_size = sizeof(*theme);
+  return ::lattice_ui_theme_default_v3(static_cast<uint32_t>(preset), theme);
 }
 
 inline Result theme_spacing(const ThemeV2& theme, SpacingToken token,

@@ -328,7 +328,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_rich_text_append_v1(
       !lattice::ui::widgets::owns_widget(widget->owner, widget) ||
       (utf8_length != 0 && utf8 == nullptr) ||
       (link_uri_length != 0 && link_uri_utf8 == nullptr) ||
-      color_role >= LATTICE_UI_COLOR_ROLE_COUNT ||
+      color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3 ||
       (decorations & ~supported) != 0 ||
       ((activated == nullptr) != (link_uri_length == 0)))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;

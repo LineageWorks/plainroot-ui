@@ -116,8 +116,8 @@ LATTICE_UI_API lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
     lattice_ui_widget *widget, uint32_t enabled);
 
 /* Canonical CSS custom properties map to semantic theme roles, including
- * --lattice-color-canvas, --lattice-color-primary, and
- * --lattice-color-text-primary. */
+ * --lattice-color-primary and --lattice-color-on-primary. Accent variable
+ * names remain aliases for the corresponding primary roles. */
 LATTICE_UI_API lattice_ui_result_v1 lattice_ui_context_color_variable_v1(
     const lattice_ui_context *context, const char *variable_utf8,
     uint32_t variable_length, float rgba[4]);

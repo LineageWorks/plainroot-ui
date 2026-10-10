@@ -126,6 +126,50 @@ namespace {
 constexpr float kSpacingMultipliers[LATTICE_UI_SPACING_COUNT_V2] = {
     0.0F, 0.5F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F, 6.0F};
 
+void sync_semantic_colors_from_legacy(lattice_ui_context* context,
+                                      const lattice_ui_theme_v1& theme) {
+  for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT; ++role)
+    std::copy(theme.colors[role], theme.colors[role] + 4,
+              context->semantic_colors[role].begin());
+  const auto copy = [context, &theme](uint32_t target, uint32_t source) {
+    std::copy(theme.colors[source], theme.colors[source] + 4,
+              context->semantic_colors[target].begin());
+  };
+  copy(LATTICE_UI_COLOR_PRIMARY_V3, LATTICE_UI_COLOR_ACCENT);
+  copy(LATTICE_UI_COLOR_ON_PRIMARY_V3, LATTICE_UI_COLOR_ON_ACCENT);
+  copy(LATTICE_UI_COLOR_ERROR_V3, LATTICE_UI_COLOR_DANGER);
+  copy(LATTICE_UI_COLOR_SURFACE_V3, LATTICE_UI_COLOR_CANVAS);
+  copy(LATTICE_UI_COLOR_ON_SURFACE_V3, LATTICE_UI_COLOR_TEXT_PRIMARY);
+  copy(LATTICE_UI_COLOR_SURFACE_VARIANT_V3,
+       LATTICE_UI_COLOR_SURFACE_VARIANT);
+  copy(LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
+       LATTICE_UI_COLOR_TEXT_SECONDARY);
+  copy(LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+       LATTICE_UI_COLOR_SURFACE);
+  copy(LATTICE_UI_COLOR_SURFACE_CONTAINER_V3,
+       LATTICE_UI_COLOR_SURFACE_VARIANT);
+  copy(LATTICE_UI_COLOR_OUTLINE_V3, LATTICE_UI_COLOR_TEXT_SECONDARY);
+  copy(LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
+       LATTICE_UI_COLOR_SURFACE_VARIANT);
+}
+
+void reset_semantic_colors_from_legacy(lattice_ui_context* context,
+                                       const lattice_ui_theme_v1& theme) {
+  const float average = (theme.colors[LATTICE_UI_COLOR_CANVAS][0] +
+                         theme.colors[LATTICE_UI_COLOR_CANVAS][1] +
+                         theme.colors[LATTICE_UI_COLOR_CANVAS][2]) / 3.0F;
+  lattice_ui_theme_v3 defaults{};
+  defaults.struct_size = sizeof(defaults);
+  const uint32_t preset = average < 0.5F ? LATTICE_UI_THEME_DARK
+                                          : LATTICE_UI_THEME_LIGHT;
+  if (lattice_ui_theme_default_v3(preset, &defaults) == LATTICE_UI_RESULT_OK) {
+    for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT_V3; ++role)
+      std::copy(defaults.colors[role], defaults.colors[role] + 4,
+                context->semantic_colors[role].begin());
+  }
+  sync_semantic_colors_from_legacy(context, theme);
+}
+
 lattice_ui_widget* create_text_widget(lattice_ui_context* context,
                                      const char* utf8, uint32_t utf8_length,
                                      uint32_t role, uint32_t color_role,
@@ -133,7 +177,7 @@ lattice_ui_widget* create_text_widget(lattice_ui_context* context,
                                      lattice_ui_button_activated_fn callback,
                                      void* callback_data) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
-      color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+      color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
     return nullptr;
   try {
     std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
@@ -196,6 +240,7 @@ lattice_ui_context* create_context(
         context->spacing_tokens[index] =
             context->theme.spacing * kSpacingMultipliers[index];
     }
+    reset_semantic_colors_from_legacy(context.get(), context->theme);
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
     if (use_variation_options) {
@@ -251,6 +296,29 @@ lattice_ui_context* lattice_ui_context_create_v3(
   return create_context(&options->base.base, options->base.font_variations,
                         options->base.font_variation_count, true,
                         options->theme);
+}
+
+lattice_ui_context* lattice_ui_context_create_v4(
+    const lattice_ui_context_options_v4* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base) ||
+      options->base.base.struct_size < sizeof(options->base.base) ||
+      options->base.base.base.struct_size < sizeof(options->base.base.base))
+    return nullptr;
+  if (options->theme == nullptr)
+    return lattice_ui_context_create_v3(&options->base);
+  if (lattice_ui_theme_validate_v3(options->theme) != LATTICE_UI_RESULT_OK)
+    return nullptr;
+  lattice_ui_context_options_v3 compatible = options->base;
+  compatible.theme = &options->theme->base;
+  auto* context = lattice_ui_context_create_v3(&compatible);
+  if (context == nullptr) return nullptr;
+  if (lattice_ui_context_set_theme_v3(context, options->theme) !=
+      LATTICE_UI_RESULT_OK) {
+    lattice_ui_context_destroy(context);
+    return nullptr;
+  }
+  return context;
 }
 
 void lattice_ui_context_destroy(lattice_ui_context* context) { delete context; }
@@ -400,6 +468,7 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
         return style_result;
       }
     }
+    reset_semantic_colors_from_legacy(context, *theme);
     lattice::ui::widgets::mark_dirty(context);
     return LATTICE_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -434,6 +503,54 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
       return LATTICE_UI_RESULT_INTERNAL_ERROR;
     }
   }
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_context_set_theme_v3(
+    lattice_ui_context* context, const lattice_ui_theme_v3* theme) {
+  if (context == nullptr ||
+      lattice_ui_theme_validate_v3(theme) != LATTICE_UI_RESULT_OK)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  lattice_ui_theme_v2 projected = theme->base;
+  const auto project = [theme](uint32_t semantic_role, float output[4]) {
+    std::copy(theme->colors[semantic_role],
+              theme->colors[semantic_role] + 4, output);
+  };
+  project(LATTICE_UI_COLOR_SURFACE_V3,
+          projected.base.colors[LATTICE_UI_COLOR_CANVAS]);
+  project(LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+          projected.base.colors[LATTICE_UI_COLOR_SURFACE]);
+  project(LATTICE_UI_COLOR_SURFACE_VARIANT_V3,
+          projected.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+  project(LATTICE_UI_COLOR_ON_SURFACE_V3,
+          projected.base.colors[LATTICE_UI_COLOR_TEXT_PRIMARY]);
+  project(LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
+          projected.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
+  project(LATTICE_UI_COLOR_PRIMARY_V3,
+          projected.base.colors[LATTICE_UI_COLOR_ACCENT]);
+  project(LATTICE_UI_COLOR_ON_PRIMARY_V3,
+          projected.base.colors[LATTICE_UI_COLOR_ON_ACCENT]);
+  project(LATTICE_UI_COLOR_PRIMARY_V3,
+          projected.base.colors[LATTICE_UI_COLOR_FOCUS]);
+  project(LATTICE_UI_COLOR_ERROR_V3,
+          projected.base.colors[LATTICE_UI_COLOR_DANGER]);
+  const auto result = lattice_ui_context_set_theme_v2(context, &projected);
+  if (result != LATTICE_UI_RESULT_OK) return result;
+  for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT_V3; ++role)
+    std::copy(theme->colors[role], theme->colors[role] + 4,
+              context->semantic_colors[role].begin());
+  sync_semantic_colors_from_legacy(context, projected.base);
+  lattice::ui::widgets::mark_dirty(context);
+  return LATTICE_UI_RESULT_OK;
+}
+
+lattice_ui_result_v1 lattice_ui_context_theme_color_v3(
+    const lattice_ui_context* context, uint32_t role, float rgba[4]) {
+  if (context == nullptr || role >= LATTICE_UI_COLOR_ROLE_COUNT_V3 ||
+      rgba == nullptr)
+    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  std::copy(context->semantic_colors[role].begin(),
+            context->semantic_colors[role].end(), rgba);
   return LATTICE_UI_RESULT_OK;
 }
 

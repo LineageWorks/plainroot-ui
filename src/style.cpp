@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <iterator>
 #include <new>
 #include <string_view>
 
@@ -23,17 +24,62 @@ struct color_variable {
   uint32_t role;
 };
 
-constexpr std::array<color_variable, LATTICE_UI_COLOR_ROLE_COUNT> color_variables{{
+constexpr color_variable color_variables[]{
     {"--lattice-color-canvas", LATTICE_UI_COLOR_CANVAS},
-    {"--lattice-color-surface", LATTICE_UI_COLOR_SURFACE},
-    {"--lattice-color-surface-variant", LATTICE_UI_COLOR_SURFACE_VARIANT},
+    {"--lattice-color-surface", LATTICE_UI_COLOR_SURFACE_V3},
+    {"--lattice-color-surface-variant", LATTICE_UI_COLOR_SURFACE_VARIANT_V3},
     {"--lattice-color-text-primary", LATTICE_UI_COLOR_TEXT_PRIMARY},
     {"--lattice-color-text-secondary", LATTICE_UI_COLOR_TEXT_SECONDARY},
-    {"--lattice-color-primary", LATTICE_UI_COLOR_ACCENT},
-    {"--lattice-color-on-primary", LATTICE_UI_COLOR_ON_ACCENT},
-    {"--lattice-color-focus", LATTICE_UI_COLOR_FOCUS},
-    {"--lattice-color-danger", LATTICE_UI_COLOR_DANGER},
-}};
+    {"--lattice-color-primary", LATTICE_UI_COLOR_PRIMARY_V3},
+    {"--lattice-color-on-primary", LATTICE_UI_COLOR_ON_PRIMARY_V3},
+    {"--lattice-color-accent", LATTICE_UI_COLOR_PRIMARY_V3},
+    {"--lattice-color-on-accent", LATTICE_UI_COLOR_ON_PRIMARY_V3},
+    {"--lattice-color-focus", LATTICE_UI_COLOR_PRIMARY_V3},
+    {"--lattice-color-danger", LATTICE_UI_COLOR_ERROR_V3},
+    {"--lattice-color-error", LATTICE_UI_COLOR_ERROR_V3},
+    {"--lattice-color-on-error", LATTICE_UI_COLOR_ON_ERROR_V3},
+    {"--lattice-color-error-container", LATTICE_UI_COLOR_ERROR_CONTAINER_V3},
+    {"--lattice-color-on-error-container", LATTICE_UI_COLOR_ON_ERROR_CONTAINER_V3},
+    {"--lattice-color-primary-container", LATTICE_UI_COLOR_PRIMARY_CONTAINER_V3},
+    {"--lattice-color-on-primary-container", LATTICE_UI_COLOR_ON_PRIMARY_CONTAINER_V3},
+    {"--lattice-color-secondary", LATTICE_UI_COLOR_SECONDARY_V3},
+    {"--lattice-color-on-secondary", LATTICE_UI_COLOR_ON_SECONDARY_V3},
+    {"--lattice-color-secondary-container", LATTICE_UI_COLOR_SECONDARY_CONTAINER_V3},
+    {"--lattice-color-on-secondary-container", LATTICE_UI_COLOR_ON_SECONDARY_CONTAINER_V3},
+    {"--lattice-color-tertiary", LATTICE_UI_COLOR_TERTIARY_V3},
+    {"--lattice-color-on-tertiary", LATTICE_UI_COLOR_ON_TERTIARY_V3},
+    {"--lattice-color-tertiary-container", LATTICE_UI_COLOR_TERTIARY_CONTAINER_V3},
+    {"--lattice-color-on-tertiary-container", LATTICE_UI_COLOR_ON_TERTIARY_CONTAINER_V3},
+    {"--lattice-color-on-surface", LATTICE_UI_COLOR_ON_SURFACE_V3},
+    {"--lattice-color-surface-dim", LATTICE_UI_COLOR_SURFACE_DIM_V3},
+    {"--lattice-color-surface-bright", LATTICE_UI_COLOR_SURFACE_BRIGHT_V3},
+    {"--lattice-color-surface-container-lowest", LATTICE_UI_COLOR_SURFACE_CONTAINER_LOWEST_V3},
+    {"--lattice-color-surface-container-low", LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3},
+    {"--lattice-color-surface-container", LATTICE_UI_COLOR_SURFACE_CONTAINER_V3},
+    {"--lattice-color-surface-container-high", LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGH_V3},
+    {"--lattice-color-surface-container-highest", LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3},
+    {"--lattice-color-on-surface-variant", LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3},
+    {"--lattice-color-outline", LATTICE_UI_COLOR_OUTLINE_V3},
+    {"--lattice-color-outline-variant", LATTICE_UI_COLOR_OUTLINE_VARIANT_V3},
+    {"--lattice-color-inverse-surface", LATTICE_UI_COLOR_INVERSE_SURFACE_V3},
+    {"--lattice-color-inverse-on-surface", LATTICE_UI_COLOR_INVERSE_ON_SURFACE_V3},
+    {"--lattice-color-inverse-primary", LATTICE_UI_COLOR_INVERSE_PRIMARY_V3},
+    {"--lattice-color-shadow", LATTICE_UI_COLOR_SHADOW_V3},
+    {"--lattice-color-scrim", LATTICE_UI_COLOR_SCRIM_V3},
+    {"--lattice-color-surface-tint", LATTICE_UI_COLOR_SURFACE_TINT_V3},
+    {"--lattice-color-primary-fixed", LATTICE_UI_COLOR_PRIMARY_FIXED_V3},
+    {"--lattice-color-primary-fixed-dim", LATTICE_UI_COLOR_PRIMARY_FIXED_DIM_V3},
+    {"--lattice-color-on-primary-fixed", LATTICE_UI_COLOR_ON_PRIMARY_FIXED_V3},
+    {"--lattice-color-on-primary-fixed-variant", LATTICE_UI_COLOR_ON_PRIMARY_FIXED_VARIANT_V3},
+    {"--lattice-color-secondary-fixed", LATTICE_UI_COLOR_SECONDARY_FIXED_V3},
+    {"--lattice-color-secondary-fixed-dim", LATTICE_UI_COLOR_SECONDARY_FIXED_DIM_V3},
+    {"--lattice-color-on-secondary-fixed", LATTICE_UI_COLOR_ON_SECONDARY_FIXED_V3},
+    {"--lattice-color-on-secondary-fixed-variant", LATTICE_UI_COLOR_ON_SECONDARY_FIXED_VARIANT_V3},
+    {"--lattice-color-tertiary-fixed", LATTICE_UI_COLOR_TERTIARY_FIXED_V3},
+    {"--lattice-color-tertiary-fixed-dim", LATTICE_UI_COLOR_TERTIARY_FIXED_DIM_V3},
+    {"--lattice-color-on-tertiary-fixed", LATTICE_UI_COLOR_ON_TERTIARY_FIXED_V3},
+    {"--lattice-color-on-tertiary-fixed-variant", LATTICE_UI_COLOR_ON_TERTIARY_FIXED_VARIANT_V3},
+};
 
 constexpr std::array<std::pair<std::string_view, uint32_t>,
                      LATTICE_UI_SPACING_COUNT_V2> spacing_variables{{
@@ -112,7 +158,7 @@ bool valid_declarations(const lattice_ui_style_declarations_v1& style) {
   return style.struct_size >= sizeof(style) &&
          (style.property_mask & ~style_properties) == 0 &&
          (((style.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) == 0) ||
-          style.text_color_role < LATTICE_UI_COLOR_ROLE_COUNT) &&
+          style.text_color_role < LATTICE_UI_COLOR_ROLE_COUNT_V3) &&
          (((style.property_mask & LATTICE_UI_STYLE_CORNER_RADIUS) == 0) ||
           (std::isfinite(style.corner_radius) && style.corner_radius >= 0.0F &&
            style.corner_radius <= 256.0F));
@@ -127,10 +173,10 @@ bool valid_declarations_v2(const lattice_ui_style_declarations_v2& style) {
       (style.property_mask & ~properties) != 0)
     return false;
   if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
-      style.surface_color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+      style.surface_color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
     return false;
   if ((style.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0 &&
-      style.border_color_role >= LATTICE_UI_COLOR_ROLE_COUNT)
+      style.border_color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
     return false;
   if ((style.property_mask & LATTICE_UI_STYLE_BORDER_WIDTH_V2) != 0 &&
       (!std::isfinite(style.border_width) || style.border_width < 0.0F ||
@@ -278,9 +324,9 @@ float spacing_token_internal(const lattice_ui_context* context,
 bool color_role_for_variable_internal(std::string_view name, uint32_t* role) {
   if (role == nullptr) return false;
   const auto found = std::find_if(
-      color_variables.begin(), color_variables.end(),
+      std::begin(color_variables), std::end(color_variables),
       [name](const color_variable& variable) { return variable.name == name; });
-  if (found == color_variables.end()) return false;
+  if (found == std::end(color_variables)) return false;
   *role = found->role;
   return true;
 }
@@ -489,11 +535,11 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_color_variable_v1(
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
   const std::string_view name(variable_utf8, variable_length);
   const auto found = std::find_if(
-      color_variables.begin(), color_variables.end(),
+      std::begin(color_variables), std::end(color_variables),
       [name](const color_variable& variable) { return variable.name == name; });
-  if (found == color_variables.end())
+  if (found == std::end(color_variables))
     return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  std::copy_n(context->theme.colors[found->role], 4, rgba);
+  std::copy_n(context->semantic_colors[found->role].begin(), 4, rgba);
   return LATTICE_UI_RESULT_OK;
 }
 

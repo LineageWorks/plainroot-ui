@@ -591,7 +591,7 @@ lattice_ui_widget* lattice_ui_button_create_v1(
     float flex_weight, lattice_ui_button_activated_fn callback,
     void* user_data) {
   return create_text_widget(context, utf8, utf8_length, LATTICE_UI_WIDGET_BUTTON,
-                            LATTICE_UI_COLOR_ON_ACCENT, flex_weight, callback,
+                            LATTICE_UI_COLOR_ON_PRIMARY_V3, flex_weight, callback,
                             user_data);
 }
 

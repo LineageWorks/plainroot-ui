@@ -31,7 +31,7 @@ struct lattice_ui_rich_text_run {
   std::string text;
   std::string link_uri;
   size_t text_offset = 0;
-  uint32_t color_role = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t color_role = LATTICE_UI_COLOR_ON_SURFACE_V3;
   uint32_t decorations = 0;
   lattice_ui_link_activated_fn activated = nullptr;
   void* user_data = nullptr;
@@ -51,7 +51,7 @@ struct lattice_ui_widget {
   lattice_ui_context* owner = nullptr;
   uint32_t role = LATTICE_UI_WIDGET_CONTAINER;
   uint32_t axis = LATTICE_UI_AXIS_VERTICAL;
-  uint32_t color_role = LATTICE_UI_COLOR_TEXT_PRIMARY;
+  uint32_t color_role = LATTICE_UI_COLOR_ON_SURFACE_V3;
   float spacing = 0.0F;
   float flex_weight = 0.0F;
   float corner_radius_override = -1.0F;
@@ -79,7 +79,7 @@ struct lattice_ui_widget {
   uint32_t vertical_alignment = LATTICE_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
   uint32_t active_index = 0;
-  uint32_t divider_color_role = LATTICE_UI_COLOR_SURFACE_VARIANT;
+  uint32_t divider_color_role = LATTICE_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = LATTICE_UI_IMAGE_FIT_CONTAIN;

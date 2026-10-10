@@ -179,7 +179,7 @@ per-side borders are not part of this subset.
 
 ```css
 .card {
-  background-color: var(--lattice-color-surface-variant);
+  background-color: var(--lattice-color-surface-container);
   border-radius: 12px;
   padding: var(--lattice-space-4);
 }

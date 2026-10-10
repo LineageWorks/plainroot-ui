@@ -91,7 +91,7 @@ extern "C" lattice_ui_widget* lattice_ui_code_block_create_v1(
             LATTICE_UI_RESULT_OK ||
         lattice_ui_rich_text_append_v1(
             rich_text, text.data(), static_cast<uint32_t>(text.size()),
-            LATTICE_UI_COLOR_TEXT_PRIMARY, LATTICE_UI_RICH_TEXT_CODE,
+            LATTICE_UI_COLOR_ON_SURFACE_V3, LATTICE_UI_RICH_TEXT_CODE,
             nullptr, 0, nullptr, nullptr) != LATTICE_UI_RESULT_OK)
       return nullptr;
     return scroll;

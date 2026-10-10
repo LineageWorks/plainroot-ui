@@ -257,7 +257,7 @@ lattice_ui_widget* lattice_ui_form_field_create_v1(
         context, LATTICE_UI_WIDGET_LABEL, description_utf8,
         description_length, 0.0F);
     if (description == nullptr) return nullptr;
-    description->color_role = LATTICE_UI_COLOR_TEXT_SECONDARY;
+    description->color_role = LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3;
     if (lattice_ui_widget_add_child_v1(field, description) !=
         LATTICE_UI_RESULT_OK)
       return nullptr;

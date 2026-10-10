@@ -43,19 +43,28 @@ lattice_ui_result_v1 lattice_ui_theme_default_v3(
     std::copy(value.base.base.colors[role], value.base.base.colors[role] + 4,
               value.colors[role]);
 
-  const bool dark = preset == LATTICE_UI_THEME_DARK;
-  const Rgba primary_container = dark ? Rgba{0.22F, 0.29F, 0.48F, 1.0F}
-                                      : Rgba{0.85F, 0.89F, 0.99F, 1.0F};
-  const Rgba on_primary_container = dark ? Rgba{0.88F, 0.90F, 1.0F, 1.0F}
-                                         : Rgba{0.08F, 0.15F, 0.34F, 1.0F};
+  const bool high_contrast = preset == LATTICE_UI_THEME_HIGH_CONTRAST;
+  const bool dark = preset == LATTICE_UI_THEME_DARK || high_contrast;
+  const Rgba primary_container = high_contrast
+      ? Rgba{0.04F, 0.06F, 0.34F, 1.0F}
+      : dark ? Rgba{0.22F, 0.29F, 0.48F, 1.0F}
+             : Rgba{0.85F, 0.89F, 0.99F, 1.0F};
+  const Rgba on_primary_container = high_contrast
+      ? Rgba{1.0F, 1.0F, 1.0F, 1.0F}
+      : dark ? Rgba{0.88F, 0.90F, 1.0F, 1.0F}
+             : Rgba{0.08F, 0.15F, 0.34F, 1.0F};
   const Rgba secondary = dark ? Rgba{0.70F, 0.78F, 0.93F, 1.0F}
                               : Rgba{0.29F, 0.37F, 0.55F, 1.0F};
   const Rgba on_secondary = dark ? Rgba{0.09F, 0.13F, 0.22F, 1.0F}
                                  : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
-  const Rgba secondary_container = dark ? Rgba{0.25F, 0.32F, 0.45F, 1.0F}
-                                        : Rgba{0.88F, 0.91F, 0.97F, 1.0F};
-  const Rgba on_secondary_container = dark ? Rgba{0.87F, 0.90F, 0.98F, 1.0F}
-                                           : Rgba{0.10F, 0.15F, 0.25F, 1.0F};
+  const Rgba secondary_container = high_contrast
+      ? Rgba{0.12F, 0.12F, 0.12F, 1.0F}
+      : dark ? Rgba{0.25F, 0.32F, 0.45F, 1.0F}
+             : Rgba{0.88F, 0.91F, 0.97F, 1.0F};
+  const Rgba on_secondary_container = high_contrast
+      ? Rgba{1.0F, 1.0F, 1.0F, 1.0F}
+      : dark ? Rgba{0.87F, 0.90F, 0.98F, 1.0F}
+             : Rgba{0.10F, 0.15F, 0.25F, 1.0F};
   const Rgba tertiary = dark ? Rgba{0.84F, 0.67F, 0.84F, 1.0F}
                              : Rgba{0.45F, 0.27F, 0.46F, 1.0F};
   const Rgba on_tertiary = dark ? Rgba{0.20F, 0.10F, 0.21F, 1.0F}
@@ -64,12 +73,18 @@ lattice_ui_result_v1 lattice_ui_theme_default_v3(
                                        : Rgba{0.95F, 0.86F, 0.96F, 1.0F};
   const Rgba on_tertiary_container = dark ? Rgba{0.96F, 0.87F, 0.97F, 1.0F}
                                           : Rgba{0.20F, 0.10F, 0.22F, 1.0F};
-  const Rgba error_container = dark ? Rgba{0.55F, 0.15F, 0.18F, 1.0F}
-                                    : Rgba{1.0F, 0.85F, 0.84F, 1.0F};
-  const Rgba on_error = dark ? Rgba{0.25F, 0.0F, 0.04F, 1.0F}
-                             : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
-  const Rgba on_error_container = dark ? Rgba{1.0F, 0.87F, 0.87F, 1.0F}
-                                       : Rgba{0.36F, 0.04F, 0.07F, 1.0F};
+  const Rgba error_container = high_contrast
+      ? Rgba{0.42F, 0.04F, 0.06F, 1.0F}
+      : dark ? Rgba{0.55F, 0.15F, 0.18F, 1.0F}
+             : Rgba{1.0F, 0.85F, 0.84F, 1.0F};
+  const Rgba on_error = high_contrast
+      ? Rgba{1.0F, 1.0F, 1.0F, 1.0F}
+      : dark ? Rgba{0.25F, 0.0F, 0.04F, 1.0F}
+             : Rgba{1.0F, 1.0F, 1.0F, 1.0F};
+  const Rgba on_error_container = high_contrast
+      ? Rgba{1.0F, 1.0F, 1.0F, 1.0F}
+      : dark ? Rgba{1.0F, 0.87F, 0.87F, 1.0F}
+             : Rgba{0.36F, 0.04F, 0.07F, 1.0F};
 
   set_color(&value, LATTICE_UI_COLOR_PRIMARY_V3,
             value.base.base.colors[LATTICE_UI_COLOR_ACCENT]);
@@ -106,28 +121,40 @@ lattice_ui_result_v1 lattice_ui_theme_default_v3(
   set_color(&value, LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
             value.base.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_DIM_V3,
-            dark ? 0.035F : 0.84F, dark ? 0.045F : 0.85F,
-            dark ? 0.070F : 0.88F);
+            high_contrast ? 0.0F : dark ? 0.035F : 0.84F,
+            high_contrast ? 0.0F : dark ? 0.045F : 0.85F,
+            high_contrast ? 0.0F : dark ? 0.070F : 0.88F);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_BRIGHT_V3,
-            dark ? 0.24F : 1.0F, dark ? 0.27F : 1.0F,
-            dark ? 0.34F : 1.0F);
+            high_contrast ? 0.12F : dark ? 0.24F : 1.0F,
+            high_contrast ? 0.12F : dark ? 0.27F : 1.0F,
+            high_contrast ? 0.12F : dark ? 0.34F : 1.0F);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_LOWEST_V3,
-            dark ? 0.02F : 1.0F, dark ? 0.03F : 1.0F,
-            dark ? 0.05F : 1.0F);
+            high_contrast ? 0.0F : dark ? 0.02F : 1.0F,
+            high_contrast ? 0.0F : dark ? 0.03F : 1.0F,
+            high_contrast ? 0.0F : dark ? 0.05F : 1.0F);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
             value.base.base.colors[LATTICE_UI_COLOR_SURFACE]);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_V3,
             value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGH_V3,
-            dark ? 0.16F : 0.94F, dark ? 0.19F : 0.95F,
-            dark ? 0.26F : 0.97F);
+            high_contrast ? 0.22F : dark ? 0.16F : 0.94F,
+            high_contrast ? 0.22F : dark ? 0.19F : 0.95F,
+            high_contrast ? 0.22F : dark ? 0.26F : 0.97F);
   set_color(&value, LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3,
-            dark ? 0.20F : 0.91F, dark ? 0.23F : 0.93F,
-            dark ? 0.30F : 0.95F);
-  set_color(&value, LATTICE_UI_COLOR_OUTLINE_V3,
-            value.base.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
-  set_color(&value, LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
-            value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+            high_contrast ? 0.30F : dark ? 0.20F : 0.91F,
+            high_contrast ? 0.30F : dark ? 0.23F : 0.93F,
+            high_contrast ? 0.30F : dark ? 0.30F : 0.95F);
+  if (high_contrast) {
+    set_color(&value, LATTICE_UI_COLOR_OUTLINE_V3,
+              0.88F, 0.88F, 0.88F);
+    set_color(&value, LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
+              0.60F, 0.60F, 0.60F);
+  } else {
+    set_color(&value, LATTICE_UI_COLOR_OUTLINE_V3,
+              value.base.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
+    set_color(&value, LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
+              value.base.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
+  }
   set_color(&value, LATTICE_UI_COLOR_INVERSE_SURFACE_V3,
             dark ? 0.90F : 0.18F, dark ? 0.91F : 0.19F,
             dark ? 0.96F : 0.25F);

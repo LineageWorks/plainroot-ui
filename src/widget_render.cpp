@@ -238,6 +238,39 @@ bool emit_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           x_offset, align_end);
 }
 
+bool emit_label_text(plainroot_ui_context* context,
+                     plainroot_ui_widget* widget,
+                     plainroot_render_command_list_v2* commands) {
+  const bool overflows =
+      widget->text_metrics.advance_x > widget->bounds.width;
+  auto* layout = overflows ? widget->ellipsis_layout : widget->text_layout;
+  const auto& metrics = overflows ? widget->ellipsis_metrics
+                                  : widget->text_metrics;
+  if (layout == nullptr) return true;
+
+  const bool previous_has_clip = context->has_active_clip;
+  const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+  plainroot_ui_rect_v1 clip = widget->bounds;
+  if (previous_has_clip) {
+    const float right = std::min(clip.x + clip.width,
+                                 previous_clip.x + previous_clip.width);
+    const float bottom = std::min(clip.y + clip.height,
+                                  previous_clip.y + previous_clip.height);
+    clip.x = std::max(clip.x, previous_clip.x);
+    clip.y = std::max(clip.y, previous_clip.y);
+    clip.width = std::max(0.0F, right - clip.x);
+    clip.height = std::max(0.0F, bottom - clip.y);
+  }
+  context->has_active_clip = true;
+  context->active_clip = clip;
+  const bool emitted = emit_text_layout(
+      context, widget, commands, widget->color_role, layout, metrics, 0.0F,
+      true);
+  context->has_active_clip = previous_has_clip;
+  context->active_clip = previous_clip;
+  return emitted;
+}
+
 bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
                     plainroot_render_command_list_v2* commands) {
   if (widget->paragraph_layout == nullptr) return true;
@@ -727,8 +760,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         return false;
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_LABEL) {
-    if (!emit_text(context, widget, commands, widget->color_role, 0.0F,
-                   true)) return false;
+    if (!emit_label_text(context, widget, commands)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
     if (!emit_rich_text(context, widget, commands)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_IMAGE) {

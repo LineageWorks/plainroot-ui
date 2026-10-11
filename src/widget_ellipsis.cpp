@@ -1,0 +1,77 @@
+#include "widgets_internal.hpp"
+
+#include <algorithm>
+#include <vector>
+
+namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 update_label_ellipsis_internal(
+    plainroot_ui_widget* widget, float available_width) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_LABEL)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->ellipsis_source_layout == widget->text_layout &&
+      widget->ellipsis_width == available_width)
+    return PLAINROOT_UI_RESULT_OK;
+
+  plainroot_render_text_layout_destroy(widget->ellipsis_layout);
+  widget->ellipsis_layout = nullptr;
+  widget->ellipsis_source_layout = widget->text_layout;
+  widget->ellipsis_width = available_width;
+  if (widget->text_layout == nullptr || widget->text.empty() ||
+      available_width <= 0.0F ||
+      widget->text_metrics.advance_x <= available_width)
+    return PLAINROOT_UI_RESULT_OK;
+
+  std::vector<uint32_t> cluster_starts{0};
+  const size_t glyph_count =
+      plainroot_render_text_layout_glyph_count(widget->text_layout);
+  cluster_starts.reserve(glyph_count + 1);
+  for (size_t index = 0; index < glyph_count; ++index) {
+    plainroot_render_text_glyph_v1 glyph{};
+    glyph.struct_size = sizeof(glyph);
+    if (!plainroot_render_text_layout_glyph_v1(widget->text_layout, index,
+                                               &glyph))
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (glyph.cluster < widget->text.size())
+      cluster_starts.push_back(glyph.cluster);
+  }
+  std::sort(cluster_starts.begin(), cluster_starts.end());
+  cluster_starts.erase(
+      std::unique(cluster_starts.begin(), cluster_starts.end()),
+      cluster_starts.end());
+
+  constexpr char ellipsis[] = "\xe2\x80\xa6";
+  size_t low = 0;
+  size_t high = cluster_starts.size();
+  plainroot_render_text_layout* best_layout = nullptr;
+  plainroot_render_text_metrics_v1 best_metrics{};
+  while (low < high) {
+    const size_t middle = low + (high - low) / 2;
+    std::string candidate = widget->text.substr(0, cluster_starts[middle]);
+    candidate += ellipsis;
+    plainroot_render_text_layout* layout = nullptr;
+    plainroot_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    const auto result = make_text_layout(widget->owner, candidate,
+                                        widget->owner->text_context, &layout,
+                                        &metrics);
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      plainroot_render_text_layout_destroy(best_layout);
+      return result;
+    }
+    if (metrics.advance_x <= available_width) {
+      plainroot_render_text_layout_destroy(best_layout);
+      best_layout = layout;
+      best_metrics = metrics;
+      low = middle + 1;
+    } else {
+      plainroot_render_text_layout_destroy(layout);
+      high = middle;
+    }
+  }
+  widget->ellipsis_layout = best_layout;
+  widget->ellipsis_metrics = best_metrics;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+} // namespace plainroot::ui::widgets

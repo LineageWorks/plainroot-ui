@@ -28,6 +28,8 @@ The current foundation provides:
   multiline text area, and form-field widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation/editing, and accessibility
   role/name/state queries;
+- single-line labels that replace overflowing text with a shaped ellipsis and
+  clip glyph drawing to their assigned logical bounds;
 - raised, flat, and outlined button styles; split buttons with separate primary
   and secondary actions; and horizontal, single-selection button groups;
 - in-window modal overlays with a dimmed backdrop, modal input routing,

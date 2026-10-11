@@ -305,6 +305,8 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_image_create_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
     plainroot_ui_widget *image, plainroot_render_image_id image_id,
     uint32_t source_width, uint32_t source_height);
+/* Labels stay single-line. If their assigned width is too small, the UI
+ * shapes a grapheme-safe ellipsized run and clips drawing to the label bounds. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);

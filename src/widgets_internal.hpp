@@ -104,11 +104,15 @@ struct plainroot_ui_widget {
   plainroot_render_text_paragraph_metrics_v1 paragraph_metrics{};
   size_t active_link_run = 0;
   plainroot_render_text_layout* text_layout = nullptr;
+  plainroot_render_text_layout* ellipsis_layout = nullptr;
+  const plainroot_render_text_layout* ellipsis_source_layout = nullptr;
+  float ellipsis_width = -1.0F;
   plainroot_render_text_layout* placeholder_layout = nullptr;
   plainroot_render_text_layout* display_layout = nullptr;
   plainroot_render_text_layout* form_error_layout = nullptr;
   plainroot_render_text_layout* range_display_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
+  plainroot_render_text_metrics_v1 ellipsis_metrics{};
   plainroot_render_text_metrics_v1 display_metrics{};
   plainroot_render_text_metrics_v1 form_error_metrics{};
   plainroot_render_text_metrics_v1 range_display_metrics{};
@@ -139,6 +143,7 @@ struct plainroot_ui_widget {
 
   ~plainroot_ui_widget() {
     plainroot_render_text_layout_destroy(text_layout);
+    plainroot_render_text_layout_destroy(ellipsis_layout);
     plainroot_render_text_layout_destroy(placeholder_layout);
     plainroot_render_text_layout_destroy(display_layout);
     plainroot_render_text_layout_destroy(form_error_layout);
@@ -238,6 +243,8 @@ plainroot_ui_result_v1 make_text_layout(
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
     plainroot_render_text_metrics_v1* metrics);
+plainroot_ui_result_v1 update_label_ellipsis_internal(
+    plainroot_ui_widget* widget, float available_width);
 
 bool color_role_for_variable_internal(std::string_view name, uint32_t* role);
 

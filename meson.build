@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.6.0',
+  version: '0.6.1',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -48,6 +48,7 @@ ui_library = library(
     'src/widget_modal.cpp',
     'src/widget_render.cpp',
     'src/widget_text.cpp',
+    'src/widget_ellipsis.cpp',
     'src/widget_controls.cpp',
     'src/widget_buttons.cpp',
     'src/widget_measure.cpp',

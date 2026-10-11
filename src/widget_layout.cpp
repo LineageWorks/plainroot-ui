@@ -471,6 +471,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     for (const auto& [widget, rect] : staged) {
+      if (widget->role != PLAINROOT_UI_WIDGET_LABEL) continue;
+      const auto result =
+          plainroot::ui::widgets::update_label_ellipsis_internal(
+              widget, rect.width);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+    }
+    for (const auto& [widget, rect] : staged) {
       if (widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT || rect.width <= 0.0F)
         continue;
       const auto result =

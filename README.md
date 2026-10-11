@@ -198,8 +198,12 @@ axis deltas with `lattice_ui_context_handle_scroll_v1`; scroll areas and text
 areas consume them at the pointer position. Text currently follows
 `lattice-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. The application showcase lives in `lattice-toolkit`, which owns
-bootstrap, window integration, input routing, and rendering coordination. See
+across runs. Plain UI text runs containing Arabic-script characters are
+explicitly shaped as Arabic, including when a Latin product name appears
+earlier in the same string. Mixed-direction paragraph ordering remains the
+application's responsibility. The application showcase lives in
+`lattice-toolkit`, which owns bootstrap, window integration, input routing,
+and rendering coordination. See
 [the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
 
 The planned input model treats keyboard navigation as a primary interaction

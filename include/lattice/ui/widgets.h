@@ -209,8 +209,10 @@ typedef void (*lattice_ui_modal_dismissed_fn)(
     void *user_data, uint32_t reason);
 
 /* Text uses lattice-render's single-font, single-script horizontal run
- * contract. Paragraph bidi, font fallback, wrapping, and shaping across
- * multiple runs remain the application's responsibility. The context copies
+ * contract. Plain text runs containing Arabic-script characters are explicitly
+ * tagged as Arabic for shaping, including mixed Latin and Arabic strings.
+ * Paragraph bidi, font fallback, wrapping, and shaping across multiple runs
+ * remain the application's responsibility. The context copies
  * theme/font inputs and owns all widget handles it creates. Context mutation
  * and widget access require external synchronization. Activation callbacks
  * run synchronously inside handle_event and user_data remains caller-owned.

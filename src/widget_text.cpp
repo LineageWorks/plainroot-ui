@@ -4,6 +4,46 @@
 
 namespace lattice::ui::widgets {
 
+namespace {
+
+bool is_arabic_script_codepoint(uint32_t codepoint) {
+  return (codepoint >= 0x0600 && codepoint <= 0x06ff) ||
+         (codepoint >= 0x0750 && codepoint <= 0x077f) ||
+         (codepoint >= 0x0870 && codepoint <= 0x089f) ||
+         (codepoint >= 0x08a0 && codepoint <= 0x08ff) ||
+         (codepoint >= 0xfb50 && codepoint <= 0xfdff) ||
+         (codepoint >= 0xfe70 && codepoint <= 0xfeff) ||
+         (codepoint >= 0x1ee00 && codepoint <= 0x1eeff);
+}
+
+bool contains_arabic_script(const std::string& text) {
+  for (size_t offset = 0; offset < text.size();) {
+    const auto first = static_cast<unsigned char>(text[offset++]);
+    uint32_t codepoint = first;
+    size_t continuation_count = 0;
+    if ((first & 0xe0) == 0xc0) {
+      codepoint = first & 0x1f;
+      continuation_count = 1;
+    } else if ((first & 0xf0) == 0xe0) {
+      codepoint = first & 0x0f;
+      continuation_count = 2;
+    } else if ((first & 0xf8) == 0xf0) {
+      codepoint = first & 0x07;
+      continuation_count = 3;
+    }
+    if (continuation_count > text.size() - offset) return false;
+    for (size_t index = 0; index < continuation_count; ++index) {
+      const auto next = static_cast<unsigned char>(text[offset++]);
+      if ((next & 0xc0) != 0x80) return false;
+      codepoint = (codepoint << 6) | (next & 0x3f);
+    }
+    if (is_arabic_script_codepoint(codepoint)) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
 lattice_ui_result_v1 make_text_layout(
     const lattice_ui_context* context, const std::string& text,
     lattice_render_text_context* text_context,
@@ -21,6 +61,11 @@ lattice_ui_result_v1 make_text_layout(
   options.direction = context->text_direction == LATTICE_UI_TEXT_RTL
                           ? LATTICE_RENDER_TEXT_RTL
                           : LATTICE_RENDER_TEXT_LTR;
+  // A single run can contain both a Latin product name and Arabic prose.
+  // HarfBuzz's segment-property guess would otherwise treat the Arabic as
+  // Latin when the run starts with that product name, preventing joining.
+  if (contains_arabic_script(text))
+    options.script_tag = LATTICE_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
   options.language = context->language.empty() ? nullptr : context->language.c_str();
   lattice_render_text_layout* value =
       lattice_render_text_layout_create_v1(text_context, &options);

@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 
+#include <cmath>
 #include <new>
 
 namespace lattice::ui::widgets {
@@ -77,6 +78,10 @@ lattice_ui_result_v1 make_text_layout(
     lattice_render_text_layout_destroy(value);
     return LATTICE_UI_RESULT_RENDER_ERROR;
   }
+  // Keep widget sizing in a positive-width coordinate space. HarfBuzz uses
+  // negative horizontal advances for RTL runs, while UI layout sizes are
+  // physical widths.
+  measured.advance_x = std::abs(measured.advance_x);
   *layout = value;
   *metrics = measured;
   return LATTICE_UI_RESULT_OK;

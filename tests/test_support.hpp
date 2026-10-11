@@ -72,7 +72,8 @@ inline std::vector<char> load_font() {
 
 class Context {
  public:
-  explicit Context(uint32_t text_direction = LATTICE_UI_TEXT_LTR)
+  explicit Context(uint32_t text_direction = LATTICE_UI_TEXT_LTR,
+                   const char* language = nullptr)
       : font_(load_font()) {
     if (font_.empty()) return;
     lattice_ui_context_options_v1 options{};
@@ -80,7 +81,9 @@ class Context {
     options.font_data = font_.data();
     options.font_data_size = font_.size();
     options.text_direction = text_direction;
-    options.language = text_direction == LATTICE_UI_TEXT_RTL ? "ar" : "en";
+    options.language = language != nullptr
+        ? language
+        : (text_direction == LATTICE_UI_TEXT_RTL ? "ar" : "en");
     context_ = lattice_ui_context_create_v1(&options);
   }
   ~Context() { lattice_ui_context_destroy(context_); }

@@ -191,8 +191,6 @@ bool emit_text_at(lattice_ui_context* context, lattice_ui_widget* widget,
   std::copy(context->semantic_colors[color_role].begin(),
             context->semantic_colors[color_role].end(), command.base.color);
   command.base.x = x;
-  if (context->text_direction == LATTICE_UI_TEXT_RTL)
-    command.base.x += std::abs(metrics.advance_x);
   command.base.y = top + metrics.ascent;
   command.layout = layout;
   apply_active_clip(context, command);
@@ -218,9 +216,8 @@ bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
   command.base.x = widget->bounds.x + x_offset;
   if (context->text_direction == LATTICE_UI_TEXT_RTL) {
     if (align_end)
-      command.base.x = widget->bounds.x + widget->bounds.width - x_offset;
-    else
-      command.base.x += std::abs(metrics.advance_x);
+      command.base.x = widget->bounds.x + widget->bounds.width - x_offset -
+                       std::abs(metrics.advance_x);
   }
   const float text_height = metrics.ascent + metrics.descent;
   command.base.y = widget->bounds.y +

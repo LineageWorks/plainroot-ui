@@ -214,12 +214,9 @@ bool emit_text_layout(lattice_ui_context* context, lattice_ui_widget* widget,
   std::copy(context->semantic_colors[color_role].begin(),
             context->semantic_colors[color_role].end(), command.base.color);
   command.base.x = widget->bounds.x + x_offset;
-  if (context->text_direction == LATTICE_UI_TEXT_RTL) {
-    if (align_end)
-      command.base.x = widget->bounds.x + widget->bounds.width - x_offset;
-    else
-      command.base.x += std::abs(metrics.advance_x);
-  }
+  if (context->text_direction == LATTICE_UI_TEXT_RTL && align_end)
+    command.base.x = widget->bounds.x + widget->bounds.width - x_offset -
+                     std::abs(metrics.advance_x);
   const float text_height = metrics.ascent + metrics.descent;
   command.base.y = widget->bounds.y +
                    (widget->bounds.height - text_height) * 0.5F +

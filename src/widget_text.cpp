@@ -3,7 +3,7 @@
 #include <cmath>
 #include <new>
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
 namespace {
 
@@ -45,45 +45,45 @@ bool contains_arabic_script(const std::string& text) {
 
 }  // namespace
 
-lattice_ui_result_v1 make_text_layout(
-    const lattice_ui_context* context, const std::string& text,
-    lattice_render_text_context* text_context,
-    lattice_render_text_layout** layout,
-    lattice_render_text_metrics_v1* metrics) {
+plainroot_ui_result_v1 make_text_layout(
+    const plainroot_ui_context* context, const std::string& text,
+    plainroot_render_text_context* text_context,
+    plainroot_render_text_layout** layout,
+    plainroot_render_text_metrics_v1* metrics) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
-  lattice_render_text_layout_options_v1 options{};
+  plainroot_render_text_layout_options_v1 options{};
   options.struct_size = sizeof(options);
   options.utf8 = text.data();
   options.utf8_length = static_cast<uint32_t>(text.size());
   options.font_size = context->theme.font_size;
-  options.direction = context->text_direction == LATTICE_UI_TEXT_RTL
-                          ? LATTICE_RENDER_TEXT_RTL
-                          : LATTICE_RENDER_TEXT_LTR;
+  options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
+                          ? PLAINROOT_RENDER_TEXT_RTL
+                          : PLAINROOT_RENDER_TEXT_LTR;
   // A single run can contain both a Latin product name and Arabic prose.
   // HarfBuzz's segment-property guess would otherwise treat the Arabic as
   // Latin when the run starts with that product name, preventing joining.
   if (contains_arabic_script(text))
-    options.script_tag = LATTICE_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
+    options.script_tag = PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
   options.language = context->language.empty() ? nullptr : context->language.c_str();
-  lattice_render_text_layout* value =
-      lattice_render_text_layout_create_v1(text_context, &options);
-  if (value == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+  plainroot_render_text_layout* value =
+      plainroot_render_text_layout_create_v1(text_context, &options);
+  if (value == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
-  lattice_render_text_metrics_v1 measured{};
+  plainroot_render_text_metrics_v1 measured{};
   measured.struct_size = sizeof(measured);
-  if (!lattice_render_text_layout_metrics_v1(value, &measured)) {
-    lattice_render_text_layout_destroy(value);
-    return LATTICE_UI_RESULT_RENDER_ERROR;
+  if (!plainroot_render_text_layout_metrics_v1(value, &measured)) {
+    plainroot_render_text_layout_destroy(value);
+    return PLAINROOT_UI_RESULT_RENDER_ERROR;
   }
   // Keep widget sizing in a positive-width coordinate space for both text
   // directions; UI layout sizes describe physical widths.
   measured.advance_x = std::abs(measured.advance_x);
   *layout = value;
   *metrics = measured;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets

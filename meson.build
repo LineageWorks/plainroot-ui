@@ -1,5 +1,5 @@
 project(
-  'lattice-ui',
+  'plainroot-ui',
   ['c', 'cpp'],
   version: '0.6.0',
   license: 'LGPL-3.0-or-later',
@@ -12,15 +12,15 @@ project(
   ],
 )
 
-render_source_dir = get_option('lattice_render_source_dir')
-render_build_dir = get_option('lattice_render_build_dir')
+render_source_dir = get_option('plainroot_render_source_dir')
+render_build_dir = get_option('plainroot_render_build_dir')
 if render_source_dir != '' or render_build_dir != ''
   if render_source_dir == '' or render_build_dir == ''
-    error('set both lattice_render_source_dir and lattice_render_build_dir')
+    error('set both plainroot_render_source_dir and plainroot_render_build_dir')
   endif
   cpp = meson.get_compiler('cpp')
   render_library_dep = cpp.find_library(
-    'lattice-render', dirs: [render_build_dir], required: true)
+    'plainroot-render', dirs: [render_build_dir], required: true)
   render_dep = declare_dependency(
     include_directories: include_directories(
       join_paths(render_source_dir, 'include')),
@@ -28,11 +28,11 @@ if render_source_dir != '' or render_build_dir != ''
     link_args: ['-Wl,-rpath,' + render_build_dir],
   )
 else
-  render_dep = dependency('lattice-render', version: '>= 0.3.0')
+  render_dep = dependency('plainroot-render', version: '>= 0.3.0')
 endif
 
 ui_library = library(
-  'lattice-ui',
+  'plainroot-ui',
   [
     'src/api.cpp',
     'src/layout.cpp',
@@ -64,7 +64,7 @@ ui_library = library(
   ],
   dependencies: render_dep,
   include_directories: include_directories('include'),
-  cpp_args: ['-DLATTICE_UI_BUILD', '-fvisibility-inlines-hidden'],
+  cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
   soversion: '0',
   gnu_symbol_visibility: 'hidden',
@@ -72,28 +72,28 @@ ui_library = library(
 )
 
 install_headers(
-  'include/lattice/ui/ui.h',
-  'include/lattice/ui/ui.hpp',
-  'include/lattice/ui/theme.h',
-  'include/lattice/ui/style.h',
-  'include/lattice/ui/widgets.h',
-  'include/lattice/ui/content.h',
-  subdir: 'lattice/ui',
+  'include/plainroot/ui/ui.h',
+  'include/plainroot/ui/ui.hpp',
+  'include/plainroot/ui/theme.h',
+  'include/plainroot/ui/style.h',
+  'include/plainroot/ui/widgets.h',
+  'include/plainroot/ui/content.h',
+  subdir: 'plainroot/ui',
 )
 
 pkg = import('pkgconfig')
 pkg.generate(
   ui_library,
-  name: 'lattice-ui',
-  description: 'Retained widgets, themed layout, and scene emission for LatticeDesktop',
+  name: 'plainroot-ui',
+  description: 'Retained widgets, themed layout, and scene emission for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['lattice-render >= 0.3.0'],
+  requires: ['plainroot-render >= 0.3.0'],
 )
 
 test_support = include_directories('tests')
 layout_test = executable(
-  'lattice-ui-layout-tests',
+  'plainroot-ui-layout-tests',
   'tests/layout_containers_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,
@@ -102,7 +102,7 @@ layout_test = executable(
 test('UI layout containers', layout_test)
 
 widgets_test = executable(
-  'lattice-ui-widgets-tests',
+  'plainroot-ui-widgets-tests',
   'tests/widgets_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,
@@ -111,7 +111,7 @@ widgets_test = executable(
 test('UI widgets and controls', widgets_test)
 
 dropdown_test = executable(
-  'lattice-ui-dropdown-tests',
+  'plainroot-ui-dropdown-tests',
   'tests/dropdown_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,
@@ -120,7 +120,7 @@ dropdown_test = executable(
 test('UI dropdown menu', dropdown_test)
 
 views_test = executable(
-  'lattice-ui-views-tests',
+  'plainroot-ui-views-tests',
   'tests/views_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,
@@ -129,7 +129,7 @@ views_test = executable(
 test('UI view switcher and tabs', views_test)
 
 input_handling_test = executable(
-  'lattice-ui-input-handling-tests',
+  'plainroot-ui-input-handling-tests',
   'tests/input_handling_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,
@@ -138,7 +138,7 @@ input_handling_test = executable(
 test('UI input handled reporting', input_handling_test)
 
 rich_text_rtl_test = executable(
-  'lattice-ui-rich-text-rtl-tests',
+  'plainroot-ui-rich-text-rtl-tests',
   'tests/rich_text_rtl_test.cpp',
   link_with: ui_library,
   dependencies: render_dep,

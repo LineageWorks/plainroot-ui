@@ -2,20 +2,20 @@
 
 #include "widgets_internal.hpp"
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
+plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
                                                  float width);
-size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
+size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
                                          float x, float y);
-size_t rich_text_line_index_internal(const lattice_ui_widget* widget,
+size_t rich_text_line_index_internal(const plainroot_ui_widget* widget,
                                      size_t cursor);
-void rich_text_line_bounds_internal(const lattice_ui_widget* widget,
+void rich_text_line_bounds_internal(const plainroot_ui_widget* widget,
                                     size_t line_index, size_t* begin,
                                     size_t* end);
-size_t rich_text_link_at_internal(const lattice_ui_widget* widget, float x,
+size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
                                   float y);
-bool rich_text_activate_link_internal(lattice_ui_widget* widget,
+bool rich_text_activate_link_internal(plainroot_ui_widget* widget,
                                      size_t run_index);
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets

@@ -1,7 +1,7 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
 
-#include <lattice/ui/style.h>
+#include <plainroot/ui/style.h>
 
 #include "geometry.hpp"
 
@@ -10,10 +10,10 @@
 #include <new>
 #include <utility>
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-bool owns_widget(const lattice_ui_context* context,
-                 const lattice_ui_widget* widget) {
+bool owns_widget(const plainroot_ui_context* context,
+                 const plainroot_ui_widget* widget) {
   if (context == nullptr || widget == nullptr || widget->owner != context)
     return false;
   for (const auto& owned : context->widgets)
@@ -21,35 +21,35 @@ bool owns_widget(const lattice_ui_context* context,
   return false;
 }
 
-bool is_container(const lattice_ui_widget* widget) {
+bool is_container(const plainroot_ui_widget* widget) {
   return widget != nullptr &&
-         (widget->role == LATTICE_UI_WIDGET_CONTAINER ||
-          widget->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
-          widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP ||
-          widget->role == LATTICE_UI_WIDGET_LIST_BOX ||
-          widget->role == LATTICE_UI_WIDGET_DROPDOWN ||
-          widget->role == LATTICE_UI_WIDGET_SCROLL_AREA ||
-          widget->role == LATTICE_UI_WIDGET_FORM_FIELD ||
-          widget->role == LATTICE_UI_WIDGET_PADDING ||
-          widget->role == LATTICE_UI_WIDGET_ALIGNMENT ||
-          widget->role == LATTICE_UI_WIDGET_GRID ||
-          widget->role == LATTICE_UI_WIDGET_OVERLAY ||
-          widget->role == LATTICE_UI_WIDGET_WRAP ||
-          widget->role == LATTICE_UI_WIDGET_SPLIT_PANE ||
-          widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER ||
-          widget->role == LATTICE_UI_WIDGET_TABS ||
-          widget->role == LATTICE_UI_WIDGET_TAB ||
-          widget->role == LATTICE_UI_WIDGET_CALLOUT ||
-          widget->role == LATTICE_UI_WIDGET_DISCLOSURE);
+         (widget->role == PLAINROOT_UI_WIDGET_CONTAINER ||
+          widget->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
+          widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
+          widget->role == PLAINROOT_UI_WIDGET_LIST_BOX ||
+          widget->role == PLAINROOT_UI_WIDGET_DROPDOWN ||
+          widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+          widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD ||
+          widget->role == PLAINROOT_UI_WIDGET_PADDING ||
+          widget->role == PLAINROOT_UI_WIDGET_ALIGNMENT ||
+          widget->role == PLAINROOT_UI_WIDGET_GRID ||
+          widget->role == PLAINROOT_UI_WIDGET_OVERLAY ||
+          widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+          widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
+          widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+          widget->role == PLAINROOT_UI_WIDGET_TABS ||
+          widget->role == PLAINROOT_UI_WIDGET_TAB ||
+          widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+          widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE);
 }
 
-lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
+plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
                                           uint32_t role,
                                           float flex_weight) {
   if (context == nullptr || !std::isfinite(flex_weight) || flex_weight < 0.0F)
     return nullptr;
   try {
-    auto widget = std::make_unique<lattice_ui_widget>();
+    auto widget = std::make_unique<plainroot_ui_widget>();
     widget->owner = context;
     widget->role = role;
     widget->flex_weight = flex_weight;
@@ -65,29 +65,29 @@ lattice_ui_widget* create_widget_internal(lattice_ui_context* context,
   }
 }
 
-lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
+plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
                                               const std::string& text) {
-  if (widget != nullptr && widget->role == LATTICE_UI_WIDGET_TEXT_AREA)
+  if (widget != nullptr && widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
     return set_text_area_internal(widget, text);
-  lattice_render_text_layout* layout = nullptr;
-  lattice_render_text_metrics_v1 metrics{};
+  plainroot_render_text_layout* layout = nullptr;
+  plainroot_render_text_metrics_v1 metrics{};
   metrics.struct_size = sizeof(metrics);
   const auto result = make_text_layout(widget->owner, text,
                                       widget->owner->text_context, &layout,
                                       &metrics);
-  if (result != LATTICE_UI_RESULT_OK) return result;
-  lattice_render_text_layout* display_layout = nullptr;
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  plainroot_render_text_layout* display_layout = nullptr;
   if (widget->field_mode == 2) {
     std::string masked;
     for (const unsigned char byte : text)
       if ((byte & 0xC0u) != 0x80u) masked += "\xE2\x80\xA2";
-    lattice_render_text_metrics_v1 display_metrics{};
+    plainroot_render_text_metrics_v1 display_metrics{};
     display_metrics.struct_size = sizeof(display_metrics);
     const auto display_result = make_text_layout(
         widget->owner, masked, widget->owner->text_context, &display_layout,
         &display_metrics);
-    if (display_result != LATTICE_UI_RESULT_OK) {
-      lattice_render_text_layout_destroy(layout);
+    if (display_result != PLAINROOT_UI_RESULT_OK) {
+      plainroot_render_text_layout_destroy(layout);
       return display_result;
     }
     widget->display_metrics = display_metrics;
@@ -95,102 +95,102 @@ lattice_ui_result_v1 set_widget_text_internal(lattice_ui_widget* widget,
     widget->display_metrics = metrics;
   }
   widget->text = text;
-  lattice_render_text_layout_destroy(widget->text_layout);
-  lattice_render_text_layout_destroy(widget->display_layout);
+  plainroot_render_text_layout_destroy(widget->text_layout);
+  plainroot_render_text_layout_destroy(widget->display_layout);
   widget->text_layout = layout;
   widget->display_layout = display_layout;
   widget->text_metrics = metrics;
   mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-void mark_dirty(lattice_ui_context* context) {
+void mark_dirty(plainroot_ui_context* context) {
   context->laid_out = false;
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets
 
-extern "C" lattice_ui_result_v1 lattice_ui_widget_set_render_callback_v1(
-    lattice_ui_widget* widget, lattice_ui_widget_render_fn callback,
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_render_callback_v1(
+    plainroot_ui_widget* widget, plainroot_ui_widget_render_fn callback,
     void* user_data) {
   if (widget == nullptr || widget->owner == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->render_callback = callback;
   widget->callback_data = user_data;
-  lattice::ui::widgets::mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 namespace {
 
-constexpr float kSpacingMultipliers[LATTICE_UI_SPACING_COUNT_V2] = {
+constexpr float kSpacingMultipliers[PLAINROOT_UI_SPACING_COUNT_V2] = {
     0.0F, 0.5F, 1.0F, 1.5F, 2.0F, 3.0F, 4.0F, 6.0F};
 
-void sync_semantic_colors_from_legacy(lattice_ui_context* context,
-                                      const lattice_ui_theme_v1& theme) {
-  for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT; ++role)
+void sync_semantic_colors_from_legacy(plainroot_ui_context* context,
+                                      const plainroot_ui_theme_v1& theme) {
+  for (uint32_t role = 0; role < PLAINROOT_UI_COLOR_ROLE_COUNT; ++role)
     std::copy(theme.colors[role], theme.colors[role] + 4,
               context->semantic_colors[role].begin());
   const auto copy = [context, &theme](uint32_t target, uint32_t source) {
     std::copy(theme.colors[source], theme.colors[source] + 4,
               context->semantic_colors[target].begin());
   };
-  copy(LATTICE_UI_COLOR_PRIMARY_V3, LATTICE_UI_COLOR_ACCENT);
-  copy(LATTICE_UI_COLOR_ON_PRIMARY_V3, LATTICE_UI_COLOR_ON_ACCENT);
-  copy(LATTICE_UI_COLOR_ERROR_V3, LATTICE_UI_COLOR_DANGER);
-  copy(LATTICE_UI_COLOR_SURFACE_V3, LATTICE_UI_COLOR_CANVAS);
-  copy(LATTICE_UI_COLOR_ON_SURFACE_V3, LATTICE_UI_COLOR_TEXT_PRIMARY);
-  copy(LATTICE_UI_COLOR_SURFACE_VARIANT_V3,
-       LATTICE_UI_COLOR_SURFACE_VARIANT);
-  copy(LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
-       LATTICE_UI_COLOR_TEXT_SECONDARY);
-  copy(LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
-       LATTICE_UI_COLOR_SURFACE);
-  copy(LATTICE_UI_COLOR_SURFACE_CONTAINER_V3,
-       LATTICE_UI_COLOR_SURFACE_VARIANT);
-  copy(LATTICE_UI_COLOR_OUTLINE_V3, LATTICE_UI_COLOR_TEXT_SECONDARY);
-  copy(LATTICE_UI_COLOR_OUTLINE_VARIANT_V3,
-       LATTICE_UI_COLOR_SURFACE_VARIANT);
+  copy(PLAINROOT_UI_COLOR_PRIMARY_V3, PLAINROOT_UI_COLOR_ACCENT);
+  copy(PLAINROOT_UI_COLOR_ON_PRIMARY_V3, PLAINROOT_UI_COLOR_ON_ACCENT);
+  copy(PLAINROOT_UI_COLOR_ERROR_V3, PLAINROOT_UI_COLOR_DANGER);
+  copy(PLAINROOT_UI_COLOR_SURFACE_V3, PLAINROOT_UI_COLOR_CANVAS);
+  copy(PLAINROOT_UI_COLOR_ON_SURFACE_V3, PLAINROOT_UI_COLOR_TEXT_PRIMARY);
+  copy(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
+       PLAINROOT_UI_COLOR_SURFACE_VARIANT);
+  copy(PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3,
+       PLAINROOT_UI_COLOR_TEXT_SECONDARY);
+  copy(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+       PLAINROOT_UI_COLOR_SURFACE);
+  copy(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3,
+       PLAINROOT_UI_COLOR_SURFACE_VARIANT);
+  copy(PLAINROOT_UI_COLOR_OUTLINE_V3, PLAINROOT_UI_COLOR_TEXT_SECONDARY);
+  copy(PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3,
+       PLAINROOT_UI_COLOR_SURFACE_VARIANT);
 }
 
-void reset_semantic_colors_from_legacy(lattice_ui_context* context,
-                                       const lattice_ui_theme_v1& theme) {
-  const float average = (theme.colors[LATTICE_UI_COLOR_CANVAS][0] +
-                         theme.colors[LATTICE_UI_COLOR_CANVAS][1] +
-                         theme.colors[LATTICE_UI_COLOR_CANVAS][2]) / 3.0F;
-  lattice_ui_theme_v3 defaults{};
+void reset_semantic_colors_from_legacy(plainroot_ui_context* context,
+                                       const plainroot_ui_theme_v1& theme) {
+  const float average = (theme.colors[PLAINROOT_UI_COLOR_CANVAS][0] +
+                         theme.colors[PLAINROOT_UI_COLOR_CANVAS][1] +
+                         theme.colors[PLAINROOT_UI_COLOR_CANVAS][2]) / 3.0F;
+  plainroot_ui_theme_v3 defaults{};
   defaults.struct_size = sizeof(defaults);
-  const uint32_t preset = average < 0.5F ? LATTICE_UI_THEME_DARK
-                                          : LATTICE_UI_THEME_LIGHT;
-  if (lattice_ui_theme_default_v3(preset, &defaults) == LATTICE_UI_RESULT_OK) {
-    for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT_V3; ++role)
+  const uint32_t preset = average < 0.5F ? PLAINROOT_UI_THEME_DARK
+                                          : PLAINROOT_UI_THEME_LIGHT;
+  if (plainroot_ui_theme_default_v3(preset, &defaults) == PLAINROOT_UI_RESULT_OK) {
+    for (uint32_t role = 0; role < PLAINROOT_UI_COLOR_ROLE_COUNT_V3; ++role)
       std::copy(defaults.colors[role], defaults.colors[role] + 4,
                 context->semantic_colors[role].begin());
   }
   sync_semantic_colors_from_legacy(context, theme);
 }
 
-lattice_ui_widget* create_text_widget(lattice_ui_context* context,
+plainroot_ui_widget* create_text_widget(plainroot_ui_context* context,
                                      const char* utf8, uint32_t utf8_length,
                                      uint32_t role, uint32_t color_role,
                                      float flex_weight,
-                                     lattice_ui_button_activated_fn callback,
+                                     plainroot_ui_button_activated_fn callback,
                                      void* callback_data) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
-      color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
+      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
     return nullptr;
   try {
     std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
-    lattice_render_text_layout* layout = nullptr;
-    lattice_render_text_metrics_v1 metrics{};
+    plainroot_render_text_layout* layout = nullptr;
+    plainroot_render_text_metrics_v1 metrics{};
     metrics.struct_size = sizeof(metrics);
-    auto result = lattice::ui::widgets::make_text_layout(
+    auto result = plainroot::ui::widgets::make_text_layout(
         context, text, context->text_context, &layout, &metrics);
-    if (result != LATTICE_UI_RESULT_OK) return nullptr;
-    auto* widget = lattice::ui::widgets::create_widget_internal(context, role,
+    if (result != PLAINROOT_UI_RESULT_OK) return nullptr;
+    auto* widget = plainroot::ui::widgets::create_widget_internal(context, role,
                                                                  flex_weight);
     if (widget == nullptr) {
-      lattice_render_text_layout_destroy(layout);
+      plainroot_render_text_layout_destroy(layout);
       return nullptr;
     }
     widget->text = std::move(text);
@@ -205,38 +205,38 @@ lattice_ui_widget* create_text_widget(lattice_ui_context* context,
   }
 }
 
-lattice_ui_context* create_context(
-    const lattice_ui_context_options_v1* options,
-    const lattice_render_text_variation_v1* variations,
+plainroot_ui_context* create_context(
+    const plainroot_ui_context_options_v1* options,
+    const plainroot_render_text_variation_v1* variations,
     size_t variation_count, bool use_variation_options,
-    const lattice_ui_theme_v2* theme_v2 = nullptr) {
+    const plainroot_ui_theme_v2* theme_v2 = nullptr) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->font_data == nullptr || options->font_data_size == 0 ||
-      (options->text_direction != LATTICE_UI_TEXT_LTR &&
-       options->text_direction != LATTICE_UI_TEXT_RTL))
+      (options->text_direction != PLAINROOT_UI_TEXT_LTR &&
+       options->text_direction != PLAINROOT_UI_TEXT_RTL))
     return nullptr;
   try {
-    auto context = std::make_unique<lattice_ui_context>();
+    auto context = std::make_unique<plainroot_ui_context>();
     if (theme_v2 != nullptr) {
-      if (lattice_ui_theme_validate_v2(theme_v2) != LATTICE_UI_RESULT_OK)
+      if (plainroot_ui_theme_validate_v2(theme_v2) != PLAINROOT_UI_RESULT_OK)
         return nullptr;
       context->theme = theme_v2->base;
-      context->theme.spacing = theme_v2->spacing[LATTICE_UI_SPACE_2];
+      context->theme.spacing = theme_v2->spacing[PLAINROOT_UI_SPACE_2];
       std::copy(theme_v2->spacing,
-                theme_v2->spacing + LATTICE_UI_SPACING_COUNT_V2,
+                theme_v2->spacing + PLAINROOT_UI_SPACING_COUNT_V2,
                 context->spacing_tokens.begin());
     } else if (options->theme != nullptr) {
-      if (lattice_ui_theme_validate_v1(options->theme) != LATTICE_UI_RESULT_OK)
+      if (plainroot_ui_theme_validate_v1(options->theme) != PLAINROOT_UI_RESULT_OK)
         return nullptr;
       context->theme = *options->theme;
     } else {
       context->theme.struct_size = sizeof(context->theme);
-      if (lattice_ui_theme_default_v1(LATTICE_UI_THEME_DARK,
-                                      &context->theme) != LATTICE_UI_RESULT_OK)
+      if (plainroot_ui_theme_default_v1(PLAINROOT_UI_THEME_DARK,
+                                      &context->theme) != PLAINROOT_UI_RESULT_OK)
         return nullptr;
     }
     if (theme_v2 == nullptr) {
-      for (uint32_t index = 0; index < LATTICE_UI_SPACING_COUNT_V2; ++index)
+      for (uint32_t index = 0; index < PLAINROOT_UI_SPACING_COUNT_V2; ++index)
         context->spacing_tokens[index] =
             context->theme.spacing * kSpacingMultipliers[index];
     }
@@ -244,7 +244,7 @@ lattice_ui_context* create_context(
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
     if (use_variation_options) {
-      lattice_render_text_context_options_v2 text_options{};
+      plainroot_render_text_context_options_v2 text_options{};
       text_options.struct_size = sizeof(text_options);
       text_options.font_data = options->font_data;
       text_options.font_data_size = options->font_data_size;
@@ -252,15 +252,15 @@ lattice_ui_context* create_context(
       text_options.variations = variations;
       text_options.variation_count = variation_count;
       context->text_context =
-          lattice_render_text_context_create_v2(&text_options);
+          plainroot_render_text_context_create_v2(&text_options);
     } else {
-      lattice_render_text_context_options_v1 text_options{};
+      plainroot_render_text_context_options_v1 text_options{};
       text_options.struct_size = sizeof(text_options);
       text_options.font_data = options->font_data;
       text_options.font_data_size = options->font_data_size;
       text_options.face_index = options->font_face_index;
       context->text_context =
-          lattice_render_text_context_create_v1(&text_options);
+          plainroot_render_text_context_create_v1(&text_options);
     }
     if (context->text_context == nullptr) return nullptr;
     return context.release();
@@ -273,13 +273,13 @@ lattice_ui_context* create_context(
 
 extern "C" {
 
-lattice_ui_context* lattice_ui_context_create_v1(
-    const lattice_ui_context_options_v1* options) {
+plainroot_ui_context* plainroot_ui_context_create_v1(
+    const plainroot_ui_context_options_v1* options) {
   return create_context(options, nullptr, 0, false);
 }
 
-lattice_ui_context* lattice_ui_context_create_v2(
-    const lattice_ui_context_options_v2* options) {
+plainroot_ui_context* plainroot_ui_context_create_v2(
+    const plainroot_ui_context_options_v2* options) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->base.struct_size < sizeof(options->base))
     return nullptr;
@@ -287,8 +287,8 @@ lattice_ui_context* lattice_ui_context_create_v2(
                         options->font_variation_count, true);
 }
 
-lattice_ui_context* lattice_ui_context_create_v3(
-    const lattice_ui_context_options_v3* options) {
+plainroot_ui_context* plainroot_ui_context_create_v3(
+    const plainroot_ui_context_options_v3* options) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->base.struct_size < sizeof(options->base) ||
       options->base.base.struct_size < sizeof(options->base.base))
@@ -298,33 +298,33 @@ lattice_ui_context* lattice_ui_context_create_v3(
                         options->theme);
 }
 
-lattice_ui_context* lattice_ui_context_create_v4(
-    const lattice_ui_context_options_v4* options) {
+plainroot_ui_context* plainroot_ui_context_create_v4(
+    const plainroot_ui_context_options_v4* options) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
       options->base.struct_size < sizeof(options->base) ||
       options->base.base.struct_size < sizeof(options->base.base) ||
       options->base.base.base.struct_size < sizeof(options->base.base.base))
     return nullptr;
   if (options->theme == nullptr)
-    return lattice_ui_context_create_v3(&options->base);
-  if (lattice_ui_theme_validate_v3(options->theme) != LATTICE_UI_RESULT_OK)
+    return plainroot_ui_context_create_v3(&options->base);
+  if (plainroot_ui_theme_validate_v3(options->theme) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
-  lattice_ui_context_options_v3 compatible = options->base;
+  plainroot_ui_context_options_v3 compatible = options->base;
   compatible.theme = &options->theme->base;
-  auto* context = lattice_ui_context_create_v3(&compatible);
+  auto* context = plainroot_ui_context_create_v3(&compatible);
   if (context == nullptr) return nullptr;
-  if (lattice_ui_context_set_theme_v3(context, options->theme) !=
-      LATTICE_UI_RESULT_OK) {
-    lattice_ui_context_destroy(context);
+  if (plainroot_ui_context_set_theme_v3(context, options->theme) !=
+      PLAINROOT_UI_RESULT_OK) {
+    plainroot_ui_context_destroy(context);
     return nullptr;
   }
   return context;
 }
 
-void lattice_ui_context_destroy(lattice_ui_context* context) { delete context; }
+void plainroot_ui_context_destroy(plainroot_ui_context* context) { delete context; }
 
-lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
-  if (context == nullptr) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context) {
+  if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   context->widgets.clear();
   context->root = nullptr;
   context->modal_root = nullptr;
@@ -344,32 +344,32 @@ lattice_ui_result_v1 lattice_ui_context_clear(lattice_ui_context* context) {
   context->text_click_count = 0;
   context->laid_out = false;
   context->has_layout = false;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
-    lattice_ui_context* context, const lattice_ui_theme_v1* theme) {
+plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
+    plainroot_ui_context* context, const plainroot_ui_theme_v1* theme) {
   if (context == nullptr ||
-      lattice_ui_theme_validate_v1(theme) != LATTICE_UI_RESULT_OK)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  const lattice_ui_theme_v1 original_theme = context->theme;
+      plainroot_ui_theme_validate_v1(theme) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const plainroot_ui_theme_v1 original_theme = context->theme;
   try {
     struct Replacement {
-      lattice_ui_widget* widget;
-      lattice_render_text_layout* layout;
-      lattice_render_text_metrics_v1 metrics;
-      lattice_render_text_layout* placeholder_layout;
-      lattice_render_text_metrics_v1 placeholder_metrics;
+      plainroot_ui_widget* widget;
+      plainroot_render_text_layout* layout;
+      plainroot_render_text_metrics_v1 metrics;
+      plainroot_render_text_layout* placeholder_layout;
+      plainroot_render_text_metrics_v1 placeholder_metrics;
     };
     struct ReplacementCleanup {
       std::vector<Replacement>& values;
       ~ReplacementCleanup() {
         for (const auto& value : values)
           if (value.layout != nullptr)
-            lattice_render_text_layout_destroy(value.layout);
+            plainroot_render_text_layout_destroy(value.layout);
         for (const auto& value : values)
           if (value.placeholder_layout != nullptr)
-            lattice_render_text_layout_destroy(value.placeholder_layout);
+            plainroot_render_text_layout_destroy(value.placeholder_layout);
       }
     };
     std::vector<Replacement> replacements;
@@ -377,63 +377,63 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
     ReplacementCleanup cleanup{replacements};
     context->theme = *theme;
     for (const auto& owned : context->widgets) {
-      if (lattice::ui::widgets::is_container(owned.get()) &&
-          owned->role != LATTICE_UI_WIDGET_DISCLOSURE)
+      if (plainroot::ui::widgets::is_container(owned.get()) &&
+          owned->role != PLAINROOT_UI_WIDGET_DISCLOSURE)
         continue;
-      if (owned->role == LATTICE_UI_WIDGET_RICH_TEXT) {
+      if (owned->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
         const auto result =
-            lattice::ui::widgets::rebuild_rich_text_internal(
+            plainroot::ui::widgets::rebuild_rich_text_internal(
                 owned.get(), owned->preferred_text_width);
-        if (result != LATTICE_UI_RESULT_OK) {
+        if (result != PLAINROOT_UI_RESULT_OK) {
           context->theme = original_theme;
           return result;
         }
         continue;
       }
-      if (owned->role == LATTICE_UI_WIDGET_TEXT_AREA) {
-        const auto result = lattice::ui::widgets::set_text_area_internal(
+      if (owned->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+        const auto result = plainroot::ui::widgets::set_text_area_internal(
             owned.get(), owned->text);
-        if (result != LATTICE_UI_RESULT_OK) {
+        if (result != PLAINROOT_UI_RESULT_OK) {
           context->theme = original_theme;
           return result;
         }
         if (!owned->placeholder.empty()) {
-          lattice_render_text_layout* placeholder = nullptr;
-          lattice_render_text_metrics_v1 placeholder_metrics{};
+          plainroot_render_text_layout* placeholder = nullptr;
+          plainroot_render_text_metrics_v1 placeholder_metrics{};
           placeholder_metrics.struct_size = sizeof(placeholder_metrics);
           const auto placeholder_result =
-              lattice::ui::widgets::make_text_layout(
+              plainroot::ui::widgets::make_text_layout(
                   context, owned->placeholder, context->text_context,
                   &placeholder, &placeholder_metrics);
-          if (placeholder_result != LATTICE_UI_RESULT_OK) {
+          if (placeholder_result != PLAINROOT_UI_RESULT_OK) {
             context->theme = original_theme;
             return placeholder_result;
           }
-          lattice_render_text_layout_destroy(owned->placeholder_layout);
+          plainroot_render_text_layout_destroy(owned->placeholder_layout);
           owned->placeholder_layout = placeholder;
           owned->placeholder_metrics = placeholder_metrics;
         }
         continue;
       }
-      lattice_render_text_layout* next = nullptr;
-      lattice_render_text_metrics_v1 metrics{};
+      plainroot_render_text_layout* next = nullptr;
+      plainroot_render_text_metrics_v1 metrics{};
       metrics.struct_size = sizeof(metrics);
-      const auto result = lattice::ui::widgets::make_text_layout(
+      const auto result = plainroot::ui::widgets::make_text_layout(
           context, owned->text, context->text_context, &next, &metrics);
-      if (result != LATTICE_UI_RESULT_OK) {
+      if (result != PLAINROOT_UI_RESULT_OK) {
         context->theme = original_theme;
         return result;
       }
-      lattice_render_text_layout* placeholder = nullptr;
-      lattice_render_text_metrics_v1 placeholder_metrics{};
+      plainroot_render_text_layout* placeholder = nullptr;
+      plainroot_render_text_metrics_v1 placeholder_metrics{};
       placeholder_metrics.struct_size = sizeof(placeholder_metrics);
-      if (owned->role == LATTICE_UI_WIDGET_TEXT_FIELD &&
+      if (owned->role == PLAINROOT_UI_WIDGET_TEXT_FIELD &&
           !owned->placeholder.empty()) {
-        const auto placeholder_result = lattice::ui::widgets::make_text_layout(
+        const auto placeholder_result = plainroot::ui::widgets::make_text_layout(
             context, owned->placeholder, context->text_context, &placeholder,
             &placeholder_metrics);
-        if (placeholder_result != LATTICE_UI_RESULT_OK) {
-          lattice_render_text_layout_destroy(next);
+        if (placeholder_result != PLAINROOT_UI_RESULT_OK) {
+          plainroot_render_text_layout_destroy(next);
           context->theme = original_theme;
           return placeholder_result;
         }
@@ -442,12 +442,12 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
           {owned.get(), next, metrics, placeholder, placeholder_metrics});
     }
     for (auto& replacement : replacements) {
-      lattice_render_text_layout_destroy(replacement.widget->text_layout);
+      plainroot_render_text_layout_destroy(replacement.widget->text_layout);
       replacement.widget->text_layout = replacement.layout;
       replacement.widget->text_metrics = replacement.metrics;
       replacement.layout = nullptr;
       if (replacement.placeholder_layout != nullptr) {
-        lattice_render_text_layout_destroy(
+        plainroot_render_text_layout_destroy(
             replacement.widget->placeholder_layout);
         replacement.widget->placeholder_layout =
             replacement.placeholder_layout;
@@ -456,122 +456,122 @@ lattice_ui_result_v1 lattice_ui_context_set_theme_v1(
         replacement.placeholder_layout = nullptr;
       }
     }
-    for (uint32_t index = 0; index < LATTICE_UI_SPACING_COUNT_V2; ++index)
+    for (uint32_t index = 0; index < PLAINROOT_UI_SPACING_COUNT_V2; ++index)
       context->spacing_tokens[index] =
           theme->spacing * kSpacingMultipliers[index];
     if (context->stylesheet_active) {
       const std::string stylesheet = context->stylesheet_source;
-      const auto style_result = lattice_ui_context_set_stylesheet_v1(
+      const auto style_result = plainroot_ui_context_set_stylesheet_v1(
           context, stylesheet.data(), stylesheet.size());
-      if (style_result != LATTICE_UI_RESULT_OK) {
+      if (style_result != PLAINROOT_UI_RESULT_OK) {
         context->theme = original_theme;
         return style_result;
       }
     }
     reset_semantic_colors_from_legacy(context, *theme);
-    lattice::ui::widgets::mark_dirty(context);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
     context->theme = original_theme;
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
     context->theme = original_theme;
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-lattice_ui_result_v1 lattice_ui_context_set_theme_v2(
-    lattice_ui_context* context, const lattice_ui_theme_v2* theme) {
+plainroot_ui_result_v1 plainroot_ui_context_set_theme_v2(
+    plainroot_ui_context* context, const plainroot_ui_theme_v2* theme) {
   if (context == nullptr ||
-      lattice_ui_theme_validate_v2(theme) != LATTICE_UI_RESULT_OK)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  lattice_ui_theme_v1 base = theme->base;
-  base.spacing = theme->spacing[LATTICE_UI_SPACE_2];
-  const auto result = lattice_ui_context_set_theme_v1(context, &base);
-  if (result != LATTICE_UI_RESULT_OK) return result;
+      plainroot_ui_theme_validate_v2(theme) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot_ui_theme_v1 base = theme->base;
+  base.spacing = theme->spacing[PLAINROOT_UI_SPACE_2];
+  const auto result = plainroot_ui_context_set_theme_v1(context, &base);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
   std::copy(theme->spacing,
-            theme->spacing + LATTICE_UI_SPACING_COUNT_V2,
+            theme->spacing + PLAINROOT_UI_SPACING_COUNT_V2,
             context->spacing_tokens.begin());
   if (context->stylesheet_active) {
     try {
       const std::string stylesheet = context->stylesheet_source;
-      return lattice_ui_context_set_stylesheet_v1(
+      return plainroot_ui_context_set_stylesheet_v1(
           context, stylesheet.data(), stylesheet.size());
     } catch (const std::bad_alloc&) {
-      return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
     } catch (...) {
-      return LATTICE_UI_RESULT_INTERNAL_ERROR;
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
     }
   }
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_context_set_theme_v3(
-    lattice_ui_context* context, const lattice_ui_theme_v3* theme) {
+plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
+    plainroot_ui_context* context, const plainroot_ui_theme_v3* theme) {
   if (context == nullptr ||
-      lattice_ui_theme_validate_v3(theme) != LATTICE_UI_RESULT_OK)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  lattice_ui_theme_v2 projected = theme->base;
+      plainroot_ui_theme_validate_v3(theme) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot_ui_theme_v2 projected = theme->base;
   const auto project = [theme](uint32_t semantic_role, float output[4]) {
     std::copy(theme->colors[semantic_role],
               theme->colors[semantic_role] + 4, output);
   };
-  project(LATTICE_UI_COLOR_SURFACE_V3,
-          projected.base.colors[LATTICE_UI_COLOR_CANVAS]);
-  project(LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
-          projected.base.colors[LATTICE_UI_COLOR_SURFACE]);
-  project(LATTICE_UI_COLOR_SURFACE_VARIANT_V3,
-          projected.base.colors[LATTICE_UI_COLOR_SURFACE_VARIANT]);
-  project(LATTICE_UI_COLOR_ON_SURFACE_V3,
-          projected.base.colors[LATTICE_UI_COLOR_TEXT_PRIMARY]);
-  project(LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3,
-          projected.base.colors[LATTICE_UI_COLOR_TEXT_SECONDARY]);
-  project(LATTICE_UI_COLOR_PRIMARY_V3,
-          projected.base.colors[LATTICE_UI_COLOR_ACCENT]);
-  project(LATTICE_UI_COLOR_ON_PRIMARY_V3,
-          projected.base.colors[LATTICE_UI_COLOR_ON_ACCENT]);
-  project(LATTICE_UI_COLOR_PRIMARY_V3,
-          projected.base.colors[LATTICE_UI_COLOR_FOCUS]);
-  project(LATTICE_UI_COLOR_ERROR_V3,
-          projected.base.colors[LATTICE_UI_COLOR_DANGER]);
-  const auto result = lattice_ui_context_set_theme_v2(context, &projected);
-  if (result != LATTICE_UI_RESULT_OK) return result;
-  for (uint32_t role = 0; role < LATTICE_UI_COLOR_ROLE_COUNT_V3; ++role)
+  project(PLAINROOT_UI_COLOR_SURFACE_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_CANVAS]);
+  project(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_SURFACE]);
+  project(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_SURFACE_VARIANT]);
+  project(PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_TEXT_PRIMARY]);
+  project(PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_TEXT_SECONDARY]);
+  project(PLAINROOT_UI_COLOR_PRIMARY_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_ACCENT]);
+  project(PLAINROOT_UI_COLOR_ON_PRIMARY_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_ON_ACCENT]);
+  project(PLAINROOT_UI_COLOR_PRIMARY_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_FOCUS]);
+  project(PLAINROOT_UI_COLOR_ERROR_V3,
+          projected.base.colors[PLAINROOT_UI_COLOR_DANGER]);
+  const auto result = plainroot_ui_context_set_theme_v2(context, &projected);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  for (uint32_t role = 0; role < PLAINROOT_UI_COLOR_ROLE_COUNT_V3; ++role)
     std::copy(theme->colors[role], theme->colors[role] + 4,
               context->semantic_colors[role].begin());
   sync_semantic_colors_from_legacy(context, projected.base);
-  lattice::ui::widgets::mark_dirty(context);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_context_theme_color_v3(
-    const lattice_ui_context* context, uint32_t role, float rgba[4]) {
-  if (context == nullptr || role >= LATTICE_UI_COLOR_ROLE_COUNT_V3 ||
+plainroot_ui_result_v1 plainroot_ui_context_theme_color_v3(
+    const plainroot_ui_context* context, uint32_t role, float rgba[4]) {
+  if (context == nullptr || role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
       rgba == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   std::copy(context->semantic_colors[role].begin(),
             context->semantic_colors[role].end(), rgba);
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_context_spacing_v2(
-    const lattice_ui_context* context, uint32_t token, float* value) {
-  if (context == nullptr || token >= LATTICE_UI_SPACING_COUNT_V2 ||
+plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(
+    const plainroot_ui_context* context, uint32_t token, float* value) {
+  if (context == nullptr || token >= PLAINROOT_UI_SPACING_COUNT_V2 ||
       value == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *value = context->spacing_tokens[token];
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_widget* lattice_ui_box_create_v1(lattice_ui_context* context,
+plainroot_ui_widget* plainroot_ui_box_create_v1(plainroot_ui_context* context,
                                             uint32_t axis, float spacing,
                                             float flex_weight) {
-  if ((axis != LATTICE_UI_AXIS_HORIZONTAL &&
-       axis != LATTICE_UI_AXIS_VERTICAL) || !std::isfinite(spacing) ||
+  if ((axis != PLAINROOT_UI_AXIS_HORIZONTAL &&
+       axis != PLAINROOT_UI_AXIS_VERTICAL) || !std::isfinite(spacing) ||
       spacing < 0.0F)
     return nullptr;
-  auto* widget = lattice::ui::widgets::create_widget_internal(
-      context, LATTICE_UI_WIDGET_CONTAINER, flex_weight);
+  auto* widget = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_CONTAINER, flex_weight);
   if (widget != nullptr) {
     widget->axis = axis;
     widget->spacing = spacing;
@@ -579,237 +579,237 @@ lattice_ui_widget* lattice_ui_box_create_v1(lattice_ui_context* context,
   return widget;
 }
 
-lattice_ui_widget* lattice_ui_label_create_v1(
-    lattice_ui_context* context, const char* utf8, uint32_t utf8_length,
+plainroot_ui_widget* plainroot_ui_label_create_v1(
+    plainroot_ui_context* context, const char* utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight) {
-  return create_text_widget(context, utf8, utf8_length, LATTICE_UI_WIDGET_LABEL,
+  return create_text_widget(context, utf8, utf8_length, PLAINROOT_UI_WIDGET_LABEL,
                             text_color_role, flex_weight, nullptr, nullptr);
 }
 
-lattice_ui_widget* lattice_ui_button_create_v1(
-    lattice_ui_context* context, const char* utf8, uint32_t utf8_length,
-    float flex_weight, lattice_ui_button_activated_fn callback,
+plainroot_ui_widget* plainroot_ui_button_create_v1(
+    plainroot_ui_context* context, const char* utf8, uint32_t utf8_length,
+    float flex_weight, plainroot_ui_button_activated_fn callback,
     void* user_data) {
-  return create_text_widget(context, utf8, utf8_length, LATTICE_UI_WIDGET_BUTTON,
-                            LATTICE_UI_COLOR_ON_PRIMARY_V3, flex_weight, callback,
+  return create_text_widget(context, utf8, utf8_length, PLAINROOT_UI_WIDGET_BUTTON,
+                            PLAINROOT_UI_COLOR_ON_PRIMARY_V3, flex_weight, callback,
                             user_data);
 }
 
-lattice_ui_result_v1 lattice_ui_widget_add_child_v1(
-    lattice_ui_widget* parent, lattice_ui_widget* child) {
+plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
+    plainroot_ui_widget* parent, plainroot_ui_widget* child) {
   if (parent == nullptr || child == nullptr || parent == child ||
-      !lattice::ui::widgets::is_container(parent) ||
-      (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP &&
-       child->role != LATTICE_UI_WIDGET_RADIO_BUTTON) ||
-      (parent->role == LATTICE_UI_WIDGET_BUTTON_GROUP &&
-       child->role != LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION) ||
-      (parent->role == LATTICE_UI_WIDGET_LIST_BOX &&
-       child->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
-      (parent->role == LATTICE_UI_WIDGET_DROPDOWN &&
-       child->role != LATTICE_UI_WIDGET_LIST_BOX_OPTION) ||
-      (parent->role != LATTICE_UI_WIDGET_RADIO_GROUP &&
-       parent->role != LATTICE_UI_WIDGET_LIST_BOX &&
-       parent->role != LATTICE_UI_WIDGET_BUTTON_GROUP &&
-       parent->role != LATTICE_UI_WIDGET_DROPDOWN &&
-       (child->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
-        child->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
-        child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION)) ||
-      (parent->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
-       (!parent->children.empty() || child->role == LATTICE_UI_WIDGET_LIST_BOX ||
-        child->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION ||
-        child->role == LATTICE_UI_WIDGET_RADIO_BUTTON)) ||
-      ((parent->role == LATTICE_UI_WIDGET_PADDING ||
-        parent->role == LATTICE_UI_WIDGET_ALIGNMENT) &&
+      !plainroot::ui::widgets::is_container(parent) ||
+      (parent->role == PLAINROOT_UI_WIDGET_RADIO_GROUP &&
+       child->role != PLAINROOT_UI_WIDGET_RADIO_BUTTON) ||
+      (parent->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP &&
+       child->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION) ||
+      (parent->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+       child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
+      (parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+       child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
+      (parent->role != PLAINROOT_UI_WIDGET_RADIO_GROUP &&
+       parent->role != PLAINROOT_UI_WIDGET_LIST_BOX &&
+       parent->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP &&
+       parent->role != PLAINROOT_UI_WIDGET_DROPDOWN &&
+       (child->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+        child->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+        child->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION)) ||
+      (parent->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
+       (!parent->children.empty() || child->role == PLAINROOT_UI_WIDGET_LIST_BOX ||
+        child->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
+        child->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON)) ||
+      ((parent->role == PLAINROOT_UI_WIDGET_PADDING ||
+        parent->role == PLAINROOT_UI_WIDGET_ALIGNMENT) &&
        !parent->children.empty()) ||
-      (parent->role == LATTICE_UI_WIDGET_SPLIT_PANE &&
+      (parent->role == PLAINROOT_UI_WIDGET_SPLIT_PANE &&
        parent->children.size() >= 2) ||
-      (parent->role == LATTICE_UI_WIDGET_TABS &&
-       child->role != LATTICE_UI_WIDGET_TAB) ||
-      (parent->role == LATTICE_UI_WIDGET_TAB &&
+      (parent->role == PLAINROOT_UI_WIDGET_TABS &&
+       child->role != PLAINROOT_UI_WIDGET_TAB) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TAB &&
        !parent->children.empty()) ||
-      (parent->role != LATTICE_UI_WIDGET_TABS &&
-       child->role == LATTICE_UI_WIDGET_TAB) ||
+      (parent->role != PLAINROOT_UI_WIDGET_TABS &&
+       child->role == PLAINROOT_UI_WIDGET_TAB) ||
       parent->owner != child->owner ||
-      !lattice::ui::widgets::owns_widget(parent->owner, parent) ||
-      !lattice::ui::widgets::owns_widget(parent->owner, child) ||
+      !plainroot::ui::widgets::owns_widget(parent->owner, parent) ||
+      !plainroot::ui::widgets::owns_widget(parent->owner, child) ||
       child->parent != nullptr || parent->owner->root == child)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
-    if (ancestor == child) return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (parent->role == LATTICE_UI_WIDGET_RADIO_GROUP ||
-      parent->role == LATTICE_UI_WIDGET_LIST_BOX ||
-      parent->role == LATTICE_UI_WIDGET_BUTTON_GROUP ||
-      parent->role == LATTICE_UI_WIDGET_DROPDOWN) {
+    if (ancestor == child) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (parent->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
+      parent->role == PLAINROOT_UI_WIDGET_LIST_BOX ||
+      parent->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
+      parent->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
     for (const auto* existing : parent->children)
       if (existing->radio_value == child->radio_value)
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   }
   try {
     parent->children.push_back(child);
     child->parent = parent;
-    if (parent->role == LATTICE_UI_WIDGET_FORM_FIELD &&
-        child->role != LATTICE_UI_WIDGET_LABEL) {
+    if (parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
+        child->role != PLAINROOT_UI_WIDGET_LABEL) {
       child->accessible_name = parent->form_label;
     }
-    lattice::ui::widgets::mark_dirty(parent->owner);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(parent->owner);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-lattice_ui_result_v1 lattice_ui_context_set_root_v1(
-    lattice_ui_context* context, lattice_ui_widget* root) {
-  if (!lattice::ui::widgets::owns_widget(context, root) ||
-      !lattice::ui::widgets::is_container(root) || root->parent != nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
+    plainroot_ui_context* context, plainroot_ui_widget* root) {
+  if (!plainroot::ui::widgets::owns_widget(context, root) ||
+      !plainroot::ui::widgets::is_container(root) || root->parent != nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->open_dropdown != nullptr && context->open_dropdown != root) {
-    const auto contains = [](const auto& self, const lattice_ui_widget* node,
-                             const lattice_ui_widget* target) -> bool {
+    const auto contains = [](const auto& self, const plainroot_ui_widget* node,
+                             const plainroot_ui_widget* target) -> bool {
       if (node == target) return true;
       for (const auto* child : node->children)
         if (self(self, child, target)) return true;
       return false;
     };
     if (!contains(contains, root, context->open_dropdown))
-      (void)lattice_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+      (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
   }
   context->root = root;
   context->has_layout = false;
-  lattice::ui::widgets::mark_dirty(context);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_set_flex_v1(
-    lattice_ui_widget* widget, float flex_weight) {
+plainroot_ui_result_v1 plainroot_ui_widget_set_flex_v1(
+    plainroot_ui_widget* widget, float flex_weight) {
   if (widget == nullptr || !std::isfinite(flex_weight) || flex_weight < 0.0F)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->flex_weight = flex_weight;
-  lattice::ui::widgets::mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_set_corner_radius_v1(
-    lattice_ui_widget* widget, float corner_radius) {
+plainroot_ui_result_v1 plainroot_ui_widget_set_corner_radius_v1(
+    plainroot_ui_widget* widget, float corner_radius) {
   if (widget == nullptr || !std::isfinite(corner_radius) ||
       corner_radius < 0.0F || corner_radius > 256.0F ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->corner_radius_override = corner_radius;
-  lattice::ui::widgets::mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_reset_corner_radius_v1(
-    lattice_ui_widget* widget) {
+plainroot_ui_result_v1 plainroot_ui_widget_reset_corner_radius_v1(
+    plainroot_ui_widget* widget) {
   if (widget == nullptr ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->corner_radius_override = -1.0F;
-  lattice::ui::widgets::mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_get_corner_radius_v1(
-    const lattice_ui_widget* widget, float* corner_radius,
+plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1(
+    const plainroot_ui_widget* widget, float* corner_radius,
     uint32_t* uses_theme_default) {
   if (widget == nullptr || corner_radius == nullptr ||
       uses_theme_default == nullptr ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const bool follows_theme = widget->corner_radius_override < 0.0F;
   *corner_radius = follows_theme ? widget->owner->theme.control_radius
                                  : widget->corner_radius_override;
   *uses_theme_default = follows_theme ? 1U : 0U;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_set_text_v1(
-    lattice_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
-  if (widget == nullptr || lattice::ui::widgets::is_container(widget) ||
-      widget->role == LATTICE_UI_WIDGET_RICH_TEXT ||
+plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
+    plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
+  if (widget == nullptr || plainroot::ui::widgets::is_container(widget) ||
+      widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       (utf8_length != 0 && utf8 == nullptr))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
-    const auto result = lattice::ui::widgets::set_widget_text_internal(widget, text);
-    if (result == LATTICE_UI_RESULT_OK &&
-        (widget->role == LATTICE_UI_WIDGET_TEXT_FIELD ||
-         widget->role == LATTICE_UI_WIDGET_TEXT_AREA)) {
+    const auto result = plainroot::ui::widgets::set_widget_text_internal(widget, text);
+    if (result == PLAINROOT_UI_RESULT_OK &&
+        (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
+         widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA)) {
       widget->cursor = widget->selection_anchor = widget->text.size();
-      lattice::ui::widgets::ensure_text_area_cursor_visible_internal(widget);
+      plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(widget);
     }
     return result;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-lattice_ui_result_v1 lattice_ui_widget_bounds_v1(
-    const lattice_ui_widget* widget, lattice_ui_rect_v1* bounds) {
+plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
+    const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
   if (widget == nullptr || bounds == nullptr ||
       bounds->struct_size < sizeof(*bounds) ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (!widget->owner->has_layout)
-    return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+    return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
   const uint32_t output_size = bounds->struct_size;
   *bounds = widget->bounds;
   bounds->struct_size = output_size;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
-    const lattice_ui_widget* widget,
-    lattice_ui_accessibility_info_v1* information) {
+plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
+    const plainroot_ui_widget* widget,
+    plainroot_ui_accessibility_info_v1* information) {
   if (widget == nullptr || information == nullptr ||
       information->struct_size < sizeof(*information) ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t struct_size = information->struct_size;
   information->role = widget->role;
   bool enabled = true;
   for (auto* current = widget; current != nullptr; current = current->parent)
     enabled = enabled && current->enabled;
-  information->state = enabled ? LATTICE_UI_WIDGET_STATE_ENABLED
-                               : LATTICE_UI_WIDGET_STATE_DISABLED;
-  if ((widget->role == LATTICE_UI_WIDGET_CHECKBOX ||
-       widget->role == LATTICE_UI_WIDGET_SWITCH) && widget->checked)
-    information->state |= LATTICE_UI_WIDGET_STATE_CHECKED;
-  if (widget->role == LATTICE_UI_WIDGET_FORM_FIELD &&
+  information->state = enabled ? PLAINROOT_UI_WIDGET_STATE_ENABLED
+                               : PLAINROOT_UI_WIDGET_STATE_DISABLED;
+  if ((widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
+       widget->role == PLAINROOT_UI_WIDGET_SWITCH) && widget->checked)
+    information->state |= PLAINROOT_UI_WIDGET_STATE_CHECKED;
+  if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())
-    information->state |= LATTICE_UI_WIDGET_STATE_INVALID;
-  if ((widget->role == LATTICE_UI_WIDGET_DROPDOWN && widget->dropdown_open) ||
-      (widget->role == LATTICE_UI_WIDGET_DISCLOSURE && widget->expanded))
-    information->state |= LATTICE_UI_WIDGET_STATE_EXPANDED;
-  if ((widget->role == LATTICE_UI_WIDGET_RADIO_BUTTON ||
-       widget->role == LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION ||
-       widget->role == LATTICE_UI_WIDGET_LIST_BOX_OPTION) &&
+    information->state |= PLAINROOT_UI_WIDGET_STATE_INVALID;
+  if ((widget->role == PLAINROOT_UI_WIDGET_DROPDOWN && widget->dropdown_open) ||
+      (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && widget->expanded))
+    information->state |= PLAINROOT_UI_WIDGET_STATE_EXPANDED;
+  if ((widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+       widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
        widget->parent != nullptr && widget->parent->has_selected_value &&
        widget->parent->selected_value == widget->radio_value)
-    information->state |= LATTICE_UI_WIDGET_STATE_SELECTED;
-  if (widget->role == LATTICE_UI_WIDGET_TAB &&
+    information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB &&
       widget->parent != nullptr &&
-      widget->parent->role == LATTICE_UI_WIDGET_TABS) {
+      widget->parent->role == PLAINROOT_UI_WIDGET_TABS) {
     const auto found = std::find(widget->parent->children.begin(),
                                  widget->parent->children.end(), widget);
     if (found != widget->parent->children.end() &&
         static_cast<uint32_t>(found - widget->parent->children.begin()) ==
             widget->parent->active_index)
-      information->state |= LATTICE_UI_WIDGET_STATE_SELECTED;
+      information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
   }
   if (widget->owner->focused == widget)
-    information->state |= LATTICE_UI_WIDGET_STATE_FOCUSED;
+    information->state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
   if (widget->owner->pressed == widget)
-    information->state |= LATTICE_UI_WIDGET_STATE_PRESSED;
+    information->state |= PLAINROOT_UI_WIDGET_STATE_PRESSED;
   for (auto* current = widget->owner->hovered; current != nullptr;
        current = current->parent) {
     if (current == widget) {
-      information->state |= LATTICE_UI_WIDGET_STATE_HOVERED;
+      information->state |= PLAINROOT_UI_WIDGET_STATE_HOVERED;
       break;
     }
   }
@@ -820,7 +820,7 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
   static const std::string view_switcher_name = "View switcher";
   static const std::string callout_name = "Callout";
   static const std::string divider_name = "Divider";
-  const std::string& name = widget->role == LATTICE_UI_WIDGET_FORM_FIELD
+  const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
                                 ? widget->accessible_name
@@ -828,21 +828,21 @@ lattice_ui_result_v1 lattice_ui_widget_accessibility_v1(
                                 ? password_name
                             : widget->field_mode == 1 && widget->text.empty()
                                 ? search_name
-                            : widget->role == LATTICE_UI_WIDGET_SPLIT_PANE
+                            : widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE
                                 ? split_name
-                            : widget->role == LATTICE_UI_WIDGET_TABS
+                            : widget->role == PLAINROOT_UI_WIDGET_TABS
                                 ? tabs_name
-                            : widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER
+                            : widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER
                                 ? view_switcher_name
-                            : widget->role == LATTICE_UI_WIDGET_CALLOUT
+                            : widget->role == PLAINROOT_UI_WIDGET_CALLOUT
                                 ? callout_name
-                            : widget->role == LATTICE_UI_WIDGET_DIVIDER
+                            : widget->role == PLAINROOT_UI_WIDGET_DIVIDER
                                 ? divider_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());
   information->struct_size = struct_size;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 }  // extern "C"

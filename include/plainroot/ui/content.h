@@ -1,0 +1,79 @@
+#ifndef PLAINROOT_UI_CONTENT_H
+#define PLAINROOT_UI_CONTENT_H
+
+#include <plainroot/ui/widgets.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef void (*plainroot_ui_link_activated_fn)(
+    void *user_data, const char *uri_utf8, uint32_t uri_length);
+
+typedef enum plainroot_ui_rich_text_decoration_v1 {
+  PLAINROOT_UI_RICH_TEXT_UNDERLINE = 1u << 0,
+  PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH = 1u << 1,
+  PLAINROOT_UI_RICH_TEXT_CODE = 1u << 2,
+} plainroot_ui_rich_text_decoration_v1;
+
+/* Rich text is a wrapped sequence of styleable UTF-8 spans. A positive
+ * preferred width is used by horizontal layouts; zero lets the parent choose
+ * the width. Appending copies all text and URI bytes. Links are activated only
+ * through the supplied callback; the UI library does not open destinations. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_rich_text_create_v1(
+    plainroot_ui_context *context, float preferred_width, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
+    plainroot_ui_widget *rich_text, const char *utf8, uint32_t utf8_length,
+    uint32_t color_role, uint32_t decorations, const char *link_uri_utf8,
+    uint32_t link_uri_length, plainroot_ui_link_activated_fn activated,
+    void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
+    plainroot_ui_widget *rich_text);
+/* Selection is returned as UTF-8 bytes without a trailing NUL. Set output to
+ * NULL and capacity to zero to query the required length. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_get_selection_v1(
+    const plainroot_ui_widget *rich_text, char *output, size_t capacity,
+    size_t *required_length);
+
+/* Standalone link for short inline actions outside a rich text paragraph. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_link_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, const char *uri_utf8, uint32_t uri_length,
+    float flex_weight, plainroot_ui_link_activated_fn activated,
+    void *user_data);
+
+/* Callout is a themed container with a colored leading edge. Add its content
+ * as children using plainroot_ui_widget_add_child_v1. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_callout_create_v1(
+    plainroot_ui_context *context, uint32_t accent_color_role,
+    float flex_weight);
+
+/* Divider occupies one logical unit on its cross axis. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_divider_create_v1(
+    plainroot_ui_context *context, uint32_t axis, uint32_t color_role,
+    float flex_weight);
+
+/* Disclosure is a focusable titled container. Children form its collapsible
+ * body. Expanded state changes synchronously and calls changed when toggled. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_disclosure_create_v1(
+    plainroot_ui_context *context, const char *title_utf8,
+    uint32_t title_length, uint32_t expanded, float flex_weight,
+    plainroot_ui_value_changed_fn changed, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_get_expanded_v1(
+    const plainroot_ui_widget *disclosure, uint32_t *expanded);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_set_expanded_v1(
+    plainroot_ui_widget *disclosure, uint32_t expanded);
+
+/* Code block is read-only and selectable. It owns a scroll viewport and a
+ * rich text child with code styling; the child handle is borrowed. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_code_block_create_v1(
+    plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
+    float viewport_width, uint32_t visible_lines, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_code_block_get_text_widget_v1(
+    const plainroot_ui_widget *code_block, plainroot_ui_widget **text_widget);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

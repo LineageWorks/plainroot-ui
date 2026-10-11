@@ -11,13 +11,13 @@
 namespace {
 
 constexpr uint32_t style_properties =
-    LATTICE_UI_STYLE_TEXT_COLOR_ROLE | LATTICE_UI_STYLE_CORNER_RADIUS;
+    PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE | PLAINROOT_UI_STYLE_CORNER_RADIUS;
 constexpr uint32_t widget_states =
-    LATTICE_UI_WIDGET_STATE_FOCUSED | LATTICE_UI_WIDGET_STATE_PRESSED |
-    LATTICE_UI_WIDGET_STATE_ENABLED | LATTICE_UI_WIDGET_STATE_CHECKED |
-    LATTICE_UI_WIDGET_STATE_SELECTED | LATTICE_UI_WIDGET_STATE_INVALID |
-    LATTICE_UI_WIDGET_STATE_EXPANDED | LATTICE_UI_WIDGET_STATE_HOVERED |
-    LATTICE_UI_WIDGET_STATE_DISABLED;
+    PLAINROOT_UI_WIDGET_STATE_FOCUSED | PLAINROOT_UI_WIDGET_STATE_PRESSED |
+    PLAINROOT_UI_WIDGET_STATE_ENABLED | PLAINROOT_UI_WIDGET_STATE_CHECKED |
+    PLAINROOT_UI_WIDGET_STATE_SELECTED | PLAINROOT_UI_WIDGET_STATE_INVALID |
+    PLAINROOT_UI_WIDGET_STATE_EXPANDED | PLAINROOT_UI_WIDGET_STATE_HOVERED |
+    PLAINROOT_UI_WIDGET_STATE_DISABLED;
 
 struct color_variable {
   std::string_view name;
@@ -25,72 +25,72 @@ struct color_variable {
 };
 
 constexpr color_variable color_variables[]{
-    {"--lattice-color-canvas", LATTICE_UI_COLOR_CANVAS},
-    {"--lattice-color-surface", LATTICE_UI_COLOR_SURFACE_V3},
-    {"--lattice-color-surface-variant", LATTICE_UI_COLOR_SURFACE_VARIANT_V3},
-    {"--lattice-color-text-primary", LATTICE_UI_COLOR_TEXT_PRIMARY},
-    {"--lattice-color-text-secondary", LATTICE_UI_COLOR_TEXT_SECONDARY},
-    {"--lattice-color-primary", LATTICE_UI_COLOR_PRIMARY_V3},
-    {"--lattice-color-on-primary", LATTICE_UI_COLOR_ON_PRIMARY_V3},
-    {"--lattice-color-accent", LATTICE_UI_COLOR_PRIMARY_V3},
-    {"--lattice-color-on-accent", LATTICE_UI_COLOR_ON_PRIMARY_V3},
-    {"--lattice-color-focus", LATTICE_UI_COLOR_PRIMARY_V3},
-    {"--lattice-color-danger", LATTICE_UI_COLOR_ERROR_V3},
-    {"--lattice-color-error", LATTICE_UI_COLOR_ERROR_V3},
-    {"--lattice-color-on-error", LATTICE_UI_COLOR_ON_ERROR_V3},
-    {"--lattice-color-error-container", LATTICE_UI_COLOR_ERROR_CONTAINER_V3},
-    {"--lattice-color-on-error-container", LATTICE_UI_COLOR_ON_ERROR_CONTAINER_V3},
-    {"--lattice-color-primary-container", LATTICE_UI_COLOR_PRIMARY_CONTAINER_V3},
-    {"--lattice-color-on-primary-container", LATTICE_UI_COLOR_ON_PRIMARY_CONTAINER_V3},
-    {"--lattice-color-secondary", LATTICE_UI_COLOR_SECONDARY_V3},
-    {"--lattice-color-on-secondary", LATTICE_UI_COLOR_ON_SECONDARY_V3},
-    {"--lattice-color-secondary-container", LATTICE_UI_COLOR_SECONDARY_CONTAINER_V3},
-    {"--lattice-color-on-secondary-container", LATTICE_UI_COLOR_ON_SECONDARY_CONTAINER_V3},
-    {"--lattice-color-tertiary", LATTICE_UI_COLOR_TERTIARY_V3},
-    {"--lattice-color-on-tertiary", LATTICE_UI_COLOR_ON_TERTIARY_V3},
-    {"--lattice-color-tertiary-container", LATTICE_UI_COLOR_TERTIARY_CONTAINER_V3},
-    {"--lattice-color-on-tertiary-container", LATTICE_UI_COLOR_ON_TERTIARY_CONTAINER_V3},
-    {"--lattice-color-on-surface", LATTICE_UI_COLOR_ON_SURFACE_V3},
-    {"--lattice-color-surface-dim", LATTICE_UI_COLOR_SURFACE_DIM_V3},
-    {"--lattice-color-surface-bright", LATTICE_UI_COLOR_SURFACE_BRIGHT_V3},
-    {"--lattice-color-surface-container-lowest", LATTICE_UI_COLOR_SURFACE_CONTAINER_LOWEST_V3},
-    {"--lattice-color-surface-container-low", LATTICE_UI_COLOR_SURFACE_CONTAINER_LOW_V3},
-    {"--lattice-color-surface-container", LATTICE_UI_COLOR_SURFACE_CONTAINER_V3},
-    {"--lattice-color-surface-container-high", LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGH_V3},
-    {"--lattice-color-surface-container-highest", LATTICE_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3},
-    {"--lattice-color-on-surface-variant", LATTICE_UI_COLOR_ON_SURFACE_VARIANT_V3},
-    {"--lattice-color-outline", LATTICE_UI_COLOR_OUTLINE_V3},
-    {"--lattice-color-outline-variant", LATTICE_UI_COLOR_OUTLINE_VARIANT_V3},
-    {"--lattice-color-inverse-surface", LATTICE_UI_COLOR_INVERSE_SURFACE_V3},
-    {"--lattice-color-inverse-on-surface", LATTICE_UI_COLOR_INVERSE_ON_SURFACE_V3},
-    {"--lattice-color-inverse-primary", LATTICE_UI_COLOR_INVERSE_PRIMARY_V3},
-    {"--lattice-color-shadow", LATTICE_UI_COLOR_SHADOW_V3},
-    {"--lattice-color-scrim", LATTICE_UI_COLOR_SCRIM_V3},
-    {"--lattice-color-surface-tint", LATTICE_UI_COLOR_SURFACE_TINT_V3},
-    {"--lattice-color-primary-fixed", LATTICE_UI_COLOR_PRIMARY_FIXED_V3},
-    {"--lattice-color-primary-fixed-dim", LATTICE_UI_COLOR_PRIMARY_FIXED_DIM_V3},
-    {"--lattice-color-on-primary-fixed", LATTICE_UI_COLOR_ON_PRIMARY_FIXED_V3},
-    {"--lattice-color-on-primary-fixed-variant", LATTICE_UI_COLOR_ON_PRIMARY_FIXED_VARIANT_V3},
-    {"--lattice-color-secondary-fixed", LATTICE_UI_COLOR_SECONDARY_FIXED_V3},
-    {"--lattice-color-secondary-fixed-dim", LATTICE_UI_COLOR_SECONDARY_FIXED_DIM_V3},
-    {"--lattice-color-on-secondary-fixed", LATTICE_UI_COLOR_ON_SECONDARY_FIXED_V3},
-    {"--lattice-color-on-secondary-fixed-variant", LATTICE_UI_COLOR_ON_SECONDARY_FIXED_VARIANT_V3},
-    {"--lattice-color-tertiary-fixed", LATTICE_UI_COLOR_TERTIARY_FIXED_V3},
-    {"--lattice-color-tertiary-fixed-dim", LATTICE_UI_COLOR_TERTIARY_FIXED_DIM_V3},
-    {"--lattice-color-on-tertiary-fixed", LATTICE_UI_COLOR_ON_TERTIARY_FIXED_V3},
-    {"--lattice-color-on-tertiary-fixed-variant", LATTICE_UI_COLOR_ON_TERTIARY_FIXED_VARIANT_V3},
+    {"--plainroot-color-canvas", PLAINROOT_UI_COLOR_CANVAS},
+    {"--plainroot-color-surface", PLAINROOT_UI_COLOR_SURFACE_V3},
+    {"--plainroot-color-surface-variant", PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3},
+    {"--plainroot-color-text-primary", PLAINROOT_UI_COLOR_TEXT_PRIMARY},
+    {"--plainroot-color-text-secondary", PLAINROOT_UI_COLOR_TEXT_SECONDARY},
+    {"--plainroot-color-primary", PLAINROOT_UI_COLOR_PRIMARY_V3},
+    {"--plainroot-color-on-primary", PLAINROOT_UI_COLOR_ON_PRIMARY_V3},
+    {"--plainroot-color-accent", PLAINROOT_UI_COLOR_PRIMARY_V3},
+    {"--plainroot-color-on-accent", PLAINROOT_UI_COLOR_ON_PRIMARY_V3},
+    {"--plainroot-color-focus", PLAINROOT_UI_COLOR_PRIMARY_V3},
+    {"--plainroot-color-danger", PLAINROOT_UI_COLOR_ERROR_V3},
+    {"--plainroot-color-error", PLAINROOT_UI_COLOR_ERROR_V3},
+    {"--plainroot-color-on-error", PLAINROOT_UI_COLOR_ON_ERROR_V3},
+    {"--plainroot-color-error-container", PLAINROOT_UI_COLOR_ERROR_CONTAINER_V3},
+    {"--plainroot-color-on-error-container", PLAINROOT_UI_COLOR_ON_ERROR_CONTAINER_V3},
+    {"--plainroot-color-primary-container", PLAINROOT_UI_COLOR_PRIMARY_CONTAINER_V3},
+    {"--plainroot-color-on-primary-container", PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3},
+    {"--plainroot-color-secondary", PLAINROOT_UI_COLOR_SECONDARY_V3},
+    {"--plainroot-color-on-secondary", PLAINROOT_UI_COLOR_ON_SECONDARY_V3},
+    {"--plainroot-color-secondary-container", PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3},
+    {"--plainroot-color-on-secondary-container", PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3},
+    {"--plainroot-color-tertiary", PLAINROOT_UI_COLOR_TERTIARY_V3},
+    {"--plainroot-color-on-tertiary", PLAINROOT_UI_COLOR_ON_TERTIARY_V3},
+    {"--plainroot-color-tertiary-container", PLAINROOT_UI_COLOR_TERTIARY_CONTAINER_V3},
+    {"--plainroot-color-on-tertiary-container", PLAINROOT_UI_COLOR_ON_TERTIARY_CONTAINER_V3},
+    {"--plainroot-color-on-surface", PLAINROOT_UI_COLOR_ON_SURFACE_V3},
+    {"--plainroot-color-surface-dim", PLAINROOT_UI_COLOR_SURFACE_DIM_V3},
+    {"--plainroot-color-surface-bright", PLAINROOT_UI_COLOR_SURFACE_BRIGHT_V3},
+    {"--plainroot-color-surface-container-lowest", PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOWEST_V3},
+    {"--plainroot-color-surface-container-low", PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3},
+    {"--plainroot-color-surface-container", PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3},
+    {"--plainroot-color-surface-container-high", PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGH_V3},
+    {"--plainroot-color-surface-container-highest", PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3},
+    {"--plainroot-color-on-surface-variant", PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3},
+    {"--plainroot-color-outline", PLAINROOT_UI_COLOR_OUTLINE_V3},
+    {"--plainroot-color-outline-variant", PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3},
+    {"--plainroot-color-inverse-surface", PLAINROOT_UI_COLOR_INVERSE_SURFACE_V3},
+    {"--plainroot-color-inverse-on-surface", PLAINROOT_UI_COLOR_INVERSE_ON_SURFACE_V3},
+    {"--plainroot-color-inverse-primary", PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3},
+    {"--plainroot-color-shadow", PLAINROOT_UI_COLOR_SHADOW_V3},
+    {"--plainroot-color-scrim", PLAINROOT_UI_COLOR_SCRIM_V3},
+    {"--plainroot-color-surface-tint", PLAINROOT_UI_COLOR_SURFACE_TINT_V3},
+    {"--plainroot-color-primary-fixed", PLAINROOT_UI_COLOR_PRIMARY_FIXED_V3},
+    {"--plainroot-color-primary-fixed-dim", PLAINROOT_UI_COLOR_PRIMARY_FIXED_DIM_V3},
+    {"--plainroot-color-on-primary-fixed", PLAINROOT_UI_COLOR_ON_PRIMARY_FIXED_V3},
+    {"--plainroot-color-on-primary-fixed-variant", PLAINROOT_UI_COLOR_ON_PRIMARY_FIXED_VARIANT_V3},
+    {"--plainroot-color-secondary-fixed", PLAINROOT_UI_COLOR_SECONDARY_FIXED_V3},
+    {"--plainroot-color-secondary-fixed-dim", PLAINROOT_UI_COLOR_SECONDARY_FIXED_DIM_V3},
+    {"--plainroot-color-on-secondary-fixed", PLAINROOT_UI_COLOR_ON_SECONDARY_FIXED_V3},
+    {"--plainroot-color-on-secondary-fixed-variant", PLAINROOT_UI_COLOR_ON_SECONDARY_FIXED_VARIANT_V3},
+    {"--plainroot-color-tertiary-fixed", PLAINROOT_UI_COLOR_TERTIARY_FIXED_V3},
+    {"--plainroot-color-tertiary-fixed-dim", PLAINROOT_UI_COLOR_TERTIARY_FIXED_DIM_V3},
+    {"--plainroot-color-on-tertiary-fixed", PLAINROOT_UI_COLOR_ON_TERTIARY_FIXED_V3},
+    {"--plainroot-color-on-tertiary-fixed-variant", PLAINROOT_UI_COLOR_ON_TERTIARY_FIXED_VARIANT_V3},
 };
 
 constexpr std::array<std::pair<std::string_view, uint32_t>,
-                     LATTICE_UI_SPACING_COUNT_V2> spacing_variables{{
-    std::pair{"--lattice-space-0", LATTICE_UI_SPACE_0},
-    std::pair{"--lattice-space-1", LATTICE_UI_SPACE_1},
-    std::pair{"--lattice-space-2", LATTICE_UI_SPACE_2},
-    std::pair{"--lattice-space-3", LATTICE_UI_SPACE_3},
-    std::pair{"--lattice-space-4", LATTICE_UI_SPACE_4},
-    std::pair{"--lattice-space-6", LATTICE_UI_SPACE_6},
-    std::pair{"--lattice-space-8", LATTICE_UI_SPACE_8},
-    std::pair{"--lattice-space-12", LATTICE_UI_SPACE_12},
+                     PLAINROOT_UI_SPACING_COUNT_V2> spacing_variables{{
+    std::pair{"--plainroot-space-0", PLAINROOT_UI_SPACE_0},
+    std::pair{"--plainroot-space-1", PLAINROOT_UI_SPACE_1},
+    std::pair{"--plainroot-space-2", PLAINROOT_UI_SPACE_2},
+    std::pair{"--plainroot-space-3", PLAINROOT_UI_SPACE_3},
+    std::pair{"--plainroot-space-4", PLAINROOT_UI_SPACE_4},
+    std::pair{"--plainroot-space-6", PLAINROOT_UI_SPACE_6},
+    std::pair{"--plainroot-space-8", PLAINROOT_UI_SPACE_8},
+    std::pair{"--plainroot-space-12", PLAINROOT_UI_SPACE_12},
 }};
 
 bool class_character(char value, bool first) {
@@ -124,28 +124,28 @@ bool parse_class_list(std::string_view input,
   return true;
 }
 
-uint32_t widget_state(const lattice_ui_widget* widget) {
-  lattice_ui_accessibility_info_v1 info{};
+uint32_t widget_state(const plainroot_ui_widget* widget) {
+  plainroot_ui_accessibility_info_v1 info{};
   info.struct_size = sizeof(info);
-  if (lattice_ui_widget_accessibility_v1(widget, &info) !=
-      LATTICE_UI_RESULT_OK)
+  if (plainroot_ui_widget_accessibility_v1(widget, &info) !=
+      PLAINROOT_UI_RESULT_OK)
     return 0;
   return info.state;
 }
 
-size_t specificity(const lattice_ui_style_rule_data& rule) {
+size_t specificity(const plainroot_ui_style_rule_data& rule) {
   return static_cast<size_t>(rule.widget_role != 0) + rule.classes.size() +
          static_cast<size_t>(std::popcount(rule.state_mask));
 }
 
-bool contains_class(const lattice_ui_widget* widget,
+bool contains_class(const plainroot_ui_widget* widget,
                     const std::string& wanted) {
   return std::find(widget->style_classes.begin(), widget->style_classes.end(),
                    wanted) != widget->style_classes.end();
 }
 
-bool matches(const lattice_ui_style_rule_data& rule,
-             const lattice_ui_widget* widget, uint32_t state) {
+bool matches(const plainroot_ui_style_rule_data& rule,
+             const plainroot_ui_widget* widget, uint32_t state) {
   if (rule.widget_role != 0 && rule.widget_role != widget->role) return false;
   if ((state & rule.state_mask) != rule.state_values) return false;
   return std::all_of(rule.classes.begin(), rule.classes.end(),
@@ -154,50 +154,50 @@ bool matches(const lattice_ui_style_rule_data& rule,
                      });
 }
 
-bool valid_declarations(const lattice_ui_style_declarations_v1& style) {
+bool valid_declarations(const plainroot_ui_style_declarations_v1& style) {
   return style.struct_size >= sizeof(style) &&
          (style.property_mask & ~style_properties) == 0 &&
-         (((style.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) == 0) ||
-          style.text_color_role < LATTICE_UI_COLOR_ROLE_COUNT_V3) &&
-         (((style.property_mask & LATTICE_UI_STYLE_CORNER_RADIUS) == 0) ||
+         (((style.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) == 0) ||
+          style.text_color_role < PLAINROOT_UI_COLOR_ROLE_COUNT_V3) &&
+         (((style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) == 0) ||
           (std::isfinite(style.corner_radius) && style.corner_radius >= 0.0F &&
            style.corner_radius <= 256.0F));
 }
 
-bool valid_declarations_v2(const lattice_ui_style_declarations_v2& style) {
-  constexpr uint32_t properties = LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2 |
-      LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2 |
-      LATTICE_UI_STYLE_BORDER_WIDTH_V2 | LATTICE_UI_STYLE_PADDING_V2 |
-      LATTICE_UI_STYLE_GAP_V2;
+bool valid_declarations_v2(const plainroot_ui_style_declarations_v2& style) {
+  constexpr uint32_t properties = PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2 |
+      PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2 |
+      PLAINROOT_UI_STYLE_BORDER_WIDTH_V2 | PLAINROOT_UI_STYLE_PADDING_V2 |
+      PLAINROOT_UI_STYLE_GAP_V2;
   if (style.struct_size < sizeof(style) || !valid_declarations(style.base) ||
       (style.property_mask & ~properties) != 0)
     return false;
-  if ((style.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
-      style.surface_color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
+  if ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
+      style.surface_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
     return false;
-  if ((style.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0 &&
-      style.border_color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3)
+  if ((style.property_mask & PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0 &&
+      style.border_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
     return false;
-  if ((style.property_mask & LATTICE_UI_STYLE_BORDER_WIDTH_V2) != 0 &&
+  if ((style.property_mask & PLAINROOT_UI_STYLE_BORDER_WIDTH_V2) != 0 &&
       (!std::isfinite(style.border_width) || style.border_width < 0.0F ||
        style.border_width > 64.0F))
     return false;
-  if ((style.property_mask & LATTICE_UI_STYLE_PADDING_V2) != 0 &&
+  if ((style.property_mask & PLAINROOT_UI_STYLE_PADDING_V2) != 0 &&
       (!std::isfinite(style.padding_left) || style.padding_left < 0.0F ||
        !std::isfinite(style.padding_top) || style.padding_top < 0.0F ||
        !std::isfinite(style.padding_right) || style.padding_right < 0.0F ||
        !std::isfinite(style.padding_bottom) || style.padding_bottom < 0.0F))
     return false;
-  return (style.property_mask & LATTICE_UI_STYLE_GAP_V2) == 0 ||
+  return (style.property_mask & PLAINROOT_UI_STYLE_GAP_V2) == 0 ||
       (std::isfinite(style.gap) && style.gap >= 0.0F && style.gap <= 4096.0F);
 }
 
-bool valid_declarations_v3(const lattice_ui_style_declarations_v3& style) {
+bool valid_declarations_v3(const plainroot_ui_style_declarations_v3& style) {
   if (style.struct_size < sizeof(style) ||
       !valid_declarations_v2(style.base) ||
-      (style.property_mask & ~LATTICE_UI_STYLE_MARGIN_V3) != 0)
+      (style.property_mask & ~PLAINROOT_UI_STYLE_MARGIN_V3) != 0)
     return false;
-  if ((style.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0) return true;
+  if ((style.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) == 0) return true;
   constexpr float maximum_margin = 4096.0F;
   return std::isfinite(style.margin_left) && style.margin_left >= 0.0F &&
       style.margin_left <= maximum_margin &&
@@ -211,16 +211,16 @@ bool valid_declarations_v3(const lattice_ui_style_declarations_v3& style) {
 
 }  // namespace
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-lattice_ui_style_declarations_v1 resolve_style_internal(
-    const lattice_ui_widget* widget) {
+plainroot_ui_style_declarations_v1 resolve_style_internal(
+    const plainroot_ui_widget* widget) {
   return resolve_style_internal_v2(widget).base;
 }
 
-lattice_ui_style_declarations_v2 resolve_style_internal_v2(
-    const lattice_ui_widget* widget) {
-  lattice_ui_style_declarations_v2 result{};
+plainroot_ui_style_declarations_v2 resolve_style_internal_v2(
+    const plainroot_ui_widget* widget) {
+  plainroot_ui_style_declarations_v2 result{};
   result.struct_size = sizeof(result);
   result.base.struct_size = sizeof(result.base);
   if (widget == nullptr || widget->owner == nullptr) return result;
@@ -231,38 +231,38 @@ lattice_ui_style_declarations_v2 resolve_style_internal_v2(
     const auto& v2 = rule.is_v3 ? rule.declarations_v3.base
                                 : rule.declarations_v2;
     const auto& base = rule.is_v2 ? v2.base : rule.declarations;
-    if ((base.property_mask & LATTICE_UI_STYLE_TEXT_COLOR_ROLE) != 0) {
+    if ((base.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) != 0) {
       result.base.text_color_role = base.text_color_role;
-      result.base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
+      result.base.property_mask |= PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE;
     }
-    if ((base.property_mask & LATTICE_UI_STYLE_CORNER_RADIUS) != 0) {
+    if ((base.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) != 0) {
       result.base.corner_radius = base.corner_radius;
-      result.base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
+      result.base.property_mask |= PLAINROOT_UI_STYLE_CORNER_RADIUS;
     }
     if (!rule.is_v2) continue;
     const auto& declarations = v2;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
       result.surface_color_role = declarations.surface_color_role;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0)
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0)
       result.border_color_role = declarations.border_color_role;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_BORDER_WIDTH_V2) != 0)
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_BORDER_WIDTH_V2) != 0)
       result.border_width = declarations.border_width;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_PADDING_V2) != 0) {
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_PADDING_V2) != 0) {
       result.padding_left = declarations.padding_left;
       result.padding_top = declarations.padding_top;
       result.padding_right = declarations.padding_right;
       result.padding_bottom = declarations.padding_bottom;
     }
-    if ((declarations.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0)
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_GAP_V2) != 0)
       result.gap = declarations.gap;
     result.property_mask |= declarations.property_mask;
   }
   return result;
 }
 
-lattice_ui_style_declarations_v3 resolve_style_internal_v3(
-    const lattice_ui_widget* widget) {
-  lattice_ui_style_declarations_v3 result{};
+plainroot_ui_style_declarations_v3 resolve_style_internal_v3(
+    const plainroot_ui_widget* widget) {
+  plainroot_ui_style_declarations_v3 result{};
   result.struct_size = sizeof(result);
   result.base.struct_size = sizeof(result.base);
   result.base.base.struct_size = sizeof(result.base.base);
@@ -274,21 +274,21 @@ lattice_ui_style_declarations_v3 resolve_style_internal_v3(
   for (const auto& rule : widget->owner->style_rules) {
     if (!rule.is_v3 || !matches(rule, widget, state)) continue;
     const auto& declarations = rule.declarations_v3;
-    if ((declarations.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0)
+    if ((declarations.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) == 0)
       continue;
     result.margin_left = declarations.margin_left;
     result.margin_top = declarations.margin_top;
     result.margin_right = declarations.margin_right;
     result.margin_bottom = declarations.margin_bottom;
-    result.property_mask |= LATTICE_UI_STYLE_MARGIN_V3;
+    result.property_mask |= PLAINROOT_UI_STYLE_MARGIN_V3;
   }
   return result;
 }
 
-float styled_padding_internal(const lattice_ui_widget* widget, uint32_t edge,
+float styled_padding_internal(const plainroot_ui_widget* widget, uint32_t edge,
                               float fallback) {
   const auto style = resolve_style_internal_v2(widget);
-  if ((style.property_mask & LATTICE_UI_STYLE_PADDING_V2) == 0) return fallback;
+  if ((style.property_mask & PLAINROOT_UI_STYLE_PADDING_V2) == 0) return fallback;
   switch (edge) {
     case 0: return style.padding_left;
     case 1: return style.padding_top;
@@ -297,16 +297,16 @@ float styled_padding_internal(const lattice_ui_widget* widget, uint32_t edge,
   }
 }
 
-float styled_gap_internal(const lattice_ui_widget* widget, float fallback) {
+float styled_gap_internal(const plainroot_ui_widget* widget, float fallback) {
   const auto style = resolve_style_internal_v2(widget);
-  return (style.property_mask & LATTICE_UI_STYLE_GAP_V2) != 0
+  return (style.property_mask & PLAINROOT_UI_STYLE_GAP_V2) != 0
       ? style.gap : fallback;
 }
 
-float styled_margin_internal(const lattice_ui_widget* widget, uint32_t edge,
+float styled_margin_internal(const plainroot_ui_widget* widget, uint32_t edge,
                              float fallback) {
   const auto style = resolve_style_internal_v3(widget);
-  if ((style.property_mask & LATTICE_UI_STYLE_MARGIN_V3) == 0) return fallback;
+  if ((style.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) == 0) return fallback;
   switch (edge) {
     case 0: return style.margin_left;
     case 1: return style.margin_top;
@@ -315,9 +315,9 @@ float styled_margin_internal(const lattice_ui_widget* widget, uint32_t edge,
   }
 }
 
-float spacing_token_internal(const lattice_ui_context* context,
+float spacing_token_internal(const plainroot_ui_context* context,
                              uint32_t token) {
-  if (context == nullptr || token >= LATTICE_UI_SPACING_COUNT_V2) return 0.0F;
+  if (context == nullptr || token >= PLAINROOT_UI_SPACING_COUNT_V2) return 0.0F;
   return context->spacing_tokens[token];
 }
 
@@ -331,27 +331,27 @@ bool color_role_for_variable_internal(std::string_view name, uint32_t* role) {
   return true;
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
-    lattice_ui_context* context, const lattice_ui_style_rule_v1* rules,
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v1(
+    plainroot_ui_context* context, const plainroot_ui_style_rule_v1* rules,
     size_t rule_count) {
   if (context == nullptr || (rule_count != 0 && rules == nullptr) ||
       rule_count > 100000)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    std::vector<lattice_ui_style_rule_data> replacement;
+    std::vector<plainroot_ui_style_rule_data> replacement;
     replacement.reserve(rule_count);
     for (size_t index = 0; index < rule_count; ++index) {
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > LATTICE_UI_WIDGET_SPLIT_BUTTON ||
+          source.widget_role > PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations(source.declarations))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-      lattice_ui_style_rule_data rule;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      plainroot_ui_style_rule_data rule;
       rule.widget_role = source.widget_role;
       rule.state_mask = source.state_mask;
       rule.state_values = source.state_values;
@@ -362,7 +362,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
                                    ? "" : source.classes_utf8,
                                source.classes_length),
               &rule.classes))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       replacement.push_back(std::move(rule));
     }
     std::stable_sort(replacement.begin(), replacement.end(),
@@ -372,34 +372,34 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v1(
     context->style_rules.swap(replacement);
     context->stylesheet_source.clear();
     context->stylesheet_active = false;
-    lattice::ui::widgets::mark_dirty(context);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
-    lattice_ui_context* context, const lattice_ui_style_rule_v2* rules,
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v2(
+    plainroot_ui_context* context, const plainroot_ui_style_rule_v2* rules,
     size_t rule_count) {
   if (context == nullptr || (rule_count != 0 && rules == nullptr) ||
       rule_count > 100000)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    std::vector<lattice_ui_style_rule_data> replacement;
+    std::vector<plainroot_ui_style_rule_data> replacement;
     replacement.reserve(rule_count);
     for (size_t index = 0; index < rule_count; ++index) {
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > LATTICE_UI_WIDGET_SPLIT_BUTTON ||
+          source.widget_role > PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations_v2(source.declarations))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-      lattice_ui_style_rule_data rule;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      plainroot_ui_style_rule_data rule;
       rule.widget_role = source.widget_role;
       rule.state_mask = source.state_mask;
       rule.state_values = source.state_values;
@@ -410,7 +410,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
                                    ? "" : source.classes_utf8,
                                source.classes_length),
               &rule.classes))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       replacement.push_back(std::move(rule));
     }
     std::stable_sort(replacement.begin(), replacement.end(),
@@ -420,34 +420,34 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v2(
     context->style_rules.swap(replacement);
     context->stylesheet_source.clear();
     context->stylesheet_active = false;
-    lattice::ui::widgets::mark_dirty(context);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v3(
-    lattice_ui_context* context, const lattice_ui_style_rule_v3* rules,
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v3(
+    plainroot_ui_context* context, const plainroot_ui_style_rule_v3* rules,
     size_t rule_count) {
   if (context == nullptr || (rule_count != 0 && rules == nullptr) ||
       rule_count > 100000)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    std::vector<lattice_ui_style_rule_data> replacement;
+    std::vector<plainroot_ui_style_rule_data> replacement;
     replacement.reserve(rule_count);
     for (size_t index = 0; index < rule_count; ++index) {
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > LATTICE_UI_WIDGET_SPLIT_BUTTON ||
+          source.widget_role > PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations_v3(source.declarations))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-      lattice_ui_style_rule_data rule;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      plainroot_ui_style_rule_data rule;
       rule.widget_role = source.widget_role;
       rule.state_mask = source.state_mask;
       rule.state_values = source.state_values;
@@ -459,7 +459,7 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v3(
                                    ? "" : source.classes_utf8,
                                source.classes_length),
               &rule.classes))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       replacement.push_back(std::move(rule));
     }
     std::stable_sort(replacement.begin(), replacement.end(),
@@ -469,46 +469,46 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_style_rules_v3(
     context->style_rules.swap(replacement);
     context->stylesheet_source.clear();
     context->stylesheet_active = false;
-    lattice::ui::widgets::mark_dirty(context);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_widget_set_style_classes_v1(
-    lattice_ui_widget* widget, const char* classes_utf8,
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_style_classes_v1(
+    plainroot_ui_widget* widget, const char* classes_utf8,
     uint32_t classes_length) {
   if (widget == nullptr ||
       (classes_length != 0 && classes_utf8 == nullptr) ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     std::vector<std::string> replacement;
     if (!parse_class_list(
             std::string_view(classes_utf8 == nullptr ? "" : classes_utf8,
                              classes_length),
             &replacement))
-      return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     widget->style_classes.swap(replacement);
-    lattice::ui::widgets::mark_dirty(widget->owner);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
-    lattice_ui_widget* widget, uint32_t enabled) {
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_enabled_v1(
+    plainroot_ui_widget* widget, uint32_t enabled) {
   if (widget == nullptr || enabled > 1 ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->enabled = enabled != 0;
-  const auto contains = [widget](const lattice_ui_widget* candidate) {
+  const auto contains = [widget](const plainroot_ui_widget* candidate) {
     for (auto* current = candidate; current != nullptr;
          current = current->parent)
       if (current == widget) return true;
@@ -524,36 +524,36 @@ extern "C" lattice_ui_result_v1 lattice_ui_widget_set_enabled_v1(
   }
   if (!widget->enabled && contains(widget->owner->hovered))
     widget->owner->hovered = nullptr;
-  lattice::ui::widgets::mark_dirty(widget->owner);
-  return LATTICE_UI_RESULT_OK;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_color_variable_v1(
-    const lattice_ui_context* context, const char* variable_utf8,
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_color_variable_v1(
+    const plainroot_ui_context* context, const char* variable_utf8,
     uint32_t variable_length, float rgba[4]) {
   if (context == nullptr || variable_utf8 == nullptr || rgba == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const std::string_view name(variable_utf8, variable_length);
   const auto found = std::find_if(
       std::begin(color_variables), std::end(color_variables),
       [name](const color_variable& variable) { return variable.name == name; });
   if (found == std::end(color_variables))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   std::copy_n(context->semantic_colors[found->role].begin(), 4, rgba);
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_spacing_variable_v2(
-    const lattice_ui_context* context, const char* variable_utf8,
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_spacing_variable_v2(
+    const plainroot_ui_context* context, const char* variable_utf8,
     uint32_t variable_length, float* value) {
   if (context == nullptr || variable_utf8 == nullptr || value == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const std::string_view name(variable_utf8, variable_length);
   const auto found = std::find_if(
       spacing_variables.begin(), spacing_variables.end(),
       [name](const auto& variable) { return variable.first == name; });
   if (found == spacing_variables.end())
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *value = context->spacing_tokens[found->second];
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }

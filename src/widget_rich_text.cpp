@@ -7,30 +7,30 @@
 
 namespace {
 
-bool link_run(const lattice_ui_rich_text_run& run) {
+bool link_run(const plainroot_ui_rich_text_run& run) {
   return run.activated != nullptr && !run.link_uri.empty();
 }
 
 bool fragment_metrics(
-    const lattice_render_text_paragraph_fragment_v1& fragment,
-    lattice_render_text_metrics_v1* metrics) {
+    const plainroot_render_text_paragraph_fragment_v1& fragment,
+    plainroot_render_text_metrics_v1* metrics) {
   metrics->struct_size = sizeof(*metrics);
   return fragment.layout != nullptr &&
-      lattice_render_text_layout_metrics_v1(fragment.layout, metrics) != 0;
+      plainroot_render_text_layout_metrics_v1(fragment.layout, metrics) != 0;
 }
 
-size_t global_fragment_begin(const lattice_ui_widget* widget,
-                             const lattice_render_text_paragraph_fragment_v1& f) {
+size_t global_fragment_begin(const plainroot_ui_widget* widget,
+                             const plainroot_render_text_paragraph_fragment_v1& f) {
   if (f.run_index >= widget->rich_text_runs.size()) return widget->text.size();
   return widget->rich_text_runs[f.run_index].text_offset + f.source_offset;
 }
 
 size_t fragment_cursor_at_x(
-    const lattice_render_text_paragraph_fragment_v1& fragment,
-    const lattice_render_text_metrics_v1& metrics, size_t begin, size_t end,
+    const plainroot_render_text_paragraph_fragment_v1& fragment,
+    const plainroot_render_text_metrics_v1& metrics, size_t begin, size_t end,
     float local_x, bool rtl) {
   const size_t glyph_count =
-      lattice_render_text_layout_glyph_count(fragment.layout);
+      plainroot_render_text_layout_glyph_count(fragment.layout);
   if (glyph_count == 0) {
     const float midpoint = fragment.x + metrics.advance_x * 0.5F;
     return rtl ? (local_x < midpoint ? end : begin)
@@ -39,9 +39,9 @@ size_t fragment_cursor_at_x(
   float nearest = std::numeric_limits<float>::max();
   size_t result = rtl ? end : begin;
   for (size_t glyph_index = 0; glyph_index < glyph_count; ++glyph_index) {
-    lattice_render_text_glyph_v1 glyph{};
+    plainroot_render_text_glyph_v1 glyph{};
     glyph.struct_size = sizeof(glyph);
-    if (!lattice_render_text_layout_glyph_v1(fragment.layout, glyph_index,
+    if (!plainroot_render_text_layout_glyph_v1(fragment.layout, glyph_index,
                                               &glyph))
       continue;
     const float midpoint = fragment.x + glyph.x + glyph.advance_x * 0.5F;
@@ -50,9 +50,9 @@ size_t fragment_cursor_at_x(
     nearest = distance;
     size_t cluster_end = fragment.source_length;
     for (size_t next_index = 0; next_index < glyph_count; ++next_index) {
-      lattice_render_text_glyph_v1 next{};
+      plainroot_render_text_glyph_v1 next{};
       next.struct_size = sizeof(next);
-      if (lattice_render_text_layout_glyph_v1(fragment.layout, next_index,
+      if (plainroot_render_text_layout_glyph_v1(fragment.layout, next_index,
                                                &next) &&
           next.cluster > glyph.cluster)
         cluster_end = std::min(cluster_end,
@@ -69,13 +69,13 @@ size_t fragment_cursor_at_x(
 
 }  // namespace
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
+plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
                                                  float width) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_RICH_TEXT ||
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
       !std::isfinite(width) || width < 0.0F)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     const auto& context = *widget->owner;
     const float font_size = context.theme.font_size;
@@ -87,11 +87,11 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
           entry.direction == direction && entry.language == language) {
         widget->paragraph_layout = entry.layout;
         widget->paragraph_metrics = entry.metrics;
-        return LATTICE_UI_RESULT_OK;
+        return PLAINROOT_UI_RESULT_OK;
       }
     }
 
-    std::vector<lattice_render_text_run_v1> runs(
+    std::vector<plainroot_render_text_run_v1> runs(
         widget->rich_text_runs.size());
     for (size_t i = 0; i < runs.size(); ++i) {
       const auto& source = widget->rich_text_runs[i];
@@ -99,34 +99,34 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
       runs[i].utf8 = source.text.data();
       runs[i].utf8_length = static_cast<uint32_t>(source.text.size());
     }
-    lattice_render_text_paragraph_options_v1 options{};
+    plainroot_render_text_paragraph_options_v1 options{};
     options.struct_size = sizeof(options);
     options.max_width = width;
     options.font_size = font_size;
-    options.direction = direction == LATTICE_UI_TEXT_RTL
-        ? LATTICE_RENDER_TEXT_RTL : LATTICE_RENDER_TEXT_LTR;
+    options.direction = direction == PLAINROOT_UI_TEXT_RTL
+        ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
     options.language = language.empty() ? nullptr : language.c_str();
-    lattice_ui_rich_text_layout_cache_entry entry;
+    plainroot_ui_rich_text_layout_cache_entry entry;
     entry.text_revision = widget->rich_text_revision;
     entry.width = width;
     entry.font_size = font_size;
     entry.direction = direction;
     entry.language = language;
-    auto* next = lattice_render_text_paragraph_layout_create_v1(
+    auto* next = plainroot_render_text_paragraph_layout_create_v1(
         widget->owner->text_context, &options, runs.data(), runs.size());
-    if (next == nullptr) return LATTICE_UI_RESULT_RENDER_ERROR;
-    lattice_render_text_paragraph_metrics_v1 metrics{};
+    if (next == nullptr) return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    plainroot_render_text_paragraph_metrics_v1 metrics{};
     metrics.struct_size = sizeof(metrics);
-    if (!lattice_render_text_paragraph_layout_metrics_v1(next, &metrics)) {
-      lattice_render_text_paragraph_layout_destroy(next);
-      return LATTICE_UI_RESULT_RENDER_ERROR;
+    if (!plainroot_render_text_paragraph_layout_metrics_v1(next, &metrics)) {
+      plainroot_render_text_paragraph_layout_destroy(next);
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
     }
     entry.layout = next;
     entry.metrics = metrics;
     try {
       widget->paragraph_layout_cache.push_back(std::move(entry));
     } catch (...) {
-      lattice_render_text_paragraph_layout_destroy(next);
+      plainroot_render_text_paragraph_layout_destroy(next);
       throw;
     }
     widget->paragraph_layout = next;
@@ -138,7 +138,7 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
           (current->text_revision != widget->rich_text_revision ||
            current->font_size != font_size || current->direction != direction ||
            current->language != language)) {
-        lattice_render_text_paragraph_layout_destroy(current->layout);
+        plainroot_render_text_paragraph_layout_destroy(current->layout);
         current = widget->paragraph_layout_cache.erase(current);
       } else {
         ++current;
@@ -148,18 +148,18 @@ lattice_ui_result_v1 rebuild_rich_text_internal(lattice_ui_widget* widget,
     while (widget->paragraph_layout_cache.size() > maximum_cached_widths) {
       auto oldest = widget->paragraph_layout_cache.begin();
       if (oldest->layout == next) ++oldest;
-      lattice_render_text_paragraph_layout_destroy(oldest->layout);
+      plainroot_render_text_paragraph_layout_destroy(oldest->layout);
       widget->paragraph_layout_cache.erase(oldest);
     }
-    return LATTICE_UI_RESULT_OK;
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
+size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
                                          float x, float y) {
   if (widget == nullptr || widget->paragraph_layout == nullptr ||
       widget->paragraph_metrics.line_count == 0)
@@ -170,9 +170,9 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
   float best_y = std::numeric_limits<float>::max();
   for (size_t line_index = 0;
        line_index < widget->paragraph_metrics.line_count; ++line_index) {
-    lattice_render_text_paragraph_line_v1 line{};
+    plainroot_render_text_paragraph_line_v1 line{};
     line.struct_size = sizeof(line);
-    if (!lattice_render_text_paragraph_layout_line_v1(
+    if (!plainroot_render_text_paragraph_layout_line_v1(
             widget->paragraph_layout, line_index, &line))
       continue;
     const float distance = local_y < line.baseline - line.height
@@ -192,9 +192,9 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
   bool has_fragment = false;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    lattice_render_text_paragraph_fragment_v1 fragment{};
+    plainroot_render_text_paragraph_fragment_v1 fragment{};
     fragment.struct_size = sizeof(fragment);
-    if (!lattice_render_text_paragraph_layout_fragment_v1(
+    if (!plainroot_render_text_paragraph_layout_fragment_v1(
             widget->paragraph_layout, index, &fragment) ||
         fragment.line_index != selected_line)
       continue;
@@ -203,7 +203,7 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
     logical_begin = std::min(logical_begin, begin);
     logical_end = std::max(logical_end, end);
     has_fragment = true;
-    lattice_render_text_metrics_v1 metrics{};
+    plainroot_render_text_metrics_v1 metrics{};
     if (!fragment_metrics(fragment, &metrics)) continue;
     const float fragment_left = std::min(fragment.x,
                                          fragment.x + metrics.advance_x);
@@ -214,16 +214,16 @@ size_t rich_text_cursor_from_xy_internal(const lattice_ui_widget* widget,
     if (local_x >= fragment_left && local_x <= fragment_right)
       return fragment_cursor_at_x(
           fragment, metrics, begin, end, local_x,
-          widget->owner->text_direction == LATTICE_UI_TEXT_RTL);
+          widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL);
   }
   if (!has_fragment) return 0;
-  const bool rtl = widget->owner->text_direction == LATTICE_UI_TEXT_RTL;
+  const bool rtl = widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
   if (local_x < visual_left) return rtl ? logical_end : logical_begin;
   if (local_x > visual_right) return rtl ? logical_begin : logical_end;
   return rtl ? logical_end : logical_begin;
 }
 
-size_t rich_text_line_index_internal(const lattice_ui_widget* widget,
+size_t rich_text_line_index_internal(const plainroot_ui_widget* widget,
                                      size_t cursor) {
   if (widget == nullptr || widget->paragraph_layout == nullptr ||
       widget->paragraph_metrics.line_count == 0)
@@ -244,7 +244,7 @@ size_t rich_text_line_index_internal(const lattice_ui_widget* widget,
   return candidate;
 }
 
-void rich_text_line_bounds_internal(const lattice_ui_widget* widget,
+void rich_text_line_bounds_internal(const plainroot_ui_widget* widget,
                                     size_t line_index, size_t* begin,
                                     size_t* end) {
   *begin = widget == nullptr ? 0 : widget->text.size();
@@ -252,9 +252,9 @@ void rich_text_line_bounds_internal(const lattice_ui_widget* widget,
   if (widget == nullptr || widget->paragraph_layout == nullptr) return;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    lattice_render_text_paragraph_fragment_v1 fragment{};
+    plainroot_render_text_paragraph_fragment_v1 fragment{};
     fragment.struct_size = sizeof(fragment);
-    if (!lattice_render_text_paragraph_layout_fragment_v1(
+    if (!plainroot_render_text_paragraph_layout_fragment_v1(
             widget->paragraph_layout, index, &fragment) ||
         fragment.line_index != line_index)
       continue;
@@ -265,21 +265,21 @@ void rich_text_line_bounds_internal(const lattice_ui_widget* widget,
   if (*begin == widget->text.size() && *end == 0) *begin = *end = 0;
 }
 
-size_t rich_text_link_at_internal(const lattice_ui_widget* widget, float x,
+size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
                                   float y) {
   if (widget == nullptr || widget->paragraph_layout == nullptr)
     return std::numeric_limits<size_t>::max();
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    lattice_render_text_paragraph_fragment_v1 fragment{};
+    plainroot_render_text_paragraph_fragment_v1 fragment{};
     fragment.struct_size = sizeof(fragment);
-    if (!lattice_render_text_paragraph_layout_fragment_v1(
+    if (!plainroot_render_text_paragraph_layout_fragment_v1(
             widget->paragraph_layout, index, &fragment) ||
         fragment.run_index >= widget->rich_text_runs.size())
       continue;
     const auto& run = widget->rich_text_runs[fragment.run_index];
     if (!link_run(run)) continue;
-    lattice_render_text_metrics_v1 metrics{};
+    plainroot_render_text_metrics_v1 metrics{};
     if (!fragment_metrics(fragment, &metrics)) continue;
     const float left = widget->bounds.x + fragment.x;
     const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
@@ -290,7 +290,7 @@ size_t rich_text_link_at_internal(const lattice_ui_widget* widget, float x,
   return std::numeric_limits<size_t>::max();
 }
 
-bool rich_text_activate_link_internal(lattice_ui_widget* widget,
+bool rich_text_activate_link_internal(plainroot_ui_widget* widget,
                                      size_t run_index) {
   if (widget == nullptr || run_index >= widget->rich_text_runs.size())
     return false;
@@ -302,38 +302,38 @@ bool rich_text_activate_link_internal(lattice_ui_widget* widget,
   return true;
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets
 
-extern "C" lattice_ui_widget* lattice_ui_rich_text_create_v1(
-    lattice_ui_context* context, float preferred_width, float flex_weight) {
+extern "C" plainroot_ui_widget* plainroot_ui_rich_text_create_v1(
+    plainroot_ui_context* context, float preferred_width, float flex_weight) {
   if (context == nullptr || !std::isfinite(preferred_width) ||
       preferred_width < 0.0F || preferred_width > 1.0e7F)
     return nullptr;
-  auto* widget = lattice::ui::widgets::create_widget_internal(
-      context, LATTICE_UI_WIDGET_RICH_TEXT, flex_weight);
+  auto* widget = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_RICH_TEXT, flex_weight);
   if (widget == nullptr) return nullptr;
   widget->preferred_text_width = preferred_width > 0.0F
       ? preferred_width : 0.0F;
   return widget;
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_rich_text_append_v1(
-    lattice_ui_widget* widget, const char* utf8, uint32_t utf8_length,
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
+    plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length,
     uint32_t color_role, uint32_t decorations, const char* link_uri_utf8,
-    uint32_t link_uri_length, lattice_ui_link_activated_fn activated,
+    uint32_t link_uri_length, plainroot_ui_link_activated_fn activated,
     void* user_data) {
-  constexpr uint32_t supported = LATTICE_UI_RICH_TEXT_UNDERLINE |
-      LATTICE_UI_RICH_TEXT_STRIKETHROUGH | LATTICE_UI_RICH_TEXT_CODE;
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_RICH_TEXT ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget) ||
+  constexpr uint32_t supported = PLAINROOT_UI_RICH_TEXT_UNDERLINE |
+      PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH | PLAINROOT_UI_RICH_TEXT_CODE;
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       (utf8_length != 0 && utf8 == nullptr) ||
       (link_uri_length != 0 && link_uri_utf8 == nullptr) ||
-      color_role >= LATTICE_UI_COLOR_ROLE_COUNT_V3 ||
+      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
       (decorations & ~supported) != 0 ||
       ((activated == nullptr) != (link_uri_length == 0)))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    lattice_ui_rich_text_run run;
+    plainroot_ui_rich_text_run run;
     run.text.assign(utf8 == nullptr ? "" : utf8, utf8_length);
     run.link_uri.assign(link_uri_utf8 == nullptr ? "" : link_uri_utf8,
                         link_uri_length);
@@ -352,55 +352,55 @@ extern "C" lattice_ui_result_v1 lattice_ui_rich_text_append_v1(
       throw;
     }
     ++widget->rich_text_revision;
-    const auto result = lattice::ui::widgets::rebuild_rich_text_internal(
+    const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
         widget, widget->preferred_text_width > 0.0F
             ? widget->preferred_text_width : 480.0F);
-    if (result != LATTICE_UI_RESULT_OK) {
+    if (result != PLAINROOT_UI_RESULT_OK) {
       widget->rich_text_runs.pop_back();
       widget->text.resize(old_length);
       widget->rich_text_revision = old_revision;
       return result;
     }
-    lattice::ui::widgets::mark_dirty(widget->owner);
-    return LATTICE_UI_RESULT_OK;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_rich_text_clear_v1(
-    lattice_ui_widget* widget) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_RICH_TEXT)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (!lattice::ui::widgets::owns_widget(widget->owner, widget))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
+    plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (!plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->rich_text_runs.clear();
   widget->text.clear();
   ++widget->rich_text_revision;
   widget->cursor = widget->selection_anchor = 0;
   widget->active_link_run = 0;
-  const auto result = lattice::ui::widgets::rebuild_rich_text_internal(
+  const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
       widget, widget->preferred_text_width > 0.0F
           ? widget->preferred_text_width : 480.0F);
-  if (result == LATTICE_UI_RESULT_OK)
-    lattice::ui::widgets::mark_dirty(widget->owner);
+  if (result == PLAINROOT_UI_RESULT_OK)
+    plainroot::ui::widgets::mark_dirty(widget->owner);
   return result;
 }
 
-extern "C" lattice_ui_result_v1 lattice_ui_rich_text_get_selection_v1(
-    const lattice_ui_widget* widget, char* output, size_t capacity,
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_get_selection_v1(
+    const plainroot_ui_widget* widget, char* output, size_t capacity,
     size_t* required_length) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_RICH_TEXT ||
-      !lattice::ui::widgets::owns_widget(widget->owner, widget) ||
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       required_length == nullptr || (capacity != 0 && output == nullptr))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const size_t begin = std::min(widget->cursor, widget->selection_anchor);
   const size_t end = std::max(widget->cursor, widget->selection_anchor);
   *required_length = end - begin;
-  if (capacity < end - begin) return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+  if (capacity < end - begin) return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
   if (end != begin) std::copy(widget->text.data() + begin,
                               widget->text.data() + end, output);
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }

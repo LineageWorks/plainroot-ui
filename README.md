@@ -1,9 +1,9 @@
-# lattice-ui
+# plainroot-ui
 
-`lattice-ui` is the shared widget and UI foundation for LatticeDesktop
+`plainroot-ui` is the shared widget and UI foundation for PlainrootDE
 applications. It is implemented in C++ behind a versioned C ABI. Vulkan and
 Wayland remain in their own libraries and are not exposed by the UI headers.
-The `lattice-toolkit` layer provides application bootstrap, windowing, dialogs,
+The `plainroot-toolkit` layer provides application bootstrap, windowing, dialogs,
 event-loop integration, and coordination across these libraries.
 
 The current foundation provides:
@@ -18,7 +18,7 @@ The current foundation provides:
   wrapping row layouts;
 - horizontal or vertical split panes with minimum sizes, a draggable divider,
   arrow-key resizing, and programmatic ratio access;
-- emission of themed surfaces and text into `lattice-render` command lists;
+- emission of themed surfaces and text into `plainroot-render` command lists;
 - scroll areas that clip one child, support wheel and Page Up/Down scrolling,
   expose programmatic offsets, and keep keyboard focus visible;
 - raster image widgets with contain, cover, and stretch fitting over borrowed
@@ -33,7 +33,7 @@ The current foundation provides:
 - in-window modal overlays with a dimmed backdrop, modal input routing,
   Escape handling, and focus restoration when dismissed;
 - context v2 font options that pass OpenType variation axes through to
-  `lattice-render` and the rendering backend.
+  `plainroot-render` and the rendering backend.
 
 Text fields support UTF-8 insertion, cursor movement, drag selection,
 double-click word selection, deletion, and bounded byte length. Checkboxes
@@ -56,7 +56,7 @@ accessibility query. Text areas support multiline
 editing, vertical cursor movement, wheel and Page Up/Down scrolling through
 their visible lines, a draggable scrollbar thumb when content overflows,
 word-wise drag after double-click, and line-wise drag after triple-click;
-radio groups use arrow keys to move and select. `lattice-toolkit` translates
+radio groups use arrow keys to move and select. `plainroot-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
 clipboard operations remain future input capabilities.
 
@@ -83,8 +83,8 @@ Theme V2 adds named spacing tokens while preserving the V1 theme and ABI.
 Defaults use a four-unit base step: `SPACE_1` is 4 logical units, `SPACE_2` is
 8, `SPACE_3` is 12, `SPACE_4` is 16, `SPACE_6` is 24, `SPACE_8` is 32, and
 `SPACE_12` is 48. `SPACE_0` is zero. Applications can adjust these values in
-their theme, then query them with `lattice_ui_theme_spacing_v2` or
-`lattice_ui_context_spacing_v2` for layout gaps and padding. Token values must
+their theme, then query them with `plainroot_ui_theme_spacing_v2` or
+`plainroot_ui_context_spacing_v2` for layout gaps and padding. Token values must
 remain nondecreasing. The `SPACE_2` value is also used as the compatibility
 spacing value for existing widgets. Built-in component dimensions are
 Material-inspired logical-unit defaults: buttons are at least 40 units high,
@@ -94,7 +94,7 @@ target. Control padding uses the named spacing tokens and follows the active
 theme scale.
 
 V1 contexts continue to derive the scale from `theme.spacing`. V3 context
-options accept a V2 theme directly, and `lattice_ui_context_set_theme_v2`
+options accept a V2 theme directly, and `plainroot_ui_context_set_theme_v2`
 updates an existing context while retaining its widget tree. Padding is an
 explicit four-edge value. Stylesheet V3 adds per-widget outer margins; parent
 layout gaps remain the simplest way to set consistent space between siblings.
@@ -103,15 +103,15 @@ Theme V3 adds the Material 3 semantic roles, including primary/on-primary,
 their containers, secondary and tertiary pairs, error, surface families,
 outlines, inverse colors, fixed colors, shadow, scrim, and surface tint. Its
 first nine color slots project onto the V1 API so existing controls continue
-to work. `lattice_ui_context_create_v4` and
-`lattice_ui_context_set_theme_v3` accept the full role set. The CSS variables
-`--lattice-color-primary` and `--lattice-color-on-primary` are canonical;
-`--lattice-color-accent` and `--lattice-color-on-accent` remain aliases for
+to work. `plainroot_ui_context_create_v4` and
+`plainroot_ui_context_set_theme_v3` accept the full role set. The CSS variables
+`--plainroot-color-primary` and `--plainroot-color-on-primary` are canonical;
+`--plainroot-color-accent` and `--plainroot-color-on-accent` remain aliases for
 older stylesheets.
 
 ### Declarative style rules
 
-`<lattice/ui/style.h>` provides an in-memory, versioned stylesheet contract.
+`<plainroot/ui/style.h>` provides an in-memory, versioned stylesheet contract.
 Applications assign whitespace-separated classes to widgets and replace a
 context's ordered rule list. Rules can match a widget role, all listed classes,
 and selected accessibility states. More specific matches win; later rules win
@@ -125,38 +125,38 @@ Color roles resolve through the
 context's current theme, so changing appearance colors updates styled widgets
 without rebuilding the rule list. CSS custom-property lookups expose the
 current values as
-`--lattice-color-*` and `--lattice-space-*`; for example,
-`--lattice-color-primary` maps to the Material primary role and
-`--lattice-space-4` resolves through the context spacing scale.
+`--plainroot-color-*` and `--plainroot-space-*`; for example,
+`--plainroot-color-primary` maps to the Material primary role and
+`--plainroot-space-4` resolves through the context spacing scale.
 
 ```c
-lattice_ui_style_declarations_v1 declarations = {0};
+plainroot_ui_style_declarations_v1 declarations = {0};
 declarations.struct_size = sizeof(declarations);
-declarations.property_mask = LATTICE_UI_STYLE_CORNER_RADIUS;
+declarations.property_mask = PLAINROOT_UI_STYLE_CORNER_RADIUS;
 declarations.corner_radius = 12.0f;
 
-lattice_ui_style_rule_v1 rule = {0};
+plainroot_ui_style_rule_v1 rule = {0};
 rule.struct_size = sizeof(rule);
-rule.widget_role = LATTICE_UI_WIDGET_BUTTON;
+rule.widget_role = PLAINROOT_UI_WIDGET_BUTTON;
 rule.classes_utf8 = "rounded";
 rule.classes_length = 7;
 rule.declarations = declarations;
-lattice_ui_context_set_style_rules_v1(context, &rule, 1);
-lattice_ui_widget_set_style_classes_v1(button, "rounded", 7);
+plainroot_ui_context_set_style_rules_v1(context, &rule, 1);
+plainroot_ui_widget_set_style_classes_v1(button, "rounded", 7);
 ```
 
-V2 rules use `lattice_ui_style_rule_v2` and
-`lattice_ui_style_declarations_v2`; they preserve the V1 declarations in the
+V2 rules use `plainroot_ui_style_rule_v2` and
+`plainroot_ui_style_declarations_v2`; they preserve the V1 declarations in the
 `base` member and add the layout and surface properties. Padding and gaps are
 logical units. Padding applies to padding and callout containers; gap replaces
 the container's configured sibling spacing. Surface roles override the
 background fill of built-in controls and containers. Borders use the selected
 semantic color, width, and widget corner radius. Hover state follows the
 hit-tested pointer target and bubbles through its widget ancestors. Disabled
-state is available for rule matching, and `lattice_ui_widget_set_enabled_v1`
+state is available for rule matching, and `plainroot_ui_widget_set_enabled_v1`
 makes a widget and its subtree skip pointer and keyboard interaction.
 
-`lattice_ui_context_set_stylesheet_v1` accepts a small CSS subset and maps it
+`plainroot_ui_context_set_stylesheet_v1` accepts a small CSS subset and maps it
 onto the same versioned rules. It supports a single role selector, `*`, any
 number of `.class` selectors, and state selectors from `:hover`, `:focus`,
 `:active`, `:disabled`, `:enabled`, `:checked`, `:selected`, `:invalid`, and
@@ -165,8 +165,8 @@ declarations are `color`, `background-color`, `border-color`, `border-width`,
 `border-radius`, `padding`, `margin`, and `gap`. Padding adds space inside a
 container; margin reserves space outside a widget in its parent's layout.
 Color values use a semantic variable
-such as `var(--lattice-color-primary)`; lengths accept nonnegative numbers with
-optional `px` or one of the `--lattice-space-*` variables. Padding and margin
+such as `var(--plainroot-color-primary)`; lengths accept nonnegative numbers with
+optional `px` or one of the `--plainroot-space-*` variables. Padding and margin
 follow the one-to-four value CSS shorthand. Spacing tokens follow a 4-unit
 base step: 0, 4, 8, 12, 16, 24, 32, and 48 logical units by default.
 
@@ -179,13 +179,13 @@ per-side borders are not part of this subset.
 
 ```css
 .card {
-  background-color: var(--lattice-color-surface-container);
+  background-color: var(--plainroot-color-surface-container);
   border-radius: 12px;
-  padding: var(--lattice-space-4);
+  padding: var(--plainroot-space-4);
 }
 button.primary:hover {
-  color: var(--lattice-color-on-primary);
-  background-color: var(--lattice-color-primary);
+  color: var(--plainroot-color-on-primary);
+  background-color: var(--plainroot-color-primary);
 }
 ```
 
@@ -194,17 +194,17 @@ and disabled states using the stylesheet loader.
 
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer
-axis deltas with `lattice_ui_context_handle_scroll_v1`; scroll areas and text
+axis deltas with `plainroot_ui_context_handle_scroll_v1`; scroll areas and text
 areas consume them at the pointer position. Text currently follows
-`lattice-render`'s single-font, single-script run contract. Applications remain
+`plainroot-render`'s single-font, single-script run contract. Applications remain
 responsible for paragraph bidi, font fallback, line breaking, and shaping
 across runs. Plain UI text runs containing Arabic-script characters are
 explicitly shaped as Arabic, including when a Latin product name appears
 earlier in the same string. Mixed-direction paragraph ordering remains the
 application's responsibility. The application showcase lives in
-`lattice-toolkit`, which owns bootstrap, window integration, input routing,
+`plainroot-toolkit`, which owns bootstrap, window integration, input routing,
 and rendering coordination. See
-[the roadmap](../lattice-docs/lattice-toolkit-roadmap.md).
+[the roadmap](../plainroot-docs/plainroot-toolkit-roadmap.md).
 
 The planned input model treats keyboard navigation as a primary interaction
 path, with visible focus and keyboard access to every action. Pointer clicks
@@ -214,7 +214,7 @@ alternative.
 
 ## Build
 
-Install `lattice-render` and make its pkg-config file available, then build
+Install `plainroot-render` and make its pkg-config file available, then build
 with Meson:
 
 ```sh
@@ -223,34 +223,34 @@ meson compile -C builddir
 meson install -C builddir
 ```
 
-Consumers can depend on the `lattice-ui` Meson/pkg-config module and include
-`<lattice/ui/ui.h>`, `<lattice/ui/widgets.h>`, or `<lattice/ui/style.h>` from C,
-or `<lattice/ui/ui.hpp>` from C++.
+Consumers can depend on the `plainroot-ui` Meson/pkg-config module and include
+`<plainroot/ui/ui.h>`, `<plainroot/ui/widgets.h>`, or `<plainroot/ui/style.h>` from C,
+or `<plainroot/ui/ui.hpp>` from C++.
 
-### Build against the lattice-render checkout
+### Build against the plainroot-render checkout
 
-For development in the LatticeDesktop project family, Meson can resolve
-`lattice-render` directly from its uninstalled build metadata. Build render,
+For development in the PlainrootDE project family, Meson can resolve
+`plainroot-render` directly from its uninstalled build metadata. Build render,
 then configure UI with Meson's `pkg_config_path` option pointing to render's
 `meson-uninstalled` directory:
 
 ```sh
-meson compile -C ../lattice-render/build
+meson compile -C ../plainroot-render/build
 meson setup builddir --prefix=/usr \
-  -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"
+  -Dpkg_config_path="$(realpath ../plainroot-render/build/meson-uninstalled)"
 meson compile -C builddir
 ```
 
 For an existing UI build directory, update the option with
-`meson configure builddir -Dpkg_config_path="$(realpath ../lattice-render/build/meson-uninstalled)"`.
+`meson configure builddir -Dpkg_config_path="$(realpath ../plainroot-render/build/meson-uninstalled)"`.
 After changing render sources, rebuild render and UI; no install step is needed.
 
 ## Application showcase
 
-The Wayland/Vulkan showcase is part of `lattice-toolkit` because it demonstrates
+The Wayland/Vulkan showcase is part of `plainroot-toolkit` because it demonstrates
 application lifecycle, windowing, event routing, rendering, and UI composition.
-See the toolkit README for build instructions. `lattice-ui` remains
-independently buildable with `lattice-render` as its only library dependency.
+See the toolkit README for build instructions. `plainroot-ui` remains
+independently buildable with `plainroot-render` as its only library dependency.
 
 ## License
 

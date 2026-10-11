@@ -1,5 +1,5 @@
-#include <lattice/ui/ui.h>
+#include <plainroot/ui/ui.h>
 
-extern "C" uint32_t lattice_ui_abi_version(void) {
-  return LATTICE_UI_ABI_VERSION;
+extern "C" uint32_t plainroot_ui_abi_version(void) {
+  return PLAINROOT_UI_ABI_VERSION;
 }

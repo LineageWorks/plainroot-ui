@@ -1,6 +1,6 @@
 #pragma once
 
-namespace lattice::ui::material {
+namespace plainroot::ui::material {
 
 inline constexpr float kButtonHeight = 40.0F;
 inline constexpr float kTextFieldHeight = 56.0F;
@@ -14,4 +14,4 @@ inline constexpr float kRadioSize = 20.0F;
 inline constexpr float kSliderTargetHeight = 48.0F;
 inline constexpr float kTabHeight = 48.0F;
 
-}  // namespace lattice::ui::material
+}  // namespace plainroot::ui::material

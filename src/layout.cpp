@@ -1,4 +1,4 @@
-#include <lattice/ui/ui.h>
+#include <plainroot/ui/ui.h>
 
 #include "geometry.hpp"
 
@@ -9,39 +9,39 @@
 
 extern "C" {
 
-lattice_ui_result_v1 lattice_ui_layout_linear_v1(
-    uint32_t axis, float spacing, const lattice_ui_rect_v1* bounds,
-    const lattice_ui_linear_item_v1* items, size_t item_count,
-    lattice_ui_rect_v1* outputs) {
-  if ((axis != LATTICE_UI_AXIS_HORIZONTAL &&
-       axis != LATTICE_UI_AXIS_VERTICAL) ||
+plainroot_ui_result_v1 plainroot_ui_layout_linear_v1(
+    uint32_t axis, float spacing, const plainroot_ui_rect_v1* bounds,
+    const plainroot_ui_linear_item_v1* items, size_t item_count,
+    plainroot_ui_rect_v1* outputs) {
+  if ((axis != PLAINROOT_UI_AXIS_HORIZONTAL &&
+       axis != PLAINROOT_UI_AXIS_VERTICAL) ||
       !std::isfinite(spacing) || spacing < 0.0F ||
-      !lattice::ui::internal::valid_rect(bounds) ||
+      !plainroot::ui::internal::valid_rect(bounds) ||
       (item_count != 0 && (items == nullptr || outputs == nullptr)))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-  if (item_count == 0) return LATTICE_UI_RESULT_OK;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (item_count == 0) return PLAINROOT_UI_RESULT_OK;
 
   for (size_t index = 0; index < item_count; ++index) {
     if (items[index].struct_size < sizeof(items[index]) ||
         outputs[index].struct_size < sizeof(outputs[index]) ||
-        !lattice::ui::internal::finite_nonnegative(
+        !plainroot::ui::internal::finite_nonnegative(
             items[index].minimum_size) ||
-        !lattice::ui::internal::finite_nonnegative(
+        !plainroot::ui::internal::finite_nonnegative(
             items[index].preferred_size) ||
         items[index].minimum_size > items[index].preferred_size ||
-        !lattice::ui::internal::finite_nonnegative(
+        !plainroot::ui::internal::finite_nonnegative(
             items[index].flex_weight))
-      return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   }
 
   try {
-    const bool horizontal = axis == LATTICE_UI_AXIS_HORIZONTAL;
+    const bool horizontal = axis == PLAINROOT_UI_AXIS_HORIZONTAL;
     const double main_extent = horizontal ? bounds->width : bounds->height;
     const double cross_extent = horizontal ? bounds->height : bounds->width;
     const double total_spacing =
         static_cast<double>(spacing) * static_cast<double>(item_count - 1);
     if (!std::isfinite(total_spacing) || total_spacing > main_extent)
-      return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+      return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
     std::vector<double> sizes(item_count);
     double preferred_total = 0.0;
@@ -53,7 +53,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
       flex_total += item.flex_weight;
     }
     if (!std::isfinite(preferred_total) || !std::isfinite(flex_total))
-      return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
     const double available = main_extent - total_spacing;
     if (preferred_total > available) {
@@ -64,7 +64,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
           shrink_capacity += sizes[index] - items[index].minimum_size;
       }
       if (deficit > shrink_capacity + 1e-6)
-        return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+        return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
       while (deficit > 1e-6) {
         double active_weight = 0.0;
@@ -74,7 +74,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
             active_weight += items[index].flex_weight;
         }
         if (active_weight <= 0.0)
-          return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+          return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
         double removed = 0.0;
         for (size_t index = 0; index < item_count; ++index) {
@@ -88,7 +88,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
           removed += amount;
         }
         if (removed <= 1e-9)
-          return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+          return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
         deficit = std::max(0.0, deficit - removed);
       }
     } else if (flex_total > 0.0) {
@@ -99,7 +99,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
       }
     }
 
-    std::vector<lattice_ui_rect_v1> arranged(item_count);
+    std::vector<plainroot_ui_rect_v1> arranged(item_count);
     double cursor = horizontal ? bounds->x : bounds->y;
     for (size_t index = 0; index < item_count; ++index) {
       auto& rect = arranged[index];
@@ -117,7 +117,7 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
       }
       if (!std::isfinite(rect.x) || !std::isfinite(rect.y) ||
           !std::isfinite(rect.width) || !std::isfinite(rect.height))
-        return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       cursor += sizes[index] + spacing;
     }
     for (size_t index = 0; index < item_count; ++index) {
@@ -125,11 +125,11 @@ lattice_ui_result_v1 lattice_ui_layout_linear_v1(
       outputs[index] = arranged[index];
       outputs[index].struct_size = output_size;
     }
-    return LATTICE_UI_RESULT_OK;
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }
 

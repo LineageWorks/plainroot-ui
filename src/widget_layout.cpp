@@ -10,18 +10,18 @@
 
 namespace {
 
-using Size = lattice_ui_natural_size;
-using Stage = lattice_ui_layout_stage;
+using Size = plainroot_ui_natural_size;
+using Stage = plainroot_ui_layout_stage;
 
-bool needs_width_aware_height(const lattice_ui_widget* widget) {
-  return widget->role == LATTICE_UI_WIDGET_WRAP ||
-         widget->role == LATTICE_UI_WIDGET_RICH_TEXT ||
-         widget->role == LATTICE_UI_WIDGET_DISCLOSURE ||
-         widget->role == LATTICE_UI_WIDGET_CALLOUT;
+bool needs_width_aware_height(const plainroot_ui_widget* widget) {
+  return widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+         widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
+         widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
+         widget->role == PLAINROOT_UI_WIDGET_CALLOUT;
 }
 
-lattice_ui_rect_v1 child_rect(float x, float y, float width, float height) {
-  lattice_ui_rect_v1 result{};
+plainroot_ui_rect_v1 child_rect(float x, float y, float width, float height) {
+  plainroot_ui_rect_v1 result{};
   result.struct_size = sizeof(result);
   result.x = x;
   result.y = y;
@@ -30,8 +30,8 @@ lattice_ui_rect_v1 child_rect(float x, float y, float width, float height) {
   return result;
 }
 
-void stage_hidden(lattice_ui_widget* widget,
-                  const lattice_ui_rect_v1& bounds, Stage& staged) {
+void stage_hidden(plainroot_ui_widget* widget,
+                  const plainroot_ui_rect_v1& bounds, Stage& staged) {
   staged.emplace_back(widget, bounds);
   for (auto* child : widget->children)
     stage_hidden(child, bounds, staged);
@@ -39,18 +39,18 @@ void stage_hidden(lattice_ui_widget* widget,
 
 float aligned_origin(float origin, float available, float wanted,
                      uint32_t alignment) {
-  if (alignment == LATTICE_UI_ALIGN_CENTER)
+  if (alignment == PLAINROOT_UI_ALIGN_CENTER)
     return origin + std::max(0.0F, available - wanted) * 0.5F;
-  if (alignment == LATTICE_UI_ALIGN_END)
+  if (alignment == PLAINROOT_UI_ALIGN_END)
     return origin + std::max(0.0F, available - wanted);
   return origin;
 }
 
-void stage_split_pane(lattice_ui_widget* widget,
-                      const lattice_ui_rect_v1& bounds, Stage& staged) {
+void stage_split_pane(plainroot_ui_widget* widget,
+                      const plainroot_ui_rect_v1& bounds, Stage& staged) {
   if (widget->children.size() != 2)
-    throw LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
-  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+    throw PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+  const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
   const float total = horizontal ? bounds.width : bounds.height;
   const float divider = std::min(widget->split_divider_size, total);
   const float available = std::max(0.0F, total - divider);
@@ -64,27 +64,27 @@ void stage_split_pane(lattice_ui_widget* widget,
   }
   const float second = std::max(0.0F, available - first);
   if (horizontal) {
-    lattice::ui::widgets::stage_layout_internal(widget->children[0],
+    plainroot::ui::widgets::stage_layout_internal(widget->children[0],
         child_rect(bounds.x, bounds.y, first, bounds.height), staged);
-    lattice::ui::widgets::stage_layout_internal(widget->children[1],
+    plainroot::ui::widgets::stage_layout_internal(widget->children[1],
         child_rect(bounds.x + first + divider, bounds.y, second, bounds.height),
         staged);
   } else {
-    lattice::ui::widgets::stage_layout_internal(widget->children[0],
+    plainroot::ui::widgets::stage_layout_internal(widget->children[0],
         child_rect(bounds.x, bounds.y, bounds.width, first), staged);
-    lattice::ui::widgets::stage_layout_internal(widget->children[1],
+    plainroot::ui::widgets::stage_layout_internal(widget->children[1],
         child_rect(bounds.x, bounds.y + first + divider, bounds.width, second),
         staged);
   }
 }
 
-void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
+void stage_grid(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
                 Stage& staged) {
   if (widget->children.empty()) return;
   const size_t columns = widget->grid_columns;
   const size_t rows = (widget->children.size() + columns - 1) / columns;
   const float column_spacing = columns > 1
-      ? std::min(lattice::ui::widgets::styled_gap_internal(
+      ? std::min(plainroot::ui::widgets::styled_gap_internal(
                      widget, widget->column_spacing),
                  bounds.width / static_cast<float>(columns - 1))
       : 0.0F;
@@ -93,11 +93,11 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
           static_cast<float>(columns));
   std::vector<float> row_heights(rows, 0.0F);
   for (size_t index = 0; index < widget->children.size(); ++index) {
-    const Size size = lattice::ui::widgets::natural_size_internal(
+    const Size size = plainroot::ui::widgets::natural_size_internal(
         widget->children[index]);
     const float child_height =
         needs_width_aware_height(widget->children[index])
-            ? lattice::ui::widgets::wrap_height_for_width_internal(
+            ? plainroot::ui::widgets::wrap_height_for_width_internal(
                   widget->children[index], width)
             : size.height;
     row_heights[index / columns] = std::max(row_heights[index / columns],
@@ -110,33 +110,33 @@ void stage_grid(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
       if (index >= widget->children.size()) break;
       const float x = bounds.x + static_cast<float>(column) *
           (width + column_spacing);
-      lattice::ui::widgets::stage_layout_internal(widget->children[index],
+      plainroot::ui::widgets::stage_layout_internal(widget->children[index],
           child_rect(x, y, width, row_heights[row]), staged);
     }
-    y += row_heights[row] + lattice::ui::widgets::styled_gap_internal(
+    y += row_heights[row] + plainroot::ui::widgets::styled_gap_internal(
         widget, widget->row_spacing);
   }
 }
 
-void stage_wrap(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
+void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
                 Stage& staged) {
   float x = bounds.x;
   float y = bounds.y;
   float row_height = 0.0F;
   bool has_child = false;
   for (auto* child : widget->children) {
-    const Size size = lattice::ui::widgets::natural_size_internal(child);
+    const Size size = plainroot::ui::widgets::natural_size_internal(child);
     const float width = std::min(size.width, bounds.width);
     if (has_child && x + width > bounds.x + bounds.width) {
       x = bounds.x;
-      y += row_height + lattice::ui::widgets::styled_gap_internal(
+      y += row_height + plainroot::ui::widgets::styled_gap_internal(
           widget, widget->row_spacing);
       row_height = 0.0F;
       has_child = false;
     }
-    lattice::ui::widgets::stage_layout_internal(child,
+    plainroot::ui::widgets::stage_layout_internal(child,
         child_rect(x, y, width, std::min(size.height, bounds.height)), staged);
-    x += width + lattice::ui::widgets::styled_gap_internal(
+    x += width + plainroot::ui::widgets::styled_gap_internal(
         widget, widget->column_spacing);
     row_height = std::max(row_height, size.height);
     has_child = true;
@@ -145,16 +145,16 @@ void stage_wrap(lattice_ui_widget* widget, const lattice_ui_rect_v1& bounds,
 
 }  // namespace
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-lattice_ui_rect_v1 split_divider_bounds_internal(
-    const lattice_ui_widget* widget) {
-  lattice_ui_rect_v1 empty{};
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SPLIT_PANE ||
+plainroot_ui_rect_v1 split_divider_bounds_internal(
+    const plainroot_ui_widget* widget) {
+  plainroot_ui_rect_v1 empty{};
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SPLIT_PANE ||
       widget->children.size() != 2)
     return empty;
   const auto& first = widget->children[0]->bounds;
-  const bool horizontal = widget->axis == LATTICE_UI_AXIS_HORIZONTAL;
+  const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
   if (horizontal)
     return child_rect(first.x + first.width, widget->bounds.y,
                       std::min(widget->split_divider_size,
@@ -168,22 +168,22 @@ lattice_ui_rect_v1 split_divider_bounds_internal(
                                  first.y - first.height));
 }
 
-void stage_layout_internal(lattice_ui_widget* widget,
-                           const lattice_ui_rect_v1& allocation, Stage& staged) {
-  const float margin_left = lattice::ui::widgets::styled_margin_internal(
+void stage_layout_internal(plainroot_ui_widget* widget,
+                           const plainroot_ui_rect_v1& allocation, Stage& staged) {
+  const float margin_left = plainroot::ui::widgets::styled_margin_internal(
       widget, 0, 0.0F);
-  const float margin_top = lattice::ui::widgets::styled_margin_internal(
+  const float margin_top = plainroot::ui::widgets::styled_margin_internal(
       widget, 1, 0.0F);
-  const float margin_right = lattice::ui::widgets::styled_margin_internal(
+  const float margin_right = plainroot::ui::widgets::styled_margin_internal(
       widget, 2, 0.0F);
-  const float margin_bottom = lattice::ui::widgets::styled_margin_internal(
+  const float margin_bottom = plainroot::ui::widgets::styled_margin_internal(
       widget, 3, 0.0F);
   const auto bounds = child_rect(
       allocation.x + margin_left, allocation.y + margin_top,
       allocation.width - margin_left - margin_right,
       allocation.height - margin_top - margin_bottom);
   staged.emplace_back(widget, bounds);
-  if (widget->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     bool horizontal_scrollbar = false;
     bool vertical_scrollbar = false;
     if (widget->children.empty()) {
@@ -196,11 +196,11 @@ void stage_layout_internal(lattice_ui_widget* widget,
       const float viewport_width = std::max(
           0.0F, bounds.width -
                     (vertical_scrollbar ?
-                         lattice::ui::widgets::kScrollBarSize : 0.0F));
+                         plainroot::ui::widgets::kScrollBarSize : 0.0F));
       const float viewport_height = std::max(
           0.0F, bounds.height -
                     (horizontal_scrollbar ?
-                         lattice::ui::widgets::kScrollBarSize : 0.0F));
+                         plainroot::ui::widgets::kScrollBarSize : 0.0F));
       const bool next_horizontal = size.width > viewport_width;
       const bool next_vertical = size.height > viewport_height;
       if (next_horizontal == horizontal_scrollbar &&
@@ -213,10 +213,10 @@ void stage_layout_internal(lattice_ui_widget* widget,
         bounds.x, bounds.y,
         std::max(0.0F, bounds.width -
                            (vertical_scrollbar ?
-                                lattice::ui::widgets::kScrollBarSize : 0.0F)),
+                                plainroot::ui::widgets::kScrollBarSize : 0.0F)),
         std::max(0.0F, bounds.height -
                            (horizontal_scrollbar ?
-                                lattice::ui::widgets::kScrollBarSize : 0.0F)));
+                                plainroot::ui::widgets::kScrollBarSize : 0.0F)));
     const float content_width = std::max(widget->viewport_bounds.width,
                                          size.width);
     const float content_height = std::max(widget->viewport_bounds.height,
@@ -235,49 +235,49 @@ void stage_layout_internal(lattice_ui_widget* widget,
         staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_CALLOUT &&
+  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT &&
       !widget->children.empty()) {
-    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+    const float pad_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, widget->padding_left);
-    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+    const float pad_top = plainroot::ui::widgets::styled_padding_internal(
         widget, 1, widget->padding_top);
-    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+    const float pad_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, widget->padding_right);
-    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+    const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, widget->padding_bottom);
     const auto inner = child_rect(bounds.x + pad_left, bounds.y + pad_top,
         bounds.width - pad_left - pad_right,
         bounds.height - pad_top - pad_bottom);
-    std::vector<lattice_ui_linear_item_v1> items(widget->children.size());
-    std::vector<lattice_ui_rect_v1> outputs(widget->children.size());
+    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
     for (size_t index = 0; index < widget->children.size(); ++index) {
-      const Size size = lattice::ui::widgets::natural_size_internal(
+      const Size size = plainroot::ui::widgets::natural_size_internal(
           widget->children[index]);
       const auto* child = widget->children[index];
       items[index].struct_size = sizeof(items[index]);
       items[index].minimum_size = 0.0F;
       items[index].preferred_size =
           needs_width_aware_height(child)
-              ? lattice::ui::widgets::wrap_height_for_width_internal(
+              ? plainroot::ui::widgets::wrap_height_for_width_internal(
                     child, inner.width)
               : size.height;
       items[index].flex_weight = child->flex_weight;
       outputs[index].struct_size = sizeof(outputs[index]);
     }
-    const auto result = lattice_ui_layout_linear_v1(
-        LATTICE_UI_AXIS_VERTICAL,
-        lattice::ui::widgets::styled_gap_internal(widget, widget->spacing),
+    const auto result = plainroot_ui_layout_linear_v1(
+        PLAINROOT_UI_AXIS_VERTICAL,
+        plainroot::ui::widgets::styled_gap_internal(widget, widget->spacing),
         &inner, items.data(),
         items.size(), outputs.data());
-    if (result != LATTICE_UI_RESULT_OK) throw result;
+    if (result != PLAINROOT_UI_RESULT_OK) throw result;
     for (size_t index = 0; index < widget->children.size(); ++index)
-      lattice::ui::widgets::stage_layout_internal(widget->children[index],
+      plainroot::ui::widgets::stage_layout_internal(widget->children[index],
                                                   outputs[index], staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_DISCLOSURE) {
+  if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
     const float header_height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + lattice::ui::widgets::styled_gap_internal(
+        widget->text_metrics.descent + plainroot::ui::widgets::styled_gap_internal(
             widget, widget->spacing);
     const float body_x = bounds.x + widget->owner->theme.font_size * 1.4F;
     const float body_width = std::max(0.0F, bounds.width -
@@ -288,20 +288,20 @@ void stage_layout_internal(lattice_ui_widget* widget,
         stage_hidden(child, child_rect(body_x, y, 0.0F, 0.0F), staged);
         continue;
       }
-      const Size size = lattice::ui::widgets::natural_size_internal(child);
+      const Size size = plainroot::ui::widgets::natural_size_internal(child);
       const float height =
           needs_width_aware_height(child)
-              ? lattice::ui::widgets::wrap_height_for_width_internal(
+              ? plainroot::ui::widgets::wrap_height_for_width_internal(
                     child, body_width)
               : size.height;
       const auto child_bounds = child_rect(body_x, y, body_width, height);
-      lattice::ui::widgets::stage_layout_internal(child, child_bounds, staged);
-      y += height + lattice::ui::widgets::styled_gap_internal(
+      plainroot::ui::widgets::stage_layout_internal(child, child_bounds, staged);
+      y += height + plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);
     }
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_DROPDOWN) {
+  if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
     float option_y = bounds.y + bounds.height;
     if (!widget->dropdown_open) {
       for (auto* option : widget->children)
@@ -310,14 +310,14 @@ void stage_layout_internal(lattice_ui_widget* widget,
       return;
     }
     for (auto* option : widget->children) {
-      const Size size = lattice::ui::widgets::natural_size_internal(option);
+      const Size size = plainroot::ui::widgets::natural_size_internal(option);
       stage_layout_internal(option,
           child_rect(bounds.x, option_y, bounds.width, size.height), staged);
       option_y += size.height;
     }
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_VIEW_SWITCHER) {
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const bool active = index == widget->active_index;
       const auto child_bounds = child_rect(
@@ -330,12 +330,12 @@ void stage_layout_internal(lattice_ui_widget* widget,
     }
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_TAB) {
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB) {
     if (!widget->children.empty())
       stage_layout_internal(widget->children.front(), bounds, staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_TABS) {
+  if (widget->role == PLAINROOT_UI_WIDGET_TABS) {
     const float header = std::min(bounds.height,
         tabs_header_height_internal(widget));
     const auto page_bounds = child_rect(bounds.x, bounds.y + header,
@@ -352,15 +352,15 @@ void stage_layout_internal(lattice_ui_widget* widget,
     }
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_PADDING &&
+  if (widget->role == PLAINROOT_UI_WIDGET_PADDING &&
       !widget->children.empty()) {
-    const float pad_left = lattice::ui::widgets::styled_padding_internal(
+    const float pad_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, widget->padding_left);
-    const float pad_top = lattice::ui::widgets::styled_padding_internal(
+    const float pad_top = plainroot::ui::widgets::styled_padding_internal(
         widget, 1, widget->padding_top);
-    const float pad_right = lattice::ui::widgets::styled_padding_internal(
+    const float pad_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, widget->padding_right);
-    const float pad_bottom = lattice::ui::widgets::styled_padding_internal(
+    const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, widget->padding_bottom);
     stage_layout_internal(widget->children.front(),
         child_rect(bounds.x + pad_left, bounds.y + pad_top,
@@ -369,13 +369,13 @@ void stage_layout_internal(lattice_ui_widget* widget,
         staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_ALIGNMENT &&
+  if (widget->role == PLAINROOT_UI_WIDGET_ALIGNMENT &&
       !widget->children.empty()) {
     auto* child = widget->children.front();
     const Size size = natural_size_internal(child);
-    const float width = widget->horizontal_alignment == LATTICE_UI_ALIGN_STRETCH
+    const float width = widget->horizontal_alignment == PLAINROOT_UI_ALIGN_STRETCH
         ? bounds.width : std::min(size.width, bounds.width);
-    const float height = widget->vertical_alignment == LATTICE_UI_ALIGN_STRETCH
+    const float height = widget->vertical_alignment == PLAINROOT_UI_ALIGN_STRETCH
         ? bounds.height : std::min(size.height, bounds.height);
     stage_layout_internal(child,
         child_rect(aligned_origin(bounds.x, bounds.width, width,
@@ -385,32 +385,32 @@ void stage_layout_internal(lattice_ui_widget* widget,
         staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_OVERLAY) {
+  if (widget->role == PLAINROOT_UI_WIDGET_OVERLAY) {
     for (auto* child : widget->children)
       stage_layout_internal(child, bounds, staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_GRID) {
+  if (widget->role == PLAINROOT_UI_WIDGET_GRID) {
     stage_grid(widget, bounds, staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_WRAP) {
+  if (widget->role == PLAINROOT_UI_WIDGET_WRAP) {
     stage_wrap(widget, bounds, staged);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_SPLIT_PANE) {
+  if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
     stage_split_pane(widget, bounds, staged);
     return;
   }
   if (!is_container(widget) || widget->children.empty()) return;
 
-  std::vector<lattice_ui_linear_item_v1> items(widget->children.size());
-  std::vector<lattice_ui_rect_v1> outputs(widget->children.size());
+  std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+  std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
   for (size_t index = 0; index < widget->children.size(); ++index) {
     const Size size = natural_size_internal(widget->children[index]);
     items[index].struct_size = sizeof(items[index]);
     items[index].minimum_size = 0.0F;
-    items[index].preferred_size = widget->axis == LATTICE_UI_AXIS_HORIZONTAL
+    items[index].preferred_size = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? size.width
         : (needs_width_aware_height(widget->children[index])
                ? wrap_height_for_width_internal(widget->children[index],
@@ -419,39 +419,39 @@ void stage_layout_internal(lattice_ui_widget* widget,
     items[index].flex_weight = widget->children[index]->flex_weight;
     outputs[index].struct_size = sizeof(outputs[index]);
   }
-  const auto result = lattice_ui_layout_linear_v1(
-      widget->axis, lattice::ui::widgets::styled_gap_internal(
+  const auto result = plainroot_ui_layout_linear_v1(
+      widget->axis, plainroot::ui::widgets::styled_gap_internal(
                         widget, widget->spacing),
       &bounds, items.data(), items.size(),
       outputs.data());
-  if (result != LATTICE_UI_RESULT_OK) throw result;
+  if (result != PLAINROOT_UI_RESULT_OK) throw result;
   for (size_t index = 0; index < widget->children.size(); ++index)
     stage_layout_internal(widget->children[index], outputs[index], staged);
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
-    lattice_ui_context* context, const lattice_ui_rect_v1* bounds) {
-  if (context == nullptr || !lattice::ui::internal::valid_rect(bounds) ||
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
+    plainroot_ui_context* context, const plainroot_ui_rect_v1* bounds) {
+  if (context == nullptr || !plainroot::ui::internal::valid_rect(bounds) ||
       context->root == nullptr)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
-    lattice_ui_layout_stage staged;
+    plainroot_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
-    lattice::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
-    lattice_ui_rect_v1 modal_panel{};
+    plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
+    plainroot_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
       const float margin = std::min(
-          lattice::ui::widgets::spacing_token_internal(
-              context, LATTICE_UI_SPACE_2),
-          lattice::ui::widgets::spacing_token_internal(
-              context, LATTICE_UI_SPACE_4));
-      const float padding = lattice::ui::widgets::spacing_token_internal(
-          context, LATTICE_UI_SPACE_4);
+          plainroot::ui::widgets::spacing_token_internal(
+              context, PLAINROOT_UI_SPACE_2),
+          plainroot::ui::widgets::spacing_token_internal(
+              context, PLAINROOT_UI_SPACE_4));
+      const float padding = plainroot::ui::widgets::spacing_token_internal(
+          context, PLAINROOT_UI_SPACE_4);
       const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
       const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
-      const Size preferred = lattice::ui::widgets::natural_size_internal(
+      const Size preferred = plainroot::ui::widgets::natural_size_internal(
           context->modal_root);
       const float wanted_width = context->modal_options.width > 0.0F
           ? context->modal_options.width : preferred.width + 2.0F * padding;
@@ -464,28 +464,28 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_layout_v1(
       modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
       const float inset_x = std::min(padding, modal_panel.width * 0.5F);
       const float inset_y = std::min(padding, modal_panel.height * 0.5F);
-      lattice::ui::widgets::stage_layout_internal(context->modal_root,
+      plainroot::ui::widgets::stage_layout_internal(context->modal_root,
           child_rect(modal_panel.x + inset_x, modal_panel.y + inset_y,
                      modal_panel.width - 2.0F * inset_x,
                      modal_panel.height - 2.0F * inset_y), staged);
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     for (const auto& [widget, rect] : staged) {
-      if (widget->role != LATTICE_UI_WIDGET_RICH_TEXT || rect.width <= 0.0F)
+      if (widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT || rect.width <= 0.0F)
         continue;
       const auto result =
-          lattice::ui::widgets::rebuild_rich_text_internal(widget, rect.width);
-      if (result != LATTICE_UI_RESULT_OK) return result;
+          plainroot::ui::widgets::rebuild_rich_text_internal(widget, rect.width);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
     }
     context->modal_panel_bounds = modal_panel;
     context->laid_out = true;
     context->has_layout = true;
-    return LATTICE_UI_RESULT_OK;
-  } catch (lattice_ui_result_v1 result) {
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (plainroot_ui_result_v1 result) {
     return result;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   }
 }

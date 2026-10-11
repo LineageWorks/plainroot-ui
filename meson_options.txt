@@ -1,13 +1,13 @@
 option(
-  'lattice_render_source_dir',
+  'plainroot_render_source_dir',
   type: 'string',
   value: '',
-  description: 'Use lattice-render headers from this source checkout',
+  description: 'Use plainroot-render headers from this source checkout',
 )
 
 option(
-  'lattice_render_build_dir',
+  'plainroot_render_build_dir',
   type: 'string',
   value: '',
-  description: 'Link against lattice-render built in this directory',
+  description: 'Link against plainroot-render built in this directory',
 )

@@ -16,44 +16,44 @@ struct parsed_rule {
   std::string classes;
   uint32_t state_mask = 0;
   uint32_t state_values = 0;
-  lattice_ui_style_declarations_v3 declarations{};
+  plainroot_ui_style_declarations_v3 declarations{};
 };
 
 constexpr std::array<std::pair<std::string_view, uint32_t>, 34> widget_roles{{
-    {"container", LATTICE_UI_WIDGET_CONTAINER},
-    {"label", LATTICE_UI_WIDGET_LABEL},
-    {"button", LATTICE_UI_WIDGET_BUTTON},
-    {"text-field", LATTICE_UI_WIDGET_TEXT_FIELD},
-    {"checkbox", LATTICE_UI_WIDGET_CHECKBOX},
-    {"radio-group", LATTICE_UI_WIDGET_RADIO_GROUP},
-    {"radio-button", LATTICE_UI_WIDGET_RADIO_BUTTON},
-    {"form-field", LATTICE_UI_WIDGET_FORM_FIELD},
-    {"text-area", LATTICE_UI_WIDGET_TEXT_AREA},
-    {"switch", LATTICE_UI_WIDGET_SWITCH},
-    {"slider", LATTICE_UI_WIDGET_SLIDER},
-    {"number-stepper", LATTICE_UI_WIDGET_NUMBER_STEPPER},
-    {"list-box", LATTICE_UI_WIDGET_LIST_BOX},
-    {"list-box-option", LATTICE_UI_WIDGET_LIST_BOX_OPTION},
-    {"scroll-area", LATTICE_UI_WIDGET_SCROLL_AREA},
-    {"image", LATTICE_UI_WIDGET_IMAGE},
-    {"padding", LATTICE_UI_WIDGET_PADDING},
-    {"alignment", LATTICE_UI_WIDGET_ALIGNMENT},
-    {"grid", LATTICE_UI_WIDGET_GRID},
-    {"overlay", LATTICE_UI_WIDGET_OVERLAY},
-    {"wrap", LATTICE_UI_WIDGET_WRAP},
-    {"split-pane", LATTICE_UI_WIDGET_SPLIT_PANE},
-    {"dropdown", LATTICE_UI_WIDGET_DROPDOWN},
-    {"view-switcher", LATTICE_UI_WIDGET_VIEW_SWITCHER},
-    {"tabs", LATTICE_UI_WIDGET_TABS},
-    {"tab", LATTICE_UI_WIDGET_TAB},
-    {"rich-text", LATTICE_UI_WIDGET_RICH_TEXT},
-    {"link", LATTICE_UI_WIDGET_LINK},
-    {"callout", LATTICE_UI_WIDGET_CALLOUT},
-    {"divider", LATTICE_UI_WIDGET_DIVIDER},
-    {"disclosure", LATTICE_UI_WIDGET_DISCLOSURE},
-    {"button-group", LATTICE_UI_WIDGET_BUTTON_GROUP},
-    {"button-group-option", LATTICE_UI_WIDGET_BUTTON_GROUP_OPTION},
-    {"split-button", LATTICE_UI_WIDGET_SPLIT_BUTTON},
+    {"container", PLAINROOT_UI_WIDGET_CONTAINER},
+    {"label", PLAINROOT_UI_WIDGET_LABEL},
+    {"button", PLAINROOT_UI_WIDGET_BUTTON},
+    {"text-field", PLAINROOT_UI_WIDGET_TEXT_FIELD},
+    {"checkbox", PLAINROOT_UI_WIDGET_CHECKBOX},
+    {"radio-group", PLAINROOT_UI_WIDGET_RADIO_GROUP},
+    {"radio-button", PLAINROOT_UI_WIDGET_RADIO_BUTTON},
+    {"form-field", PLAINROOT_UI_WIDGET_FORM_FIELD},
+    {"text-area", PLAINROOT_UI_WIDGET_TEXT_AREA},
+    {"switch", PLAINROOT_UI_WIDGET_SWITCH},
+    {"slider", PLAINROOT_UI_WIDGET_SLIDER},
+    {"number-stepper", PLAINROOT_UI_WIDGET_NUMBER_STEPPER},
+    {"list-box", PLAINROOT_UI_WIDGET_LIST_BOX},
+    {"list-box-option", PLAINROOT_UI_WIDGET_LIST_BOX_OPTION},
+    {"scroll-area", PLAINROOT_UI_WIDGET_SCROLL_AREA},
+    {"image", PLAINROOT_UI_WIDGET_IMAGE},
+    {"padding", PLAINROOT_UI_WIDGET_PADDING},
+    {"alignment", PLAINROOT_UI_WIDGET_ALIGNMENT},
+    {"grid", PLAINROOT_UI_WIDGET_GRID},
+    {"overlay", PLAINROOT_UI_WIDGET_OVERLAY},
+    {"wrap", PLAINROOT_UI_WIDGET_WRAP},
+    {"split-pane", PLAINROOT_UI_WIDGET_SPLIT_PANE},
+    {"dropdown", PLAINROOT_UI_WIDGET_DROPDOWN},
+    {"view-switcher", PLAINROOT_UI_WIDGET_VIEW_SWITCHER},
+    {"tabs", PLAINROOT_UI_WIDGET_TABS},
+    {"tab", PLAINROOT_UI_WIDGET_TAB},
+    {"rich-text", PLAINROOT_UI_WIDGET_RICH_TEXT},
+    {"link", PLAINROOT_UI_WIDGET_LINK},
+    {"callout", PLAINROOT_UI_WIDGET_CALLOUT},
+    {"divider", PLAINROOT_UI_WIDGET_DIVIDER},
+    {"disclosure", PLAINROOT_UI_WIDGET_DISCLOSURE},
+    {"button-group", PLAINROOT_UI_WIDGET_BUTTON_GROUP},
+    {"button-group-option", PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION},
+    {"split-button", PLAINROOT_UI_WIDGET_SPLIT_BUTTON},
 }};
 
 struct state_selector {
@@ -62,15 +62,15 @@ struct state_selector {
 };
 
 constexpr std::array<state_selector, 9> states{{
-    {"hover", LATTICE_UI_WIDGET_STATE_HOVERED},
-    {"focus", LATTICE_UI_WIDGET_STATE_FOCUSED},
-    {"active", LATTICE_UI_WIDGET_STATE_PRESSED},
-    {"disabled", LATTICE_UI_WIDGET_STATE_DISABLED},
-    {"enabled", LATTICE_UI_WIDGET_STATE_ENABLED},
-    {"checked", LATTICE_UI_WIDGET_STATE_CHECKED},
-    {"selected", LATTICE_UI_WIDGET_STATE_SELECTED},
-    {"invalid", LATTICE_UI_WIDGET_STATE_INVALID},
-    {"expanded", LATTICE_UI_WIDGET_STATE_EXPANDED},
+    {"hover", PLAINROOT_UI_WIDGET_STATE_HOVERED},
+    {"focus", PLAINROOT_UI_WIDGET_STATE_FOCUSED},
+    {"active", PLAINROOT_UI_WIDGET_STATE_PRESSED},
+    {"disabled", PLAINROOT_UI_WIDGET_STATE_DISABLED},
+    {"enabled", PLAINROOT_UI_WIDGET_STATE_ENABLED},
+    {"checked", PLAINROOT_UI_WIDGET_STATE_CHECKED},
+    {"selected", PLAINROOT_UI_WIDGET_STATE_SELECTED},
+    {"invalid", PLAINROOT_UI_WIDGET_STATE_INVALID},
+    {"expanded", PLAINROOT_UI_WIDGET_STATE_EXPANDED},
 }};
 
 std::string_view trim(std::string_view text) {
@@ -137,17 +137,17 @@ bool variable_value(std::string_view value, std::string_view* name) {
 bool parse_color_role(std::string_view value, uint32_t* role) {
   std::string_view variable;
   return variable_value(value, &variable) &&
-      lattice::ui::widgets::color_role_for_variable_internal(variable, role);
+      plainroot::ui::widgets::color_role_for_variable_internal(variable, role);
 }
 
-bool parse_length(const lattice_ui_context* context, std::string_view value,
+bool parse_length(const plainroot_ui_context* context, std::string_view value,
                   float* output) {
   value = trim(value);
   std::string_view variable;
   if (variable_value(value, &variable))
-    return lattice_ui_context_spacing_variable_v2(
+    return plainroot_ui_context_spacing_variable_v2(
         context, variable.data(), static_cast<uint32_t>(variable.size()),
-        output) == LATTICE_UI_RESULT_OK;
+        output) == PLAINROOT_UI_RESULT_OK;
   if (value.ends_with("px")) value.remove_suffix(2);
   value = trim(value);
   if (value.empty()) return false;
@@ -157,8 +157,8 @@ bool parse_length(const lattice_ui_context* context, std::string_view value,
          std::isfinite(*output) && *output >= 0.0F;
 }
 
-bool parse_padding(lattice_ui_context* context, std::string_view value,
-                   lattice_ui_style_declarations_v2* declarations) {
+bool parse_padding(plainroot_ui_context* context, std::string_view value,
+                   plainroot_ui_style_declarations_v2* declarations) {
   std::array<float, 4> values{};
   std::array<std::string_view, 4> parts{};
   size_t count = 0;
@@ -182,12 +182,12 @@ bool parse_padding(lattice_ui_context* context, std::string_view value,
   declarations->padding_right = values[1];
   declarations->padding_bottom = values[2];
   declarations->padding_left = values[3];
-  declarations->property_mask |= LATTICE_UI_STYLE_PADDING_V2;
+  declarations->property_mask |= PLAINROOT_UI_STYLE_PADDING_V2;
   return true;
 }
 
-bool parse_declarations(lattice_ui_context* context, std::string_view block,
-                        lattice_ui_style_declarations_v3* declarations) {
+bool parse_declarations(plainroot_ui_context* context, std::string_view block,
+                        plainroot_ui_style_declarations_v3* declarations) {
   size_t position = 0;
   while (position < block.size()) {
     while (position < block.size() &&
@@ -209,31 +209,31 @@ bool parse_declarations(lattice_ui_context* context, std::string_view block,
     if (property == "color") {
       if (!parse_color_role(value, &role)) return false;
       declarations->base.base.text_color_role = role;
-      declarations->base.base.property_mask |= LATTICE_UI_STYLE_TEXT_COLOR_ROLE;
+      declarations->base.base.property_mask |= PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE;
     } else if (property == "background-color") {
       if (!parse_color_role(value, &role)) return false;
       declarations->base.surface_color_role = role;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_SURFACE_COLOR_ROLE_V2;
+      declarations->base.property_mask |= PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2;
     } else if (property == "border-color") {
       if (!parse_color_role(value, &role)) return false;
       declarations->base.border_color_role = role;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_BORDER_COLOR_ROLE_V2;
+      declarations->base.property_mask |= PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2;
     } else if (property == "border-width") {
       if (!parse_length(context, value, &length)) return false;
       declarations->base.border_width = length;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_BORDER_WIDTH_V2;
+      declarations->base.property_mask |= PLAINROOT_UI_STYLE_BORDER_WIDTH_V2;
     } else if (property == "border-radius") {
       if (!parse_length(context, value, &length)) return false;
       declarations->base.base.corner_radius = length;
-      declarations->base.base.property_mask |= LATTICE_UI_STYLE_CORNER_RADIUS;
+      declarations->base.base.property_mask |= PLAINROOT_UI_STYLE_CORNER_RADIUS;
     } else if (property == "padding") {
       if (!parse_padding(context, value, &declarations->base)) return false;
     } else if (property == "gap") {
       if (!parse_length(context, value, &length)) return false;
       declarations->base.gap = length;
-      declarations->base.property_mask |= LATTICE_UI_STYLE_GAP_V2;
+      declarations->base.property_mask |= PLAINROOT_UI_STYLE_GAP_V2;
     } else if (property == "margin") {
-      lattice_ui_style_declarations_v2 box{};
+      plainroot_ui_style_declarations_v2 box{};
       box.struct_size = sizeof(box);
       box.base.struct_size = sizeof(box.base);
       if (!parse_padding(context, value, &box)) return false;
@@ -241,7 +241,7 @@ bool parse_declarations(lattice_ui_context* context, std::string_view block,
       declarations->margin_top = box.padding_top;
       declarations->margin_right = box.padding_right;
       declarations->margin_bottom = box.padding_bottom;
-      declarations->property_mask |= LATTICE_UI_STYLE_MARGIN_V3;
+      declarations->property_mask |= PLAINROOT_UI_STYLE_MARGIN_V3;
     } else {
       return false;
     }
@@ -269,7 +269,7 @@ bool remove_comments(std::string_view input, std::string* output) {
   return true;
 }
 
-bool parse_stylesheet(lattice_ui_context* context, std::string_view source,
+bool parse_stylesheet(plainroot_ui_context* context, std::string_view source,
                       std::vector<parsed_rule>* parsed) {
   std::string uncommented;
   if (!remove_comments(source, &uncommented)) return false;
@@ -304,17 +304,17 @@ bool parse_stylesheet(lattice_ui_context* context, std::string_view source,
 
 }  // namespace
 
-extern "C" lattice_ui_result_v1 lattice_ui_context_set_stylesheet_v1(
-    lattice_ui_context* context, const char* css_utf8, size_t css_length) {
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_stylesheet_v1(
+    plainroot_ui_context* context, const char* css_utf8, size_t css_length) {
   if (context == nullptr || (css_length != 0 && css_utf8 == nullptr) ||
       css_length > 1024 * 1024)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     std::string source(css_utf8 == nullptr ? "" : css_utf8, css_length);
     std::vector<parsed_rule> parsed;
     if (!parse_stylesheet(context, source, &parsed))
-      return LATTICE_UI_RESULT_INVALID_ARGUMENT;
-    std::vector<lattice_ui_style_rule_v3> rules(parsed.size());
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    std::vector<plainroot_ui_style_rule_v3> rules(parsed.size());
     for (size_t index = 0; index < parsed.size(); ++index) {
       const auto& item = parsed[index];
       auto& rule = rules[index];
@@ -326,15 +326,15 @@ extern "C" lattice_ui_result_v1 lattice_ui_context_set_stylesheet_v1(
       rule.state_values = item.state_values;
       rule.declarations = item.declarations;
     }
-    const auto result = lattice_ui_context_set_style_rules_v3(
+    const auto result = plainroot_ui_context_set_style_rules_v3(
         context, rules.data(), rules.size());
-    if (result != LATTICE_UI_RESULT_OK) return result;
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
     context->stylesheet_source = std::move(source);
     context->stylesheet_active = true;
-    return LATTICE_UI_RESULT_OK;
+    return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
-    return LATTICE_UI_RESULT_OUT_OF_MEMORY;
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
-    return LATTICE_UI_RESULT_INTERNAL_ERROR;
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }

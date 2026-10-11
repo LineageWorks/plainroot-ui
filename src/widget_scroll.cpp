@@ -7,12 +7,12 @@ namespace {
 
 constexpr float kScrollThumbMinimum = 24.0F;
 
-bool contains(const lattice_ui_rect_v1& bounds, float x, float y) {
+bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
   return x >= bounds.x && y >= bounds.y &&
          x < bounds.x + bounds.width && y < bounds.y + bounds.height;
 }
 
-lattice_ui_widget* deepest_widget_at(lattice_ui_widget* widget,
+plainroot_ui_widget* deepest_widget_at(plainroot_ui_widget* widget,
                                      float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
   for (auto child = widget->children.rbegin(); child != widget->children.rend();
@@ -29,10 +29,10 @@ float clamp_scroll(float offset, float content_extent, float viewport_extent) {
 
 }  // namespace
 
-namespace lattice::ui::widgets {
+namespace plainroot::ui::widgets {
 
-void scroll_area_by_internal(lattice_ui_widget* widget, float dx, float dy) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SCROLL_AREA)
+void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA)
     return;
   const float next_x = clamp_scroll(
       widget->scroll_x + dx, widget->content_bounds.width,
@@ -46,12 +46,12 @@ void scroll_area_by_internal(lattice_ui_widget* widget, float dx, float dy) {
   mark_dirty(widget->owner);
 }
 
-void scroll_area_keep_visible_internal(lattice_ui_context* context,
-                                       lattice_ui_widget* widget) {
+void scroll_area_keep_visible_internal(plainroot_ui_context* context,
+                                       plainroot_ui_widget* widget) {
   if (context == nullptr || widget == nullptr) return;
   for (auto* parent = widget->parent; parent != nullptr;
        widget = parent, parent = parent->parent) {
-    if (parent->role != LATTICE_UI_WIDGET_SCROLL_AREA) continue;
+    if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
     float dx = 0.0F;
     float dy = 0.0F;
     if (widget->bounds.x < parent->viewport_bounds.x)
@@ -70,8 +70,8 @@ void scroll_area_keep_visible_internal(lattice_ui_context* context,
   }
 }
 
-float scroll_area_thumb_height_internal(const lattice_ui_widget* widget) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SCROLL_AREA ||
+float scroll_area_thumb_height_internal(const plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
       widget->content_bounds.height <= widget->viewport_bounds.height ||
       widget->viewport_bounds.height <= 2.0F * kScrollBarEndMargin)
     return 0.0F;
@@ -83,7 +83,7 @@ float scroll_area_thumb_height_internal(const lattice_ui_widget* widget) {
           widget->content_bounds.height));
 }
 
-float scroll_area_thumb_top_internal(const lattice_ui_widget* widget) {
+float scroll_area_thumb_top_internal(const plainroot_ui_widget* widget) {
   const float thumb_height = scroll_area_thumb_height_internal(widget);
   const float track_height = std::max(
       0.0F, widget->viewport_bounds.height - 2.0F * kScrollBarEndMargin);
@@ -94,8 +94,8 @@ float scroll_area_thumb_top_internal(const lattice_ui_widget* widget) {
       (max_scroll > 0.0F ? widget->scroll_y / max_scroll * travel : 0.0F);
 }
 
-float scroll_area_thumb_width_internal(const lattice_ui_widget* widget) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_SCROLL_AREA ||
+float scroll_area_thumb_width_internal(const plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
       widget->content_bounds.width <= widget->viewport_bounds.width ||
       widget->viewport_bounds.width <= 2.0F * kScrollBarEndMargin)
     return 0.0F;
@@ -107,7 +107,7 @@ float scroll_area_thumb_width_internal(const lattice_ui_widget* widget) {
           widget->content_bounds.width));
 }
 
-float scroll_area_thumb_left_internal(const lattice_ui_widget* widget) {
+float scroll_area_thumb_left_internal(const plainroot_ui_widget* widget) {
   const float thumb_width = scroll_area_thumb_width_internal(widget);
   const float track_width = std::max(
       0.0F, widget->viewport_bounds.width - 2.0F * kScrollBarEndMargin);
@@ -118,14 +118,14 @@ float scroll_area_thumb_left_internal(const lattice_ui_widget* widget) {
       (max_scroll > 0.0F ? widget->scroll_x / max_scroll * travel : 0.0F);
 }
 
-bool scroll_area_viewport_contains_internal(const lattice_ui_widget* widget,
+bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
                                             float x, float y) {
-  return widget != nullptr && widget->role == LATTICE_UI_WIDGET_SCROLL_AREA &&
+  return widget != nullptr && widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
          contains(widget->viewport_bounds, x, y);
 }
 
-float text_area_thumb_height_internal(const lattice_ui_widget* widget) {
-  if (widget == nullptr || widget->role != LATTICE_UI_WIDGET_TEXT_AREA ||
+float text_area_thumb_height_internal(const plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       widget->visible_lines == 0 ||
       widget->text_lines.size() <= widget->visible_lines ||
       widget->bounds.height <= 0.0F)
@@ -139,7 +139,7 @@ float text_area_thumb_height_internal(const lattice_ui_widget* widget) {
           static_cast<float>(widget->text_lines.size())));
 }
 
-float text_area_thumb_top_internal(const lattice_ui_widget* widget) {
+float text_area_thumb_top_internal(const plainroot_ui_widget* widget) {
   const float thumb_height = text_area_thumb_height_internal(widget);
   const float track_height =
       std::max(0.0F, widget->bounds.height - 2.0F * kScrollBarEndMargin);
@@ -153,7 +153,7 @@ float text_area_thumb_top_internal(const lattice_ui_widget* widget) {
   return widget->bounds.y + kScrollBarEndMargin + ratio * travel;
 }
 
-void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
+void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
                                            float pointer_x, float pointer_y) {
   if (context == nullptr || context->scroll_drag_widget == nullptr) return;
   auto* widget = context->scroll_drag_widget;
@@ -175,7 +175,7 @@ void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
                             0.0F);
     return;
   }
-  if (widget->role == LATTICE_UI_WIDGET_TEXT_AREA) {
+  if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
     const float thumb_height = text_area_thumb_height_internal(widget);
     const float track_height = std::max(
         0.0F, widget->bounds.height - 2.0F * kScrollBarEndMargin);
@@ -213,12 +213,12 @@ void scroll_area_set_from_pointer_internal(lattice_ui_context* context,
   scroll_area_by_internal(widget, 0.0F, ratio * max_scroll - widget->scroll_y);
 }
 
-void scroll_area_page_internal(lattice_ui_context* context,
-                               lattice_ui_widget* focused, float direction) {
+void scroll_area_page_internal(plainroot_ui_context* context,
+                               plainroot_ui_widget* focused, float direction) {
   if (context == nullptr || focused == nullptr ||
       !std::isfinite(direction) || direction == 0.0F)
     return;
-  if (focused->role == LATTICE_UI_WIDGET_TEXT_AREA &&
+  if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
       !focused->text_lines.empty()) {
     const size_t visible = std::max<size_t>(1, focused->visible_lines);
     const size_t maximum = focused->text_lines.size() > visible
@@ -235,7 +235,7 @@ void scroll_area_page_internal(lattice_ui_context* context,
   }
   for (auto* ancestor = focused; ancestor != nullptr;
        ancestor = ancestor->parent) {
-    if (ancestor->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
+    if (ancestor->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
       scroll_area_by_internal(ancestor, 0.0F,
           direction * std::max(1.0F,
                                ancestor->viewport_bounds.height * 0.9F));
@@ -244,18 +244,18 @@ void scroll_area_page_internal(lattice_ui_context* context,
   }
 }
 
-}  // namespace lattice::ui::widgets
+}  // namespace plainroot::ui::widgets
 
 extern "C" {
 
-lattice_ui_widget* lattice_ui_scroll_area_create_v1(
-    lattice_ui_context* context, float viewport_width, float viewport_height,
+plainroot_ui_widget* plainroot_ui_scroll_area_create_v1(
+    plainroot_ui_context* context, float viewport_width, float viewport_height,
     float flex_weight) {
   if (!std::isfinite(viewport_width) || viewport_width < 0.0F ||
       !std::isfinite(viewport_height) || viewport_height < 0.0F)
     return nullptr;
-  auto* area = lattice::ui::widgets::create_widget_internal(
-      context, LATTICE_UI_WIDGET_SCROLL_AREA, flex_weight);
+  auto* area = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_SCROLL_AREA, flex_weight);
   if (area != nullptr) {
     area->preferred_viewport_width = viewport_width;
     area->preferred_viewport_height = viewport_height;
@@ -263,12 +263,12 @@ lattice_ui_widget* lattice_ui_scroll_area_create_v1(
   return area;
 }
 
-lattice_ui_result_v1 lattice_ui_scroll_area_set_offset_v1(
-    lattice_ui_widget* area, float x, float y) {
-  if (area == nullptr || area->role != LATTICE_UI_WIDGET_SCROLL_AREA ||
-      !lattice::ui::widgets::owns_widget(area->owner, area) ||
+plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
+    plainroot_ui_widget* area, float x, float y) {
+  if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area) ||
       !std::isfinite(x) || !std::isfinite(y) || x < 0.0F || y < 0.0F)
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (area->owner->laid_out) {
     x = clamp_scroll(x, area->content_bounds.width,
                      area->viewport_bounds.width);
@@ -278,36 +278,36 @@ lattice_ui_result_v1 lattice_ui_scroll_area_set_offset_v1(
   if (area->scroll_x != x || area->scroll_y != y) {
     area->scroll_x = x;
     area->scroll_y = y;
-    lattice::ui::widgets::mark_dirty(area->owner);
+    plainroot::ui::widgets::mark_dirty(area->owner);
   }
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_scroll_area_get_offset_v1(
-    const lattice_ui_widget* area, float* x, float* y) {
+plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
+    const plainroot_ui_widget* area, float* x, float* y) {
   if (area == nullptr || x == nullptr || y == nullptr ||
-      area->role != LATTICE_UI_WIDGET_SCROLL_AREA ||
-      !lattice::ui::widgets::owns_widget(area->owner, area))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+      area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *x = area->scroll_x;
   *y = area->scroll_y;
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-lattice_ui_result_v1 lattice_ui_context_handle_scroll_v1(
-    lattice_ui_context* context, float pointer_x, float pointer_y,
+plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
+    plainroot_ui_context* context, float pointer_x, float pointer_y,
     float delta_x, float delta_y) {
   if (context == nullptr || !std::isfinite(pointer_x) ||
       !std::isfinite(pointer_y) || !std::isfinite(delta_x) ||
       !std::isfinite(delta_y))
-    return LATTICE_UI_RESULT_INVALID_ARGUMENT;
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (!context->has_layout || context->root == nullptr)
-    return LATTICE_UI_RESULT_INSUFFICIENT_SPACE;
+    return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
   auto* hit = deepest_widget_at(context->modal_root == nullptr
                                     ? context->root : context->modal_root,
                                 pointer_x, pointer_y);
-  if (hit == nullptr) return LATTICE_UI_RESULT_OK;
-  if (hit->role == LATTICE_UI_WIDGET_TEXT_AREA && delta_y != 0.0F &&
+  if (hit == nullptr) return PLAINROOT_UI_RESULT_OK;
+  if (hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA && delta_y != 0.0F &&
       !hit->text_lines.empty()) {
     const auto& metrics = hit->text_lines.front().metrics;
     const float line_height = std::max(
@@ -324,18 +324,18 @@ lattice_ui_result_v1 lattice_ui_context_handle_scroll_v1(
     if (maximum != 0) {
       if (next != hit->first_visible_line) {
         hit->first_visible_line = next;
-        lattice::ui::widgets::mark_dirty(context);
+        plainroot::ui::widgets::mark_dirty(context);
       }
-      return LATTICE_UI_RESULT_OK;
+      return PLAINROOT_UI_RESULT_OK;
     }
   }
   for (auto* ancestor = hit; ancestor != nullptr; ancestor = ancestor->parent) {
-    if (ancestor->role == LATTICE_UI_WIDGET_SCROLL_AREA) {
-      lattice::ui::widgets::scroll_area_by_internal(ancestor, delta_x, delta_y);
+    if (ancestor->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+      plainroot::ui::widgets::scroll_area_by_internal(ancestor, delta_x, delta_y);
       break;
     }
   }
-  return LATTICE_UI_RESULT_OK;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 }  // extern "C"

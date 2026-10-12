@@ -59,6 +59,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_BUTTON_GROUP = 32,
   PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION = 33,
   PLAINROOT_UI_WIDGET_SPLIT_BUTTON = 34,
+  PLAINROOT_UI_WIDGET_TABLE = 35,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_button_style_v1 {
@@ -189,6 +190,19 @@ typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
 typedef void (*plainroot_ui_value_changed_fn)(void *user_data,
                                             plainroot_ui_widget *widget);
 
+typedef struct plainroot_ui_table_column_v1 {
+  uint32_t struct_size;
+  const char *header_utf8;
+  uint32_t header_length;
+  float width_weight;
+} plainroot_ui_table_column_v1;
+
+typedef struct plainroot_ui_table_cell_v1 {
+  uint32_t struct_size;
+  const char *utf8;
+  uint32_t utf8_length;
+} plainroot_ui_table_cell_v1;
+
 typedef enum plainroot_ui_modal_dismiss_reason_v1 {
   PLAINROOT_UI_MODAL_DISMISS_PROGRAMMATIC = 1,
   PLAINROOT_UI_MODAL_DISMISS_ESCAPE = 2,
@@ -259,6 +273,28 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_alignment_create_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_grid_create_v1(
     plainroot_ui_context *context, uint32_t columns, float column_spacing,
     float row_spacing, float flex_weight);
+/* Read-only data table. Column headers and row-major cell values are copied.
+ * Width weights distribute space left after intrinsic cell widths. Text stays
+ * on one line; put the table in a scroll area when its rows exceed the window.
+ * Header getter pointers remain borrowed until the table is destroyed; cell
+ * pointers remain borrowed until its rows are replaced or it is destroyed. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_table_create_v1(
+    plainroot_ui_context *context,
+    const plainroot_ui_table_column_v1 *columns, uint32_t column_count,
+    const char *accessible_name_utf8, uint32_t accessible_name_length,
+    float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_set_rows_v1(
+    plainroot_ui_widget *table, const plainroot_ui_table_cell_v1 *cells,
+    uint32_t row_count, uint32_t column_count);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_dimensions_v1(
+    const plainroot_ui_widget *table, uint32_t *column_count,
+    uint32_t *row_count);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_header_v1(
+    const plainroot_ui_widget *table, uint32_t column,
+    const char **utf8, uint32_t *utf8_length);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_cell_v1(
+    const plainroot_ui_widget *table, uint32_t row, uint32_t column,
+    const char **utf8, uint32_t *utf8_length);
 /* Overlay draws children in insertion order in the same bounds; later
  * children appear above earlier ones. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_overlay_create_v1(

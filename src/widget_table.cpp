@@ -1,0 +1,182 @@
+#include "widgets_internal.hpp"
+
+#include <cmath>
+#include <limits>
+#include <new>
+
+namespace {
+
+constexpr uint32_t kMaximumTableColumns = 64;
+
+void destroy_columns(std::vector<plainroot_ui_table_column_data>& columns) {
+  for (auto& column : columns)
+    plainroot_render_text_layout_destroy(column.header.layout);
+  columns.clear();
+}
+
+void destroy_rows(std::vector<plainroot_ui_table_row_data>& rows) {
+  for (auto& row : rows)
+    for (auto& cell : row.cells)
+      plainroot_render_text_layout_destroy(cell.layout);
+  rows.clear();
+}
+
+}  // namespace
+
+extern "C" plainroot_ui_widget* plainroot_ui_table_create_v1(
+    plainroot_ui_context* context,
+    const plainroot_ui_table_column_v1* columns, uint32_t column_count,
+    const char* accessible_name_utf8, uint32_t accessible_name_length,
+    float flex_weight) {
+  if (context == nullptr || columns == nullptr || column_count == 0 ||
+      column_count > kMaximumTableColumns || accessible_name_utf8 == nullptr ||
+      accessible_name_length == 0 || !std::isfinite(flex_weight) ||
+      flex_weight < 0.0F)
+    return nullptr;
+
+  std::vector<plainroot_ui_table_column_data> prepared;
+  std::string accessible_name;
+  try {
+    accessible_name.assign(accessible_name_utf8, accessible_name_length);
+    prepared.reserve(column_count);
+    double total_weight = 0.0;
+    for (uint32_t index = 0; index < column_count; ++index) {
+      const auto& input = columns[index];
+      if (input.struct_size < sizeof(input) || input.header_utf8 == nullptr ||
+          input.header_length == 0 || !std::isfinite(input.width_weight) ||
+          input.width_weight < 0.0F) {
+        destroy_columns(prepared);
+        return nullptr;
+      }
+      total_weight += input.width_weight;
+      if (!std::isfinite(total_weight)) {
+        destroy_columns(prepared);
+        return nullptr;
+      }
+
+      prepared.emplace_back();
+      auto& column = prepared.back();
+      column.width_weight = input.width_weight;
+      column.header.text.assign(input.header_utf8, input.header_length);
+      const auto result = plainroot::ui::widgets::make_text_layout(
+          context, column.header.text, context->text_context,
+          &column.header.layout, &column.header.metrics);
+      if (result != PLAINROOT_UI_RESULT_OK) {
+        destroy_columns(prepared);
+        return nullptr;
+      }
+    }
+    if (total_weight <= 0.0) {
+      destroy_columns(prepared);
+      return nullptr;
+    }
+
+    auto* table = plainroot::ui::widgets::create_widget_internal(
+        context, PLAINROOT_UI_WIDGET_TABLE, flex_weight);
+    if (table == nullptr) {
+      destroy_columns(prepared);
+      return nullptr;
+    }
+    table->table_columns = std::move(prepared);
+    table->accessible_name = std::move(accessible_name);
+    return table;
+  } catch (...) {
+    destroy_columns(prepared);
+    return nullptr;
+  }
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_table_set_rows_v1(
+    plainroot_ui_widget* table, const plainroot_ui_table_cell_v1* cells,
+    uint32_t row_count, uint32_t column_count) {
+  if (table == nullptr || table->role != PLAINROOT_UI_WIDGET_TABLE ||
+      !plainroot::ui::widgets::owns_widget(table->owner, table) ||
+      column_count != table->table_columns.size() ||
+      (row_count != 0 && cells == nullptr))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const size_t columns = table->table_columns.size();
+  if (row_count != 0 && columns > std::numeric_limits<size_t>::max() / row_count)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  std::vector<plainroot_ui_table_row_data> replacement;
+  try {
+    replacement.reserve(row_count);
+    for (uint32_t row_index = 0; row_index < row_count; ++row_index) {
+      replacement.emplace_back();
+      auto& row = replacement.back();
+      row.cells.reserve(columns);
+      for (size_t column_index = 0; column_index < columns; ++column_index) {
+        const auto& input = cells[static_cast<size_t>(row_index) * columns +
+                                  column_index];
+        if (input.struct_size < sizeof(input) ||
+            (input.utf8_length != 0 && input.utf8 == nullptr)) {
+          destroy_rows(replacement);
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        }
+        row.cells.emplace_back();
+        auto& cell = row.cells.back();
+        cell.text.assign(input.utf8 == nullptr ? "" : input.utf8,
+                         input.utf8_length);
+        const auto result = plainroot::ui::widgets::make_text_layout(
+            table->owner, cell.text, table->owner->text_context,
+            &cell.layout, &cell.metrics);
+        if (result != PLAINROOT_UI_RESULT_OK) {
+          destroy_rows(replacement);
+          return result;
+        }
+      }
+    }
+  } catch (const std::bad_alloc&) {
+    destroy_rows(replacement);
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    destroy_rows(replacement);
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+
+  destroy_rows(table->table_rows);
+  table->table_rows = std::move(replacement);
+  plainroot::ui::widgets::mark_dirty(table->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_table_get_dimensions_v1(
+    const plainroot_ui_widget* table, uint32_t* column_count,
+    uint32_t* row_count) {
+  if (table == nullptr || column_count == nullptr || row_count == nullptr ||
+      table->role != PLAINROOT_UI_WIDGET_TABLE ||
+      !plainroot::ui::widgets::owns_widget(table->owner, table))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *column_count = static_cast<uint32_t>(table->table_columns.size());
+  *row_count = static_cast<uint32_t>(table->table_rows.size());
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_table_get_header_v1(
+    const plainroot_ui_widget* table, uint32_t column, const char** utf8,
+    uint32_t* utf8_length) {
+  if (table == nullptr || utf8 == nullptr || utf8_length == nullptr ||
+      table->role != PLAINROOT_UI_WIDGET_TABLE ||
+      !plainroot::ui::widgets::owns_widget(table->owner, table) ||
+      column >= table->table_columns.size())
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto& header = table->table_columns[column].header.text;
+  *utf8 = header.data();
+  *utf8_length = static_cast<uint32_t>(header.size());
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_table_get_cell_v1(
+    const plainroot_ui_widget* table, uint32_t row, uint32_t column,
+    const char** utf8, uint32_t* utf8_length) {
+  if (table == nullptr || utf8 == nullptr || utf8_length == nullptr ||
+      table->role != PLAINROOT_UI_WIDGET_TABLE ||
+      !plainroot::ui::widgets::owns_widget(table->owner, table) ||
+      row >= table->table_rows.size() ||
+      column >= table->table_columns.size())
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto& cell = table->table_rows[row].cells[column].text;
+  *utf8 = cell.data();
+  *utf8_length = static_cast<uint32_t>(cell.size());
+  return PLAINROOT_UI_RESULT_OK;
+}

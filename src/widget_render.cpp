@@ -484,6 +484,10 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
     return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_TABLE)
+    return plainroot::ui::widgets::emit_table_widget_internal(
+               context, widget, commands) &&
+           emit_style_border(context, commands, widget, style);
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     const plainroot_ui_rect_v1 previous_clip = context->active_clip;
     const bool had_previous_clip = context->has_active_clip;

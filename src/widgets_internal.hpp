@@ -47,6 +47,21 @@ struct plainroot_ui_rich_text_layout_cache_entry {
   plainroot_render_text_paragraph_metrics_v1 metrics{};
 };
 
+struct plainroot_ui_table_text_data {
+  std::string text;
+  plainroot_render_text_layout* layout = nullptr;
+  plainroot_render_text_metrics_v1 metrics{};
+};
+
+struct plainroot_ui_table_column_data {
+  plainroot_ui_table_text_data header;
+  float width_weight = 1.0F;
+};
+
+struct plainroot_ui_table_row_data {
+  std::vector<plainroot_ui_table_text_data> cells;
+};
+
 struct plainroot_ui_widget {
   plainroot_ui_context* owner = nullptr;
   uint32_t role = PLAINROOT_UI_WIDGET_CONTAINER;
@@ -78,6 +93,8 @@ struct plainroot_ui_widget {
   uint32_t horizontal_alignment = PLAINROOT_UI_ALIGN_STRETCH;
   uint32_t vertical_alignment = PLAINROOT_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
+  std::vector<plainroot_ui_table_column_data> table_columns;
+  std::vector<plainroot_ui_table_row_data> table_rows;
   uint32_t active_index = 0;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t image_source_width = 0;
@@ -152,6 +169,11 @@ struct plainroot_ui_widget {
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)
       plainroot_render_text_layout_destroy(line.layout);
+    for (const auto& column : table_columns)
+      plainroot_render_text_layout_destroy(column.header.layout);
+    for (const auto& row : table_rows)
+      for (const auto& cell : row.cells)
+        plainroot_render_text_layout_destroy(cell.layout);
   }
 };
 
@@ -282,6 +304,14 @@ bool dropdown_contains_point_internal(const plainroot_ui_widget* dropdown,
                                       float x, float y);
 bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
+plainroot_ui_natural_size table_natural_size_internal(
+    const plainroot_ui_widget* table);
+float table_row_height_internal(const plainroot_ui_widget* table);
+std::vector<float> table_column_widths_internal(
+    const plainroot_ui_widget* table, float available_width);
+bool emit_table_widget_internal(plainroot_ui_context* context,
+                                plainroot_ui_widget* table,
+                                plainroot_render_command_list_v2* commands);
 bool tabs_header_contains_internal(const plainroot_ui_widget* tabs,
                                    float x, float y);
 void tabs_select_pointer_internal(plainroot_ui_widget* tabs, float x);

@@ -730,6 +730,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || plainroot::ui::widgets::is_container(widget) ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      widget->role == PLAINROOT_UI_WIDGET_TABLE ||
       (utf8_length != 0 && utf8 == nullptr))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
@@ -820,6 +821,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string view_switcher_name = "View switcher";
   static const std::string callout_name = "Callout";
   static const std::string divider_name = "Divider";
+  static const std::string table_name = "Table";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -838,6 +840,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? callout_name
                             : widget->role == PLAINROOT_UI_WIDGET_DIVIDER
                                 ? divider_name
+                            : widget->role == PLAINROOT_UI_WIDGET_TABLE
+                                ? table_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

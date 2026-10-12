@@ -203,6 +203,8 @@ plainroot_ui_natural_size natural_content_size_internal(
   }
   if (widget->role == PLAINROOT_UI_WIDGET_IMAGE)
     return {widget->preferred_image_width, widget->preferred_image_height};
+  if (widget->role == PLAINROOT_UI_WIDGET_TABLE)
+    return plainroot::ui::widgets::table_natural_size_internal(widget);
   if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT)
     return {widget->preferred_text_width,
             widget->paragraph_metrics.height};

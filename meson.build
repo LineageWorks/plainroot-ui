@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.6.1',
+  version: '0.7.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -62,6 +62,8 @@ ui_library = library(
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',
     'src/widget_views.cpp',
+    'src/widget_table.cpp',
+    'src/widget_table_render.cpp',
   ],
   dependencies: render_dep,
   include_directories: include_directories('include'),

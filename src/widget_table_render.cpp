@@ -50,6 +50,7 @@ bool emit_rectangle(plainroot_ui_context* context,
                              table->bounds.y, table->bounds.width,
                              table->bounds.height},
         context->active_clip);
+    if (clip.width <= 0.0F || clip.height <= 0.0F) return true;
     command.base.clip_x = clip.x;
     command.base.clip_y = clip.y;
     command.base.clip_width = clip.width;
@@ -95,6 +96,7 @@ bool emit_cell_text(plainroot_ui_context* context,
                            table->bounds.y, table->bounds.width,
                            table->bounds.height});
   if (context->has_active_clip) clip = intersect(clip, context->active_clip);
+  if (clip.width <= 0.0F || clip.height <= 0.0F) return true;
   command.base.has_clip = 1;
   command.base.clip_x = clip.x;
   command.base.clip_y = clip.y;

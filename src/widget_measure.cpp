@@ -12,7 +12,9 @@ namespace {
 using Size = plainroot_ui_natural_size;
 
 Size measure_layout(const plainroot_ui_widget* widget) {
-  if (widget->children.empty()) return {};
+  if (widget->children.empty() &&
+      widget->role != PLAINROOT_UI_WIDGET_LIST_ITEM)
+    return {};
   if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT) {
     float width = 0.0F;
     float height = 0.0F;
@@ -140,8 +142,20 @@ Size measure_layout(const plainroot_ui_widget* widget) {
       : main_size;
   // Linear layout recomputes this aggregate from the children. Round upward
   // so float conversion cannot make that exact fit appear too small.
-  return horizontal ? Size{rounded_main, static_cast<float>(cross)}
-                    : Size{static_cast<float>(cross), rounded_main};
+  Size result = horizontal ? Size{rounded_main, static_cast<float>(cross)}
+                           : Size{static_cast<float>(cross), rounded_main};
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM) {
+    result.width += plainroot::ui::widgets::styled_padding_internal(
+                        widget, 0, widget->padding_left) +
+                    plainroot::ui::widgets::styled_padding_internal(
+                        widget, 2, widget->padding_right);
+    result.height = std::max(56.0F,
+        result.height + plainroot::ui::widgets::styled_padding_internal(
+                            widget, 1, widget->padding_top) +
+                        plainroot::ui::widgets::styled_padding_internal(
+                            widget, 3, widget->padding_bottom));
+  }
+  return result;
 }
 
 }  // namespace

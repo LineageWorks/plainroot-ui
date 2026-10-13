@@ -28,6 +28,8 @@ The current foundation provides:
   multiline text area, and form-field widgets with flex layout, theme snapshots,
   pointer hit testing, tab focus, keyboard activation/editing, and accessibility
   role/name/state queries;
+- reusable Material 3-inspired lists and list items, with padded one-line rows,
+  direction-aware leading/trailing content, and inset dividers;
 - single-line labels that replace overflowing text with a shaped ellipsis and
   clip glyph drawing to their assigned logical bounds;
 - raised, flat, and outlined button styles; split buttons with separate primary
@@ -94,8 +96,13 @@ spacing value for existing widgets. Built-in component dimensions are
 Material-inspired logical-unit defaults: buttons are at least 40 units high,
 single-line fields and dropdowns 56, and list options, checkbox/radio rows,
 switch rows, sliders, and tab headers provide at least a 48-unit interaction
-target. Control padding uses the named spacing tokens and follows the active
-theme scale.
+target. One-line `ListItem` rows use a 56-unit minimum height, 16-unit
+horizontal insets, 8-unit vertical insets, and a 12-unit content gap. `List`
+draws an inset outline-variant divider between adjacent rows. Add `ListItem`
+children to a `List`, then compose ordinary widgets inside each row; in RTL
+layouts their child order mirrors so trailing actions remain at the logical end.
+Control padding uses the named spacing tokens and follows the active theme
+scale.
 
 V1 contexts continue to derive the scale from `theme.spacing`. V3 context
 options accept a V2 theme directly, and `plainroot_ui_context_set_theme_v2`

@@ -398,6 +398,44 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     stage_wrap(widget, bounds, staged);
     return;
   }
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM) {
+    if (widget->children.empty()) return;
+    const float left = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float top = plainroot::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float bottom = plainroot::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
+    const auto content = child_rect(bounds.x + left, bounds.y + top,
+        std::max(0.0F, bounds.width - left - right),
+        std::max(0.0F, bounds.height - top - bottom));
+    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
+    const bool rtl = widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const size_t child_index = rtl ? widget->children.size() - index - 1 : index;
+      const Size size = natural_size_internal(widget->children[child_index]);
+      items[index].struct_size = sizeof(items[index]);
+      items[index].minimum_size = 0.0F;
+      items[index].preferred_size = size.width;
+      items[index].flex_weight = widget->children[child_index]->flex_weight;
+      outputs[index].struct_size = sizeof(outputs[index]);
+    }
+    if (plainroot_ui_layout_linear_v1(
+            PLAINROOT_UI_AXIS_HORIZONTAL,
+            plainroot::ui::widgets::styled_gap_internal(widget, widget->spacing),
+            &content, items.data(), items.size(), outputs.data()) !=
+        PLAINROOT_UI_RESULT_OK)
+      throw PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const size_t child_index = rtl ? widget->children.size() - index - 1 : index;
+      plainroot::ui::widgets::stage_layout_internal(
+          widget->children[child_index], outputs[index], staged);
+    }
+    return;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
     stage_split_pane(widget, bounds, staged);
     return;

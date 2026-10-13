@@ -41,7 +41,9 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_TAB ||
           widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
           widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-          widget->role == PLAINROOT_UI_WIDGET_PAGINATION);
+          widget->role == PLAINROOT_UI_WIDGET_PAGINATION ||
+          widget->role == PLAINROOT_UI_WIDGET_LIST ||
+          widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
@@ -606,6 +608,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
        child->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION) ||
       (parent->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
        child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
+      (parent->role == PLAINROOT_UI_WIDGET_LIST &&
+       child->role != PLAINROOT_UI_WIDGET_LIST_ITEM) ||
+      (parent->role != PLAINROOT_UI_WIDGET_LIST &&
+       child->role == PLAINROOT_UI_WIDGET_LIST_ITEM) ||
       (parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
        child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
       (parent->role != PLAINROOT_UI_WIDGET_RADIO_GROUP &&
@@ -659,6 +665,47 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
   } catch (...) {
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
+    plainroot_ui_widget* parent, plainroot_ui_widget* child) {
+  if (parent == nullptr || child == nullptr ||
+      !plainroot::ui::widgets::is_container(parent) ||
+      !plainroot::ui::widgets::owns_widget(parent->owner, parent) ||
+      !plainroot::ui::widgets::owns_widget(parent->owner, child) ||
+      child->parent != parent)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto contains = [](const auto& self, const plainroot_ui_widget* root,
+                           const plainroot_ui_widget* target) -> bool {
+    if (root == target) return true;
+    for (const auto* descendant : root->children)
+      if (self(self, descendant, target)) return true;
+    return false;
+  };
+  auto* context = parent->owner;
+  const auto reset_if_detached = [&](plainroot_ui_widget*& state) {
+    if (state != nullptr && contains(contains, child, state)) state = nullptr;
+  };
+  reset_if_detached(context->focused);
+  reset_if_detached(context->hovered);
+  reset_if_detached(context->pressed);
+  reset_if_detached(context->scroll_drag_widget);
+  if (context->focused == nullptr)
+    context->focused_link_run = static_cast<size_t>(-1);
+  if (context->pressed == nullptr)
+    context->pressed_link_run = static_cast<size_t>(-1);
+  if (context->open_dropdown != nullptr &&
+      contains(contains, child, context->open_dropdown)) {
+    context->open_dropdown->dropdown_open = false;
+    context->open_dropdown = nullptr;
+  }
+  auto found = std::find(parent->children.begin(), parent->children.end(), child);
+  if (found == parent->children.end())
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  parent->children.erase(found);
+  child->parent = nullptr;
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
@@ -751,6 +798,22 @@ plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
   }
 }
 
+plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_name_v1(
+    plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
+  if (widget == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    widget->accessible_name.assign(utf8 == nullptr ? "" : utf8, utf8_length);
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
 plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
     const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
   if (widget == nullptr || bounds == nullptr ||
@@ -824,6 +887,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string divider_name = "Divider";
   static const std::string table_name = "Table";
   static const std::string pagination_name = "Pagination";
+  static const std::string list_name = "List";
+  static const std::string list_item_name = "List item";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -846,6 +911,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? table_name
                             : widget->role == PLAINROOT_UI_WIDGET_PAGINATION
                                 ? pagination_name
+                            : widget->role == PLAINROOT_UI_WIDGET_LIST
+                                ? list_name
+                            : widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM
+                                ? list_item_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

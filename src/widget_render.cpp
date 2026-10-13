@@ -517,6 +517,17 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     return plainroot::ui::widgets::emit_table_widget_internal(
                context, widget, commands) &&
            emit_style_border(context, commands, widget, style);
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST) {
+    for (size_t index = 0; index + 1 < widget->children.size(); ++index) {
+      const auto& item = widget->children[index]->bounds;
+      plainroot_ui_rect_v1 divider{sizeof(divider), item.x + 16.0F,
+          item.y + item.height - 1.0F,
+          std::max(0.0F, item.width - 32.0F), 1.0F};
+      if (!emit_rectangle(context, commands,
+                          PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3, divider, 0.0F))
+        return false;
+    }
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     const plainroot_ui_rect_v1 previous_clip = context->active_clip;
     const bool had_previous_clip = context->has_active_clip;

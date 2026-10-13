@@ -61,6 +61,8 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_SPLIT_BUTTON = 34,
   PLAINROOT_UI_WIDGET_TABLE = 35,
   PLAINROOT_UI_WIDGET_PAGINATION = 36,
+  PLAINROOT_UI_WIDGET_LIST = 37,
+  PLAINROOT_UI_WIDGET_LIST_ITEM = 38,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_button_style_v1 {
@@ -265,6 +267,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_box_create_v1(
     plainroot_ui_context *context, uint32_t axis, float spacing,
     float flex_weight);
+/* Lists are vertical collections of ListItem containers. A ListItem arranges
+ * its children horizontally, with Material 3 one-line row sizing, direction-
+ * aware leading/trailing placement, and an inset divider between list items.
+ * Attach ListItem children to a List and compose ordinary widgets inside each
+ * ListItem. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_list_create_v1(
+    plainroot_ui_context *context, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_list_item_create_v1(
+    plainroot_ui_context *context, float flex_weight);
 /* Padding and alignment containers each accept one child. Padding values use
  * logical UI units. Alignment stretches a child on the selected axis or keeps
  * its natural size at the start, center, or end. */
@@ -522,6 +533,9 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_form_field_create_v1(
     uint32_t description_length, float spacing, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
     plainroot_ui_widget *parent, plainroot_ui_widget *child);
+/* Detaches a child while keeping the widget owned by its context. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
+    plainroot_ui_widget *parent, plainroot_ui_widget *child);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
     plainroot_ui_context *context, plainroot_ui_widget *root);
 /* A modal is a detached container in the same context. It is drawn above the
@@ -547,6 +561,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1
     const plainroot_ui_widget *widget, float *corner_radius,
     uint32_t *uses_theme_default);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
+    plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_accessible_name_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_render_callback_v1(
     plainroot_ui_widget *widget, plainroot_ui_widget_render_fn callback,

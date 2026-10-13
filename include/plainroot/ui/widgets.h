@@ -60,6 +60,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION = 33,
   PLAINROOT_UI_WIDGET_SPLIT_BUTTON = 34,
   PLAINROOT_UI_WIDGET_TABLE = 35,
+  PLAINROOT_UI_WIDGET_PAGINATION = 36,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_button_style_v1 {
@@ -189,6 +190,9 @@ typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
                                                plainroot_ui_widget *button);
 typedef void (*plainroot_ui_value_changed_fn)(void *user_data,
                                             plainroot_ui_widget *widget);
+typedef void (*plainroot_ui_pagination_page_changed_fn)(
+    void *user_data, plainroot_ui_widget *pagination, uint32_t page_index,
+    uint32_t page_count);
 
 typedef struct plainroot_ui_table_column_v1 {
   uint32_t struct_size;
@@ -354,6 +358,29 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
  * surface; outlined buttons use the surface with a visible border. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(
     plainroot_ui_widget *button, uint32_t style);
+/* Pagination is a standalone horizontal widget with localized Previous and
+ * Next buttons and a current-page indicator. Page indices are zero-based.
+ * The indicator displays "0 / 0" when there are no pages. The caller supplies
+ * localized button labels and an accessible name. `changed` runs only when
+ * the current page index changes, including changes caused by the buttons. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_pagination_create_v1(
+    plainroot_ui_context *context, const char *previous_utf8,
+    uint32_t previous_length, const char *next_utf8, uint32_t next_length,
+    const char *accessible_name_utf8, uint32_t accessible_name_length,
+    float flex_weight, plainroot_ui_pagination_page_changed_fn changed,
+    void *user_data);
+/* Changing the page count preserves the current page when possible and clamps
+ * it to the final page otherwise. A zero page count selects page zero. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_pagination_set_page_count_v1(plainroot_ui_widget *pagination,
+                                          uint32_t page_count);
+/* With zero pages, only page index zero is valid. Otherwise page_index must be
+ * less than page_count. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_pagination_set_page_v1(
+    plainroot_ui_widget *pagination, uint32_t page_index);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_pagination_get_page_v1(
+    const plainroot_ui_widget *pagination, uint32_t *page_index,
+    uint32_t *page_count);
 /* A split button has a primary action and a secondary menu action. Down
  * opens the secondary action from the keyboard; pointer activation uses the
  * trailing segment. */

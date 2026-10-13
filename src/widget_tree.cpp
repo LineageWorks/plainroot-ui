@@ -40,7 +40,8 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_TABS ||
           widget->role == PLAINROOT_UI_WIDGET_TAB ||
           widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
-          widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE);
+          widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
+          widget->role == PLAINROOT_UI_WIDGET_PAGINATION);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
@@ -822,6 +823,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string callout_name = "Callout";
   static const std::string divider_name = "Divider";
   static const std::string table_name = "Table";
+  static const std::string pagination_name = "Pagination";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -842,6 +844,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? divider_name
                             : widget->role == PLAINROOT_UI_WIDGET_TABLE
                                 ? table_name
+                            : widget->role == PLAINROOT_UI_WIDGET_PAGINATION
+                                ? pagination_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

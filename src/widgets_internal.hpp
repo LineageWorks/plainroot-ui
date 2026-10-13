@@ -95,6 +95,13 @@ struct plainroot_ui_widget {
   uint32_t grid_columns = 1;
   std::vector<plainroot_ui_table_column_data> table_columns;
   std::vector<plainroot_ui_table_row_data> table_rows;
+  uint32_t pagination_page_index = 0;
+  uint32_t pagination_page_count = 0;
+  plainroot_ui_widget* pagination_previous_button = nullptr;
+  plainroot_ui_widget* pagination_page_label = nullptr;
+  plainroot_ui_widget* pagination_next_button = nullptr;
+  plainroot_ui_pagination_page_changed_fn pagination_changed = nullptr;
+  void* pagination_user_data = nullptr;
   uint32_t active_index = 0;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t image_source_width = 0;

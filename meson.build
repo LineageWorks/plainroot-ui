@@ -64,6 +64,7 @@ ui_library = library(
     'src/widget_views.cpp',
     'src/widget_table.cpp',
     'src/widget_table_render.cpp',
+    'src/widget_pagination.cpp',
   ],
   dependencies: render_dep,
   include_directories: include_directories('include'),

@@ -260,71 +260,54 @@ size_t next_character(const std::string& text, size_t position) {
 size_t cursor_in_line(const plainroot_ui_widget* field,
                       plainroot_render_text_layout* layout, size_t line_start,
                       size_t line_length, float x) {
-  if (field->owner->text_direction == PLAINROOT_UI_TEXT_RTL || layout == nullptr)
-    return line_start + line_length;
+  if (layout == nullptr) return line_start;
   const uint32_t horizontal_padding =
       field->role == PLAINROOT_UI_WIDGET_TEXT_AREA ? PLAINROOT_UI_SPACE_2
                                                 : PLAINROOT_UI_SPACE_4;
-  const float local_x = x - field->bounds.x -
-      plainroot::ui::widgets::styled_padding_internal(
-          field, 0, plainroot::ui::widgets::spacing_token_internal(
-                       field->owner, horizontal_padding));
-  const size_t count = plainroot_render_text_layout_glyph_count(layout);
-  if (count == 0 || local_x <= 0.0F) return line_start;
-  float nearest = std::numeric_limits<float>::max();
-  size_t result = 0;
-  float right_edge = 0.0F;
-  for (size_t index = 0; index < count; ++index) {
-    plainroot_render_text_glyph_v1 glyph{};
-    glyph.struct_size = sizeof(glyph);
-    if (!plainroot_render_text_layout_glyph_v1(layout, index, &glyph))
-      continue;
-    const float midpoint = glyph.x + glyph.advance_x * 0.5F;
-    const float distance = std::abs(local_x - midpoint);
-    if (distance < nearest) {
-      nearest = distance;
-      const size_t cluster = line_start + glyph.cluster;
-      result = local_x <= midpoint ? cluster
-                                   : next_character(field->text, cluster);
-    }
-    right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
-  }
-  return local_x >= right_edge ? line_start + line_length : result;
+  const float left = plainroot::ui::widgets::styled_padding_internal(
+      field, 0, plainroot::ui::widgets::spacing_token_internal(
+                   field->owner, horizontal_padding));
+  const float right = plainroot::ui::widgets::styled_padding_internal(
+      field, 2, plainroot::ui::widgets::spacing_token_internal(
+                   field->owner, horizontal_padding));
+  plainroot_render_text_metrics_v1 metrics{};
+  metrics.struct_size = sizeof(metrics);
+  if (!plainroot_render_text_layout_metrics_v1(layout, &metrics))
+    return line_start;
+  const bool rtl = field->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+  const float origin = rtl
+      ? field->bounds.x + field->bounds.width - right - metrics.advance_x
+      : field->bounds.x + left;
+  const size_t local = plainroot::ui::widgets::text_layout_cursor_from_x_internal(
+      layout, line_length, x - origin, field->owner->text_direction);
+  return line_start + std::min(local, line_length);
 }
 
 size_t cursor_from_x(const plainroot_ui_widget* field, float x) {
   if (field->field_mode == 2 && field->display_layout != nullptr) {
-    const float local_x = x - field->bounds.x -
-        plainroot::ui::widgets::styled_padding_internal(
-            field, 0, plainroot::ui::widgets::spacing_token_internal(
-                          field->owner, PLAINROOT_UI_SPACE_4));
-    const size_t glyph_count =
-        plainroot_render_text_layout_glyph_count(field->display_layout);
+    const float left = plainroot::ui::widgets::styled_padding_internal(
+        field, 0, plainroot::ui::widgets::spacing_token_internal(
+                      field->owner, PLAINROOT_UI_SPACE_4));
+    const float right = plainroot::ui::widgets::styled_padding_internal(
+        field, 2, plainroot::ui::widgets::spacing_token_internal(
+                      field->owner, PLAINROOT_UI_SPACE_4));
+    const bool rtl = field->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+    const float origin = rtl
+        ? field->bounds.x + field->bounds.width - right -
+              field->display_metrics.advance_x
+        : field->bounds.x + left;
     std::vector<size_t> byte_positions{0};
     for (size_t index = 0; index < field->text.size();
          index = next_character(field->text, index))
       byte_positions.push_back(next_character(field->text, index));
-    float nearest = std::numeric_limits<float>::max();
-    size_t result = 0;
-    float right_edge = 0.0F;
-    for (size_t index = 0; index < glyph_count; ++index) {
-      plainroot_render_text_glyph_v1 glyph{};
-      glyph.struct_size = sizeof(glyph);
-      if (!plainroot_render_text_layout_glyph_v1(field->display_layout, index,
-                                                &glyph))
-        continue;
-      const float midpoint = glyph.x + glyph.advance_x * 0.5F;
-      const size_t character = std::min(
-          static_cast<size_t>(glyph.cluster / 3),
-                                        byte_positions.size() - 2);
-      if (std::abs(local_x - midpoint) < nearest) {
-        nearest = std::abs(local_x - midpoint);
-        result = byte_positions[character + (local_x > midpoint ? 1 : 0)];
-      }
-      right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
-    }
-    if (local_x >= right_edge) return field->text.size();
-    return result;
+    if (byte_positions.size() <= 1) return 0;
+    const size_t masked_length = (byte_positions.size() - 1) * 3;
+    const size_t position =
+        plainroot::ui::widgets::text_layout_cursor_from_x_internal(
+            field->display_layout, masked_length, x - origin,
+            field->owner->text_direction);
+    const size_t character = std::min(position / 3, byte_positions.size() - 1);
+    return byte_positions[character];
   }
   return cursor_in_line(field, field->text_layout, 0, field->text.size(), x);
 }
@@ -719,7 +702,8 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
     const bool alt_or_super =
         (event->modifiers & (PLAINROOT_UI_MODIFIER_ALT |
                              PLAINROOT_UI_MODIFIER_SUPER)) != 0;
-    if (key == PLAINROOT_UI_KEY_PASTE || key == PLAINROOT_UI_KEY_BACKSPACE ||
+    if (key == PLAINROOT_UI_KEY_PASTE || key == PLAINROOT_UI_KEY_COPY ||
+        key == PLAINROOT_UI_KEY_CUT || key == PLAINROOT_UI_KEY_BACKSPACE ||
         key == PLAINROOT_UI_KEY_DELETE || key == PLAINROOT_UI_KEY_LEFT ||
         key == PLAINROOT_UI_KEY_RIGHT || key == PLAINROOT_UI_KEY_HOME ||
         key == PLAINROOT_UI_KEY_END || key == PLAINROOT_UI_KEY_SELECT_ALL)
@@ -1268,9 +1252,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               focused->cursor = focused->text.size();
               break;
             case PLAINROOT_UI_KEY_PASTE:
-              /* Reserved for the toolkit clipboard path. Consuming it here
-               * prevents application shortcuts from hijacking Ctrl+V while
-               * an editable control owns focus. */
+            case PLAINROOT_UI_KEY_COPY:
+            case PLAINROOT_UI_KEY_CUT:
+              /* The toolkit performs clipboard I/O after the focused editor
+               * claims the shortcut. */
               break;
             default: break;
           }
@@ -1288,7 +1273,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    event->key != PLAINROOT_UI_KEY_SELECT_ALL &&
                    event->key != PLAINROOT_UI_KEY_PAGE_UP &&
                    event->key != PLAINROOT_UI_KEY_PAGE_DOWN &&
-                   event->key != PLAINROOT_UI_KEY_PASTE) {
+                   event->key != PLAINROOT_UI_KEY_PASTE &&
+                   event->key != PLAINROOT_UI_KEY_COPY &&
+                   event->key != PLAINROOT_UI_KEY_CUT) {
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         }
         return PLAINROOT_UI_RESULT_OK;

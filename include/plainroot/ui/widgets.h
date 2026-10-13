@@ -119,6 +119,8 @@ typedef enum plainroot_ui_key_v1 {
   PLAINROOT_UI_KEY_PAGE_UP = 14,
   PLAINROOT_UI_KEY_PAGE_DOWN = 15,
   PLAINROOT_UI_KEY_PASTE = 16,
+  PLAINROOT_UI_KEY_COPY = 17,
+  PLAINROOT_UI_KEY_CUT = 18,
 } plainroot_ui_key_v1;
 
 /* Printable layout-aware key identifiers use this base plus a Unicode scalar
@@ -554,6 +556,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_form_field_set_error_v1(
     plainroot_ui_widget *field, const char *utf8, uint32_t utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length);
+/* Returns the current text selection as borrowed UTF-8. The pointer remains
+ * valid until the next UI context operation that changes its selection or
+ * text. Empty text means there is no selection. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_get_selection_v1(
+    plainroot_ui_context *context, const char **utf8, uint32_t *utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_field_get_text_v1(
     const plainroot_ui_widget *widget, const char **utf8, uint32_t *utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_get_checked_v1(

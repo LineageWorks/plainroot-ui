@@ -203,6 +203,7 @@ struct plainroot_ui_context {
   std::array<float, PLAINROOT_UI_SPACING_COUNT_V2> spacing_tokens{};
   plainroot_render_text_context* text_context = nullptr;
   std::string language;
+  std::string selected_text;
   uint32_t text_direction = PLAINROOT_UI_TEXT_LTR;
   std::vector<std::unique_ptr<plainroot_ui_widget>> widgets;
   std::vector<plainroot_ui_style_rule_data> style_rules;
@@ -297,6 +298,15 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
 plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
                                             const std::string& text);
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget);
+float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
+                                    size_t byte_position, size_t text_length,
+                                    uint32_t direction);
+size_t text_layout_cursor_from_x_internal(
+    plainroot_render_text_layout* layout, size_t text_length, float x,
+    uint32_t direction);
+std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
+    plainroot_render_text_layout* layout, size_t text_length, size_t begin,
+    size_t end);
 void scroll_area_keep_visible_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget);
 void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy);

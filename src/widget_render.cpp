@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <vector>
 
 namespace {
 
@@ -179,14 +180,16 @@ bool emit_text_at(plainroot_ui_context* context, plainroot_ui_widget* widget,
                   plainroot_render_command_list_v2* commands,
                   plainroot_render_text_layout* layout,
                   const plainroot_render_text_metrics_v1& metrics,
-                  uint32_t color_role, float x, float top) {
+                  uint32_t color_role, float x, float top,
+                  bool use_style = true) {
   if (layout == nullptr) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
   command.base.type = PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT;
   const auto style = plainroot::ui::widgets::resolve_style_internal(widget);
-  if ((style.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) != 0)
+  if (use_style &&
+      (style.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) != 0)
     color_role = style.text_color_role;
   std::copy(context->semantic_colors[color_role].begin(),
             context->semantic_colors[color_role].end(), command.base.color);
@@ -195,6 +198,39 @@ bool emit_text_at(plainroot_ui_context* context, plainroot_ui_widget* widget,
   command.layout = layout;
   apply_active_clip(context, command);
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
+bool emit_selected_text_overlay(
+    plainroot_ui_context* context, plainroot_ui_widget* widget,
+    plainroot_render_command_list_v2* commands,
+    plainroot_render_text_layout* layout,
+    const plainroot_render_text_metrics_v1& metrics, float x, float top,
+    float height, const std::vector<std::pair<float, float>>& spans) {
+  for (const auto& span : spans) {
+    const bool previous_has_clip = context->has_active_clip;
+    const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+    plainroot_ui_rect_v1 clip{sizeof(clip), x + span.first, top,
+                              std::max(1.0F, span.second - span.first), height};
+    if (previous_has_clip) {
+      const float right = std::min(clip.x + clip.width,
+                                   previous_clip.x + previous_clip.width);
+      const float bottom = std::min(clip.y + clip.height,
+                                    previous_clip.y + previous_clip.height);
+      clip.x = std::max(clip.x, previous_clip.x);
+      clip.y = std::max(clip.y, previous_clip.y);
+      clip.width = std::max(0.0F, right - clip.x);
+      clip.height = std::max(0.0F, bottom - clip.y);
+    }
+    context->has_active_clip = true;
+    context->active_clip = clip;
+    const bool emitted = emit_text_at(
+        context, widget, commands, layout, metrics,
+        PLAINROOT_UI_COLOR_ON_PRIMARY_V3, x, top, false);
+    context->has_active_clip = previous_has_clip;
+    context->active_clip = previous_clip;
+    if (!emitted) return false;
+  }
+  return true;
 }
 
 bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget,
@@ -419,37 +455,30 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
 
 float text_position_x(const plainroot_ui_widget* widget, size_t position) {
   auto* layout = widget->text_layout;
-  float advance = widget->text_metrics.advance_x;
+  size_t layout_position = position;
+  size_t layout_length = widget->text.size();
   if (widget->field_mode == 2 && widget->display_layout != nullptr) {
     size_t characters = 0;
     for (size_t index = 0; index < std::min(position, widget->text.size());
          ++index)
       if ((static_cast<unsigned char>(widget->text[index]) & 0xC0u) != 0x80u)
         ++characters;
-    position = characters * 3;
+    layout_position = characters * 3;
+    layout_length = 0;
+    for (const unsigned char byte : widget->text)
+      if ((byte & 0xC0u) != 0x80u) layout_length += 3;
     layout = widget->display_layout;
-    advance = widget->display_metrics.advance_x;
   }
-  const size_t count =
-      plainroot_render_text_layout_glyph_count(layout);
-  float right_edge = 0.0F;
-  float next_x = advance;
-  bool found_next = false;
-  for (size_t index = 0; index < count; ++index) {
-    plainroot_render_text_glyph_v1 glyph{};
-    glyph.struct_size = sizeof(glyph);
-    if (!plainroot_render_text_layout_glyph_v1(layout, index,
-                                              &glyph))
-      continue;
-    right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
-    if (glyph.cluster >= position &&
-        (!found_next || glyph.x < next_x)) {
-      next_x = glyph.x;
-      found_next = true;
-    }
-  }
-  if (found_next) return next_x;
-  return right_edge;
+  return plainroot::ui::widgets::text_layout_cursor_x_internal(
+      layout, layout_position, layout_length, widget->owner->text_direction);
+}
+
+size_t text_character_index(const std::string& text, size_t byte_offset) {
+  size_t characters = 0;
+  for (size_t index = 0; index < std::min(byte_offset, text.size()); ++index)
+    if ((static_cast<unsigned char>(text[index]) & 0xC0u) != 0x80u)
+      ++characters;
+  return characters;
 }
 
 bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
@@ -786,19 +815,34 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const float inset = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, plainroot::ui::widgets::spacing_token_internal(
             context, PLAINROOT_UI_SPACE_4));
-    if (!widget->text.empty() &&
-        widget->owner->text_direction == PLAINROOT_UI_TEXT_LTR &&
-        widget->cursor != widget->selection_anchor) {
-      const float first = text_position_x(
-          widget, std::min(widget->cursor, widget->selection_anchor));
-      const float last = text_position_x(
-          widget, std::max(widget->cursor, widget->selection_anchor));
-      plainroot_ui_rect_v1 selection{};
-      selection.struct_size = sizeof(selection);
-      selection.x = widget->bounds.x + inset + std::min(first, last);
-      selection.y = field.y;
-      selection.width = std::max(1.0F, std::abs(last - first));
-      selection.height = std::max(0.0F, field.height - 2.0F * outline);
+    auto* field_layout = widget->field_mode == 2 && widget->display_layout != nullptr
+        ? widget->display_layout : widget->text_layout;
+    const auto& field_metrics = widget->field_mode == 2 &&
+                                        widget->display_layout != nullptr
+        ? widget->display_metrics : widget->text_metrics;
+    const float text_origin = context->text_direction == PLAINROOT_UI_TEXT_RTL
+        ? widget->bounds.x + widget->bounds.width - inset -
+              field_metrics.advance_x
+        : widget->bounds.x + inset;
+    size_t selection_begin = std::min(widget->cursor, widget->selection_anchor);
+    size_t selection_end = std::max(widget->cursor, widget->selection_anchor);
+    size_t layout_length = widget->text.size();
+    if (widget->field_mode == 2 && widget->display_layout != nullptr) {
+      selection_begin = text_character_index(widget->text, selection_begin) * 3;
+      selection_end = text_character_index(widget->text, selection_end) * 3;
+      layout_length = 0;
+      for (const unsigned char byte : widget->text)
+        if ((byte & 0xC0u) != 0x80u) layout_length += 3;
+    }
+    const auto field_selection_spans = widget->text.empty()
+        ? std::vector<std::pair<float, float>>{}
+        : plainroot::ui::widgets::text_layout_selection_spans_internal(
+              field_layout, layout_length, selection_begin, selection_end);
+    for (const auto& span : field_selection_spans) {
+      plainroot_ui_rect_v1 selection{sizeof(selection),
+          text_origin + span.first, field.y,
+          std::max(1.0F, span.second - span.first),
+          std::max(0.0F, field.height - 2.0F * outline)};
       if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
                           selection, 0.0F))
         return false;
@@ -813,11 +857,19 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           PLAINROOT_UI_COLOR_ON_SURFACE_V3, inset, true)) {
       return false;
     }
+    if (!widget->text.empty()) {
+      const float text_top = widget->bounds.y +
+          (widget->bounds.height - field_metrics.ascent - field_metrics.descent) *
+              0.5F;
+      if (!emit_selected_text_overlay(
+              context, widget, commands, field_layout, field_metrics,
+              text_origin, text_top, field_metrics.ascent + field_metrics.descent,
+              field_selection_spans))
+        return false;
+    }
     if (context->focused == widget &&
-        widget->cursor == widget->selection_anchor &&
-        context->text_direction == PLAINROOT_UI_TEXT_LTR) {
-      const float x = widget->bounds.x + inset +
-                      text_position_x(widget, widget->cursor);
+        widget->cursor == widget->selection_anchor) {
+      const float x = text_origin + text_position_x(widget, widget->cursor);
       plainroot_ui_rect_v1 caret{};
       caret.struct_size = sizeof(caret);
       caret.x = x;
@@ -873,38 +925,15 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       const size_t line_end = line.start + line.length;
       const size_t selected_begin = std::max(selection_start, line.start);
       const size_t selected_end = std::min(selection_end, line_end);
-      if (selected_begin < selected_end &&
-          context->text_direction == PLAINROOT_UI_TEXT_LTR) {
-        const auto position_x = [&](size_t byte_offset) {
-          const size_t local = byte_offset - line.start;
-          const size_t glyph_count =
-              plainroot_render_text_layout_glyph_count(line.layout);
-          float right_edge = 0.0F;
-          float next_x = line.metrics.advance_x;
-          bool found = false;
-          for (size_t glyph_index = 0; glyph_index < glyph_count;
-               ++glyph_index) {
-            plainroot_render_text_glyph_v1 glyph{};
-            glyph.struct_size = sizeof(glyph);
-            if (!plainroot_render_text_layout_glyph_v1(line.layout, glyph_index,
-                                                      &glyph))
-              continue;
-            right_edge = std::max(right_edge, glyph.x + glyph.advance_x);
-            if (glyph.cluster >= local && (!found || glyph.x < next_x)) {
-              next_x = glyph.x;
-              found = true;
-            }
-          }
-          return found ? next_x : right_edge;
-        };
-        const float begin_x = position_x(selected_begin);
-        const float end_x = position_x(selected_end);
-        plainroot_ui_rect_v1 selection{};
-        selection.struct_size = sizeof(selection);
-        selection.x = x + std::min(begin_x, end_x);
-        selection.y = top;
-        selection.width = std::max(1.0F, std::abs(end_x - begin_x));
-        selection.height = line_height;
+      const auto line_selection_spans = selected_begin < selected_end
+          ? plainroot::ui::widgets::text_layout_selection_spans_internal(
+                line.layout, line.length, selected_begin - line.start,
+                selected_end - line.start)
+          : std::vector<std::pair<float, float>>{};
+      for (const auto& span : line_selection_spans) {
+        plainroot_ui_rect_v1 selection{sizeof(selection),
+            x + span.first, top, std::max(1.0F, span.second - span.first),
+            line_height};
         if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
                             selection, 0.0F))
           return false;
@@ -919,21 +948,17 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                                PLAINROOT_UI_COLOR_ON_SURFACE_V3, x, top)) {
         return false;
       }
+      if (!widget->text.empty() &&
+          !emit_selected_text_overlay(context, widget, commands, line.layout,
+                                      line.metrics, x, top, line_height,
+                                      line_selection_spans))
+        return false;
       if (context->focused == widget && widget->cursor == widget->selection_anchor &&
-          widget->cursor >= line.start && widget->cursor <= line_end &&
-          context->text_direction == PLAINROOT_UI_TEXT_LTR) {
+          widget->cursor >= line.start && widget->cursor <= line_end) {
         const size_t local = widget->cursor - line.start;
-        float caret_offset = line.metrics.advance_x;
-        const size_t glyph_count =
-            plainroot_render_text_layout_glyph_count(line.layout);
-        for (size_t glyph_index = 0; glyph_index < glyph_count; ++glyph_index) {
-          plainroot_render_text_glyph_v1 glyph{};
-          glyph.struct_size = sizeof(glyph);
-          if (plainroot_render_text_layout_glyph_v1(line.layout, glyph_index,
-                                                   &glyph) &&
-              glyph.cluster >= local)
-            caret_offset = std::min(caret_offset, glyph.x);
-        }
+        const float caret_offset =
+            plainroot::ui::widgets::text_layout_cursor_x_internal(
+                line.layout, local, line.length, context->text_direction);
         plainroot_ui_rect_v1 caret{};
         caret.struct_size = sizeof(caret);
         caret.x = x + caret_offset;

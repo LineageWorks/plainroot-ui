@@ -59,8 +59,10 @@ editing, vertical cursor movement, wheel and Page Up/Down scrolling through
 their visible lines, a draggable scrollbar thumb when content overflows,
 word-wise drag after double-click, and line-wise drag after triple-click;
 radio groups use arrow keys to move and select. `plainroot-toolkit` translates
-XKB keysyms into UTF-8 for ordinary text entry. Dead-key composition, IME, and
-clipboard operations remain future input capabilities.
+XKB keysyms into UTF-8 for ordinary text entry and routes copy, cut, and paste
+through the Wayland clipboard. Dead-key composition and IME remain future input
+capabilities. Carets and selection highlights follow shaped text direction,
+including RTL text.
 
 Dropdowns reuse list-box options and values. They open below the control,
 support pointer selection, arrow-key navigation, Enter/Space activation, Escape,

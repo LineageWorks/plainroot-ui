@@ -94,6 +94,43 @@ typedef struct plainroot_ui_theme_v3 {
   float colors[PLAINROOT_UI_COLOR_ROLE_COUNT_V3][4];
 } plainroot_ui_theme_v3;
 
+typedef enum plainroot_ui_motion_scheme_v1 {
+  PLAINROOT_UI_MOTION_SCHEME_STANDARD = 1,
+  PLAINROOT_UI_MOTION_SCHEME_EXPRESSIVE = 2,
+} plainroot_ui_motion_scheme_v1;
+
+typedef enum plainroot_ui_motion_token_v1 {
+  PLAINROOT_UI_MOTION_FAST_SPATIAL = 1,
+  PLAINROOT_UI_MOTION_DEFAULT_SPATIAL = 2,
+  PLAINROOT_UI_MOTION_SLOW_SPATIAL = 3,
+  PLAINROOT_UI_MOTION_FAST_EFFECTS = 4,
+  PLAINROOT_UI_MOTION_DEFAULT_EFFECTS = 5,
+  PLAINROOT_UI_MOTION_SLOW_EFFECTS = 6,
+} plainroot_ui_motion_token_v1;
+
+/* Spring stiffness uses the same abstract units as Material 3's spring
+ * tokens. Damping ratio 1.0 is critically damped. These values describe
+ * motion only; theme motion_scale and reduced_motion remain policy inputs. */
+typedef struct plainroot_ui_motion_spring_v1 {
+  uint32_t struct_size;
+  float stiffness;
+  float damping_ratio;
+} plainroot_ui_motion_spring_v1;
+
+/* V4 adds a named motion scheme while keeping all V3 color and spacing data
+ * intact. The built-in schemes expose six spatial/effects spring tokens. */
+typedef struct plainroot_ui_theme_v4 {
+  uint32_t struct_size;
+  plainroot_ui_theme_v3 base;
+  uint32_t motion_scheme;
+} plainroot_ui_theme_v4;
+
+/* Motion policy semantics for animation implementations using this theme:
+ * motion_scale is a duration multiplier (1 is normal speed, values above 1
+ * are slower, values between 0 and 1 are faster, and 0 snaps to the target).
+ * reduced_motion suppresses nonessential spatial and repeating motion;
+ * essential state feedback remains visible without requiring movement. */
+
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_default_v2(
     uint32_t preset, plainroot_ui_theme_v2 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v2(
@@ -107,12 +144,25 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v3(
     const plainroot_ui_theme_v3 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_color_v3(
     const plainroot_ui_theme_v3 *theme, uint32_t role, float rgba[4]);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_default_v4(
+    uint32_t preset, plainroot_ui_theme_v4 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v4(
+    const plainroot_ui_theme_v4 *theme);
+/* Returns a copy of one immutable built-in spring token. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_motion_token_v1(
+    uint32_t scheme, uint32_t token,
+    plainroot_ui_motion_spring_v1 *spring);
 /* Reads a versioned, data-only semantic theme snapshot. The input may be the
  * snapshot object or a generated theme bundle containing a `ui_theme` member.
  * Unknown members are ignored; missing or invalid required values reject the
  * whole snapshot. `theme->struct_size` must be initialized by the caller. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v1(
     const char *json_utf8, size_t json_length, plainroot_ui_theme_v3 *theme);
+/* V2 reads the same generated bundle shape as parser V1 plus an optional
+ * `motion_scheme` string (`standard` or `expressive`). Missing scheme defaults
+ * to standard. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v2(
+    const char *json_utf8, size_t json_length, plainroot_ui_theme_v4 *theme);
 
 #ifdef __cplusplus
 }

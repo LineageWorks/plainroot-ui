@@ -43,6 +43,7 @@ ui_library = library(
     'src/theme.cpp',
     'src/theme_v2.cpp',
     'src/theme_v3.cpp',
+    'src/theme_v4.cpp',
     'src/theme_json.cpp',
     'src/widget_input.cpp',
     'src/widget_containers.cpp',

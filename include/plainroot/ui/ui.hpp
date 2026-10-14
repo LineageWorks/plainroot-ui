@@ -13,6 +13,8 @@ using Result = ::plainroot_ui_result_v1;
 using Theme = ::plainroot_ui_theme_v1;
 using ThemeV2 = ::plainroot_ui_theme_v2;
 using ThemeV3 = ::plainroot_ui_theme_v3;
+using ThemeV4 = ::plainroot_ui_theme_v4;
+using MotionSpring = ::plainroot_ui_motion_spring_v1;
 using MaterialColorRole = ::plainroot_ui_color_role_v3;
 using Rect = ::plainroot_ui_rect_v1;
 using LinearItem = ::plainroot_ui_linear_item_v1;
@@ -68,6 +70,12 @@ inline Result default_theme_v3(ThemePreset preset, ThemeV3* theme) noexcept {
   if (theme == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   theme->struct_size = sizeof(*theme);
   return ::plainroot_ui_theme_default_v3(static_cast<uint32_t>(preset), theme);
+}
+
+inline Result default_theme_v4(ThemePreset preset, ThemeV4* theme) noexcept {
+  if (theme == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  theme->struct_size = sizeof(*theme);
+  return ::plainroot_ui_theme_default_v4(static_cast<uint32_t>(preset), theme);
 }
 
 inline Result theme_spacing(const ThemeV2& theme, SpacingToken token,

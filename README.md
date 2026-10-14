@@ -126,6 +126,22 @@ the bundle JSON or the snapshot object to `plainroot_ui_theme_parse_json_v1`;
 the parser validates the complete value before returning a theme suitable for
 `plainroot_ui_context_set_theme_v3`.
 
+Theme V4 adds a motion scheme identifier without changing the V3 theme ABI.
+The built-in schemes are `standard` and `expressive`; each exposes fast,
+default, and slow spring tokens for spatial changes and visual effects through
+`plainroot_ui_theme_motion_token_v1`. Spatial tokens are for position, size,
+and shape. Effects tokens are for properties such as color and opacity. The
+token values follow Material 3's published Compose spring values. Theme V4
+JSON parsing accepts an optional `motion_scheme` string and defaults it to
+`standard` when absent.
+
+`motion_scale` is defined as a duration multiplier: 1 is normal speed, values
+above 1 are slower, values between 0 and 1 are faster, and 0 means snap to the
+target. `reduced_motion` suppresses nonessential spatial and repeating motion;
+essential state feedback remains visible without movement. These fields are
+the policy contract for a future animation engine; they do not animate widgets
+by themselves yet.
+
 ### Declarative style rules
 
 `<plainroot/ui/style.h>` provides an in-memory, versioned stylesheet contract.

@@ -6,6 +6,33 @@ namespace {
 void activated(void* user_data, plainroot_ui_widget*) {
   ++*static_cast<uint32_t*>(user_data);
 }
+
+bool has_button_state_layer(plainroot_ui_context* context,
+                            plainroot_ui_widget* button, float opacity) {
+  const auto rect = bounds(button);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted = plainroot_ui_context_emit_v1(context, commands) ==
+      PLAINROOT_UI_RESULT_OK;
+  bool found = false;
+  for (size_t index = 0; emitted &&
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_RECTANGLE ||
+        !near(command.base.color[3], opacity) ||
+        command.base.x < rect.x || command.base.y < rect.y ||
+        command.base.x + command.base.width > rect.x + rect.width ||
+        command.base.y + command.base.height > rect.y + rect.height ||
+        command.base.width <= 1.0F || command.base.height <= 1.0F)
+      continue;
+    found = true;
+    break;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return found;
+}
 }
 
 int main() {
@@ -112,6 +139,36 @@ int main() {
                        2, true) ||
       !send_button_key(PLAINROOT_UI_EVENT_KEY_UP, PLAINROOT_UI_KEY_SPACE,
                        3, false)) return 1;
+
+  auto check_button_style_layer = [ui, button, button_x, button_y](
+      uint32_t style, const char* name) {
+    if (plainroot_ui_button_set_style_v1(button, style) !=
+        PLAINROOT_UI_RESULT_OK)
+      return require(false, "sets button style for state-layer test");
+    auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, button_x, button_y);
+    auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, button_x, button_y);
+    auto move_away = event(PLAINROOT_UI_EVENT_POINTER_MOVE, 300.0F, 200.0F);
+    return require(plainroot_ui_context_handle_event_v1(ui, &down) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                       layout(ui, 0, 0, 240, 120) &&
+                       has_button_state_layer(ui, button, 0.10F), name) &&
+           require(plainroot_ui_context_handle_event_v1(ui, &up) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                       layout(ui, 0, 0, 240, 120) &&
+                       has_button_state_layer(ui, button, 0.08F),
+                   "release leaves only the lighter hover state") &&
+           require(plainroot_ui_context_handle_event_v1(ui, &move_away) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                       layout(ui, 0, 0, 240, 120) &&
+                       !has_button_state_layer(ui, button, 0.10F) &&
+                       !has_button_state_layer(ui, button, 0.08F),
+                   "moving away clears the button state layer");
+  };
+  if (!check_button_style_layer(PLAINROOT_UI_BUTTON_STYLE_OUTLINED,
+                                "outlined button draws a pressed state layer") ||
+      !check_button_style_layer(PLAINROOT_UI_BUTTON_STYLE_TEXT,
+                                "text button draws a pressed state layer"))
+    return 1;
 
   const auto rect = bounds(field);
   auto pointer = event(PLAINROOT_UI_EVENT_POINTER_DOWN,

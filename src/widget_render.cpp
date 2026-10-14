@@ -777,10 +777,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       face.height = std::max(0.0F, face.height - 2.0F * outer);
       face_radius = std::max(0.0F, face_radius - outer);
     }
-    if (outlined) {
-      if (!emit_button_outline(context, commands, face, face_radius))
-        return false;
-    } else if (!text_button) {
+    if (!outlined && !text_button) {
       const uint32_t fill = tonal
           ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
           : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
@@ -788,6 +785,35 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       if (!emit_fill(fill, face, face_radius))
         return false;
     }
+    const bool pressed = context->pressed == widget ||
+                         context->keyboard_pressed == widget;
+    const bool hovered = context->hovered == widget;
+    const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+    if (state_opacity > 0.0F) {
+      const uint32_t state_color = tonal
+          ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+          : (text_button || outlined || elevated
+                 ? PLAINROOT_UI_COLOR_PRIMARY_V3
+                 : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
+      auto layer = context->semantic_colors[state_color];
+      layer[3] = state_opacity;
+      plainroot_ui_rect_v1 layer_bounds = face;
+      float layer_radius = face_radius;
+      if (outlined) {
+        const float inset = std::min(1.0F,
+            std::min(face.width, face.height) * 0.5F);
+        layer_bounds.x += inset;
+        layer_bounds.y += inset;
+        layer_bounds.width = std::max(0.0F, layer_bounds.width - inset * 2.0F);
+        layer_bounds.height = std::max(0.0F, layer_bounds.height - inset * 2.0F);
+        layer_radius = std::max(0.0F, layer_radius - inset);
+      }
+      if (!emit_rectangle_rgba(context, commands, layer.data(), layer_bounds,
+                               layer_radius))
+        return false;
+    }
+    if (outlined && !emit_button_outline(context, commands, face, face_radius))
+      return false;
     const float split_reserve = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON
         ? plainroot::ui::widgets::spacing_token_internal(
               context, PLAINROOT_UI_SPACE_6)

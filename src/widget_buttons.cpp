@@ -10,7 +10,7 @@ plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(
       (button->role != PLAINROOT_UI_WIDGET_BUTTON &&
        button->role != PLAINROOT_UI_WIDGET_SPLIT_BUTTON) ||
       style < PLAINROOT_UI_BUTTON_STYLE_RAISED ||
-      style > PLAINROOT_UI_BUTTON_STYLE_OUTLINED ||
+      style > PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL ||
       !plainroot::ui::widgets::owns_widget(button->owner, button))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   button->button_style = style;

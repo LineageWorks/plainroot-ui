@@ -66,9 +66,15 @@ typedef enum plainroot_ui_widget_role_v1 {
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_button_style_v1 {
+  /* RAISED is retained as the original name for the filled style. */
   PLAINROOT_UI_BUTTON_STYLE_RAISED = 1,
+  PLAINROOT_UI_BUTTON_STYLE_FILLED = PLAINROOT_UI_BUTTON_STYLE_RAISED,
+  /* FLAT is retained as the original name for the text style. */
   PLAINROOT_UI_BUTTON_STYLE_FLAT = 2,
+  PLAINROOT_UI_BUTTON_STYLE_TEXT = PLAINROOT_UI_BUTTON_STYLE_FLAT,
   PLAINROOT_UI_BUTTON_STYLE_OUTLINED = 3,
+  PLAINROOT_UI_BUTTON_STYLE_ELEVATED = 4,
+  PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL = 5,
 } plainroot_ui_button_style_v1;
 
 typedef enum plainroot_ui_alignment_v1 {

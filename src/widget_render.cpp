@@ -91,8 +91,25 @@ bool emit_style_border(plainroot_ui_context* context,
 bool emit_button_outline(plainroot_ui_context* context,
                          plainroot_render_command_list_v2* commands,
                          const plainroot_ui_rect_v1& bounds, float radius) {
-  return emit_rectangle(context, commands, PLAINROOT_UI_COLOR_OUTLINE_V3,
-                        bounds, radius);
+  const float border = std::min(1.0F,
+      std::min(bounds.width, bounds.height) * 0.5F);
+  if (border <= 0.0F) return true;
+  const plainroot_ui_rect_v1 edges[] = {
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y, bounds.width, border},
+      {sizeof(plainroot_ui_rect_v1), bounds.x,
+       bounds.y + bounds.height - border, bounds.width, border},
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + border, border,
+       std::max(0.0F, bounds.height - 2.0F * border)},
+      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - border,
+       bounds.y + border, border,
+       std::max(0.0F, bounds.height - 2.0F * border)},
+  };
+  for (const auto& edge : edges) {
+    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_OUTLINE_V3,
+                        edge, std::min(radius, border * 0.5F)))
+      return false;
+  }
+  return true;
 }
 
 bool emit_raised_button_shadow(
@@ -730,15 +747,22 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
              widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
-    const bool flat = widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FLAT;
+    const bool text_button =
+        widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FLAT;
     const bool outlined = widget->button_style == PLAINROOT_UI_BUTTON_STYLE_OUTLINED;
-    const uint32_t foreground = (flat || outlined ||
-        (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
-        ? PLAINROOT_UI_COLOR_ON_SURFACE_V3 : PLAINROOT_UI_COLOR_ON_PRIMARY_V3;
+    const bool elevated =
+        widget->button_style == PLAINROOT_UI_BUTTON_STYLE_ELEVATED;
+    const bool tonal =
+        widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL;
+    const uint32_t foreground = tonal
+        ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+        : (text_button || outlined || elevated
+               ? PLAINROOT_UI_COLOR_PRIMARY_V3
+               : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
     const bool focused = context->focused == widget;
     plainroot_ui_rect_v1 face = widget->bounds;
     float face_radius = widget_corner_radius(widget);
-    if (widget->button_style == PLAINROOT_UI_BUTTON_STYLE_RAISED && !focused &&
+    if (elevated && !focused &&
         !emit_raised_button_shadow(context, commands, widget->bounds,
                                    widget_corner_radius(widget)))
       return false;
@@ -753,25 +777,16 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       face.height = std::max(0.0F, face.height - 2.0F * outer);
       face_radius = std::max(0.0F, face_radius - outer);
     }
-    if (!flat && outlined) {
-      const float border = std::min(
-          std::max(2.0F, context->theme.focus_width),
-          0.5F * std::min(face.width, face.height));
+    if (outlined) {
       if (!emit_button_outline(context, commands, face, face_radius))
         return false;
-      if (face.width > 2.0F * border && face.height > 2.0F * border) {
-        plainroot_ui_rect_v1 inner = face;
-        inner.x += border;
-        inner.y += border;
-        inner.width -= 2.0F * border;
-        inner.height -= 2.0F * border;
-        if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3, inner,
-                       std::max(0.0F, face_radius - border)))
-          return false;
-      }
-    } else if (!flat &&
-               !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, face, face_radius)) {
-      return false;
+    } else if (!text_button) {
+      const uint32_t fill = tonal
+          ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
+          : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
+                     : PLAINROOT_UI_COLOR_PRIMARY_V3;
+      if (!emit_fill(fill, face, face_radius))
+        return false;
     }
     const float split_reserve = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON
         ? plainroot::ui::widgets::spacing_token_internal(

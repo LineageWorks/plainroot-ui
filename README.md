@@ -120,6 +120,12 @@ to work. `plainroot_ui_context_create_v4` and
 `--plainroot-color-accent` and `--plainroot-color-on-accent` remain aliases for
 older stylesheets.
 
+Generated theme bundles can embed a versioned `ui_theme` snapshot containing
+all semantic colors, theme metrics, and the spacing scale. Consumers can pass
+the bundle JSON or the snapshot object to `plainroot_ui_theme_parse_json_v1`;
+the parser validates the complete value before returning a theme suitable for
+`plainroot_ui_context_set_theme_v3`.
+
 ### Declarative style rules
 
 `<plainroot/ui/style.h>` provides an in-memory, versioned stylesheet contract.

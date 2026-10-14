@@ -30,6 +30,7 @@ if render_source_dir != '' or render_build_dir != ''
 else
   render_dep = dependency('plainroot-render', version: '>= 0.3.0')
 endif
+json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
 
 ui_library = library(
   'plainroot-ui',
@@ -42,6 +43,7 @@ ui_library = library(
     'src/theme.cpp',
     'src/theme_v2.cpp',
     'src/theme_v3.cpp',
+    'src/theme_json.cpp',
     'src/widget_input.cpp',
     'src/widget_containers.cpp',
     'src/widget_layout.cpp',
@@ -69,7 +71,7 @@ ui_library = library(
     'src/widget_table_render.cpp',
     'src/widget_pagination.cpp',
   ],
-  dependencies: render_dep,
+  dependencies: [render_dep, json_glib_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -96,6 +98,7 @@ pkg.generate(
   version: meson.project_version(),
   subdirs: '.',
   requires: ['plainroot-render >= 0.3.0'],
+  requires_private: ['json-glib-1.0 >= 1.6.0'],
 )
 
 test_support = include_directories('tests')

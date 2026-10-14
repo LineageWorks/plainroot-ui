@@ -107,6 +107,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v3(
     const plainroot_ui_theme_v3 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_color_v3(
     const plainroot_ui_theme_v3 *theme, uint32_t role, float rgba[4]);
+/* Reads a versioned, data-only semantic theme snapshot. The input may be the
+ * snapshot object or a generated theme bundle containing a `ui_theme` member.
+ * Unknown members are ignored; missing or invalid required values reject the
+ * whole snapshot. `theme->struct_size` must be initialized by the caller. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v1(
+    const char *json_utf8, size_t json_length, plainroot_ui_theme_v3 *theme);
 
 #ifdef __cplusplus
 }

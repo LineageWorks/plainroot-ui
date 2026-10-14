@@ -636,9 +636,12 @@ void move_radio(plainroot_ui_context* context, bool backwards) {
 
 bool key_consumed_by_ui(const plainroot_ui_context* context,
                         const plainroot_ui_event_v1* event) {
-  if (context == nullptr || event == nullptr ||
-      event->type != PLAINROOT_UI_EVENT_KEY_DOWN)
+  if (context == nullptr || event == nullptr)
     return false;
+  if (event->type == PLAINROOT_UI_EVENT_KEY_UP)
+    return context->keyboard_pressed != nullptr &&
+           context->keyboard_pressed_key == event->key;
+  if (event->type != PLAINROOT_UI_EVENT_KEY_DOWN) return false;
   const auto key = event->key;
   const auto* focused = context->focused;
   if (key == PLAINROOT_UI_KEY_TAB) return true;
@@ -726,13 +729,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   if (context == nullptr || event == nullptr ||
       event->struct_size < sizeof(*event) ||
       event->type < PLAINROOT_UI_EVENT_POINTER_DOWN ||
-      event->type > PLAINROOT_UI_EVENT_POINTER_MOVE)
+      event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);
     context->pressed = nullptr;
     context->pressed_link_run = static_cast<size_t>(-1);
+    context->keyboard_pressed = nullptr;
+    context->keyboard_pressed_key = 0;
     context->text_selection_dragging = false;
     context->text_drag_mode = 0;
     context->text_click_count = 0;
@@ -750,6 +755,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
   try {
+    if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
+      auto* keyboard_pressed = context->keyboard_pressed;
+      if (keyboard_pressed == nullptr ||
+          context->keyboard_pressed_key != event->key)
+        return PLAINROOT_UI_RESULT_OK;
+      const bool activate_space =
+          event->key == PLAINROOT_UI_KEY_SPACE &&
+          context->focused == keyboard_pressed && keyboard_pressed->enabled;
+      context->keyboard_pressed = nullptr;
+      context->keyboard_pressed_key = 0;
+      plainroot::ui::widgets::mark_dirty(context);
+      if (activate_space) activate(keyboard_pressed);
+      return PLAINROOT_UI_RESULT_OK;
+    }
     switch (event->type) {
       case PLAINROOT_UI_EVENT_POINTER_DOWN: {
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
@@ -1007,6 +1026,21 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         return PLAINROOT_UI_RESULT_OK;
       case PLAINROOT_UI_EVENT_KEY_DOWN: {
         auto* focused = context->focused;
+        const bool button_like = focused != nullptr &&
+            (focused->role == PLAINROOT_UI_WIDGET_BUTTON ||
+             focused->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON);
+        if (button_like &&
+            (event->key == PLAINROOT_UI_KEY_ENTER ||
+             event->key == PLAINROOT_UI_KEY_SPACE)) {
+          if (context->keyboard_pressed == focused &&
+              context->keyboard_pressed_key == event->key)
+            return PLAINROOT_UI_RESULT_OK;
+          context->keyboard_pressed = focused;
+          context->keyboard_pressed_key = event->key;
+          plainroot::ui::widgets::mark_dirty(context);
+          if (event->key == PLAINROOT_UI_KEY_ENTER) activate(focused);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (event->key == PLAINROOT_UI_KEY_TAB) {
           if (focused != nullptr && focused->parent != nullptr &&
               focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
@@ -1304,7 +1338,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
   if (context == nullptr || event == nullptr ||
       event->struct_size < sizeof(*event) ||
       event->type < PLAINROOT_UI_EVENT_POINTER_DOWN ||
-      event->type > PLAINROOT_UI_EVENT_POINTER_MOVE)
+      event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const bool consumed = key_consumed_by_ui(context, event);
   const auto result = plainroot_ui_context_handle_event_v1(context, event);

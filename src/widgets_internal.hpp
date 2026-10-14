@@ -224,6 +224,8 @@ struct plainroot_ui_context {
   size_t focused_link_run = static_cast<size_t>(-1);
   plainroot_ui_widget* focus_before_modal = nullptr;
   plainroot_ui_widget* pressed = nullptr;
+  plainroot_ui_widget* keyboard_pressed = nullptr;
+  uint32_t keyboard_pressed_key = 0;
   size_t pressed_link_run = static_cast<size_t>(-1);
   plainroot_ui_widget* scroll_drag_widget = nullptr;
   float scroll_drag_grab_offset = 0.0F;

@@ -362,7 +362,10 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->focused_link_run = static_cast<size_t>(-1);
   context->focus_before_modal = nullptr;
   context->pressed = nullptr;
+  context->keyboard_pressed = nullptr;
+  context->keyboard_pressed_key = 0;
   context->pressed_link_run = static_cast<size_t>(-1);
+  context->hovered = nullptr;
   context->dropdown_dismissed_on_pointer_down = false;
   context->modal_panel_bounds = {};
   context->modal_dismissed = nullptr;
@@ -727,11 +730,14 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   reset_if_detached(context->focused);
   reset_if_detached(context->hovered);
   reset_if_detached(context->pressed);
+  reset_if_detached(context->keyboard_pressed);
   reset_if_detached(context->scroll_drag_widget);
   if (context->focused == nullptr)
     context->focused_link_run = static_cast<size_t>(-1);
   if (context->pressed == nullptr)
     context->pressed_link_run = static_cast<size_t>(-1);
+  if (context->keyboard_pressed == nullptr)
+    context->keyboard_pressed_key = 0;
   if (context->open_dropdown != nullptr &&
       contains(contains, child, context->open_dropdown)) {
     context->open_dropdown->dropdown_open = false;
@@ -907,7 +913,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   }
   if (widget->owner->focused == widget)
     information->state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
-  if (widget->owner->pressed == widget)
+  if (widget->owner->pressed == widget ||
+      widget->owner->keyboard_pressed == widget)
     information->state |= PLAINROOT_UI_WIDGET_STATE_PRESSED;
   for (auto* current = widget->owner->hovered; current != nullptr;
        current = current->parent) {

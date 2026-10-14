@@ -2,17 +2,116 @@
 
 using namespace ui_test;
 
+namespace {
+void activated(void* user_data, plainroot_ui_widget*) {
+  ++*static_cast<uint32_t*>(user_data);
+}
+}
+
 int main() {
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();
   auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
+  uint32_t activation_count = 0;
+  auto* button = plainroot_ui_button_create_v1(
+      ui, "Action", 6, 0, activated, &activation_count);
   auto* field = plainroot_ui_text_field_create_v1(
       ui, "seed", 4, "Name", 4, 32, 0, nullptr, nullptr);
-  if (!require(root != nullptr && field != nullptr,
-               "creates a text field and root") ||
-      !add(root, field) || plainroot_ui_context_set_root_v1(ui, root) !=
-          PLAINROOT_UI_RESULT_OK || !layout(ui, 0, 0, 240, 80)) return 1;
+  if (!require(root != nullptr && button != nullptr && field != nullptr,
+               "creates a button, text field, and root") ||
+      !add(root, button) || !add(root, field) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 240, 120)) return 1;
+
+  const auto button_rect = bounds(button);
+  const float button_x = button_rect.x + button_rect.width / 2.0F;
+  const float button_y = button_rect.y + button_rect.height / 2.0F;
+  auto pointer_move = event(PLAINROOT_UI_EVENT_POINTER_MOVE,
+                            button_x, button_y);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &pointer_move) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "pointer motion reaches the button")) return 1;
+  plainroot_ui_accessibility_info_v1 button_info{};
+  button_info.struct_size = sizeof(button_info);
+  if (!require(plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_HOVERED) != 0,
+               "pointer motion sets the button hover state")) return 1;
+
+  pointer_move.x = 300.0F;
+  pointer_move.y = 200.0F;
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &pointer_move) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_HOVERED) == 0,
+               "pointer motion away clears the button hover state")) return 1;
+
+  auto button_down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, button_x, button_y);
+  auto button_up = event(PLAINROOT_UI_EVENT_POINTER_UP, button_x, button_y);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &button_down) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_PRESSED) != 0,
+               "pointer down sets the button pressed state") ||
+      !require(plainroot_ui_context_handle_event_v1(ui, &button_up) ==
+                   PLAINROOT_UI_RESULT_OK && activation_count == 1 &&
+                   plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_PRESSED) == 0,
+               "pointer up activates and releases the button")) return 1;
+
+  button_up.x = 300.0F;
+  button_up.y = 200.0F;
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &button_down) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(ui, &button_up) ==
+                       PLAINROOT_UI_RESULT_OK && activation_count == 1 &&
+                   plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_PRESSED) == 0,
+               "releasing outside the button cancels activation")) return 1;
+
+  auto send_button_key = [ui, button, &activation_count](uint32_t type,
+                                                         uint32_t key,
+                                                         uint32_t expected_count,
+                                                         bool expected_pressed) {
+    auto key_event = event(type, 0, 0, key);
+    uint8_t handled = 99;
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return require(plainroot_ui_context_handle_event_v2(
+                       ui, &key_event, &handled) == PLAINROOT_UI_RESULT_OK &&
+                       handled == 1 && activation_count == expected_count &&
+                       plainroot_ui_widget_accessibility_v1(button, &info) ==
+                           PLAINROOT_UI_RESULT_OK &&
+                       ((info.state & PLAINROOT_UI_WIDGET_STATE_PRESSED) != 0) ==
+                           expected_pressed,
+                   "keyboard activation updates pressed state and callback count");
+  };
+  auto tab = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_TAB);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &tab) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "Tab moves focus to the next control")) return 1;
+  tab.modifiers = PLAINROOT_UI_MODIFIER_SHIFT;
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &tab) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_accessibility_v1(button, &button_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (button_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "Shift+Tab returns focus to the button") ||
+      !send_button_key(PLAINROOT_UI_EVENT_KEY_DOWN, PLAINROOT_UI_KEY_ENTER,
+                       2, true) ||
+      !send_button_key(PLAINROOT_UI_EVENT_KEY_DOWN, PLAINROOT_UI_KEY_ENTER,
+                       2, true) ||
+      !send_button_key(PLAINROOT_UI_EVENT_KEY_UP, PLAINROOT_UI_KEY_ENTER,
+                       2, false) ||
+      !send_button_key(PLAINROOT_UI_EVENT_KEY_DOWN, PLAINROOT_UI_KEY_SPACE,
+                       2, true) ||
+      !send_button_key(PLAINROOT_UI_EVENT_KEY_UP, PLAINROOT_UI_KEY_SPACE,
+                       3, false)) return 1;
 
   const auto rect = bounds(field);
   auto pointer = event(PLAINROOT_UI_EVENT_POINTER_DOWN,

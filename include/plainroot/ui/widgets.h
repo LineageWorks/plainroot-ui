@@ -108,6 +108,7 @@ typedef enum plainroot_ui_event_type_v1 {
   PLAINROOT_UI_EVENT_KEY_DOWN = 3,
   PLAINROOT_UI_EVENT_FOCUS_LOST = 4,
   PLAINROOT_UI_EVENT_POINTER_MOVE = 5,
+  PLAINROOT_UI_EVENT_KEY_UP = 6,
 } plainroot_ui_event_type_v1;
 
 typedef enum plainroot_ui_key_v1 {

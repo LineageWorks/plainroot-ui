@@ -156,3 +156,12 @@ rich_text_rtl_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI RTL rich text input', rich_text_rtl_test)
+
+motion_theme_test = executable(
+  'plainroot-ui-motion-theme-tests',
+  'tests/motion_theme_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI motion theme contract', motion_theme_test)

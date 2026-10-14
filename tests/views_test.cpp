@@ -170,6 +170,94 @@ bool nested_tabs_layout(plainroot_ui_context* ui) {
   return layout(ui, 0.0F, 0.0F, 480.0F, 320.0F);
 }
 
+bool rtl_visual_order(plainroot_ui_context* ui) {
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 8.0F, 0.0F);
+  auto* group = plainroot_ui_button_group_create_v1(
+      ui, 0.0F, nullptr, nullptr);
+  auto* first_option = plainroot_ui_button_group_option_create_v1(
+      ui, "First", 5, 1, 1.0F);
+  auto* second_option = plainroot_ui_button_group_option_create_v1(
+      ui, "Second", 6, 2, 1.0F);
+  auto* tabs = plainroot_ui_tabs_create_v1(ui, 0.0F);
+  auto* first_tab = plainroot_ui_tab_create_v1(ui, "First", 5);
+  auto* second_tab = plainroot_ui_tab_create_v1(ui, "Second", 6);
+  auto* first_content = plainroot_ui_label_create_v1(
+      ui, "First page", 10, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  auto* second_content = plainroot_ui_label_create_v1(
+      ui, "Second page", 11, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0.0F);
+  if (!require(root && group && first_option && second_option && tabs &&
+                   first_tab && second_tab && first_content && second_content,
+               "creates RTL groups and tabs") ||
+      !add(group, first_option) || !add(group, second_option) ||
+      !add(first_tab, first_content) || !add(second_tab, second_content) ||
+      !add(tabs, first_tab) || !add(tabs, second_tab) ||
+      !add(root, group) || !add(root, tabs) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 500.0F, 320.0F))
+    return false;
+
+  if (!require(bounds(first_option).x > bounds(second_option).x,
+               "button group places its first option on the visual right"))
+    return false;
+
+  const auto strip = bounds(tabs);
+  if (!send(ui, PLAINROOT_UI_EVENT_POINTER_DOWN,
+            strip.x + strip.width * 0.25F, strip.y + 2.0F) ||
+      !send(ui, PLAINROOT_UI_EVENT_POINTER_UP,
+            strip.x + strip.width * 0.25F, strip.y + 2.0F))
+    return false;
+  uint32_t active = 99;
+  if (!require(plainroot_ui_tabs_get_active_v1(tabs, &active) ==
+                   PLAINROOT_UI_RESULT_OK && active == 1,
+               "clicking the visual left tab selects the second tab"))
+    return false;
+
+  if (!send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+            PLAINROOT_UI_KEY_LEFT))
+    return false;
+  if (!require(plainroot_ui_tabs_get_active_v1(tabs, &active) ==
+                   PLAINROOT_UI_RESULT_OK && active == 0,
+               "Left moves to the visually adjacent tab in RTL"))
+    return false;
+  return send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+              PLAINROOT_UI_KEY_RIGHT) &&
+      require(plainroot_ui_tabs_get_active_v1(tabs, &active) ==
+                  PLAINROOT_UI_RESULT_OK && active == 1,
+              "Right moves to the visually adjacent tab in RTL");
+}
+
+bool rtl_pagination_order(plainroot_ui_context* ui) {
+  auto* pagination = plainroot_ui_pagination_create_v1(
+      ui, "Previous", 8, "Next", 4, "Pages", 5, 0.0F, nullptr, nullptr);
+  if (!require(pagination != nullptr, "creates RTL pagination") ||
+      plainroot_ui_context_set_root_v1(ui, pagination) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_pagination_set_page_count_v1(pagination, 3) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 500.0F, 80.0F))
+    return false;
+
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates pagination render commands") ||
+      plainroot_ui_context_emit_v1(ui, commands) != PLAINROOT_UI_RESULT_OK) {
+    plainroot_render_command_list_v2_destroy(commands);
+    return false;
+  }
+  std::vector<float> text_x;
+  for (size_t index = 0;
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) &&
+        command.base.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT)
+      text_x.push_back(command.base.x);
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return require(text_x.size() == 3 && text_x.front() > text_x.back(),
+                 "pagination places Previous on the visual right in RTL");
+}
+
 }  // namespace
 
 int main() {
@@ -184,6 +272,16 @@ int main() {
   Context nested_context;
   if (!require(static_cast<bool>(nested_context), "third UI context creation") ||
       !nested_tabs_layout(nested_context.get()))
+    return 1;
+
+  Context rtl_context(PLAINROOT_UI_TEXT_RTL, "ar");
+  if (!require(static_cast<bool>(rtl_context), "RTL UI context creation") ||
+      !rtl_visual_order(rtl_context.get()))
+    return 1;
+  Context rtl_pagination_context(PLAINROOT_UI_TEXT_RTL, "ar");
+  if (!require(static_cast<bool>(rtl_pagination_context),
+               "RTL pagination context creation") ||
+      !rtl_pagination_order(rtl_pagination_context.get()))
     return 1;
   return 0;
 }

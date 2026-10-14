@@ -444,17 +444,24 @@ void stage_layout_internal(plainroot_ui_widget* widget,
 
   std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
   std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
+  const bool reverse_horizontal =
+      widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL &&
+      widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL &&
+      (widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
+       widget->role == PLAINROOT_UI_WIDGET_PAGINATION);
   for (size_t index = 0; index < widget->children.size(); ++index) {
-    const Size size = natural_size_internal(widget->children[index]);
+    const size_t child_index = reverse_horizontal
+        ? widget->children.size() - index - 1 : index;
+    const Size size = natural_size_internal(widget->children[child_index]);
     items[index].struct_size = sizeof(items[index]);
     items[index].minimum_size = 0.0F;
     items[index].preferred_size = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? size.width
-        : (needs_width_aware_height(widget->children[index])
-               ? wrap_height_for_width_internal(widget->children[index],
+        : (needs_width_aware_height(widget->children[child_index])
+               ? wrap_height_for_width_internal(widget->children[child_index],
                                                  bounds.width)
                : size.height);
-    items[index].flex_weight = widget->children[index]->flex_weight;
+    items[index].flex_weight = widget->children[child_index]->flex_weight;
     outputs[index].struct_size = sizeof(outputs[index]);
   }
   const auto result = plainroot_ui_layout_linear_v1(
@@ -463,8 +470,11 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       &bounds, items.data(), items.size(),
       outputs.data());
   if (result != PLAINROOT_UI_RESULT_OK) throw result;
-  for (size_t index = 0; index < widget->children.size(); ++index)
-    stage_layout_internal(widget->children[index], outputs[index], staged);
+  for (size_t index = 0; index < widget->children.size(); ++index) {
+    const size_t child_index = reverse_horizontal
+        ? widget->children.size() - index - 1 : index;
+    stage_layout_internal(widget->children[child_index], outputs[index], staged);
+  }
 }
 
 }  // namespace plainroot::ui::widgets

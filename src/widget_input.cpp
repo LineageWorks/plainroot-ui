@@ -1083,7 +1083,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
              event->key == PLAINROOT_UI_KEY_RIGHT) &&
             !focused->children.empty()) {
           const uint32_t count = static_cast<uint32_t>(focused->children.size());
-          const uint32_t next = event->key == PLAINROOT_UI_KEY_LEFT
+          const bool move_to_previous =
+              (event->key == PLAINROOT_UI_KEY_LEFT) !=
+              (context->text_direction == PLAINROOT_UI_TEXT_RTL);
+          const uint32_t next = move_to_previous
               ? (focused->active_index + count - 1) % count
               : (focused->active_index + 1) % count;
           plainroot::ui::widgets::view_switch_set_active_internal(focused, next);
@@ -1142,14 +1145,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                     focused->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == PLAINROOT_UI_KEY_UP ||
                     event->key == PLAINROOT_UI_KEY_LEFT)) {
-          move_radio(context, true);
+          move_radio(context,
+              focused->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+              event->key == PLAINROOT_UI_KEY_UP ||
+              context->text_direction != PLAINROOT_UI_TEXT_RTL);
         } else if (focused != nullptr &&
                    (focused->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
                     focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
                     focused->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == PLAINROOT_UI_KEY_DOWN ||
                     event->key == PLAINROOT_UI_KEY_RIGHT)) {
-          move_radio(context, false);
+          move_radio(context,
+              focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION &&
+              event->key == PLAINROOT_UI_KEY_RIGHT &&
+              context->text_direction == PLAINROOT_UI_TEXT_RTL);
         } else if (focused != nullptr &&
                    (focused->role == PLAINROOT_UI_WIDGET_SLIDER ||
                     focused->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) &&

@@ -1266,11 +1266,14 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         plainroot::ui::widgets::tabs_header_height_internal(widget));
     const float tab_width = widget->bounds.width /
                             static_cast<float>(widget->children.size());
+    const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
     for (size_t index = 0; index < widget->children.size(); ++index) {
+      const size_t visual_index = rtl
+          ? widget->children.size() - index - 1 : index;
       const float left = widget->bounds.x + tab_width *
-                         static_cast<float>(index);
+                         static_cast<float>(visual_index);
       plainroot_ui_rect_v1 tab_bounds{sizeof(tab_bounds), left, widget->bounds.y,
-          index + 1 == widget->children.size()
+          visual_index + 1 == widget->children.size()
               ? widget->bounds.x + widget->bounds.width - left : tab_width,
           header_height};
       const bool selected = index == widget->active_index;
@@ -1300,8 +1303,11 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         : static_cast<float>(widget->active_index), 0.0F,
         static_cast<float>(widget->children.size() - 1));
     const float indicator_width = std::min(64.0F, tab_width * 0.4F);
+    const float visual_indicator_position = rtl
+        ? static_cast<float>(widget->children.size() - 1) - indicator_position
+        : indicator_position;
     const float indicator_x = widget->bounds.x +
-        (indicator_position + 0.5F) * tab_width - indicator_width * 0.5F;
+        (visual_indicator_position + 0.5F) * tab_width - indicator_width * 0.5F;
     const float indicator_height = std::min(3.0F, header_height);
     const plainroot_ui_rect_v1 indicator{
         sizeof(indicator), indicator_x,

@@ -81,8 +81,10 @@ void tabs_select_pointer_internal(plainroot_ui_widget* tabs, float x) {
     return;
   const float offset = std::clamp(x - tabs->bounds.x, 0.0F,
                                   std::nextafter(tabs->bounds.width, 0.0F));
-  const size_t index = static_cast<size_t>(offset / tabs->bounds.width *
+  size_t index = static_cast<size_t>(offset / tabs->bounds.width *
       static_cast<float>(tabs->children.size()));
+  if (tabs->owner->text_direction == PLAINROOT_UI_TEXT_RTL)
+    index = tabs->children.size() - index - 1;
   view_switch_set_active_internal(tabs, static_cast<uint32_t>(
       std::min(index, tabs->children.size() - 1)));
 }

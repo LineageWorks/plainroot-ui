@@ -1,0 +1,103 @@
+# Typography, icons, and shared component roadmap
+
+This note records the next shared UI work for PlainrootDE. Material 3 is a
+behavior and design reference; components should be adapted for desktop,
+keyboard-first interaction, and the Plainroot project boundaries.
+
+## Typography and font ownership
+
+### Current state
+
+- `plainroot-render` shapes one font per run and supports OpenType variation
+  axes. The caller currently owns fallback and font selection.
+- `plainroot-ui` accepts one text font when a UI context is created. Its theme
+  has a base font size and line-height multiplier, but no named type roles.
+- Showcase and consumer applications locate and load font files themselves.
+
+### Direction
+
+1. `plainroot-toolkit` will resolve fonts using the host's font configuration
+   and the active language/script. Fontconfig stays private to toolkit; no
+   Fontconfig objects or host paths enter public APIs.
+2. `plainroot-ui` will accept an owned/copied font set with ordered fallback
+   faces and will split text into fallback-safe shaped runs. `plainroot-render`
+   remains renderer-neutral and keeps its single-font-per-run contract.
+3. Add a semantic typography scale to `plainroot-ui`: display, headline,
+   title, body, and label, each with large, medium, and small roles. Components
+   use roles (buttons use label-large); body styles remain comfortable for
+   longer reading. Preserve the existing font-size API as the compatibility
+   default while consumers migrate.
+4. The settings service may later persist a preferred UI family. It stores the
+   preference, while toolkit resolves installed faces and script fallbacks.
+   The UI theme snapshot stays data-only and does not load fonts itself.
+
+Use the system UI sans family by default rather than hard-coding an application
+font path. Make family preferences explicit and allow script fallback; a
+single Latin-oriented font is not an adequate default for Arabic, Hebrew, or
+other scripts. Font bytes and face indices passed into `plainroot-ui` must be
+copied or held through a clearly documented immutable handle.
+
+## Icon system
+
+Use a separate icon font channel from body and label typography. The first
+catalog should be a curated Material Symbols Outlined subset, bundled with the
+UI component assets and pinned to a known upstream revision. Expose semantic
+icon identifiers (for example `home`, `search`, `settings`, `close`, `more`),
+not raw Unicode private-use codepoints, so applications do not depend on font
+internals. Icons must support a supplied accessible name when they are
+standalone; decorative icons inside a named control are hidden from the
+accessibility tree.
+
+Keep the registry small and stable at first. Add Filled or Rounded styles only
+when a consumer needs them. Treat icon rendering and icon buttons as separate
+concerns: an icon can be decorative, informational, or part of an interactive
+control. Icon buttons need a tooltip or accessible name, visible focus, hover
+and pressed feedback, and a desktop-sized hit target. Do not require each
+consumer to install or find a symbol font independently.
+
+Material Symbols are available under Apache 2.0 and expose variable fill,
+weight, grade, and optical-size axes. Keep the upstream license and attribution
+with the bundled subset. See the [Material Symbols guide](https://developers.google.com/fonts/docs/material_symbols).
+
+## Component collection audit
+
+| Component | Current support | Recommendation |
+| --- | --- | --- |
+| Cards | Can be composed from surface styling, padding, and layout widgets; no named card API | Keep composition as the base. Add card examples and variants only if repeated consumer code shows a need for a dedicated wrapper. |
+| Chips | No chip component; button groups cover connected single-selection controls | Add assist, filter, and suggestion chips first. Add input chips when removable token behavior is needed. |
+| Icon buttons / FAB | No icon rendering or icon-button API | Add standard and toggle icon buttons after the icon catalog. Defer FAB until a consumer has a clear primary-action use case. |
+| Menus | Dropdown provides a selection menu; split buttons expose a secondary action | Add a general action menu with nested menu items and context-menu positioning. Keep dropdown for choosing a value. |
+| Tooltips | No shared tooltip | Add after icon buttons so unlabeled actions can be explained on hover and keyboard focus. Tooltips supplement accessible names; they do not replace them. |
+| Progress indicators | No shared progress indicator | Add linear determinate/indeterminate and circular indeterminate forms, with reduced-motion behavior and accessible progress values. |
+| Snackbar | No transient feedback component | Add after toolkit has a window-level overlay/timeout owner; expose an optional single action and dismissal. |
+| Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
+| Dialogs | Generic modal foundation exists | Add alert and confirmation compositions over the existing modal instead of another modal lifecycle API. |
+| Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
+| Date/time pickers | No shared picker | Defer until a consumer requires date or time input and the locale/calendar contract is defined. |
+
+## Delivery order
+
+1. Define the font-set and fallback contract, then add semantic typography
+   roles and migrate shared widgets to those roles.
+2. Bundle the curated icon subset with its license, add the semantic icon
+   registry, and build icon and icon-button widgets with accessible labels.
+3. Add showcase coverage for card composition, chips, and icon-button states.
+4. Add the general action menu and tooltip; then add progress indicators and
+   snackbar once toolkit overlay ownership is in place.
+5. Add dialog compositions, badges, or sheets when consumers need them. Keep
+   date/time pickers lower priority until locale-aware behavior is specified.
+
+Before each component is implemented, review its current Material 3 guidance
+and document the desktop adaptation, state behavior, keyboard operation,
+accessibility contract, and RTL behavior in its API and showcase example.
+
+## Material 3 references
+
+- [Typography roles and readability](https://m3.material.io/styles/typography/applying-type)
+- [Cards](https://m3.material.io/components/cards)
+- [Chips](https://m3.material.io/components/chips)
+- [Icon buttons](https://m3.material.io/components/icon-buttons)
+- [Menus](https://m3.material.io/components/menus)
+- [Tooltips](https://m3.material.io/components/tooltips)
+- [Progress indicators](https://m3.material.io/components/progress-indicators)
+- [Snackbar](https://m3.material.io/components/snackbar)

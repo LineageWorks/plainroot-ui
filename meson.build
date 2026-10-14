@@ -37,6 +37,7 @@ ui_library = library(
   [
     'src/api.cpp',
     'src/layout.cpp',
+    'src/motion.cpp',
     'src/surface.cpp',
     'src/style.cpp',
     'src/style_parser.cpp',
@@ -85,6 +86,7 @@ install_headers(
   'include/plainroot/ui/ui.h',
   'include/plainroot/ui/ui.hpp',
   'include/plainroot/ui/theme.h',
+  'include/plainroot/ui/motion.h',
   'include/plainroot/ui/style.h',
   'include/plainroot/ui/widgets.h',
   'include/plainroot/ui/content.h',
@@ -165,3 +167,12 @@ motion_theme_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI motion theme contract', motion_theme_test)
+
+motion_test = executable(
+  'plainroot-ui-motion-tests',
+  'tests/motion_test.cpp',
+  link_with: ui_library,
+  dependencies: render_dep,
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI motion evaluation', motion_test)

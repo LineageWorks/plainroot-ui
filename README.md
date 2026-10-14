@@ -139,8 +139,15 @@ JSON parsing accepts an optional `motion_scheme` string and defaults it to
 above 1 are slower, values between 0 and 1 are faster, and 0 means snap to the
 target. `reduced_motion` suppresses nonessential spatial and repeating motion;
 essential state feedback remains visible without movement. These fields are
-the policy contract for a future animation engine; they do not animate widgets
-by themselves yet.
+the policy inputs consumed by the spring evaluator below; they do not animate
+widgets by themselves.
+
+`<plainroot/ui/motion.h>` provides a deterministic scalar spring evaluator for
+applications and widgets to advance from their frame loop. It uses the spring
+tokens above, applies the theme's `motion_scale` and `reduced_motion` policy,
+and reports when the value has settled so callers can stop requesting frames.
+The evaluator does not own a clock or schedule frames; toolkit integration and
+animated widget behavior build on this primitive.
 
 ### Declarative style rules
 

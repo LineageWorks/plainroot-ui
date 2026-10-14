@@ -81,6 +81,7 @@ struct plainroot_ui_widget {
   float preferred_image_width = 0.0F;
   float preferred_image_height = 0.0F;
   float preferred_text_width = 0.0F;
+  float icon_size = 0.0F;
   float padding_left = 0.0F;
   float padding_top = 0.0F;
   float padding_right = 0.0F;
@@ -259,6 +260,8 @@ struct plainroot_ui_context {
 };
 
 namespace plainroot::ui::widgets {
+
+const unsigned char* bundled_icon_font_data(size_t* size) noexcept;
 
 inline constexpr float kScrollBarSize = 10.0F;
 inline constexpr float kScrollBarEndMargin = 4.0F;

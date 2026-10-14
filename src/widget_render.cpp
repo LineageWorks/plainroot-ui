@@ -873,6 +873,13 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_LABEL) {
     if (!emit_label_text(context, widget, commands)) return false;
+  } else if (widget->role == PLAINROOT_UI_WIDGET_ICON) {
+    const float x_offset = std::max(
+        0.0F, (widget->bounds.width - widget->text_metrics.advance_x) * 0.5F);
+    if (!emit_text_layout(context, widget, commands, widget->color_role,
+                          widget->text_layout, widget->text_metrics,
+                          x_offset))
+      return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
     if (!emit_rich_text(context, widget, commands)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_IMAGE) {

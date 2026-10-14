@@ -63,7 +63,29 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_PAGINATION = 36,
   PLAINROOT_UI_WIDGET_LIST = 37,
   PLAINROOT_UI_WIDGET_LIST_ITEM = 38,
+  PLAINROOT_UI_WIDGET_ICON = 39,
 } plainroot_ui_widget_role_v1;
+
+/* Stable semantic identifiers from the bundled Material Symbols Outlined
+ * subset. Keep upstream glyph codepoints private to plainroot-ui. */
+typedef enum plainroot_ui_icon_v1 {
+  PLAINROOT_UI_ICON_ADD = 1,
+  PLAINROOT_UI_ICON_ARROW_BACK = 2,
+  PLAINROOT_UI_ICON_ARROW_FORWARD = 3,
+  PLAINROOT_UI_ICON_CHECK = 4,
+  PLAINROOT_UI_ICON_CHEVRON_LEFT = 5,
+  PLAINROOT_UI_ICON_CHEVRON_RIGHT = 6,
+  PLAINROOT_UI_ICON_CLOSE = 7,
+  PLAINROOT_UI_ICON_DELETE = 8,
+  PLAINROOT_UI_ICON_EDIT = 9,
+  PLAINROOT_UI_ICON_FAVORITE = 10,
+  PLAINROOT_UI_ICON_HOME = 11,
+  PLAINROOT_UI_ICON_INFO = 12,
+  PLAINROOT_UI_ICON_MENU = 13,
+  PLAINROOT_UI_ICON_MORE = 14,
+  PLAINROOT_UI_ICON_SEARCH = 15,
+  PLAINROOT_UI_ICON_SETTINGS = 16,
+} plainroot_ui_icon_v1;
 
 typedef enum plainroot_ui_button_style_v1 {
   /* RAISED is retained as the original name for the filled style. */
@@ -402,6 +424,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);
+/* A square, non-interactive Material Symbols Outlined icon. The subset is
+ * bundled with plainroot-ui and kept out of the application text font set.
+ * An accessible name is required. Size is in
+ * logical units (24 is the Material default). Directional arrow and chevron
+ * identifiers follow the context direction and are mirrored for RTL. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_create_v1(
+    plainroot_ui_context *context, uint32_t icon, float size,
+    uint32_t text_color_role, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn callback,

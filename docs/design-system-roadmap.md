@@ -39,14 +39,15 @@ copied or held through a clearly documented immutable handle.
 
 ## Icon system
 
-Use a separate icon font channel from body and label typography. The first
-catalog should be a curated Material Symbols Outlined subset, bundled with the
-UI component assets and pinned to a known upstream revision. Expose semantic
-icon identifiers (for example `home`, `search`, `settings`, `close`, `more`),
-not raw Unicode private-use codepoints, so applications do not depend on font
-internals. Icons must support a supplied accessible name when they are
-standalone; decorative icons inside a named control are hidden from the
-accessibility tree.
+Use a separate icon font channel from body and label typography. The initial
+curated Material Symbols Outlined subset is bundled into `plainroot-ui` and
+identified by the upstream font and subset SHA-256 hashes in
+`data/icons/README.md`. Expose semantic icon identifiers (for example `home`,
+`search`, `settings`, `close`, `more`), not raw Unicode private-use codepoints,
+so applications do not depend on font internals. The icon widget currently
+requires a caller-supplied accessible name. Icon buttons and support for
+decorative icons inside named controls remain follow-up work because the
+current accessibility contract has no decorative-child state.
 
 Keep the registry small and stable at first. Add Filled or Rounded styles only
 when a consumer needs them. Treat icon rendering and icon buttons as separate
@@ -79,8 +80,8 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 
 1. Define the font-set and fallback contract, then add semantic typography
    roles and migrate shared widgets to those roles.
-2. Bundle the curated icon subset with its license, add the semantic icon
-   registry, and build icon and icon-button widgets with accessible labels.
+2. Bundle the curated icon subset with its license and expose a semantic icon
+   widget with accessible labels.
 3. Add showcase coverage for card composition, chips, and icon-button states.
 4. Add the general action menu and tooltip; then add progress indicators and
    snackbar once toolkit overlay ownership is in place.

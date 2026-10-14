@@ -31,6 +31,13 @@ else
   render_dep = dependency('plainroot-render', version: '>= 0.4.0')
 endif
 json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
+python = import('python').find_installation(required: true)
+icon_font_source = custom_target(
+  'plainroot-ui-icon-font-resource',
+  input: 'data/icons/MaterialSymbolsOutlined-plainroot.ttf',
+  output: 'plainroot-ui-icon-font.cpp',
+  command: [python, files('tools/embed_font.py'), '@INPUT@', '@OUTPUT@'],
+)
 
 ui_library = library(
   'plainroot-ui',
@@ -63,6 +70,7 @@ ui_library = library(
     'src/widget_disclosure.cpp',
     'src/widget_content_blocks.cpp',
     'src/widget_image.cpp',
+    'src/widget_icons.cpp',
     'src/widget_link.cpp',
     'src/widget_list.cpp',
     'src/widget_rich_text.cpp',
@@ -72,6 +80,7 @@ ui_library = library(
     'src/widget_table.cpp',
     'src/widget_table_render.cpp',
     'src/widget_pagination.cpp',
+    icon_font_source,
   ],
   dependencies: [render_dep, json_glib_dep],
   include_directories: include_directories('include'),

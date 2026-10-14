@@ -249,10 +249,12 @@ plainroot_ui_context* create_context(
     reset_semantic_colors_from_legacy(context.get(), context->theme);
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
+    if (font_face_count > 63 ||
+        (font_face_count != 0 && font_faces == nullptr))
+      return nullptr;
+    std::vector<plainroot_render_text_font_source_v1> sources;
+    sources.reserve(font_face_count + 2);
     if (font_face_count != 0) {
-      if (font_faces == nullptr || font_face_count > 64) return nullptr;
-      std::vector<plainroot_render_text_font_source_v1> sources;
-      sources.reserve(font_face_count);
       for (size_t index = 0; index < font_face_count; ++index) {
         const auto& face = font_faces[index];
         if (face.struct_size != sizeof(face) || face.font_data == nullptr ||
@@ -268,31 +270,33 @@ plainroot_ui_context* create_context(
         source.variation_count = face.variation_count;
         sources.push_back(source);
       }
-      plainroot_render_text_context_options_v3 text_options{};
-      text_options.struct_size = sizeof(text_options);
-      text_options.fonts = sources.data();
-      text_options.font_count = sources.size();
-      context->text_context =
-          plainroot_render_text_context_create_v3(&text_options);
-    } else if (use_variation_options) {
-      plainroot_render_text_context_options_v2 text_options{};
-      text_options.struct_size = sizeof(text_options);
-      text_options.font_data = options->font_data;
-      text_options.font_data_size = options->font_data_size;
-      text_options.face_index = options->font_face_index;
-      text_options.variations = variations;
-      text_options.variation_count = variation_count;
-      context->text_context =
-          plainroot_render_text_context_create_v2(&text_options);
     } else {
-      plainroot_render_text_context_options_v1 text_options{};
-      text_options.struct_size = sizeof(text_options);
-      text_options.font_data = options->font_data;
-      text_options.font_data_size = options->font_data_size;
-      text_options.face_index = options->font_face_index;
-      context->text_context =
-          plainroot_render_text_context_create_v1(&text_options);
+      plainroot_render_text_font_source_v1 source{};
+      source.struct_size = sizeof(source);
+      source.font_data = options->font_data;
+      source.font_data_size = options->font_data_size;
+      source.face_index = options->font_face_index;
+      if (use_variation_options) {
+        source.variations = variations;
+        source.variation_count = variation_count;
+      }
+      sources.push_back(source);
     }
+    size_t icon_font_size = 0;
+    const auto* icon_font =
+        plainroot::ui::widgets::bundled_icon_font_data(&icon_font_size);
+    if (icon_font == nullptr || icon_font_size == 0) return nullptr;
+    plainroot_render_text_font_source_v1 icon_source{};
+    icon_source.struct_size = sizeof(icon_source);
+    icon_source.font_data = icon_font;
+    icon_source.font_data_size = icon_font_size;
+    sources.push_back(icon_source);
+    plainroot_render_text_context_options_v3 text_options{};
+    text_options.struct_size = sizeof(text_options);
+    text_options.fonts = sources.data();
+    text_options.font_count = sources.size();
+    context->text_context =
+        plainroot_render_text_context_create_v3(&text_options);
     if (context->text_context == nullptr) return nullptr;
     return context.release();
   } catch (...) {
@@ -886,6 +890,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1(
 plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || plainroot::ui::widgets::is_container(widget) ||
+      widget->role == PLAINROOT_UI_WIDGET_ICON ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       widget->role == PLAINROOT_UI_WIDGET_TABLE ||
       (utf8_length != 0 && utf8 == nullptr))

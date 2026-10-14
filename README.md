@@ -23,6 +23,8 @@ The current foundation provides:
   expose programmatic offsets, and keep keyboard focus visible;
 - raster image widgets with contain, cover, and stretch fitting over borrowed
   renderer-owned image resources;
+- a semantic Material Symbols Outlined icon catalog with its small font subset
+  bundled in the library, separate from application text fonts;
 - retained box, label, button, single-line text field, checkbox, switch, radio
   group, list box, dropdown, slider, numeric stepper, search/password fields,
   multiline text area, and form-field widgets with flex layout, theme snapshots,

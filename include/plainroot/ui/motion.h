@@ -1,7 +1,7 @@
 #ifndef PLAINROOT_UI_MOTION_H
 #define PLAINROOT_UI_MOTION_H
 
-#include <plainroot/ui/theme.h>
+#include <plainroot/ui/widgets.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,6 +32,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_motion_spring_step_v1(
     const plainroot_ui_motion_policy_v1 *policy, float target,
     float delta_seconds, plainroot_ui_motion_state_v1 *state,
     uint32_t *settled);
+
+/* Advances built-in widget animations. `needs_redraw` is set when the visual
+ * state changed; `has_active_animations` remains set while another frame is
+ * needed. The context is marked dirty when redraw is required. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_advance_animations_v1(
+    plainroot_ui_context *context, float delta_seconds,
+    uint32_t *needs_redraw, uint32_t *has_active_animations);
 
 #ifdef __cplusplus
 }

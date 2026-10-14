@@ -3,6 +3,8 @@
 
 #include "test_support.hpp"
 
+#include <vector>
+
 using ui_test::near;
 using ui_test::require;
 
@@ -98,12 +100,78 @@ int main() {
   auto unchanged = state(3.0F, 2.0F);
   const auto bad_policy = policy(2.1F, 0);
   settled = 77U;
-  return require(plainroot_ui_motion_spring_step_v1(
-                     &spring, &bad_policy, 5.0F, 0.016F, &unchanged,
-                     &settled) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
-                     near(unchanged.value, 3.0F) &&
-                     near(unchanged.velocity, 2.0F) && settled == 77U,
-                 "invalid policy leaves state and settled output unchanged")
-             ? 0
-             : 1;
+  if (!require(plainroot_ui_motion_spring_step_v1(
+                   &spring, &bad_policy, 5.0F, 0.016F, &unchanged,
+                   &settled) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+                   near(unchanged.value, 3.0F) &&
+                   near(unchanged.velocity, 2.0F) && settled == 77U,
+               "invalid policy leaves state and settled output unchanged"))
+    return 1;
+
+  ui_test::Context context;
+  auto* tabs = plainroot_ui_tabs_create_v1(context.get(), 0.0F);
+  auto* first = plainroot_ui_tab_create_v1(context.get(), "First", 5);
+  auto* second = plainroot_ui_tab_create_v1(context.get(), "Second", 6);
+  if (!require(context && tabs != nullptr && first != nullptr &&
+                   second != nullptr,
+               "creates a context and tab controls") ||
+      !ui_test::add(tabs, first) || !ui_test::add(tabs, second) ||
+      !require(plainroot_ui_context_set_root_v1(context.get(), tabs) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets tabs as the UI root") ||
+      !ui_test::layout(context.get(), 0.0F, 0.0F, 400.0F, 200.0F))
+    return 1;
+
+  if (!require(plainroot_ui_tabs_set_active_v1(tabs, 1) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "selects the next tab"))
+    return 1;
+  uint32_t needs_redraw = 0;
+  uint32_t active = 0;
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   context.get(), 1.0F / 60.0F, &needs_redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   needs_redraw == 1U && active == 1U,
+               "tab indicator requests continued compositor frames"))
+    return 1;
+
+  plainroot_ui_theme_v4 reduced_theme{};
+  reduced_theme.struct_size = sizeof(reduced_theme);
+  if (!require(plainroot_ui_theme_default_v4(PLAINROOT_UI_THEME_DARK,
+                                             &reduced_theme) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "creates a V4 motion theme"))
+    return 1;
+  auto font = ui_test::load_font();
+  plainroot_ui_context_options_v5 options{};
+  options.struct_size = sizeof(options);
+  options.base.struct_size = sizeof(options.base);
+  options.base.base.struct_size = sizeof(options.base.base);
+  options.base.base.base.struct_size = sizeof(options.base.base.base);
+  options.base.base.base.base.struct_size =
+      sizeof(options.base.base.base.base);
+  options.base.base.base.base.font_data = font.data();
+  options.base.base.base.base.font_data_size = font.size();
+  options.base.base.base.base.text_direction = PLAINROOT_UI_TEXT_LTR;
+  options.theme = &reduced_theme;
+  auto* v5_context = plainroot_ui_context_create_v5(&options);
+  if (!require(v5_context != nullptr,
+               "creates a context with a V4 motion theme"))
+    return 1;
+  plainroot_ui_context_destroy(v5_context);
+
+  reduced_theme.base.base.base.reduced_motion = 1U;
+  if (!require(plainroot_ui_context_set_theme_v4(context.get(),
+                                                 &reduced_theme) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_tabs_set_active_v1(tabs, 0) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       context.get(), 1.0F / 60.0F, &needs_redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   needs_redraw == 1U && active == 0U,
+               "reduced motion snaps the built-in tab animation"))
+    return 1;
+
+  return 0;
 }

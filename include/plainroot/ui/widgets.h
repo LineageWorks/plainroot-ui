@@ -172,6 +172,13 @@ typedef struct plainroot_ui_context_options_v4 {
   const plainroot_ui_theme_v3 *theme;
 } plainroot_ui_context_options_v4;
 
+/* V5 accepts the V4 theme, including its motion scheme. */
+typedef struct plainroot_ui_context_options_v5 {
+  uint32_t struct_size;
+  plainroot_ui_context_options_v4 base;
+  const plainroot_ui_theme_v4 *theme;
+} plainroot_ui_context_options_v5;
+
 typedef struct plainroot_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -248,6 +255,8 @@ PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v3(
     const plainroot_ui_context_options_v3 *options);
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v4(
     const plainroot_ui_context_options_v4 *options);
+PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v5(
+    const plainroot_ui_context_options_v5 *options);
 PLAINROOT_UI_API void plainroot_ui_context_destroy(plainroot_ui_context *context);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_clear(
     plainroot_ui_context *context);
@@ -259,6 +268,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v2(
  * are projected into existing widgets, so older controls keep working. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
     plainroot_ui_context *context, const plainroot_ui_theme_v3 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v4(
+    plainroot_ui_context *context, const plainroot_ui_theme_v4 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_theme_color_v3(
     const plainroot_ui_context *context, uint32_t role, float rgba[4]);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(

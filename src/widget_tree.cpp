@@ -324,11 +324,37 @@ plainroot_ui_context* plainroot_ui_context_create_v4(
   return context;
 }
 
+plainroot_ui_context* plainroot_ui_context_create_v5(
+    const plainroot_ui_context_options_v5* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base) ||
+      options->base.base.struct_size < sizeof(options->base.base) ||
+      options->base.base.base.struct_size < sizeof(options->base.base.base) ||
+      options->base.base.base.base.struct_size <
+          sizeof(options->base.base.base.base))
+    return nullptr;
+  if (options->theme == nullptr)
+    return plainroot_ui_context_create_v4(&options->base);
+  if (plainroot_ui_theme_validate_v4(options->theme) != PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+  plainroot_ui_context_options_v4 compatible = options->base;
+  compatible.theme = &options->theme->base;
+  auto* context = plainroot_ui_context_create_v4(&compatible);
+  if (context == nullptr) return nullptr;
+  if (plainroot_ui_context_set_theme_v4(context, options->theme) !=
+      PLAINROOT_UI_RESULT_OK) {
+    plainroot_ui_context_destroy(context);
+    return nullptr;
+  }
+  return context;
+}
+
 void plainroot_ui_context_destroy(plainroot_ui_context* context) { delete context; }
 
 plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context) {
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   context->widgets.clear();
+  context->has_active_animations = false;
   context->root = nullptr;
   context->modal_root = nullptr;
   context->open_dropdown = nullptr;
@@ -543,6 +569,18 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
     std::copy(theme->colors[role], theme->colors[role] + 4,
               context->semantic_colors[role].begin());
   sync_semantic_colors_from_legacy(context, projected.base);
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_set_theme_v4(
+    plainroot_ui_context* context, const plainroot_ui_theme_v4* theme) {
+  if (context == nullptr ||
+      plainroot_ui_theme_validate_v4(theme) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto result = plainroot_ui_context_set_theme_v3(context, &theme->base);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  context->motion_scheme = theme->motion_scheme;
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }

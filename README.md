@@ -135,6 +135,11 @@ token values follow Material 3's published Compose spring values. Theme V4
 JSON parsing accepts an optional `motion_scheme` string and defaults it to
 `standard` when absent.
 
+UI context V5 accepts a Theme V4 snapshot, and
+`plainroot_ui_context_set_theme_v4` updates a live context with its motion
+scheme and policy. Existing context versions keep their standard motion
+default.
+
 `motion_scale` is defined as a duration multiplier: 1 is normal speed, values
 above 1 are slower, values between 0 and 1 are faster, and 0 means snap to the
 target. `reduced_motion` suppresses nonessential spatial and repeating motion;
@@ -142,12 +147,12 @@ essential state feedback remains visible without movement. These fields are
 the policy inputs consumed by the spring evaluator below; they do not animate
 widgets by themselves.
 
-`<plainroot/ui/motion.h>` provides a deterministic scalar spring evaluator for
-applications and widgets to advance from their frame loop. It uses the spring
-tokens above, applies the theme's `motion_scale` and `reduced_motion` policy,
-and reports when the value has settled so callers can stop requesting frames.
-The evaluator does not own a clock or schedule frames; toolkit integration and
-animated widget behavior build on this primitive.
+`<plainroot/ui/motion.h>` provides a deterministic scalar spring evaluator and
+the context animation advance API. Tabs use it to glide the Material selection
+indicator between pages. The toolkit advances context animations from its
+compositor paced loop, requests redraws while they move, and stops when they
+settle. Other widgets can adopt the same primitive as their motion behavior is
+implemented.
 
 ### Declarative style rules
 

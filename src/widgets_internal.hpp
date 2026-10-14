@@ -2,6 +2,7 @@
 
 #include <plainroot/ui/widgets.h>
 #include <plainroot/ui/content.h>
+#include <plainroot/ui/motion.h>
 #include <plainroot/ui/style.h>
 
 #include <chrono>
@@ -103,6 +104,10 @@ struct plainroot_ui_widget {
   plainroot_ui_pagination_page_changed_fn pagination_changed = nullptr;
   void* pagination_user_data = nullptr;
   uint32_t active_index = 0;
+  plainroot_ui_motion_state_v1 tab_indicator_motion{};
+  float tab_indicator_target = 0.0F;
+  bool tab_indicator_initialized = false;
+  bool tab_indicator_animating = false;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
@@ -198,6 +203,8 @@ struct plainroot_ui_style_rule_data {
 
 struct plainroot_ui_context {
   plainroot_ui_theme_v1 theme{};
+  uint32_t motion_scheme = PLAINROOT_UI_MOTION_SCHEME_STANDARD;
+  bool has_active_animations = false;
   std::array<std::array<float, 4>, PLAINROOT_UI_COLOR_ROLE_COUNT_V3>
       semantic_colors{};
   std::array<float, PLAINROOT_UI_SPACING_COUNT_V2> spacing_tokens{};

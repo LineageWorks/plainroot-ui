@@ -1294,6 +1294,22 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
               text_x, text_y))
         return false;
     }
+    const float indicator_position = std::clamp(
+        widget->tab_indicator_initialized
+        ? widget->tab_indicator_motion.value
+        : static_cast<float>(widget->active_index), 0.0F,
+        static_cast<float>(widget->children.size() - 1));
+    const float indicator_width = std::min(64.0F, tab_width * 0.4F);
+    const float indicator_x = widget->bounds.x +
+        (indicator_position + 0.5F) * tab_width - indicator_width * 0.5F;
+    const float indicator_height = std::min(3.0F, header_height);
+    const plainroot_ui_rect_v1 indicator{
+        sizeof(indicator), indicator_x,
+        widget->bounds.y + header_height - indicator_height,
+        indicator_width, indicator_height};
+    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+                        indicator, indicator_height * 0.5F))
+      return false;
     if (context->focused == widget) {
       const float focus = std::max(1.0F, context->theme.focus_width);
       const plainroot_ui_rect_v1 edges[] = {

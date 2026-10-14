@@ -47,6 +47,23 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
       switcher->active_index == index)
     return;
   auto* old_view = switcher->children[switcher->active_index];
+  if (switcher->role == PLAINROOT_UI_WIDGET_TABS) {
+    if (!switcher->tab_indicator_initialized) {
+      switcher->tab_indicator_motion.struct_size =
+          sizeof(switcher->tab_indicator_motion);
+      switcher->tab_indicator_motion.value =
+          static_cast<float>(switcher->active_index);
+      switcher->tab_indicator_motion.velocity = 0.0F;
+      switcher->tab_indicator_initialized = true;
+    }
+    switcher->tab_indicator_target = static_cast<float>(index);
+    switcher->tab_indicator_animating =
+        switcher->tab_indicator_motion.value != switcher->tab_indicator_target ||
+        switcher->tab_indicator_motion.velocity != 0.0F;
+    switcher->owner->has_active_animations =
+        switcher->owner->has_active_animations ||
+        switcher->tab_indicator_animating;
+  }
   switcher->active_index = index;
   if (switcher->role == PLAINROOT_UI_WIDGET_TABS &&
       switcher->owner->focused != switcher &&

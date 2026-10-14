@@ -1,5 +1,7 @@
 #include <plainroot/ui/motion.h>
 
+#include "widgets_internal.hpp"
+
 #include <cmath>
 #include <limits>
 
@@ -98,5 +100,58 @@ plainroot_ui_result_v1 plainroot_ui_motion_spring_step_v1(
 
   *state = next;
   *settled = is_settled ? 1U : 0U;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
+    plainroot_ui_context* context, float delta_seconds,
+    uint32_t* needs_redraw, uint32_t* has_active_animations) {
+  if (context == nullptr || needs_redraw == nullptr ||
+      has_active_animations == nullptr || !finite(delta_seconds) ||
+      delta_seconds < 0.0F || delta_seconds > 1.0F)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  if (!context->has_active_animations) {
+    *needs_redraw = 0U;
+    *has_active_animations = 0U;
+    return PLAINROOT_UI_RESULT_OK;
+  }
+
+  plainroot_ui_motion_spring_v1 spring{};
+  spring.struct_size = sizeof(spring);
+  if (plainroot_ui_theme_motion_token_v1(
+          context->motion_scheme, PLAINROOT_UI_MOTION_DEFAULT_SPATIAL,
+          &spring) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  plainroot_ui_motion_policy_v1 policy{};
+  policy.struct_size = sizeof(policy);
+  policy.motion_scale = context->theme.motion_scale;
+  policy.reduced_motion = context->theme.reduced_motion;
+
+  bool redraw = false;
+  bool active = false;
+  for (const auto& owned : context->widgets) {
+    auto* widget = owned.get();
+    if (widget->role != PLAINROOT_UI_WIDGET_TABS ||
+        !widget->tab_indicator_animating)
+      continue;
+
+    auto next = widget->tab_indicator_motion;
+    uint32_t settled = 0;
+    const auto result = plainroot_ui_motion_spring_step_v1(
+        &spring, &policy, widget->tab_indicator_target, delta_seconds, &next,
+        &settled);
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
+    redraw = redraw || next.value != widget->tab_indicator_motion.value;
+    widget->tab_indicator_motion = next;
+    widget->tab_indicator_animating = settled == 0U;
+    active = active || widget->tab_indicator_animating;
+  }
+
+  if (redraw) plainroot::ui::widgets::mark_dirty(context);
+  context->has_active_animations = active;
+  *needs_redraw = redraw ? 1U : 0U;
+  *has_active_animations = active ? 1U : 0U;
   return PLAINROOT_UI_RESULT_OK;
 }

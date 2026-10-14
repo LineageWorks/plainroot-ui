@@ -186,6 +186,27 @@ typedef struct plainroot_ui_context_options_v5 {
   const plainroot_ui_theme_v4 *theme;
 } plainroot_ui_context_options_v5;
 
+/* A font in the ordered UI fallback set. Bytes and variation data are copied
+ * during context creation. Earlier entries have higher priority. */
+typedef struct plainroot_ui_font_face_v1 {
+  uint32_t struct_size;
+  const void *font_data;
+  size_t font_data_size;
+  uint32_t face_index;
+  const plainroot_render_text_variation_v1 *variations;
+  size_t variation_count;
+} plainroot_ui_font_face_v1;
+
+/* V6 adds an ordered font set. When font_face_count is nonzero, font_faces
+ * supplies all text faces and takes precedence over the single face in the
+ * embedded options. When empty, V5 behavior is preserved. */
+typedef struct plainroot_ui_context_options_v6 {
+  uint32_t struct_size;
+  plainroot_ui_context_options_v5 base;
+  const plainroot_ui_font_face_v1 *font_faces;
+  size_t font_face_count;
+} plainroot_ui_context_options_v6;
+
 typedef struct plainroot_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -244,12 +265,10 @@ typedef struct plainroot_ui_modal_options_v1 {
 typedef void (*plainroot_ui_modal_dismissed_fn)(
     void *user_data, uint32_t reason);
 
-/* Text uses plainroot-render's single-font, single-script horizontal run
- * contract. Plain text runs containing Arabic-script characters are explicitly
- * tagged as Arabic for shaping, including mixed Latin and Arabic strings.
- * Paragraph bidi, font fallback, wrapping, and shaping across multiple runs
- * remain the application's responsibility. The context copies
- * theme/font inputs and owns all widget handles it creates. Context mutation
+/* Text uses plainroot-render's horizontal run and paragraph layout contracts.
+ * V1-V5 contexts use one font; V6 accepts an ordered fallback set and picks a
+ * face per script run while shaping each script run together. The context
+ * copies theme/font inputs and owns all widget handles it creates. Context mutation
  * and widget access require external synchronization. Activation callbacks
  * run synchronously inside handle_event and user_data remains caller-owned.
  * Widget handles are borrowed and become invalid when context_clear/destroy is
@@ -264,6 +283,8 @@ PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v4(
     const plainroot_ui_context_options_v4 *options);
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v5(
     const plainroot_ui_context_options_v5 *options);
+PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v6(
+    const plainroot_ui_context_options_v6 *options);
 PLAINROOT_UI_API void plainroot_ui_context_destroy(plainroot_ui_context *context);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_clear(
     plainroot_ui_context *context);

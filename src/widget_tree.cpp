@@ -212,9 +212,12 @@ plainroot_ui_context* create_context(
     const plainroot_ui_context_options_v1* options,
     const plainroot_render_text_variation_v1* variations,
     size_t variation_count, bool use_variation_options,
-    const plainroot_ui_theme_v2* theme_v2 = nullptr) {
+    const plainroot_ui_theme_v2* theme_v2 = nullptr,
+    const plainroot_ui_font_face_v1* font_faces = nullptr,
+    size_t font_face_count = 0) {
   if (options == nullptr || options->struct_size < sizeof(*options) ||
-      options->font_data == nullptr || options->font_data_size == 0 ||
+      (font_face_count == 0 &&
+       (options->font_data == nullptr || options->font_data_size == 0)) ||
       (options->text_direction != PLAINROOT_UI_TEXT_LTR &&
        options->text_direction != PLAINROOT_UI_TEXT_RTL))
     return nullptr;
@@ -246,7 +249,32 @@ plainroot_ui_context* create_context(
     reset_semantic_colors_from_legacy(context.get(), context->theme);
     context->text_direction = options->text_direction;
     context->language = options->language == nullptr ? "" : options->language;
-    if (use_variation_options) {
+    if (font_face_count != 0) {
+      if (font_faces == nullptr || font_face_count > 64) return nullptr;
+      std::vector<plainroot_render_text_font_source_v1> sources;
+      sources.reserve(font_face_count);
+      for (size_t index = 0; index < font_face_count; ++index) {
+        const auto& face = font_faces[index];
+        if (face.struct_size != sizeof(face) || face.font_data == nullptr ||
+            face.font_data_size == 0 ||
+            (face.variation_count != 0 && face.variations == nullptr))
+          return nullptr;
+        plainroot_render_text_font_source_v1 source{};
+        source.struct_size = sizeof(source);
+        source.font_data = face.font_data;
+        source.font_data_size = face.font_data_size;
+        source.face_index = face.face_index;
+        source.variations = face.variations;
+        source.variation_count = face.variation_count;
+        sources.push_back(source);
+      }
+      plainroot_render_text_context_options_v3 text_options{};
+      text_options.struct_size = sizeof(text_options);
+      text_options.fonts = sources.data();
+      text_options.font_count = sources.size();
+      context->text_context =
+          plainroot_render_text_context_create_v3(&text_options);
+    } else if (use_variation_options) {
       plainroot_render_text_context_options_v2 text_options{};
       text_options.struct_size = sizeof(text_options);
       text_options.font_data = options->font_data;
@@ -343,6 +371,43 @@ plainroot_ui_context* plainroot_ui_context_create_v5(
   if (context == nullptr) return nullptr;
   if (plainroot_ui_context_set_theme_v4(context, options->theme) !=
       PLAINROOT_UI_RESULT_OK) {
+    plainroot_ui_context_destroy(context);
+    return nullptr;
+  }
+  return context;
+}
+
+plainroot_ui_context* plainroot_ui_context_create_v6(
+    const plainroot_ui_context_options_v6* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base) ||
+      options->base.base.struct_size < sizeof(options->base.base) ||
+      options->base.base.base.struct_size < sizeof(options->base.base.base) ||
+      options->base.base.base.base.struct_size <
+          sizeof(options->base.base.base.base) ||
+      options->base.base.base.base.base.struct_size <
+          sizeof(options->base.base.base.base.base) ||
+      (options->font_face_count != 0 && options->font_faces == nullptr))
+    return nullptr;
+  if (options->font_face_count == 0)
+    return plainroot_ui_context_create_v5(&options->base);
+
+  auto* context = create_context(
+      &options->base.base.base.base.base,
+      options->base.base.base.base.font_variations,
+      options->base.base.base.base.font_variation_count, true, nullptr,
+      options->font_faces, options->font_face_count);
+  if (context == nullptr) return nullptr;
+  if (options->base.base.theme != nullptr &&
+      plainroot_ui_context_set_theme_v3(context,
+                                        options->base.base.theme) !=
+          PLAINROOT_UI_RESULT_OK) {
+    plainroot_ui_context_destroy(context);
+    return nullptr;
+  }
+  if (options->base.theme != nullptr &&
+      plainroot_ui_context_set_theme_v4(context, options->base.theme) !=
+          PLAINROOT_UI_RESULT_OK) {
     plainroot_ui_context_destroy(context);
     return nullptr;
   }

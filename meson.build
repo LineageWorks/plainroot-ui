@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.9.0',
+  version: '0.10.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -28,7 +28,7 @@ if render_source_dir != '' or render_build_dir != ''
     link_args: ['-Wl,-rpath,' + render_build_dir],
   )
 else
-  render_dep = dependency('plainroot-render', version: '>= 0.3.0')
+  render_dep = dependency('plainroot-render', version: '>= 0.4.0')
 endif
 json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
 

@@ -240,13 +240,14 @@ and disabled states using the stylesheet loader.
 Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer
 axis deltas with `plainroot_ui_context_handle_scroll_v1`; scroll areas and text
-areas consume them at the pointer position. Text currently follows
-`plainroot-render`'s single-font, single-script run contract. Applications remain
-responsible for paragraph bidi, font fallback, line breaking, and shaping
-across runs. Plain UI text runs containing Arabic-script characters are
-explicitly shaped as Arabic, including when a Latin product name appears
-earlier in the same string. Mixed-direction paragraph ordering remains the
-application's responsibility. The application showcase lives in
+areas consume them at the pointer position. Text layout delegates shaping and
+per-script font fallback to `plainroot-render` when the context has an ordered
+font set. The toolkit discovers system faces using the active language and
+passes them into UI contexts. Applications remain responsible for line
+breaking and paragraph composition. Plain UI text runs containing
+Arabic-script characters are explicitly shaped as Arabic, including when a
+Latin product name appears earlier in the same string. Mixed-direction
+paragraph ordering remains the application's responsibility. The application showcase lives in
 `plainroot-toolkit`, which owns bootstrap, window integration, input routing,
 and rendering coordination. See
 [the roadmap](../plainroot-docs/plainroot-toolkit-roadmap.md).

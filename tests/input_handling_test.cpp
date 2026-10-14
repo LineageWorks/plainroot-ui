@@ -33,6 +33,38 @@ bool has_button_state_layer(plainroot_ui_context* context,
   plainroot_render_command_list_v2_destroy(commands);
   return found;
 }
+
+bool has_button_full_fill_or_focus_ring(plainroot_ui_context* context,
+                                       plainroot_ui_widget* button,
+                                       bool focus_ring) {
+  const auto rect = bounds(button);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted = plainroot_ui_context_emit_v1(context, commands) ==
+      PLAINROOT_UI_RESULT_OK;
+  bool found = false;
+  for (size_t index = 0; emitted &&
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_RECTANGLE ||
+        command.base.color[3] < 0.99F)
+      continue;
+    const bool full_fill = near(command.base.x, rect.x) &&
+        near(command.base.y, rect.y) && near(command.base.width, rect.width) &&
+        near(command.base.height, rect.height);
+    const bool top_focus_ring = near(command.base.x, rect.x) &&
+        near(command.base.y, rect.y) && near(command.base.width, rect.width) &&
+        command.base.height > 1.0F && command.base.height < rect.height * 0.5F;
+    if ((focus_ring && top_focus_ring) || (!focus_ring && full_fill)) {
+      found = true;
+      break;
+    }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return found;
+}
 }
 
 int main() {
@@ -161,8 +193,10 @@ int main() {
                        PLAINROOT_UI_RESULT_OK &&
                        layout(ui, 0, 0, 240, 120) &&
                        !has_button_state_layer(ui, button, 0.10F) &&
-                       !has_button_state_layer(ui, button, 0.08F),
-                   "moving away clears the button state layer");
+                       !has_button_state_layer(ui, button, 0.08F) &&
+                       !has_button_full_fill_or_focus_ring(ui, button, false) &&
+                       has_button_full_fill_or_focus_ring(ui, button, true),
+                   "focus remains a ring without filling the button face");
   };
   if (!check_button_style_layer(PLAINROOT_UI_BUTTON_STYLE_OUTLINED,
                                 "outlined button draws a pressed state layer") ||

@@ -112,6 +112,33 @@ bool emit_button_outline(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_button_focus_ring(plainroot_ui_context* context,
+                            plainroot_render_command_list_v2* commands,
+                            const plainroot_ui_rect_v1& bounds, float radius,
+                            float requested_width) {
+  const float width = std::min(requested_width,
+      std::min(bounds.width, bounds.height) * 0.5F);
+  if (width <= 0.0F) return true;
+  const plainroot_ui_rect_v1 edges[] = {
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y, bounds.width, width},
+      {sizeof(plainroot_ui_rect_v1), bounds.x,
+       bounds.y + bounds.height - width, bounds.width, width},
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + width, width,
+       std::max(0.0F, bounds.height - 2.0F * width)},
+      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - width,
+       bounds.y + width, width,
+       std::max(0.0F, bounds.height - 2.0F * width)},
+  };
+  for (size_t index = 0; index < std::size(edges); ++index) {
+    const float edge_radius = index < 2
+        ? std::min(radius, width * 0.5F) : 0.0F;
+    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+                        edges[index], edge_radius))
+      return false;
+  }
+  return true;
+}
+
 bool emit_raised_button_shadow(
     plainroot_ui_context* context, plainroot_render_command_list_v2* commands,
     const plainroot_ui_rect_v1& bounds, float radius) {
@@ -768,8 +795,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       return false;
     if (focused) {
       const float outer = context->theme.focus_width;
-      if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
-                          widget->bounds, widget_corner_radius(widget)))
+      if (!emit_button_focus_ring(context, commands, widget->bounds,
+                                  widget_corner_radius(widget), outer))
         return false;
       face.x += outer;
       face.y += outer;

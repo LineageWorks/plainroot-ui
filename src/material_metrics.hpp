@@ -3,6 +3,7 @@
 namespace plainroot::ui::material {
 
 inline constexpr float kButtonHeight = 40.0F;
+inline constexpr float kIconButtonSize = 40.0F;
 inline constexpr float kTextFieldHeight = 56.0F;
 inline constexpr float kDropdownHeight = 56.0F;
 inline constexpr float kSwitchTrackWidth = 52.0F;

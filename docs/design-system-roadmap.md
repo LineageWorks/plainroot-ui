@@ -66,7 +66,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | --- | --- | --- |
 | Cards | Can be composed from surface styling, padding, and layout widgets; no named card API | Keep composition as the base. Add card examples and variants only if repeated consumer code shows a need for a dedicated wrapper. |
 | Chips | No chip component; button groups cover connected single-selection controls | Add assist, filter, and suggestion chips first. Add input chips when removable token behavior is needed. |
-| Icon buttons / FAB | No icon rendering or icon-button API | Add standard and toggle icon buttons after the icon catalog. Defer FAB until a consumer has a clear primary-action use case. |
+| Icon buttons / FAB | Bundled semantic icon catalog, standard icon buttons, and checked toggle icon buttons are implemented with accessible names, keyboard/pointer activation, state layers, and selected colors. Tooltips remain separate follow-up work. | Refine variants when a consumer needs them. Defer FAB until a consumer has a clear primary-action use case. |
 | Menus | Dropdown provides a selection menu; split buttons expose a secondary action | Add a general action menu with nested menu items and context-menu positioning. Keep dropdown for choosing a value. |
 | Tooltips | No shared tooltip | Add after icon buttons so unlabeled actions can be explained on hover and keyboard focus. Tooltips supplement accessible names; they do not replace them. |
 | Progress indicators | No shared progress indicator | Add linear determinate/indeterminate and circular indeterminate forms, with reduced-motion behavior and accessible progress values. |
@@ -83,6 +83,8 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 2. Bundle the curated icon subset with its license and expose a semantic icon
    widget with accessible labels.
 3. Add showcase coverage for card composition, chips, and icon-button states.
+   The initial icon-button API and standard/toggle showcase examples are now in
+   place.
 4. Add the general action menu and tooltip; then add progress indicators and
    snackbar once toolkit overlay ownership is in place.
 5. Add dialog compositions, badges, or sheets when consumers need them. Keep

@@ -433,6 +433,26 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_create_v1(
     plainroot_ui_context *context, uint32_t icon, float size,
     uint32_t text_color_role, const char *accessible_name_utf8,
     uint32_t accessible_name_length, float flex_weight);
+/* Icon buttons use the bundled icon font and have a 40 logical-unit circular
+ * target. The accessible name is required; tooltips may supplement it. The
+ * standard form invokes `activated`; the toggle form changes checked state
+ * before invoking `changed`. Both support pointer and Enter/Space activation. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_button_create_v1(
+    plainroot_ui_context *context, uint32_t icon,
+    const char *accessible_name_utf8, uint32_t accessible_name_length,
+    float flex_weight, plainroot_ui_button_activated_fn activated,
+    void *user_data);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_toggle_icon_button_create_v1(
+    plainroot_ui_context *context, uint32_t icon,
+    const char *accessible_name_utf8, uint32_t accessible_name_length,
+    uint32_t checked, float flex_weight,
+    plainroot_ui_value_changed_fn changed, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_icon_button_get_checked_v1(const plainroot_ui_widget *button,
+                                        uint32_t *checked);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_icon_button_set_checked_v1(plainroot_ui_widget *button,
+                                        uint32_t checked);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn callback,

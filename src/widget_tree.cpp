@@ -890,6 +890,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1(
 plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || plainroot::ui::widgets::is_container(widget) ||
+      widget->icon_button ||
       widget->role == PLAINROOT_UI_WIDGET_ICON ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       widget->role == PLAINROOT_UI_WIDGET_TABLE ||
@@ -957,7 +958,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   information->state = enabled ? PLAINROOT_UI_WIDGET_STATE_ENABLED
                                : PLAINROOT_UI_WIDGET_STATE_DISABLED;
   if ((widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
-       widget->role == PLAINROOT_UI_WIDGET_SWITCH) && widget->checked)
+       widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
+       widget->toggle_icon_button) && widget->checked)
     information->state |= PLAINROOT_UI_WIDGET_STATE_CHECKED;
   if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())

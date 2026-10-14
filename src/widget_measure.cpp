@@ -165,6 +165,9 @@ namespace plainroot::ui::widgets {
 plainroot_ui_natural_size natural_content_size_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->icon_button)
+    return {plainroot::ui::material::kIconButtonSize,
+            plainroot::ui::material::kIconButtonSize};
   if (widget->role == PLAINROOT_UI_WIDGET_TAB) {
     return widget->children.empty() ? Size{} :
         natural_size_internal(widget->children.front());

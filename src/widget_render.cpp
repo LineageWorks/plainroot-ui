@@ -282,7 +282,8 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
                       uint32_t color_role,
                       plainroot_render_text_layout* layout,
                       const plainroot_render_text_metrics_v1& metrics,
-                      float x_offset = 0.0F, bool align_end = false) {
+                      float x_offset = 0.0F, bool align_end = false,
+                      float opacity = 1.0F) {
   if (layout == nullptr) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
@@ -293,6 +294,7 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
     color_role = style.text_color_role;
   std::copy(context->semantic_colors[color_role].begin(),
             context->semantic_colors[color_role].end(), command.base.color);
+  command.base.color[3] *= opacity;
   command.base.x = widget->bounds.x + x_offset;
   if (context->text_direction == PLAINROOT_UI_TEXT_RTL && align_end)
     command.base.x = widget->bounds.x + widget->bounds.width - x_offset -
@@ -774,6 +776,47 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
              widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
+    if (widget->icon_button) {
+      const bool focused = context->focused == widget;
+      const bool selected = widget->toggle_icon_button && widget->checked;
+      const bool pressed = context->pressed == widget ||
+                           context->keyboard_pressed == widget;
+      const bool hovered = context->hovered == widget;
+      const float radius = widget->bounds.height * 0.5F;
+      plainroot_ui_rect_v1 face = widget->bounds;
+      if (focused) {
+        const float outer = context->theme.focus_width;
+        if (!emit_button_focus_ring(context, commands, widget->bounds,
+                                    radius, outer))
+          return false;
+        face.x += outer;
+        face.y += outer;
+        face.width = std::max(0.0F, face.width - outer * 2.0F);
+        face.height = std::max(0.0F, face.height - outer * 2.0F);
+      }
+      const float face_radius = std::max(0.0F, face.height * 0.5F);
+      const uint32_t foreground = selected
+          ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+          : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
+      if (selected && !emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
+                                 face, face_radius))
+        return false;
+      const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+      if (state_opacity > 0.0F) {
+        auto layer = context->semantic_colors[foreground];
+        layer[3] = state_opacity;
+        if (!emit_rectangle_rgba(context, commands, layer.data(), face,
+                                 face_radius))
+          return false;
+      }
+      const float x_offset = std::max(
+          0.0F, (widget->bounds.width - widget->text_metrics.advance_x) *
+                    0.5F);
+      if (!emit_text_layout(context, widget, commands, foreground,
+                            widget->text_layout, widget->text_metrics,
+                            x_offset, false, widget->enabled ? 1.0F : 0.38F))
+        return false;
+    } else {
     const bool text_button =
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FLAT;
     const bool outlined = widget->button_style == PLAINROOT_UI_BUTTON_STYLE_OUTLINED;
@@ -870,6 +913,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           !emit_rectangle(context, commands, foreground, chevron_left, 0.75F) ||
           !emit_rectangle(context, commands, foreground, chevron_right, 0.75F))
         return false;
+    }
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_LABEL) {
     if (!emit_label_text(context, widget, commands)) return false;

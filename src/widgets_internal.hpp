@@ -114,6 +114,8 @@ struct plainroot_ui_widget {
   uint32_t image_source_height = 0;
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
+  bool icon_button = false;
+  bool toggle_icon_button = false;
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;

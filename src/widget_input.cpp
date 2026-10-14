@@ -584,6 +584,11 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
              widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
+    if (widget->toggle_icon_button) {
+      (void)plainroot_ui_icon_button_set_checked_v1(
+          widget, widget->checked ? 0u : 1u);
+      return;
+    }
     auto callback = secondary ? widget->secondary_callback : widget->callback;
     if (callback != nullptr) callback(widget->callback_data, widget);
   }

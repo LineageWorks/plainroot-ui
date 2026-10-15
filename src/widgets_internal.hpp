@@ -121,6 +121,10 @@ struct plainroot_ui_widget {
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
   bool icon_button = false;
   bool toggle_icon_button = false;
+  bool fab_button = false;
+  bool extended_fab = false;
+  bool fab_large = false;
+  float fab_icon_size = 24.0F;
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;
@@ -149,12 +153,14 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* form_error_layout = nullptr;
   plainroot_render_text_layout* range_display_layout = nullptr;
   plainroot_render_text_layout* chip_check_layout = nullptr;
+  plainroot_render_text_layout* fab_icon_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
   plainroot_render_text_metrics_v1 ellipsis_metrics{};
   plainroot_render_text_metrics_v1 display_metrics{};
   plainroot_render_text_metrics_v1 form_error_metrics{};
   plainroot_render_text_metrics_v1 range_display_metrics{};
   plainroot_render_text_metrics_v1 chip_check_metrics{};
+  plainroot_render_text_metrics_v1 fab_icon_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
   uint32_t visible_lines = 1;
@@ -188,6 +194,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(form_error_layout);
     plainroot_render_text_layout_destroy(range_display_layout);
     plainroot_render_text_layout_destroy(chip_check_layout);
+    plainroot_render_text_layout_destroy(fab_icon_layout);
     for (const auto& entry : paragraph_layout_cache)
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)

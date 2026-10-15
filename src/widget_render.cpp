@@ -672,6 +672,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   };
   if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
       widget->role != PLAINROOT_UI_WIDGET_CHIP &&
+      !widget->fab_button &&
       (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -1034,7 +1035,95 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
              widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
-    if (widget->icon_button) {
+    if (widget->fab_button) {
+      const bool focused = context->focused == widget;
+      const bool pressed = context->pressed == widget ||
+                           context->keyboard_pressed == widget;
+      const bool hovered = context->hovered == widget;
+      const auto fab_style = plainroot::ui::widgets::resolve_style_internal(widget);
+      float radius = widget->fab_large ? 28.0F : 16.0F;
+      if ((fab_style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) != 0)
+        radius = fab_style.corner_radius;
+      if (widget->enabled && !emit_card_shadow(context, commands,
+                                                widget->bounds, radius))
+        return false;
+
+      plainroot_ui_rect_v1 face = widget->bounds;
+      float face_radius = radius;
+      if (focused) {
+        const float outer = context->theme.focus_width;
+        if (!emit_button_focus_ring(context, commands, widget->bounds,
+                                    radius, outer))
+          return false;
+        face.x += outer;
+        face.y += outer;
+        face.width = std::max(0.0F, face.width - outer * 2.0F);
+        face.height = std::max(0.0F, face.height - outer * 2.0F);
+        face_radius = std::max(0.0F, radius - outer);
+      }
+      if (widget->enabled) {
+        if (!emit_fill(PLAINROOT_UI_COLOR_PRIMARY_CONTAINER_V3, face,
+                       face_radius))
+          return false;
+      } else {
+        auto disabled_surface =
+            context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+        disabled_surface[3] = 0.12F;
+        if (!emit_rectangle_rgba(context, commands, disabled_surface.data(),
+                                 face, face_radius))
+          return false;
+      }
+
+      const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+      if (widget->enabled && state_opacity > 0.0F) {
+        auto layer =
+            context->semantic_colors[PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3];
+        layer[3] = state_opacity;
+        if (!emit_rectangle_rgba(context, commands, layer.data(), face,
+                                 face_radius))
+          return false;
+      }
+
+      const uint32_t foreground = widget->enabled
+          ? PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3
+          : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+      const float content_opacity = widget->enabled ? 1.0F : 0.38F;
+      const float face_x_offset = face.x - widget->bounds.x;
+      if (widget->extended_fab) {
+        const float label_width = widget->text_metrics.advance_x;
+        const float icon_width = widget->fab_icon_layout == nullptr
+            ? 0.0F : widget->fab_icon_size;
+        const float gap = widget->fab_icon_layout == nullptr ? 0.0F : 8.0F;
+        const float group_width = icon_width + gap + label_width;
+        const float start = std::max(0.0F,
+            (face.width - group_width) * 0.5F);
+        const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                         PLAINROOT_UI_TEXT_RTL;
+        if (widget->fab_icon_layout != nullptr) {
+          const float icon_x = face_x_offset + start +
+                               (rtl ? label_width + gap : 0.0F);
+          if (!emit_text_layout(context, widget, commands, foreground,
+                                widget->fab_icon_layout,
+                                widget->fab_icon_metrics, icon_x, false,
+                                content_opacity))
+            return false;
+        }
+        const float label_x = face_x_offset + start +
+            (rtl && icon_width > 0.0F ? 0.0F : icon_width + gap);
+        if (!emit_text_layout(context, widget, commands, foreground,
+                              widget->text_layout, widget->text_metrics,
+                              label_x, false, content_opacity))
+          return false;
+      } else {
+        const float x_offset = std::max(
+            0.0F, face_x_offset +
+                (face.width - widget->text_metrics.advance_x) * 0.5F);
+        if (!emit_text_layout(context, widget, commands, foreground,
+                              widget->text_layout, widget->text_metrics,
+                              x_offset, false, content_opacity))
+          return false;
+      }
+    } else if (widget->icon_button) {
       const bool focused = context->focused == widget;
       const bool selected = widget->toggle_icon_button && widget->checked;
       const bool pressed = context->pressed == widget ||

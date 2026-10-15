@@ -102,6 +102,11 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_SETTINGS = 16,
 } plainroot_ui_icon_v1;
 
+typedef enum plainroot_ui_fab_size_v1 {
+  PLAINROOT_UI_FAB_SIZE_STANDARD = 1,
+  PLAINROOT_UI_FAB_SIZE_LARGE = 2,
+} plainroot_ui_fab_size_v1;
+
 typedef enum plainroot_ui_button_style_v1 {
   /* RAISED is retained as the original name for the filled style. */
   PLAINROOT_UI_BUTTON_STYLE_RAISED = 1,
@@ -490,6 +495,19 @@ plainroot_ui_icon_button_get_checked_v1(const plainroot_ui_widget *button,
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_icon_button_set_checked_v1(plainroot_ui_widget *button,
                                         uint32_t checked);
+/* FABs are independent primary-action buttons. Standard and large FABs use
+ * 56- and 96-unit square faces with 24- and 36-unit icons. The extended FAB is
+ * 56 units tall, places its optional 24-unit icon before its label in the
+ * reading direction, and uses that label as its accessible name. All forms use
+ * primary-container colors and support pointer and Enter/Space activation. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_fab_create_v1(
+    plainroot_ui_context *context, uint32_t icon, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, uint32_t size, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_extended_fab_create_v1(
+    plainroot_ui_context *context, uint32_t icon, const char *label_utf8,
+    uint32_t label_length, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn callback,

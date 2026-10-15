@@ -66,7 +66,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | --- | --- | --- |
 | Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
 | Chips | Assist, filter, and suggestion chips with action callbacks, filter selection state, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Add input chips when removable token behavior is needed. |
-| Icon buttons / FAB | Bundled semantic icon catalog, standard icon buttons, and checked toggle icon buttons are implemented with accessible names, keyboard/pointer activation, state layers, and selected colors. Tooltips remain separate follow-up work. | Refine variants when a consumer needs them. Defer FAB until a consumer has a clear primary-action use case. |
+| Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips remain separate follow-up work. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
 | Menus | Dropdown provides a selection menu; split buttons expose a secondary action | Add a general action menu with nested menu items and context-menu positioning. Keep dropdown for choosing a value. |
 | Tooltips | No shared tooltip | Add after icon buttons so unlabeled actions can be explained on hover and keyboard focus. Tooltips supplement accessible names; they do not replace them. |
 | Progress indicators | No shared progress indicator | Add linear determinate/indeterminate and circular indeterminate forms, with reduced-motion behavior and accessible progress values. |
@@ -82,9 +82,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    roles and migrate shared widgets to those roles.
 2. Bundle the curated icon subset with its license and expose a semantic icon
    widget with accessible labels.
-3. Add showcase coverage for cards, assist/filter/suggestion chips, and
-   icon-button states. Cards, chips, and standard/toggle icon-button examples
-   are now in place.
+3. Add showcase coverage for cards, assist/filter/suggestion chips,
+   icon-button states, and FAB forms. Cards, chips, icon buttons, and FABs
+   now have examples.
 4. Add the general action menu and tooltip; then add progress indicators and
    snackbar once toolkit overlay ownership is in place.
 5. Add dialog compositions, badges, or sheets when consumers need them. Keep
@@ -110,6 +110,7 @@ chips remain deferred until removable token behavior is needed.
 - [Cards](https://m3.material.io/components/cards)
 - [Chips](https://m3.material.io/components/chips)
 - [Icon buttons](https://m3.material.io/components/icon-buttons)
+- [Floating action buttons](https://m3.material.io/components/floating-action-button/overview)
 - [Menus](https://m3.material.io/components/menus)
 - [Tooltips](https://m3.material.io/components/tooltips)
 - [Progress indicators](https://m3.material.io/components/progress-indicators)

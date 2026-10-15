@@ -41,9 +41,53 @@ std::string encode_utf8(uint32_t codepoint) {
   return result;
 }
 
+uint32_t rendered_icon_codepoint(const plainroot_ui_context* context,
+                                 uint32_t icon) {
+  uint32_t codepoint = icon_codepoint(icon);
+  if (context == nullptr || context->text_direction != PLAINROOT_UI_TEXT_RTL)
+    return codepoint;
+  switch (icon) {
+    case PLAINROOT_UI_ICON_ARROW_BACK:
+      return icon_codepoint(PLAINROOT_UI_ICON_ARROW_FORWARD);
+    case PLAINROOT_UI_ICON_ARROW_FORWARD:
+      return icon_codepoint(PLAINROOT_UI_ICON_ARROW_BACK);
+    case PLAINROOT_UI_ICON_CHEVRON_LEFT:
+      return icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_RIGHT);
+    case PLAINROOT_UI_ICON_CHEVRON_RIGHT:
+      return icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_LEFT);
+    default:
+      return codepoint;
+  }
+}
+
+plainroot_render_text_layout* create_icon_layout(
+    plainroot_ui_context* context, uint32_t icon, float size,
+    plainroot_render_text_metrics_v1* metrics) {
+  const std::string glyph = encode_utf8(rendered_icon_codepoint(context, icon));
+  plainroot_render_text_layout_options_v1 options{};
+  options.struct_size = sizeof(options);
+  options.utf8 = glyph.data();
+  options.utf8_length = static_cast<uint32_t>(glyph.size());
+  options.font_size = size;
+  options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
+      ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
+  options.language = context->language.empty() ? nullptr : context->language.c_str();
+  auto* layout = plainroot_render_text_layout_create_v1(
+      context->text_context, &options);
+  if (layout == nullptr) return nullptr;
+  metrics->struct_size = sizeof(*metrics);
+  if (!plainroot_render_text_layout_metrics_v1(layout, metrics)) {
+    plainroot_render_text_layout_destroy(layout);
+    return nullptr;
+  }
+  metrics->advance_x = std::abs(metrics->advance_x);
+  return layout;
+}
+
 plainroot_ui_widget* create_icon_button(
     plainroot_ui_context* context, uint32_t icon, const char* name,
     uint32_t name_length, uint32_t checked, bool toggle, float flex_weight,
+    float icon_size,
     plainroot_ui_button_activated_fn activated,
     plainroot_ui_value_changed_fn changed, void* user_data) {
   const uint32_t codepoint = icon_codepoint(icon);
@@ -52,32 +96,13 @@ plainroot_ui_widget* create_icon_button(
       flex_weight < 0.0F)
     return nullptr;
   try {
-    uint32_t rendered_codepoint = codepoint;
-    if (context->text_direction == PLAINROOT_UI_TEXT_RTL) {
-      switch (icon) {
-        case PLAINROOT_UI_ICON_ARROW_BACK:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_ARROW_FORWARD);
-          break;
-        case PLAINROOT_UI_ICON_ARROW_FORWARD:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_ARROW_BACK);
-          break;
-        case PLAINROOT_UI_ICON_CHEVRON_LEFT:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_RIGHT);
-          break;
-        case PLAINROOT_UI_ICON_CHEVRON_RIGHT:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_LEFT);
-          break;
-        default:
-          break;
-      }
-    }
     auto* widget = plainroot::ui::widgets::create_widget_internal(
         context, PLAINROOT_UI_WIDGET_BUTTON, flex_weight);
     if (widget == nullptr) return nullptr;
     widget->icon_button = true;
     widget->toggle_icon_button = toggle;
-    widget->icon_size = 24.0F;
-    widget->text = encode_utf8(rendered_codepoint);
+    widget->icon_size = icon_size;
+    widget->text = encode_utf8(rendered_icon_codepoint(context, icon));
     widget->accessible_name.assign(name, name_length);
     widget->checked = checked != 0;
     widget->callback = activated;
@@ -107,6 +132,22 @@ plainroot_ui_widget* create_icon_button(
   }
 }
 
+plainroot_ui_widget* create_fab_icon(
+    plainroot_ui_context* context, uint32_t icon, const char* accessible_name,
+    uint32_t name_length, uint32_t size, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void* user_data) {
+  const float icon_size = size == PLAINROOT_UI_FAB_SIZE_LARGE ? 36.0F : 24.0F;
+  auto* widget = create_icon_button(
+      context, icon, accessible_name, name_length, 0, false, flex_weight,
+      icon_size, activated, nullptr, user_data);
+  if (widget == nullptr) return nullptr;
+  widget->icon_button = false;
+  widget->fab_button = true;
+  widget->fab_large = size == PLAINROOT_UI_FAB_SIZE_LARGE;
+  widget->fab_icon_size = icon_size;
+  return widget;
+}
+
 }  // namespace
 
 extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v1(
@@ -121,29 +162,10 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v1(
       !std::isfinite(flex_weight) || flex_weight < 0.0F)
     return nullptr;
   try {
-    uint32_t rendered_codepoint = codepoint;
-    if (context->text_direction == PLAINROOT_UI_TEXT_RTL) {
-      switch (icon) {
-        case PLAINROOT_UI_ICON_ARROW_BACK:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_ARROW_FORWARD);
-          break;
-        case PLAINROOT_UI_ICON_ARROW_FORWARD:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_ARROW_BACK);
-          break;
-        case PLAINROOT_UI_ICON_CHEVRON_LEFT:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_RIGHT);
-          break;
-        case PLAINROOT_UI_ICON_CHEVRON_RIGHT:
-          rendered_codepoint = icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_LEFT);
-          break;
-        default:
-          break;
-      }
-    }
     auto* widget = plainroot::ui::widgets::create_widget_internal(
         context, PLAINROOT_UI_WIDGET_ICON, flex_weight);
     if (widget == nullptr) return nullptr;
-    widget->text = encode_utf8(rendered_codepoint);
+    widget->text = encode_utf8(rendered_icon_codepoint(context, icon));
     widget->icon_size = size;
     widget->color_role = text_color_role;
     widget->accessible_name.assign(accessible_name_utf8,
@@ -177,7 +199,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
     uint32_t name_length, float flex_weight,
     plainroot_ui_button_activated_fn activated, void* user_data) {
   return create_icon_button(context, icon, name, name_length, 0, false,
-                            flex_weight, activated, nullptr, user_data);
+                            flex_weight, 24.0F, activated, nullptr, user_data);
 }
 
 extern "C" plainroot_ui_widget* plainroot_ui_toggle_icon_button_create_v1(
@@ -185,7 +207,46 @@ extern "C" plainroot_ui_widget* plainroot_ui_toggle_icon_button_create_v1(
     uint32_t name_length, uint32_t checked, float flex_weight,
     plainroot_ui_value_changed_fn changed, void* user_data) {
   return create_icon_button(context, icon, name, name_length, checked, true,
-                            flex_weight, nullptr, changed, user_data);
+                            flex_weight, 24.0F, nullptr, changed, user_data);
+}
+
+extern "C" plainroot_ui_widget* plainroot_ui_fab_create_v1(
+    plainroot_ui_context* context, uint32_t icon, const char* name,
+    uint32_t name_length, uint32_t size, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void* user_data) {
+  if (context == nullptr || icon_codepoint(icon) == 0 || name == nullptr ||
+      name_length == 0 ||
+      (size != PLAINROOT_UI_FAB_SIZE_STANDARD &&
+       size != PLAINROOT_UI_FAB_SIZE_LARGE))
+    return nullptr;
+  return create_fab_icon(context, icon, name, name_length, size, flex_weight,
+                         activated, user_data);
+}
+
+extern "C" plainroot_ui_widget* plainroot_ui_extended_fab_create_v1(
+    plainroot_ui_context* context, uint32_t icon, const char* label,
+    uint32_t label_length, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void* user_data) {
+  if (context == nullptr || label == nullptr || label_length == 0 ||
+      (icon != 0 && icon_codepoint(icon) == 0))
+    return nullptr;
+  auto* widget = plainroot_ui_button_create_v1(
+      context, label, label_length, flex_weight, activated, user_data);
+  if (widget == nullptr) return nullptr;
+  try {
+    widget->fab_button = true;
+    widget->extended_fab = true;
+    widget->fab_icon_size = 24.0F;
+    widget->accessible_name.assign(label, label_length);
+    if (icon != 0) {
+      widget->fab_icon_layout = create_icon_layout(
+          context, icon, widget->fab_icon_size, &widget->fab_icon_metrics);
+      if (widget->fab_icon_layout == nullptr) return nullptr;
+    }
+    return widget;
+  } catch (...) {
+    return nullptr;
+  }
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_icon_button_get_checked_v1(

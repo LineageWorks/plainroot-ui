@@ -166,6 +166,15 @@ namespace plainroot::ui::widgets {
 plainroot_ui_natural_size natural_content_size_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->fab_button) {
+    if (widget->extended_fab) {
+      const float icon_width = widget->fab_icon_layout == nullptr
+          ? 0.0F : widget->fab_icon_size + 8.0F;
+      return {32.0F + icon_width + widget->text_metrics.advance_x, 56.0F};
+    }
+    const float size = widget->fab_large ? 96.0F : 56.0F;
+    return {size, size};
+  }
   if (widget->icon_button)
     return {plainroot::ui::material::kIconButtonSize,
             plainroot::ui::material::kIconButtonSize};

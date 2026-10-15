@@ -69,6 +69,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_modal_v1(
 
   if (context->open_dropdown != nullptr)
     (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+  if (context->open_menu != nullptr)
+    plainroot::ui::widgets::menu_close_internal(context, true);
   context->focus_before_modal = context->focused;
   context->modal_root = content;
   context->modal_options = *options;

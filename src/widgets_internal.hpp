@@ -129,6 +129,7 @@ struct plainroot_ui_widget {
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;
   std::string text;
+  std::string tooltip_text;
   std::vector<std::string> style_classes;
   bool enabled = true;
   std::string accessible_name;
@@ -154,6 +155,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* range_display_layout = nullptr;
   plainroot_render_text_layout* chip_check_layout = nullptr;
   plainroot_render_text_layout* fab_icon_layout = nullptr;
+  plainroot_render_text_layout* tooltip_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
   plainroot_render_text_metrics_v1 ellipsis_metrics{};
   plainroot_render_text_metrics_v1 display_metrics{};
@@ -161,6 +163,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_metrics_v1 range_display_metrics{};
   plainroot_render_text_metrics_v1 chip_check_metrics{};
   plainroot_render_text_metrics_v1 fab_icon_metrics{};
+  plainroot_render_text_metrics_v1 tooltip_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
   uint32_t visible_lines = 1;
@@ -177,6 +180,11 @@ struct plainroot_ui_widget {
   uint32_t field_mode = 0;
   bool checked = false;
   bool dropdown_open = false;
+  bool menu_open = false;
+  bool menu_has_pointer_position = false;
+  float menu_pointer_x = 0.0F;
+  float menu_pointer_y = 0.0F;
+  plainroot_ui_widget* menu_anchor = nullptr;
   bool expanded = false;
   bool has_selected_value = false;
   plainroot_ui_button_activated_fn callback = nullptr;
@@ -195,6 +203,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(range_display_layout);
     plainroot_render_text_layout_destroy(chip_check_layout);
     plainroot_render_text_layout_destroy(fab_icon_layout);
+    plainroot_render_text_layout_destroy(tooltip_layout);
     for (const auto& entry : paragraph_layout_cache)
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)
@@ -238,6 +247,13 @@ struct plainroot_ui_context {
   plainroot_ui_widget* root = nullptr;
   plainroot_ui_widget* modal_root = nullptr;
   plainroot_ui_widget* open_dropdown = nullptr;
+  plainroot_ui_widget* open_menu = nullptr;
+  plainroot_ui_widget* menu_focus_before = nullptr;
+  plainroot_ui_widget* tooltip_target = nullptr;
+  plainroot_ui_widget* tooltip_visible = nullptr;
+  std::chrono::steady_clock::time_point tooltip_show_at{};
+  bool pointer_modality = false;
+  bool tooltip_refresh_pending = false;
   plainroot_ui_widget* focused = nullptr;
   size_t focused_link_run = static_cast<size_t>(-1);
   plainroot_ui_widget* focus_before_modal = nullptr;
@@ -258,6 +274,7 @@ struct plainroot_ui_context {
   plainroot_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;
   bool dropdown_dismissed_on_pointer_down = false;
+  bool menu_dismissed_on_pointer_down = false;
   uint32_t text_drag_mode = 0;
   uint32_t text_click_count = 0;
   size_t text_drag_word_start = 0;
@@ -352,6 +369,12 @@ plainroot_ui_widget* dropdown_hit_option_internal(plainroot_ui_widget* root,
 bool dropdown_contains_point_internal(const plainroot_ui_widget* dropdown,
                                       float x, float y);
 bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key);
+plainroot_ui_widget* menu_hit_item_internal(plainroot_ui_widget* menu,
+                                            float x, float y);
+bool menu_contains_point_internal(const plainroot_ui_widget* menu,
+                                  float x, float y);
+bool menu_handle_key_internal(plainroot_ui_context* context, uint32_t key);
+void menu_close_internal(plainroot_ui_context* context, bool restore_anchor);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
 plainroot_ui_natural_size table_natural_size_internal(
     const plainroot_ui_widget* table);

@@ -53,7 +53,8 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_PAGINATION ||
           widget->role == PLAINROOT_UI_WIDGET_LIST ||
           widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM ||
-          widget->role == PLAINROOT_UI_WIDGET_CARD);
+          widget->role == PLAINROOT_UI_WIDGET_CARD ||
+          widget->role == PLAINROOT_UI_WIDGET_MENU);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
@@ -440,6 +441,11 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->root = nullptr;
   context->modal_root = nullptr;
   context->open_dropdown = nullptr;
+  context->open_menu = nullptr;
+  context->menu_focus_before = nullptr;
+  context->tooltip_target = nullptr;
+  context->tooltip_visible = nullptr;
+  context->tooltip_refresh_pending = false;
   context->focused = nullptr;
   context->focused_link_run = static_cast<size_t>(-1);
   context->focus_before_modal = nullptr;
@@ -449,6 +455,7 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->pressed_link_run = static_cast<size_t>(-1);
   context->hovered = nullptr;
   context->dropdown_dismissed_on_pointer_down = false;
+  context->menu_dismissed_on_pointer_down = false;
   context->modal_panel_bounds = {};
   context->modal_dismissed = nullptr;
   context->modal_user_data = nullptr;
@@ -733,6 +740,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
        child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
       (parent->role == PLAINROOT_UI_WIDGET_LIST &&
        child->role != PLAINROOT_UI_WIDGET_LIST_ITEM) ||
+      (parent->role == PLAINROOT_UI_WIDGET_MENU &&
+       child->role != PLAINROOT_UI_WIDGET_MENU_ITEM &&
+       child->role != PLAINROOT_UI_WIDGET_MENU_SEPARATOR) ||
       (parent->role != PLAINROOT_UI_WIDGET_LIST &&
        child->role == PLAINROOT_UI_WIDGET_LIST_ITEM) ||
       (parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
@@ -839,6 +849,19 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     context->open_dropdown->dropdown_open = false;
     context->open_dropdown = nullptr;
   }
+  if (context->open_menu != nullptr) {
+    auto* open_menu = context->open_menu;
+    const bool menu_detached = contains(contains, child, open_menu);
+    const bool anchor_detached = open_menu->menu_anchor != nullptr &&
+        contains(contains, child, open_menu->menu_anchor);
+    if (menu_detached || anchor_detached) {
+      plainroot::ui::widgets::menu_close_internal(context, false);
+      if (anchor_detached) {
+        open_menu->menu_anchor = nullptr;
+        open_menu->menu_has_pointer_position = false;
+      }
+    }
+  }
   auto found = std::find(parent->children.begin(), parent->children.end(), child);
   if (found == parent->children.end())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -864,6 +887,8 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
     if (!contains(contains, root, context->open_dropdown))
       (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
   }
+  if (context->open_menu != nullptr)
+    plainroot::ui::widgets::menu_close_internal(context, false);
   context->root = root;
   context->has_layout = false;
   plainroot::ui::widgets::mark_dirty(context);
@@ -994,6 +1019,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
       !widget->form_error.empty())
     information->state |= PLAINROOT_UI_WIDGET_STATE_INVALID;
   if ((widget->role == PLAINROOT_UI_WIDGET_DROPDOWN && widget->dropdown_open) ||
+      (widget->role == PLAINROOT_UI_WIDGET_MENU && widget->menu_open) ||
+      (widget->owner->open_menu != nullptr &&
+       widget->owner->open_menu->menu_open &&
+       widget->owner->open_menu->menu_anchor == widget) ||
       (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && widget->expanded))
     information->state |= PLAINROOT_UI_WIDGET_STATE_EXPANDED;
   if ((widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
@@ -1035,6 +1064,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string pagination_name = "Pagination";
   static const std::string list_name = "List";
   static const std::string list_item_name = "List item";
+  static const std::string menu_name = "Menu";
+  static const std::string menu_separator_name = "Menu separator";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -1061,6 +1092,12 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? list_name
                             : widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM
                                 ? list_item_name
+                            : widget->role == PLAINROOT_UI_WIDGET_MENU
+                                ? menu_name
+                            : widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM
+                                ? widget->text
+                            : widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR
+                                ? menu_separator_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());

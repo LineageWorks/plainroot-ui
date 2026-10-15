@@ -30,6 +30,7 @@ bool focusable(const plainroot_ui_widget* widget) {
          widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
          widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
          widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
+         widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM ||
          widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
          widget->role == PLAINROOT_UI_WIDGET_TABS;
 }
@@ -168,17 +169,32 @@ plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
 
 void update_hover(plainroot_ui_context* context, float x, float y) {
   auto* previous = context->hovered;
+  const bool modality_changed = !context->pointer_modality;
+  context->pointer_modality = true;
+  if (previous != nullptr && context->tooltip_visible == previous)
+    context->tooltip_refresh_pending = true;
   if (context->modal_root != nullptr &&
       !contains(context->modal_panel_bounds, x, y)) {
     context->hovered = nullptr;
   } else {
     auto* root = context->modal_root == nullptr ? context->root
                                                 : context->modal_root;
-    auto* option = plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y);
-    context->hovered = option == nullptr ? hover_test(root, x, y) : option;
+    const bool inside_menu = plainroot::ui::widgets::menu_contains_point_internal(
+        context->open_menu, x, y);
+    auto* menu_item = plainroot::ui::widgets::menu_hit_item_internal(
+        context->open_menu, x, y);
+    auto* option = menu_item == nullptr
+        ? plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y)
+        : nullptr;
+    context->hovered = inside_menu ? menu_item
+        : menu_item != nullptr ? menu_item
+        : option == nullptr ? hover_test(root, x, y) : option;
   }
-  if (context->hovered != previous)
+  if (context->hovered != previous || modality_changed) {
+    context->has_active_animations = true;
+    context->tooltip_refresh_pending = true;
     plainroot::ui::widgets::mark_dirty(context);
+  }
 }
 
 void collect_focusable(plainroot_ui_widget* widget,
@@ -223,6 +239,34 @@ void collect_focusable(plainroot_ui_widget* widget,
 }
 
 void focus_next(plainroot_ui_context* context, bool backwards) {
+  if (context->open_menu != nullptr) {
+    auto* menu = context->open_menu;
+    auto* current = context->focused;
+    for (size_t step = 0; step < menu->children.size(); ++step) {
+      if (backwards) {
+        if (current == nullptr || current->parent != menu)
+          current = menu->children.front();
+        else {
+          const auto found = std::find(menu->children.begin(), menu->children.end(), current);
+          current = found == menu->children.begin() ? menu->children.back() : *(found - 1);
+        }
+      } else {
+        if (current == nullptr || current->parent != menu)
+          current = menu->children.back();
+        else {
+          const auto found = std::find(menu->children.begin(), menu->children.end(), current);
+          current = found == menu->children.end() - 1 ? menu->children.front() : *(found + 1);
+        }
+      }
+      if (current->role == PLAINROOT_UI_WIDGET_MENU_ITEM && current->enabled) {
+        context->focused = current;
+        context->has_active_animations = true;
+        context->tooltip_refresh_pending = true;
+        return;
+      }
+    }
+    plainroot::ui::widgets::menu_close_internal(context, true);
+  }
   std::vector<FocusTarget> focusables;
   collect_focusable(context->modal_root == nullptr ? context->root
                                                     : context->modal_root,
@@ -564,6 +608,15 @@ void erase_selection(plainroot_ui_widget* field) {
 
 void activate(plainroot_ui_widget* widget, bool secondary = false) {
   if (widget == nullptr) return;
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
+    if (!widget->enabled) return;
+    auto* context = widget->owner;
+    auto callback = widget->callback;
+    void* user_data = widget->callback_data;
+    plainroot::ui::widgets::menu_close_internal(context, true);
+    if (callback != nullptr) callback(user_data, widget);
+    return;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
     (void)plainroot_ui_dropdown_set_open_v1(widget,
                                           widget->dropdown_open ? 0u : 1u);
@@ -690,6 +743,12 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        key == PLAINROOT_UI_KEY_DOWN || key == PLAINROOT_UI_KEY_LEFT ||
        key == PLAINROOT_UI_KEY_RIGHT))
     return true;
+  if (context->open_menu != nullptr &&
+      (key == PLAINROOT_UI_KEY_ESCAPE || key == PLAINROOT_UI_KEY_ENTER ||
+       key == PLAINROOT_UI_KEY_SPACE || key == PLAINROOT_UI_KEY_UP ||
+       key == PLAINROOT_UI_KEY_DOWN || key == PLAINROOT_UI_KEY_HOME ||
+       key == PLAINROOT_UI_KEY_END))
+    return true;
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_TABS &&
       (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT))
     return true;
@@ -785,8 +844,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     context->scroll_drag_horizontal = false;
     context->hovered = nullptr;
     context->dropdown_dismissed_on_pointer_down = false;
+    context->menu_dismissed_on_pointer_down = false;
     if (context->open_dropdown != nullptr)
       (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+    plainroot::ui::widgets::menu_close_internal(context, false);
+    context->tooltip_target = nullptr;
+    context->tooltip_visible = nullptr;
+    context->tooltip_refresh_pending = false;
+    context->has_active_animations = false;
     plainroot::ui::widgets::mark_dirty(context);
     return PLAINROOT_UI_RESULT_OK;
   }
@@ -822,6 +887,23 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 context, PLAINROOT_UI_MODAL_DISMISS_BACKDROP);
           return PLAINROOT_UI_RESULT_OK;
         }
+        if (context->open_menu != nullptr &&
+            !plainroot::ui::widgets::menu_contains_point_internal(
+                context->open_menu, event->x, event->y)) {
+          context->menu_dismissed_on_pointer_down = true;
+          context->pressed = nullptr;
+          plainroot::ui::widgets::menu_close_internal(context, true);
+          return PLAINROOT_UI_RESULT_OK;
+        }
+        if (context->open_menu != nullptr &&
+            plainroot::ui::widgets::menu_contains_point_internal(
+                context->open_menu, event->x, event->y) &&
+            plainroot::ui::widgets::menu_hit_item_internal(
+                context->open_menu, event->x, event->y) == nullptr) {
+          context->pressed = nullptr;
+          return PLAINROOT_UI_RESULT_OK;
+        }
+        context->menu_dismissed_on_pointer_down = false;
         if (context->open_dropdown != nullptr &&
             !plainroot::ui::widgets::dropdown_contains_point_internal(
                 context->open_dropdown, event->x, event->y)) {
@@ -832,9 +914,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->dropdown_dismissed_on_pointer_down = false;
         auto* hit = context->modal_root == nullptr ? context->root
                                                    : context->modal_root;
-        auto* option_hit = plainroot::ui::widgets::dropdown_hit_option_internal(
-            hit, event->x, event->y);
-        if (option_hit != nullptr) hit = option_hit;
+        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_internal(
+            context->open_menu, event->x, event->y);
+        auto* option_hit = menu_hit == nullptr
+            ? plainroot::ui::widgets::dropdown_hit_option_internal(
+                  hit, event->x, event->y)
+            : nullptr;
+        if (menu_hit != nullptr) hit = menu_hit;
+        else if (option_hit != nullptr) hit = option_hit;
         else hit = hit_test(hit, event->x, event->y);
         if (hit == nullptr || hit->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) {
           context->focused = hit;
@@ -979,6 +1066,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (context->menu_dismissed_on_pointer_down) {
+          context->menu_dismissed_on_pointer_down = false;
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->dropdown_dismissed_on_pointer_down) {
           context->dropdown_dismissed_on_pointer_down = false;
           if (context->open_dropdown != nullptr)
@@ -987,9 +1078,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         auto* hit = context->modal_root == nullptr ? context->root
                                                    : context->modal_root;
-        auto* option_hit = plainroot::ui::widgets::dropdown_hit_option_internal(
-            hit, event->x, event->y);
-        if (option_hit != nullptr) hit = option_hit;
+        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_internal(
+            context->open_menu, event->x, event->y);
+        auto* option_hit = menu_hit == nullptr
+            ? plainroot::ui::widgets::dropdown_hit_option_internal(
+                  hit, event->x, event->y)
+            : nullptr;
+        if (menu_hit != nullptr) hit = menu_hit;
+        else if (option_hit != nullptr) hit = option_hit;
         else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
         const bool activate_secondary = activated != nullptr &&
@@ -1074,11 +1170,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         return PLAINROOT_UI_RESULT_OK;
       case PLAINROOT_UI_EVENT_KEY_DOWN: {
+        context->pointer_modality = false;
+        context->has_active_animations = true;
+        context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
         const bool button_like = focused != nullptr &&
             (focused->role == PLAINROOT_UI_WIDGET_BUTTON ||
              focused->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
-             focused->role == PLAINROOT_UI_WIDGET_CHIP);
+             focused->role == PLAINROOT_UI_WIDGET_CHIP ||
+             focused->role == PLAINROOT_UI_WIDGET_MENU_ITEM);
         if (button_like &&
             (event->key == PLAINROOT_UI_KEY_ENTER ||
              event->key == PLAINROOT_UI_KEY_SPACE)) {
@@ -1096,9 +1196,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
               context->open_dropdown == focused->parent)
             (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
+          if (context->open_menu != nullptr)
+            plainroot::ui::widgets::menu_close_internal(context, true);
           focus_next(context, (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
           return PLAINROOT_UI_RESULT_OK;
         }
+        if (plainroot::ui::widgets::menu_handle_key_internal(
+                context, event->key))
+          return PLAINROOT_UI_RESULT_OK;
         if (plainroot::ui::widgets::dropdown_handle_key_internal(
                 context, event->key))
           return PLAINROOT_UI_RESULT_OK;

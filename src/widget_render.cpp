@@ -1656,6 +1656,31 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                        plainroot::ui::widgets::spacing_token_internal(
                            context, PLAINROOT_UI_SPACE_4)), true))
       return false;
+  } else if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
+    const bool hovered = context->hovered == widget;
+    const bool focused = context->focused == widget;
+    const bool pressed = context->pressed == widget ||
+                         context->keyboard_pressed == widget;
+    const float opacity = pressed ? 0.10F : (hovered || focused) ? 0.08F : 0.0F;
+    if (opacity > 0.0F) {
+      auto layer = context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+      layer[3] = opacity;
+      if (!emit_rectangle_rgba(context, commands, layer.data(), widget->bounds,
+                               widget_corner_radius(widget)))
+        return false;
+    }
+    if (!emit_text_layout(context, widget, commands,
+            PLAINROOT_UI_COLOR_ON_SURFACE_V3, widget->text_layout,
+            widget->text_metrics, widget->padding_left, true,
+            widget->enabled ? 1.0F : 0.38F))
+      return false;
+  } else if (widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR) {
+    plainroot_ui_rect_v1 line{sizeof(line), widget->bounds.x + 8.0F,
+        widget->bounds.y + widget->bounds.height * 0.5F,
+        std::max(0.0F, widget->bounds.width - 16.0F), 1.0F};
+    if (!emit_rectangle(context, commands,
+                        PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3, line, 0.0F))
+      return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) {
     const bool selected = widget->parent != nullptr &&
         widget->parent->has_selected_value &&
@@ -1868,6 +1893,73 @@ bool emit_open_dropdown_popup(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_open_menu_popup(plainroot_ui_context* context,
+                          plainroot_render_command_list_v2* commands) {
+  auto* menu = context->open_menu;
+  if (menu == nullptr || !menu->menu_open) return true;
+  const auto style = plainroot::ui::widgets::resolve_style_internal_v2(menu);
+  const uint32_t surface =
+      (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0
+          ? style.surface_color_role
+          : static_cast<uint32_t>(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3);
+  if (!emit_card_shadow(context, commands, menu->bounds,
+                        widget_corner_radius(menu)) ||
+      !emit_rectangle(context, commands, surface, menu->bounds,
+                      widget_corner_radius(menu)))
+    return false;
+  const bool old_has_clip = context->has_active_clip;
+  const auto old_clip = context->active_clip;
+  context->active_clip = menu->bounds;
+  context->has_active_clip = true;
+  bool result = true;
+  for (auto* item : menu->children) {
+    if (!emit_widget(context, item, commands)) {
+      result = false;
+      break;
+    }
+  }
+  context->has_active_clip = old_has_clip;
+  context->active_clip = old_clip;
+  return result && emit_style_border(
+      context, commands, menu, plainroot::ui::widgets::resolve_style_internal_v2(menu));
+}
+
+bool emit_context_tooltip(plainroot_ui_context* context,
+                          plainroot_render_command_list_v2* commands) {
+  auto* widget = context->tooltip_visible;
+  if (widget == nullptr || widget->tooltip_layout == nullptr ||
+      widget->tooltip_text.empty())
+    return true;
+  const auto& root = context->root->bounds;
+  constexpr float pad_x = 8.0F;
+  constexpr float pad_y = 6.0F;
+  const float width = std::min(root.width, widget->tooltip_metrics.advance_x +
+                                            2.0F * pad_x);
+  const float height = widget->tooltip_metrics.ascent +
+                       widget->tooltip_metrics.descent + 2.0F * pad_y;
+  float x = widget->bounds.x + (widget->bounds.width - width) * 0.5F;
+  float y = widget->bounds.y - height - 8.0F;
+  if (y < root.y && widget->bounds.y + widget->bounds.height + height <=
+                        root.y + root.height)
+    y = widget->bounds.y + widget->bounds.height + 8.0F;
+  x = std::clamp(x, root.x, std::max(root.x, root.x + root.width - width));
+  y = std::clamp(y, root.y, std::max(root.y, root.y + root.height - height));
+  const plainroot_ui_rect_v1 bounds{sizeof(bounds), x, y, width, height};
+  if (!emit_rectangle(context, commands,
+                      PLAINROOT_UI_COLOR_INVERSE_SURFACE_V3, bounds, 4.0F))
+    return false;
+  const bool previous_has_clip = context->has_active_clip;
+  const auto previous_clip = context->active_clip;
+  context->active_clip = bounds;
+  context->has_active_clip = true;
+  const bool emitted = emit_text_at(context, widget, commands, widget->tooltip_layout,
+      widget->tooltip_metrics, PLAINROOT_UI_COLOR_INVERSE_ON_SURFACE_V3,
+      x + pad_x, y + pad_y, false);
+  context->active_clip = previous_clip;
+  context->has_active_clip = previous_has_clip;
+  return emitted;
+}
+
 }  // namespace
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
@@ -1889,6 +1981,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
          !emit_widget(context, context->modal_root, commands)))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (!emit_open_dropdown_popup(context, commands))
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (!emit_open_menu_popup(context, commands) ||
+        !emit_context_tooltip(context, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     return PLAINROOT_UI_RESULT_OK;
   } catch (...) {

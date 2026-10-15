@@ -67,8 +67,8 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
 | Chips | Assist, filter, and suggestion chips with action callbacks, filter selection state, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Add input chips when removable token behavior is needed. |
 | Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips remain separate follow-up work. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
-| Menus | Dropdown provides a selection menu; split buttons expose a secondary action | Add a general action menu with nested menu items and context-menu positioning. Keep dropdown for choosing a value. |
-| Tooltips | No shared tooltip | Add after icon buttons so unlabeled actions can be explained on hover and keyboard focus. Tooltips supplement accessible names; they do not replace them. |
+| Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, separators, dismissal, keyboard navigation, and RTL-aware anchoring | Add nested submenu chains and scrolling for long menus when a consumer needs them. Keep dropdown for choosing a value. |
+| Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; they supplement accessible names | Add rich tooltips only when a consumer needs longer supporting content. |
 | Progress indicators | No shared progress indicator | Add linear determinate/indeterminate and circular indeterminate forms, with reduced-motion behavior and accessible progress values. |
 | Snackbar | No transient feedback component | Add after toolkit has a window-level overlay/timeout owner; expose an optional single action and dismissal. |
 | Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
@@ -86,7 +86,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    icon-button states, and FAB forms. Cards, chips, icon buttons, and FABs
    now have examples.
 4. Add the general action menu and tooltip; then add progress indicators and
-   snackbar once toolkit overlay ownership is in place.
+   snackbar once toolkit overlay ownership is in place. The menu and tooltip
+   foundation is now implemented in `plainroot-ui` and shown in the toolkit
+   showcase.
 5. Add dialog compositions, badges, or sheets when consumers need them. Keep
    date/time pickers lower priority until locale-aware behavior is specified.
 
@@ -103,6 +105,16 @@ selected state uses the secondary container. All chip types and interaction
 states use the MD3 small corner shape; outlined assist and unselected filter
 chips retain that rounded shape. Assist and suggestion chips are actions. Input
 chips remain deferred until removable token behavior is needed.
+
+Action menus are detached overlays so they can open from any control or at a
+logical pointer position. Menu items use a 48-unit minimum height, keyboard
+focus moves with Up/Down and Home/End, Enter activates, Space activates on key
+release, Escape closes, and Tab closes before moving focus onward. Clicking
+outside dismisses the popup. Anchored menus align to the logical start edge in
+RTL and flip above the anchor when the lower edge has insufficient room.
+Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
+the inverse surface color roles. Tooltip text supplements the accessible name.
+Nested submenus and scrolling for long menus remain follow-up work.
 
 ## Material 3 references
 

@@ -102,6 +102,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
   auto* context = dropdown->owner;
   if (is_open != 0 && dropdown->children.empty())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (is_open != 0 && context->open_menu != nullptr)
+    plainroot::ui::widgets::menu_close_internal(context, true);
   if (is_open != 0 && context->open_dropdown != nullptr &&
       context->open_dropdown != dropdown) {
     context->open_dropdown->dropdown_open = false;

@@ -67,6 +67,9 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_ICON = 39,
   PLAINROOT_UI_WIDGET_CARD = 40,
   PLAINROOT_UI_WIDGET_CHIP = 41,
+  PLAINROOT_UI_WIDGET_MENU = 42,
+  PLAINROOT_UI_WIDGET_MENU_ITEM = 43,
+  PLAINROOT_UI_WIDGET_MENU_SEPARATOR = 44,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -610,6 +613,34 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_dropdown_get_open_v1(
     const plainroot_ui_widget *dropdown, uint32_t *is_open);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
     plainroot_ui_widget *dropdown, uint32_t is_open);
+/* Action menus are detached popup containers. Attach menu items and optional
+ * separators to the menu, then set an anchor (or pointer position) and open it.
+ * Menus dismiss after an item is activated, Escape is pressed, or the user
+ * clicks outside. Items are keyboard navigable; disabled items are skipped. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_create_v1(
+    plainroot_ui_context *context, plainroot_ui_widget *anchor,
+    float flex_weight);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_separator_create_v1(
+    plainroot_ui_context *context, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_anchor_v1(
+    plainroot_ui_widget *menu, plainroot_ui_widget *anchor);
+/* Pointer coordinates are logical UI coordinates. Setting a position makes
+ * this a context menu; set an anchor again to restore anchored positioning. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_position_v1(
+    plainroot_ui_widget *menu, float x, float y);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_get_open_v1(
+    const plainroot_ui_widget *menu, uint32_t *is_open);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_open_v1(
+    plainroot_ui_widget *menu, uint32_t is_open);
+/* Tooltip text is optional and supplements the widget's accessible name. It
+ * appears after a short pause while the widget is hovered or keyboard focused. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_tooltip_v1(plainroot_ui_widget *widget,
+                                   const char *utf8, uint32_t utf8_length);
 /* View switchers keep several child trees and expose only the active child to
  * layout, rendering, input, and focus traversal. Indices are zero-based. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_view_switcher_create_v1(

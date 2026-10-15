@@ -228,6 +228,26 @@ plainroot_ui_natural_size natural_content_size_internal(
                 widget->text_metrics.ascent + widget->text_metrics.descent +
                     pad_top + pad_bottom)};
   }
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU) {
+    float width = 192.0F;
+    float height = 0.0F;
+    for (const auto* item : widget->children) {
+      const Size size = natural_size_internal(item);
+      width = std::max(width, size.width + 32.0F);
+      height += size.height;
+    }
+    return {width, height};
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
+    const float height = std::max(48.0F,
+        widget->text_metrics.ascent + widget->text_metrics.descent +
+            widget->padding_top + widget->padding_bottom);
+    return {widget->text_metrics.advance_x + widget->padding_left +
+                widget->padding_right,
+            height};
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR)
+    return {0.0F, widget->padding_top + 1.0F + widget->padding_bottom};
   if (widget->role == PLAINROOT_UI_WIDGET_IMAGE)
     return {widget->preferred_image_width, widget->preferred_image_height};
   if (widget->role == PLAINROOT_UI_WIDGET_ICON)

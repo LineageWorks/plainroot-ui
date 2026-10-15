@@ -149,6 +149,37 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
     active = active || widget->tab_indicator_animating;
   }
 
+  const auto now = std::chrono::steady_clock::now();
+  if (context->tooltip_refresh_pending) {
+    auto* candidate = context->open_menu != nullptr
+                          ? nullptr
+                          : context->pointer_modality ? context->hovered
+                                                      : context->focused;
+    if (candidate == nullptr || candidate->tooltip_text.empty() ||
+        candidate->tooltip_layout == nullptr)
+      candidate = nullptr;
+    if (candidate != context->tooltip_target) {
+      redraw = redraw || context->tooltip_visible != nullptr;
+      context->tooltip_visible = nullptr;
+      context->tooltip_target = candidate;
+      context->tooltip_show_at = now + std::chrono::milliseconds(500);
+    }
+    context->tooltip_refresh_pending = false;
+  }
+  if (context->tooltip_target != nullptr) {
+    if (now >= context->tooltip_show_at) {
+      if (context->tooltip_visible != context->tooltip_target) {
+        context->tooltip_visible = context->tooltip_target;
+        redraw = true;
+      }
+    } else {
+      active = true;
+    }
+  } else if (context->tooltip_visible != nullptr) {
+    context->tooltip_visible = nullptr;
+    redraw = true;
+  }
+
   if (redraw) plainroot::ui::widgets::mark_dirty(context);
   context->has_active_animations = active;
   *needs_redraw = redraw ? 1U : 0U;

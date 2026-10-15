@@ -655,19 +655,29 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     }
     plainroot_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
-      const float margin = std::min(
-          plainroot::ui::widgets::spacing_token_internal(
-              context, PLAINROOT_UI_SPACE_2),
-          plainroot::ui::widgets::spacing_token_internal(
-              context, PLAINROOT_UI_SPACE_4));
+      const float margin = context->modal_sheet_edge != 0
+          ? plainroot::ui::widgets::spacing_token_internal(
+                context, PLAINROOT_UI_SPACE_4)
+          : std::min(
+                plainroot::ui::widgets::spacing_token_internal(
+                    context, PLAINROOT_UI_SPACE_2),
+                plainroot::ui::widgets::spacing_token_internal(
+                    context, PLAINROOT_UI_SPACE_4));
       const float padding = plainroot::ui::widgets::spacing_token_internal(
           context, PLAINROOT_UI_SPACE_4);
       const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
       const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
       const Size preferred = plainroot::ui::widgets::natural_size_internal(
           context->modal_root);
+      const bool bottom_sheet =
+          context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM;
+      const bool end_sheet = context->modal_sheet_edge == PLAINROOT_UI_SHEET_END;
+      const float preferred_sheet_width = bottom_sheet ? 640.0F : 420.0F;
       const float wanted_width = context->modal_options.width > 0.0F
-          ? context->modal_options.width : preferred.width + 2.0F * padding;
+          ? context->modal_options.width
+          : (context->modal_sheet_edge != 0
+                 ? std::min(preferred_sheet_width, available_width)
+                 : preferred.width + 2.0F * padding);
       modal_panel.struct_size = sizeof(modal_panel);
       modal_panel.width = std::min(wanted_width, available_width);
       const float inset_x = std::min(padding, modal_panel.width * 0.5F);
@@ -677,13 +687,47 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
                 context->modal_root,
                 modal_panel.width - 2.0F * inset_x) + 2.0F * padding;
       modal_panel.height = std::min(wanted_height, available_height);
-      modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
-      modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
+      const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+      if (bottom_sheet) {
+        modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
+        modal_panel.y = bounds->y + bounds->height - margin - modal_panel.height;
+      } else if (end_sheet) {
+        modal_panel.x = rtl ? bounds->x + margin
+                            : bounds->x + bounds->width - margin - modal_panel.width;
+        modal_panel.y = bounds->y + margin;
+        if (context->modal_options.height == 0.0F)
+          modal_panel.height = available_height;
+      } else {
+        modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
+        modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
+      }
       const float inset_y = std::min(padding, modal_panel.height * 0.5F);
+      const size_t modal_stage_start = staged.size();
       plainroot::ui::widgets::stage_layout_internal(context->modal_root,
           child_rect(modal_panel.x + inset_x, modal_panel.y + inset_y,
                      modal_panel.width - 2.0F * inset_x,
                      modal_panel.height - 2.0F * inset_y), staged);
+      if (context->modal_sheet_edge != 0 &&
+          context->modal_sheet_animating) {
+        const float progress = std::clamp(
+            context->modal_sheet_motion.value, 0.0F, 1.0F);
+        const float travel = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
+            ? modal_panel.height + margin
+            : modal_panel.width + margin;
+        const float offset = (1.0F - progress) * travel;
+        const float offset_x = context->modal_sheet_edge == PLAINROOT_UI_SHEET_END
+            ? (rtl ? -offset : offset)
+            : 0.0F;
+        const float offset_y = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
+            ? offset
+            : 0.0F;
+        modal_panel.x += offset_x;
+        modal_panel.y += offset_y;
+        for (size_t index = modal_stage_start; index < staged.size(); ++index) {
+          staged[index].second.x += offset_x;
+          staged[index].second.y += offset_y;
+        }
+      }
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     for (const auto& [widget, rect] : staged) {
@@ -705,6 +749,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     context->has_layout = true;
     if (context->theme.reduced_motion == 0U &&
         context->theme.motion_scale > 0.0F) {
+      if (context->modal_sheet_animating)
+        context->has_active_animations = true;
       for (const auto& owned : context->widgets) {
         if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
             !owned->progress_determinate && !owned->progress_paused &&

@@ -461,6 +461,12 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->dropdown_dismissed_on_pointer_down = false;
   context->menu_dismissed_on_pointer_down = false;
   context->modal_panel_bounds = {};
+  context->modal_sheet_edge = 0;
+  context->modal_sheet_motion = {};
+  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_pending_dismiss_reason = 0;
+  context->modal_sheet_animating = false;
+  context->modal_sheet_dismissing = false;
   context->modal_dismissed = nullptr;
   context->modal_user_data = nullptr;
   context->text_selection_dragging = false;

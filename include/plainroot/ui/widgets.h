@@ -314,6 +314,12 @@ typedef enum plainroot_ui_modal_dismiss_reason_v1 {
   PLAINROOT_UI_MODAL_DISMISS_BACKDROP = 3,
 } plainroot_ui_modal_dismiss_reason_v1;
 
+typedef enum plainroot_ui_sheet_edge_v1 {
+  PLAINROOT_UI_SHEET_BOTTOM = 1,
+  /* Logical inline-end: right in LTR and left in RTL. */
+  PLAINROOT_UI_SHEET_END = 2,
+} plainroot_ui_sheet_edge_v1;
+
 typedef struct plainroot_ui_modal_options_v1 {
   uint32_t struct_size;
   uint32_t dismiss_on_escape;
@@ -788,6 +794,16 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_modal_v1(
     plainroot_ui_context *context, plainroot_ui_widget *content,
     const plainroot_ui_modal_options_v1 *options,
+    plainroot_ui_modal_dismissed_fn dismissed, void *user_data);
+/* Opens a modal sheet with the same focus, backdrop, and dismissal behavior as
+ * a modal. Bottom sheets sit at the bottom edge; END sheets follow logical
+ * inline-end and therefore move to the left in RTL. Zero width/height selects
+ * a desktop-friendly preferred size constrained to the window. The dismissed
+ * callback runs after the exit motion completes, or immediately when motion
+ * is disabled by the theme. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
+    plainroot_ui_context *context, plainroot_ui_widget *content,
+    uint32_t edge, const plainroot_ui_modal_options_v1 *options,
     plainroot_ui_modal_dismissed_fn dismissed, void *user_data);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_dismiss_modal_v1(
     plainroot_ui_context *context);

@@ -865,12 +865,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     context->tooltip_target = nullptr;
     context->tooltip_visible = nullptr;
     context->tooltip_refresh_pending = false;
-    context->has_active_animations = false;
+    context->has_active_animations = context->modal_sheet_animating;
     plainroot::ui::widgets::mark_dirty(context);
     return PLAINROOT_UI_RESULT_OK;
   }
   if (context->root == nullptr || !context->has_layout)
     return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+  if (context->modal_sheet_dismissing)
+    return PLAINROOT_UI_RESULT_OK;
 
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {

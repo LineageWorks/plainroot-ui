@@ -20,12 +20,56 @@ bool contains_widget(const plainroot_ui_widget* root,
   return false;
 }
 
+bool sheet_motion_enabled(const plainroot_ui_context* context) {
+  return context != nullptr && context->theme.reduced_motion == 0U &&
+         context->theme.motion_scale > 0.0F;
+}
+
+plainroot_ui_result_v1 show_modal_internal(
+    plainroot_ui_context* context, plainroot_ui_widget* content,
+    const plainroot_ui_modal_options_v1* options,
+    plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
+  if (context == nullptr || options == nullptr ||
+      options->struct_size < sizeof(*options) ||
+      (options->dismiss_on_escape != 0 && options->dismiss_on_escape != 1) ||
+      (options->dismiss_on_backdrop != 0 &&
+       options->dismiss_on_backdrop != 1) || !std::isfinite(options->width) ||
+      !std::isfinite(options->height) || options->width < 0.0F ||
+      options->height < 0.0F || context->root == nullptr ||
+      !plainroot::ui::widgets::owns_widget(context, content) ||
+      !plainroot::ui::widgets::is_container(content) || content->parent != nullptr ||
+      content == context->root || context->modal_root != nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  if (context->open_dropdown != nullptr)
+    (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+  if (context->open_menu != nullptr)
+    plainroot::ui::widgets::menu_close_internal(context, true);
+  if (context->snackbar_widget != nullptr)
+    (void)plainroot_ui_context_dismiss_current_snackbar_v1(context);
+  context->focus_before_modal = context->focused;
+  context->modal_root = content;
+  context->modal_options = *options;
+  context->modal_sheet_edge = 0;
+  context->modal_sheet_motion = {};
+  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_pending_dismiss_reason = 0;
+  context->modal_sheet_animating = false;
+  context->modal_sheet_dismissing = false;
+  context->modal_dismissed = dismissed;
+  context->modal_user_data = user_data;
+  context->pressed = nullptr;
+  context->focused = first_button(content);
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 }  // namespace
 
 namespace plainroot::ui::widgets {
 
-plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
-                                   uint32_t reason) {
+plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
+                                            uint32_t reason) {
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->modal_root == nullptr) return PLAINROOT_UI_RESULT_OK;
 
@@ -43,9 +87,34 @@ plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
   context->modal_dismissed = nullptr;
   context->modal_user_data = nullptr;
   context->modal_panel_bounds = {};
+  context->modal_sheet_edge = 0;
+  context->modal_sheet_motion = {};
+  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_pending_dismiss_reason = 0;
+  context->modal_sheet_animating = false;
+  context->modal_sheet_dismissing = false;
   mark_dirty(context);
   if (callback != nullptr) callback(user_data, reason);
   return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
+                                   uint32_t reason) {
+  if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (context->modal_root == nullptr) return PLAINROOT_UI_RESULT_OK;
+  if (context->modal_sheet_dismissing) return PLAINROOT_UI_RESULT_OK;
+  if (context->modal_sheet_edge != 0 &&
+      !context->modal_sheet_dismissing && sheet_motion_enabled(context) &&
+      context->modal_sheet_motion.value > 0.001F) {
+    context->modal_sheet_target = 0.0F;
+    context->modal_sheet_pending_dismiss_reason = reason;
+    context->modal_sheet_dismissing = true;
+    context->modal_sheet_animating = true;
+    context->has_active_animations = true;
+    mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  return finish_modal_dismiss(context, reason);
 }
 
 }  // namespace plainroot::ui::widgets
@@ -54,32 +123,28 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_modal_v1(
     plainroot_ui_context* context, plainroot_ui_widget* content,
     const plainroot_ui_modal_options_v1* options,
     plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
-  if (context == nullptr || options == nullptr ||
-      options->struct_size < sizeof(*options) ||
-      (options->dismiss_on_escape != 0 && options->dismiss_on_escape != 1) ||
-      (options->dismiss_on_backdrop != 0 &&
-       options->dismiss_on_backdrop != 1) || !std::isfinite(options->width) ||
-      !std::isfinite(options->height) || options->width < 0.0F ||
-      options->height < 0.0F ||
-      context->root == nullptr ||
-      !plainroot::ui::widgets::owns_widget(context, content) ||
-      !plainroot::ui::widgets::is_container(content) || content->parent != nullptr ||
-      content == context->root || context->modal_root != nullptr)
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  return show_modal_internal(context, content, options, dismissed, user_data);
+}
 
-  if (context->open_dropdown != nullptr)
-    (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
-  if (context->open_menu != nullptr)
-    plainroot::ui::widgets::menu_close_internal(context, true);
-  if (context->snackbar_widget != nullptr)
-    (void)plainroot_ui_context_dismiss_current_snackbar_v1(context);
-  context->focus_before_modal = context->focused;
-  context->modal_root = content;
-  context->modal_options = *options;
-  context->modal_dismissed = dismissed;
-  context->modal_user_data = user_data;
-  context->pressed = nullptr;
-  context->focused = first_button(content);
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
+    plainroot_ui_context* context, plainroot_ui_widget* content, uint32_t edge,
+    const plainroot_ui_modal_options_v1* options,
+    plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
+  if (edge != PLAINROOT_UI_SHEET_BOTTOM && edge != PLAINROOT_UI_SHEET_END)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto result =
+      show_modal_internal(context, content, options, dismissed, user_data);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+
+  context->modal_sheet_edge = edge;
+  context->modal_sheet_motion.struct_size =
+      sizeof(context->modal_sheet_motion);
+  context->modal_sheet_motion.value = sheet_motion_enabled(context) ? 0.0F : 1.0F;
+  context->modal_sheet_motion.velocity = 0.0F;
+  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_animating = sheet_motion_enabled(context);
+  context->has_active_animations = context->has_active_animations ||
+                                  context->modal_sheet_animating;
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }

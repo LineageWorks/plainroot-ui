@@ -276,6 +276,12 @@ struct plainroot_ui_context {
   bool scroll_drag_horizontal = false;
   plainroot_ui_rect_v1 modal_panel_bounds{};
   plainroot_ui_modal_options_v1 modal_options{};
+  uint32_t modal_sheet_edge = 0;
+  plainroot_ui_motion_state_v1 modal_sheet_motion{};
+  float modal_sheet_target = 1.0F;
+  uint32_t modal_sheet_pending_dismiss_reason = 0;
+  bool modal_sheet_animating = false;
+  bool modal_sheet_dismissing = false;
   plainroot_ui_modal_dismissed_fn modal_dismissed = nullptr;
   void* modal_user_data = nullptr;
   bool laid_out = false;
@@ -417,5 +423,7 @@ float text_area_thumb_height_internal(const plainroot_ui_widget* widget);
 void mark_dirty(plainroot_ui_context* context);
 plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
                                    uint32_t reason);
+plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
+                                            uint32_t reason);
 
 }  // namespace plainroot::ui::widgets

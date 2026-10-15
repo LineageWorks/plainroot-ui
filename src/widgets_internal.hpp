@@ -129,6 +129,9 @@ struct plainroot_ui_widget {
   uint32_t progress_style = PLAINROOT_UI_PROGRESS_STYLE_STANDARD;
   float progress_value = 0.0F;
   bool progress_determinate = true;
+  bool progress_paused = false;
+  float progress_phase_offset = 0.0F;
+  float progress_phase_at_pause = 0.0F;
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;

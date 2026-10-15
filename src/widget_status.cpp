@@ -27,11 +27,21 @@ void set_progress_animation_state(plainroot_ui_context *context) {
     return;
   for (const auto &owned : context->widgets) {
     if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-        !owned->progress_determinate) {
+        !owned->progress_determinate && !owned->progress_paused) {
       context->has_active_animations = true;
       return;
     }
   }
+}
+
+float progress_phase_for_widget(const plainroot_ui_context *context,
+                                const plainroot_ui_widget *widget) {
+  if (widget->progress_determinate || context->theme.reduced_motion != 0U ||
+      context->theme.motion_scale <= 0.0F)
+    return 0.0F;
+  if (widget->progress_paused) return widget->progress_phase_at_pause;
+  return std::fmod(context->progress_phase + widget->progress_phase_offset,
+                   1.0F);
 }
 
 void clear_snackbar_interaction_state(plainroot_ui_context *context,
@@ -155,11 +165,7 @@ bool emit_progress_indicator_internal(
     return true;
   const bool wavy =
       widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY;
-  const float phase = !widget->progress_determinate &&
-                              context->theme.reduced_motion == 0U &&
-                              context->theme.motion_scale > 0.0F
-                          ? context->progress_phase
-                          : 0.0F;
+  const float phase = progress_phase_for_widget(context, widget);
   if (wavy && widget->progress_type == PLAINROOT_UI_PROGRESS_LINEAR) {
     const float stroke_width = std::min(8.0F, widget->bounds.height);
     const float wave_amplitude = std::min(
@@ -204,10 +210,6 @@ bool emit_progress_indicator_internal(
       fill_width = std::min(widget->bounds.width,
                             std::max(24.0F, widget->bounds.width * 0.32F));
       const float travel = std::max(0.0F, widget->bounds.width - fill_width);
-      const float phase = context->theme.reduced_motion != 0U ||
-                                  context->theme.motion_scale <= 0.0F
-                              ? 0.0F
-                              : context->progress_phase;
       const float triangle = phase < 0.5F ? phase * 2.0F
                                           : 2.0F - phase * 2.0F;
       fill_x += travel * triangle;
@@ -283,6 +285,9 @@ plainroot_ui_progress_indicator_set_value_v1(plainroot_ui_widget *indicator,
   if (!indicator->progress_determinate || indicator->progress_value != value) {
     indicator->progress_value = value;
     indicator->progress_determinate = true;
+    indicator->progress_paused = false;
+    indicator->progress_phase_offset = 0.0F;
+    indicator->progress_phase_at_pause = 0.0F;
     plainroot::ui::widgets::mark_dirty(indicator->owner);
   }
   return PLAINROOT_UI_RESULT_OK;
@@ -296,10 +301,39 @@ plainroot_ui_progress_indicator_set_indeterminate_v1(
   const bool determinate = indeterminate == 0U;
   if (indicator->progress_determinate != determinate) {
     indicator->progress_determinate = determinate;
+    indicator->progress_paused = false;
+    indicator->progress_phase_offset = 0.0F;
+    indicator->progress_phase_at_pause = 0.0F;
     if (!determinate)
       set_progress_animation_state(indicator->owner);
     plainroot::ui::widgets::mark_dirty(indicator->owner);
   }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_running_v1(plainroot_ui_widget *indicator,
+                                               uint32_t running) {
+  if (!valid_progress(indicator) || running > 1U ||
+      indicator->progress_determinate)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool is_running = running != 0U;
+  if (is_running == !indicator->progress_paused) return PLAINROOT_UI_RESULT_OK;
+  if (is_running) {
+    const float phase = std::fmod(
+        indicator->owner->progress_phase + indicator->progress_phase_offset,
+        1.0F);
+    indicator->progress_phase_offset = std::fmod(
+        indicator->progress_phase_at_pause - phase + 1.0F, 1.0F);
+    indicator->progress_paused = false;
+    set_progress_animation_state(indicator->owner);
+  } else {
+    indicator->progress_phase_at_pause = std::fmod(
+        indicator->owner->progress_phase + indicator->progress_phase_offset,
+        1.0F);
+    indicator->progress_paused = true;
+  }
+  plainroot::ui::widgets::mark_dirty(indicator->owner);
   return PLAINROOT_UI_RESULT_OK;
 }
 

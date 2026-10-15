@@ -24,7 +24,7 @@ bool contains_descendant(const plainroot_ui_widget* root,
 bool contains_indeterminate_progress(const plainroot_ui_widget* root) {
   if (root == nullptr) return false;
   if (root->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-      !root->progress_determinate)
+      !root->progress_determinate && !root->progress_paused)
     return true;
   for (const auto* child : root->children)
     if (contains_indeterminate_progress(child)) return true;

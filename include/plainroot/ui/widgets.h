@@ -672,6 +672,12 @@ plainroot_ui_progress_indicator_set_value_v1(plainroot_ui_widget *indicator,
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_progress_indicator_set_indeterminate_v1(
     plainroot_ui_widget *indicator, uint32_t indeterminate);
+/* Pause or resume motion without changing an indeterminate indicator into a
+ * determinate one. Running controls apply only while the indicator is
+ * indeterminate; paused indicators keep their current visual phase. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_running_v1(plainroot_ui_widget *indicator,
+                                               uint32_t running);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_progress_indicator_set_style_v1(plainroot_ui_widget *indicator,
                                              uint32_t style);

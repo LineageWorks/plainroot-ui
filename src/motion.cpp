@@ -134,7 +134,8 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
   bool has_indeterminate_progress = false;
   for (const auto& owned : context->widgets) {
     if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-        !owned->progress_determinate && owned->bounds.width > 0.0F &&
+        !owned->progress_determinate && !owned->progress_paused &&
+        owned->bounds.width > 0.0F &&
         owned->bounds.height > 0.0F) {
       has_indeterminate_progress = true;
       break;

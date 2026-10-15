@@ -598,7 +598,7 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
         context->theme.motion_scale > 0.0F) {
       for (const auto& owned : context->widgets) {
         if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-            !owned->progress_determinate) {
+            !owned->progress_determinate && !owned->progress_paused) {
           context->has_active_animations = true;
           break;
         }

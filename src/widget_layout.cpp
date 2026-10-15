@@ -672,7 +672,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         context->theme.motion_scale > 0.0F) {
       for (const auto& owned : context->widgets) {
         if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-            !owned->progress_determinate && owned->bounds.width > 0.0F &&
+            !owned->progress_determinate && !owned->progress_paused &&
+            owned->bounds.width > 0.0F &&
             owned->bounds.height > 0.0F) {
           context->has_active_animations = true;
           break;

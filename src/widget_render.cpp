@@ -656,9 +656,13 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         plainroot::ui::widgets::scroll_area_thumb_width_internal(widget);
     if (result && thumb_height > 0.0F) {
       const float track_width = 8.0F;
-      const float track_x = widget->viewport_bounds.x +
-          widget->viewport_bounds.width +
-          (plainroot::ui::widgets::kScrollBarSize - track_width) * 0.5F;
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                       PLAINROOT_UI_TEXT_RTL;
+      const float track_x = rtl
+          ? widget->bounds.x +
+                (plainroot::ui::widgets::kScrollBarSize - track_width) * 0.5F
+          : widget->viewport_bounds.x + widget->viewport_bounds.width +
+                (plainroot::ui::widgets::kScrollBarSize - track_width) * 0.5F;
       plainroot_ui_rect_v1 track{sizeof(track), track_x,
           widget->viewport_bounds.y +
               plainroot::ui::widgets::kScrollBarEndMargin,
@@ -1088,6 +1092,10 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         return false;
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const bool has_scrollbar =
+        plainroot::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F;
     const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
     if (outline > 0.0F &&
         !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
@@ -1103,7 +1111,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       return false;
     const float inset_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2));
+            context, PLAINROOT_UI_SPACE_2)) +
+        (rtl && has_scrollbar
+             ? plainroot::ui::widgets::kTextAreaScrollBarGutter : 0.0F);
     const float inset_top = plainroot::ui::widgets::styled_padding_internal(
         widget, 1, plainroot::ui::widgets::spacing_token_internal(
             context, PLAINROOT_UI_SPACE_2));
@@ -1126,8 +1136,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       const float top = area.y + inset_top +
                         static_cast<float>(index - first_line) * line_height;
       float x = area.x + inset_left;
-      if (plainroot::ui::widgets::text_direction_internal(widget) ==
-          PLAINROOT_UI_TEXT_RTL)
+      if (rtl)
         x += std::max(0.0F, area.width - inset_left - inset_right -
                               line.metrics.advance_x);
       const size_t line_end = line.start + line.length;
@@ -1183,7 +1192,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         plainroot::ui::widgets::text_area_thumb_height_internal(widget);
     if (text_thumb_height > 0.0F) {
       const float track_width = 8.0F;
-      const float track_x = widget->bounds.x + widget->bounds.width - 10.0F;
+      const float track_x = rtl ? widget->bounds.x + 2.0F
+          : widget->bounds.x + widget->bounds.width - 10.0F;
       plainroot_ui_rect_v1 track{sizeof(track), track_x,
           widget->bounds.y + plainroot::ui::widgets::kScrollBarEndMargin,
           track_width, std::max(0.0F, widget->bounds.height -

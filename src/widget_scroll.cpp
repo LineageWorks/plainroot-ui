@@ -114,8 +114,11 @@ float scroll_area_thumb_left_internal(const plainroot_ui_widget* widget) {
   const float travel = std::max(0.0F, track_width - thumb_width);
   const float max_scroll = std::max(
       0.0F, widget->content_bounds.width - widget->viewport_bounds.width);
+  const float ratio = max_scroll > 0.0F
+      ? widget->scroll_x / max_scroll : 0.0F;
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
   return widget->viewport_bounds.x + kScrollBarEndMargin +
-      (max_scroll > 0.0F ? widget->scroll_x / max_scroll * travel : 0.0F);
+      (rtl ? (1.0F - ratio) : ratio) * travel;
 }
 
 bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
@@ -169,8 +172,10 @@ void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
         pointer_x - context->scroll_drag_grab_offset,
         widget->viewport_bounds.x + kScrollBarEndMargin,
         widget->viewport_bounds.x + kScrollBarEndMargin + travel);
-    const float ratio =
+    float ratio =
         (left - widget->viewport_bounds.x - kScrollBarEndMargin) / travel;
+    if (text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL)
+      ratio = 1.0F - ratio;
     scroll_area_by_internal(widget, ratio * max_scroll - widget->scroll_x,
                             0.0F);
     return;

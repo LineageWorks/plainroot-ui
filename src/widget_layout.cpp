@@ -188,6 +188,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       allocation.height - margin_top - margin_bottom);
   staged.emplace_back(widget, bounds);
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
     bool horizontal_scrollbar = false;
     bool vertical_scrollbar = false;
     if (widget->children.empty()) {
@@ -214,7 +216,9 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       vertical_scrollbar = next_vertical;
     }
     widget->viewport_bounds = child_rect(
-        bounds.x, bounds.y,
+        bounds.x + (rtl && vertical_scrollbar
+                        ? plainroot::ui::widgets::kScrollBarSize : 0.0F),
+        bounds.y,
         std::max(0.0F, bounds.width -
                            (vertical_scrollbar ?
                                 plainroot::ui::widgets::kScrollBarSize : 0.0F)),
@@ -232,8 +236,13 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         content_width - widget->viewport_bounds.width);
     widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
         content_height - widget->viewport_bounds.height);
+    const float horizontal_max_scroll = std::max(
+        0.0F, content_width - widget->viewport_bounds.width);
+    const float content_x = rtl
+        ? widget->viewport_bounds.x - horizontal_max_scroll + widget->scroll_x
+        : widget->viewport_bounds.x - widget->scroll_x;
     stage_layout_internal(widget->children.front(),
-        child_rect(widget->viewport_bounds.x - widget->scroll_x,
+        child_rect(content_x,
                    widget->viewport_bounds.y - widget->scroll_y,
                    content_width, content_height),
         staged);

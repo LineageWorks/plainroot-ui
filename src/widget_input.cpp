@@ -73,15 +73,25 @@ plainroot_ui_widget* hit_test(plainroot_ui_widget* widget, float x, float y) {
     return widget;
   if (on_split_divider(widget, x, y)) return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
-      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      (plainroot::ui::widgets::text_direction_internal(widget) ==
+               PLAINROOT_UI_TEXT_RTL
+           ? x < widget->bounds.x +
+                 plainroot::ui::widgets::kTextAreaScrollBarGutter
+           : x >= widget->bounds.x + widget->bounds.width -
+                 plainroot::ui::widgets::kTextAreaScrollBarGutter) &&
       plainroot::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
       y >= widget->viewport_bounds.y + widget->viewport_bounds.height &&
+      x >= widget->viewport_bounds.x &&
+      x < widget->viewport_bounds.x + widget->viewport_bounds.width &&
       plainroot::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
-      x >= widget->viewport_bounds.x + widget->viewport_bounds.width &&
+      (plainroot::ui::widgets::text_direction_internal(widget) ==
+               PLAINROOT_UI_TEXT_RTL
+           ? x < widget->viewport_bounds.x
+           : x >= widget->viewport_bounds.x + widget->viewport_bounds.width) &&
       plainroot::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
@@ -115,15 +125,25 @@ plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
       on_split_divider(widget, x, y))
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
-      x >= widget->bounds.x + widget->bounds.width - 14.0F &&
+      (plainroot::ui::widgets::text_direction_internal(widget) ==
+               PLAINROOT_UI_TEXT_RTL
+           ? x < widget->bounds.x +
+                 plainroot::ui::widgets::kTextAreaScrollBarGutter
+           : x >= widget->bounds.x + widget->bounds.width -
+                 plainroot::ui::widgets::kTextAreaScrollBarGutter) &&
       plainroot::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
       y >= widget->viewport_bounds.y + widget->viewport_bounds.height &&
+      x >= widget->viewport_bounds.x &&
+      x < widget->viewport_bounds.x + widget->viewport_bounds.width &&
       plainroot::ui::widgets::scroll_area_thumb_width_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
-      x >= widget->viewport_bounds.x + widget->viewport_bounds.width &&
+      (plainroot::ui::widgets::text_direction_internal(widget) ==
+               PLAINROOT_UI_TEXT_RTL
+           ? x < widget->viewport_bounds.x
+           : x >= widget->viewport_bounds.x + widget->viewport_bounds.width) &&
       plainroot::ui::widgets::scroll_area_thumb_height_internal(widget) > 0.0F)
     return widget;
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
@@ -821,11 +841,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           }
         }
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+          const bool rtl =
+              plainroot::ui::widgets::text_direction_internal(hit) ==
+              PLAINROOT_UI_TEXT_RTL;
           const float horizontal_thumb_width =
               plainroot::ui::widgets::scroll_area_thumb_width_internal(hit);
           if (horizontal_thumb_width > 0.0F &&
               event->y >= hit->viewport_bounds.y +
                               hit->viewport_bounds.height &&
+              event->x >= hit->viewport_bounds.x &&
               event->x < hit->viewport_bounds.x +
                              hit->viewport_bounds.width) {
             const float thumb_left =
@@ -838,8 +862,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                     ? event->x - thumb_left : horizontal_thumb_width * 0.5F;
             plainroot::ui::widgets::scroll_area_set_from_pointer_internal(
                 context, event->x, event->y);
-          } else if (event->x >= hit->viewport_bounds.x +
-                                   hit->viewport_bounds.width &&
+          } else if ((rtl ? event->x < hit->viewport_bounds.x
+                          : event->x >= hit->viewport_bounds.x +
+                                hit->viewport_bounds.width) &&
               event->y < hit->viewport_bounds.y +
                              hit->viewport_bounds.height &&
               plainroot::ui::widgets::scroll_area_thumb_height_internal(hit) >
@@ -859,7 +884,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           }
         }
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
-            event->x >= hit->bounds.x + hit->bounds.width - 14.0F) {
+            (plainroot::ui::widgets::text_direction_internal(hit) ==
+                     PLAINROOT_UI_TEXT_RTL
+                 ? event->x < hit->bounds.x +
+                       plainroot::ui::widgets::kTextAreaScrollBarGutter
+                 : event->x >= hit->bounds.x + hit->bounds.width -
+                       plainroot::ui::widgets::kTextAreaScrollBarGutter)) {
           const float thumb_height =
               plainroot::ui::widgets::text_area_thumb_height_internal(hit);
           if (thumb_height > 0.0F) {

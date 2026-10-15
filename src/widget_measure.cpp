@@ -437,7 +437,8 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
     }
     return height;
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT) {
+  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+      widget->role == PLAINROOT_UI_WIDGET_CARD) {
     const float content_width = std::max(0.0F, width -
         plainroot::ui::widgets::styled_padding_internal(
             widget, 0, widget->padding_left) -

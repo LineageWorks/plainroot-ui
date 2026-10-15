@@ -66,6 +66,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_LIST_ITEM = 38,
   PLAINROOT_UI_WIDGET_ICON = 39,
   PLAINROOT_UI_WIDGET_CARD = 40,
+  PLAINROOT_UI_WIDGET_CHIP = 41,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -73,6 +74,12 @@ typedef enum plainroot_ui_card_variant_v1 {
   PLAINROOT_UI_CARD_FILLED = 2,
   PLAINROOT_UI_CARD_OUTLINED = 3,
 } plainroot_ui_card_variant_v1;
+
+typedef enum plainroot_ui_chip_type_v1 {
+  PLAINROOT_UI_CHIP_ASSIST = 1,
+  PLAINROOT_UI_CHIP_FILTER = 2,
+  PLAINROOT_UI_CHIP_SUGGESTION = 3,
+} plainroot_ui_chip_type_v1;
 
 /* Stable semantic identifiers from the bundled Material Symbols Outlined
  * subset. Keep upstream glyph codepoints private to plainroot-ui. */
@@ -385,8 +392,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_cell_v1(
  * children appear above earlier ones. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_overlay_create_v1(
     plainroot_ui_context *context, float flex_weight);
-/* Wrap lays children left-to-right and starts a new row when one no longer
- * fits. */
+/* Wrap lays children from the logical leading edge and starts a new row when
+ * one no longer fits. In RTL it starts at the right edge. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_wrap_create_v1(
     plainroot_ui_context *context, float column_spacing, float row_spacing,
     float flex_weight);
@@ -441,6 +448,19 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_card_get_variant_v1(
     const plainroot_ui_widget *card, uint32_t *variant);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_card_set_variant_v1(
     plainroot_ui_widget *card, uint32_t variant);
+/* Assist and suggestion chips invoke `activated`. Filter chips toggle their
+ * selected state before invoking it. Chips are independent keyboard targets;
+ * use a wrapping container for a set. Their visible face is 32 logical units
+ * tall inside a 40-unit pointer and focus target. Input chips are deferred
+ * until removable-token behavior is needed. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_chip_create_v1(
+    plainroot_ui_context *context, uint32_t type, const char *label_utf8,
+    uint32_t label_length, uint32_t selected, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_chip_get_selected_v1(
+    const plainroot_ui_widget *chip, uint32_t *selected);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_chip_set_selected_v1(
+    plainroot_ui_widget *chip, uint32_t selected);
 /* A square, non-interactive Material Symbols Outlined icon. The subset is
  * bundled with plainroot-ui and kept out of the application text font set.
  * An accessible name is required. Size is in

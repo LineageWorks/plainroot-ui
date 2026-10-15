@@ -124,24 +124,30 @@ void stage_grid(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
 
 void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
                 Stage& staged) {
-  float x = bounds.x;
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  float x = rtl ? bounds.x + bounds.width : bounds.x;
   float y = bounds.y;
   float row_height = 0.0F;
   bool has_child = false;
   for (auto* child : widget->children) {
     const Size size = plainroot::ui::widgets::natural_size_internal(child);
     const float width = std::min(size.width, bounds.width);
-    if (has_child && x + width > bounds.x + bounds.width) {
-      x = bounds.x;
+    if (has_child && (rtl ? x - width < bounds.x
+                          : x + width > bounds.x + bounds.width)) {
+      x = rtl ? bounds.x + bounds.width : bounds.x;
       y += row_height + plainroot::ui::widgets::styled_gap_internal(
           widget, widget->row_spacing);
       row_height = 0.0F;
       has_child = false;
     }
+    const float child_x = rtl ? x - width : x;
     plainroot::ui::widgets::stage_layout_internal(child,
-        child_rect(x, y, width, std::min(size.height, bounds.height)), staged);
-    x += width + plainroot::ui::widgets::styled_gap_internal(
+        child_rect(child_x, y, width, std::min(size.height, bounds.height)),
+        staged);
+    const float gap = plainroot::ui::widgets::styled_gap_internal(
         widget, widget->column_spacing);
+    x += rtl ? -(width + gap) : width + gap;
     row_height = std::max(row_height, size.height);
     has_child = true;
   }

@@ -69,6 +69,7 @@ ui_library = library(
     'src/widget_dropdown.cpp',
     'src/widget_disclosure.cpp',
     'src/widget_content_blocks.cpp',
+    'src/widget_chips.cpp',
     'src/widget_image.cpp',
     'src/widget_icons.cpp',
     'src/widget_link.cpp',

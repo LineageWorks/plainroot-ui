@@ -17,6 +17,7 @@ bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
 bool focusable(const plainroot_ui_widget* widget) {
   return widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
          widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+         widget->role == PLAINROOT_UI_WIDGET_CHIP ||
          widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
          widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
          widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
@@ -607,6 +608,14 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
       if (group->value_changed != nullptr)
         group->value_changed(group->callback_data, group);
     }
+  } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
+    if (!widget->enabled) return;
+    if (widget->chip_type == PLAINROOT_UI_CHIP_FILTER) {
+      widget->checked = !widget->checked;
+      plainroot::ui::widgets::mark_dirty(widget->owner);
+    }
+    if (widget->callback != nullptr)
+      widget->callback(widget->callback_data, widget);
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
              widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
     if (widget->toggle_icon_button) {
@@ -1068,7 +1077,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         auto* focused = context->focused;
         const bool button_like = focused != nullptr &&
             (focused->role == PLAINROOT_UI_WIDGET_BUTTON ||
-             focused->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON);
+             focused->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+             focused->role == PLAINROOT_UI_WIDGET_CHIP);
         if (button_like &&
             (event->key == PLAINROOT_UI_KEY_ENTER ||
              event->key == PLAINROOT_UI_KEY_SPACE)) {

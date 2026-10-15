@@ -986,6 +986,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                : PLAINROOT_UI_WIDGET_STATE_DISABLED;
   if ((widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
        widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
+       (widget->role == PLAINROOT_UI_WIDGET_CHIP &&
+        widget->chip_type == PLAINROOT_UI_CHIP_FILTER) ||
        widget->toggle_icon_button) && widget->checked)
     information->state |= PLAINROOT_UI_WIDGET_STATE_CHECKED;
   if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&

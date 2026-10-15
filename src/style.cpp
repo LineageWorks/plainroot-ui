@@ -346,7 +346,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v1(
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > PLAINROOT_UI_WIDGET_CARD ||
+          source.widget_role > PLAINROOT_UI_WIDGET_CHIP ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations(source.declarations))
@@ -394,7 +394,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v2(
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > PLAINROOT_UI_WIDGET_CARD ||
+          source.widget_role > PLAINROOT_UI_WIDGET_CHIP ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations_v2(source.declarations))
@@ -442,7 +442,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v3(
       const auto& source = rules[index];
       if (source.struct_size < sizeof(source) ||
           (source.classes_length != 0 && source.classes_utf8 == nullptr) ||
-          source.widget_role > PLAINROOT_UI_WIDGET_CARD ||
+          source.widget_role > PLAINROOT_UI_WIDGET_CHIP ||
           (source.state_mask & ~widget_states) != 0 ||
           (source.state_values & ~source.state_mask) != 0 ||
           !valid_declarations_v3(source.declarations))

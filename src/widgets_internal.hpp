@@ -114,6 +114,7 @@ struct plainroot_ui_widget {
   bool tab_indicator_animating = false;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t card_variant = PLAINROOT_UI_CARD_ELEVATED;
+  uint32_t chip_type = PLAINROOT_UI_CHIP_ASSIST;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
@@ -147,11 +148,13 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* display_layout = nullptr;
   plainroot_render_text_layout* form_error_layout = nullptr;
   plainroot_render_text_layout* range_display_layout = nullptr;
+  plainroot_render_text_layout* chip_check_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
   plainroot_render_text_metrics_v1 ellipsis_metrics{};
   plainroot_render_text_metrics_v1 display_metrics{};
   plainroot_render_text_metrics_v1 form_error_metrics{};
   plainroot_render_text_metrics_v1 range_display_metrics{};
+  plainroot_render_text_metrics_v1 chip_check_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
   uint32_t visible_lines = 1;
@@ -184,6 +187,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(display_layout);
     plainroot_render_text_layout_destroy(form_error_layout);
     plainroot_render_text_layout_destroy(range_display_layout);
+    plainroot_render_text_layout_destroy(chip_check_layout);
     for (const auto& entry : paragraph_layout_cache)
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)

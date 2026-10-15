@@ -599,6 +599,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                                 &context->theme, commands) != 0;
   };
   if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
+      widget->role != PLAINROOT_UI_WIDGET_CHIP &&
       (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
@@ -851,6 +852,122 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           width, 1.5F};
       if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
                           mark, 0.75F))
+        return false;
+    }
+  } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
+    const bool selected = widget->chip_type == PLAINROOT_UI_CHIP_FILTER &&
+                          widget->checked;
+    const bool outlined = widget->chip_type == PLAINROOT_UI_CHIP_ASSIST ||
+        (widget->chip_type == PLAINROOT_UI_CHIP_FILTER && !selected);
+    const bool focused = context->focused == widget;
+    const bool pressed = context->pressed == widget ||
+                         context->keyboard_pressed == widget;
+    const bool hovered = context->hovered == widget;
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float outer = focused ? context->theme.focus_width : 0.0F;
+    if (focused && !emit_button_focus_ring(
+            context, commands, widget->bounds, widget_corner_radius(widget),
+            outer))
+      return false;
+    plainroot_ui_rect_v1 face = widget->bounds;
+    face.y += 4.0F;
+    face.height = std::max(0.0F, face.height - 8.0F);
+    if (outer > 0.0F) {
+      face.x += outer;
+      face.y += outer;
+      face.width = std::max(0.0F, face.width - outer * 2.0F);
+      face.height = std::max(0.0F, face.height - outer * 2.0F);
+    }
+    const float radius = face.height * 0.5F;
+    const uint32_t foreground = selected
+        ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+        : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+    const uint32_t background = selected
+        ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
+        : widget->chip_type == PLAINROOT_UI_CHIP_SUGGESTION
+            ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
+            : PLAINROOT_UI_COLOR_SURFACE_V3;
+    if (!emit_fill(background, face, radius)) return false;
+    const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+    if (state_opacity > 0.0F) {
+      auto layer = context->semantic_colors[foreground];
+      layer[3] = state_opacity;
+      if (!emit_rectangle_rgba(context, commands, layer.data(), face, radius))
+        return false;
+    }
+    const auto chip_style = plainroot::ui::widgets::resolve_style_internal_v2(
+        widget);
+    const uint32_t custom_border =
+        PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2 |
+        PLAINROOT_UI_STYLE_BORDER_WIDTH_V2;
+    if (outlined && (chip_style.property_mask & custom_border) != custom_border) {
+      auto outline_color = context->semantic_colors[
+          PLAINROOT_UI_COLOR_OUTLINE_V3];
+      if (!widget->enabled) outline_color[3] *= 0.12F;
+      const float border = 1.0F;
+      const plainroot_ui_rect_v1 edges[] = {
+          {sizeof(plainroot_ui_rect_v1), face.x, face.y, face.width, border},
+          {sizeof(plainroot_ui_rect_v1), face.x,
+           face.y + face.height - border, face.width, border},
+          {sizeof(plainroot_ui_rect_v1), face.x, face.y + border, border,
+           std::max(0.0F, face.height - 2.0F * border)},
+          {sizeof(plainroot_ui_rect_v1), face.x + face.width - border,
+           face.y + border, border,
+           std::max(0.0F, face.height - 2.0F * border)},
+      };
+      for (size_t index = 0; index < std::size(edges); ++index) {
+        const float edge_radius = index < 2
+            ? std::min(radius, border * 0.5F) : 0.0F;
+        if (!emit_rectangle_rgba(context, commands, outline_color.data(),
+                                 edges[index], edge_radius))
+          return false;
+      }
+    }
+    const float pad_left = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, 12.0F);
+    const float pad_right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, 12.0F);
+    const float leading = selected ? 26.0F : 0.0F;
+    const float text_inset = (rtl ? pad_right : pad_left) + leading + outer;
+    const bool previous_has_clip = context->has_active_clip;
+    const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+    plainroot_ui_rect_v1 text_clip{};
+    text_clip.struct_size = sizeof(text_clip);
+    text_clip.x = widget->bounds.x + outer + pad_left +
+                  (rtl ? 0.0F : leading);
+    text_clip.y = face.y;
+    text_clip.width = std::max(
+        0.0F, widget->bounds.width - outer * 2.0F - pad_left - pad_right -
+                  leading);
+    text_clip.height = face.height;
+    if (previous_has_clip) {
+      const float right = std::min(text_clip.x + text_clip.width,
+                                   previous_clip.x + previous_clip.width);
+      const float bottom = std::min(text_clip.y + text_clip.height,
+                                    previous_clip.y + previous_clip.height);
+      text_clip.x = std::max(text_clip.x, previous_clip.x);
+      text_clip.y = std::max(text_clip.y, previous_clip.y);
+      text_clip.width = std::max(0.0F, right - text_clip.x);
+      text_clip.height = std::max(0.0F, bottom - text_clip.y);
+    }
+    context->has_active_clip = true;
+    context->active_clip = text_clip;
+    const bool text_emitted = emit_text_layout(
+        context, widget, commands, foreground, widget->text_layout,
+        widget->text_metrics, text_inset, rtl,
+        widget->enabled ? 1.0F : 0.38F);
+    context->has_active_clip = previous_has_clip;
+    context->active_clip = previous_clip;
+    if (!text_emitted)
+      return false;
+    if (selected && widget->chip_check_layout != nullptr) {
+      const float check_inset = (rtl ? pad_right : pad_left) + outer;
+      if (!emit_text_layout(context, widget, commands,
+                            PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3,
+                            widget->chip_check_layout,
+                            widget->chip_check_metrics, check_inset, rtl,
+                            widget->enabled ? 1.0F : 0.38F))
         return false;
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||

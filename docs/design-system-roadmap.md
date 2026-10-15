@@ -64,8 +64,8 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 
 | Component | Current support | Recommendation |
 | --- | --- | --- |
-| Cards | Can be composed from surface styling, padding, and layout widgets; no named card API | Keep composition as the base. Add card examples and variants only if repeated consumer code shows a need for a dedicated wrapper. |
-| Chips | No chip component; button groups cover connected single-selection controls | Add assist, filter, and suggestion chips first. Add input chips when removable token behavior is needed. |
+| Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
+| Chips | Assist, filter, and suggestion chips with action callbacks, filter selection state, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Add input chips when removable token behavior is needed. |
 | Icon buttons / FAB | Bundled semantic icon catalog, standard icon buttons, and checked toggle icon buttons are implemented with accessible names, keyboard/pointer activation, state layers, and selected colors. Tooltips remain separate follow-up work. | Refine variants when a consumer needs them. Defer FAB until a consumer has a clear primary-action use case. |
 | Menus | Dropdown provides a selection menu; split buttons expose a secondary action | Add a general action menu with nested menu items and context-menu positioning. Keep dropdown for choosing a value. |
 | Tooltips | No shared tooltip | Add after icon buttons so unlabeled actions can be explained on hover and keyboard focus. Tooltips supplement accessible names; they do not replace them. |
@@ -82,9 +82,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    roles and migrate shared widgets to those roles.
 2. Bundle the curated icon subset with its license and expose a semantic icon
    widget with accessible labels.
-3. Add showcase coverage for card composition, chips, and icon-button states.
-   The initial icon-button API and standard/toggle showcase examples are now in
-   place.
+3. Add showcase coverage for cards, assist/filter/suggestion chips, and
+   icon-button states. Cards, chips, and standard/toggle icon-button examples
+   are now in place.
 4. Add the general action menu and tooltip; then add progress indicators and
    snackbar once toolkit overlay ownership is in place.
 5. Add dialog compositions, badges, or sheets when consumers need them. Keep
@@ -93,6 +93,12 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 Before each component is implemented, review its current Material 3 guidance
 and document the desktop adaptation, state behavior, keyboard operation,
 accessibility contract, and RTL behavior in its API and showcase example.
+
+Chips use a 32-unit visual face within a 40-unit desktop target so pointer and
+focus interaction remains comfortable. Each chip is an independent Tab stop;
+wrapping sets follow the logical leading edge in RTL. Filter chips expose their
+selected state and render a leading checkmark; assist and suggestion chips are
+actions. Input chips remain deferred until removable token behavior is needed.
 
 ## Material 3 references
 

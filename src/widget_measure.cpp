@@ -259,10 +259,13 @@ plainroot_ui_natural_size natural_content_size_internal(
       widget->text_metrics.ascent + widget->text_metrics.descent;
   if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
       widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+      widget->role == PLAINROOT_UI_WIDGET_CHIP ||
       widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD) {
     const bool field = widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD;
-    const float horizontal_padding = plainroot::ui::widgets::spacing_token_internal(
-        widget->owner, field ? PLAINROOT_UI_SPACE_4 : PLAINROOT_UI_SPACE_6);
+    const bool chip = widget->role == PLAINROOT_UI_WIDGET_CHIP;
+    const float horizontal_padding = chip ? 12.0F
+        : plainroot::ui::widgets::spacing_token_internal(
+              widget->owner, field ? PLAINROOT_UI_SPACE_4 : PLAINROOT_UI_SPACE_6);
     const float vertical_padding = plainroot::ui::widgets::spacing_token_internal(
         widget->owner, PLAINROOT_UI_SPACE_2);
     const float pad_left = plainroot::ui::widgets::styled_padding_internal(
@@ -273,7 +276,10 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget, 2, horizontal_padding);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, vertical_padding);
-    const float text_width = widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD
+    const float chip_leading = chip && widget->checked ? 26.0F : 0.0F;
+    const float text_width = chip
+        ? widget->text_metrics.advance_x + chip_leading
+        : widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD
         ? std::max(widget->text_metrics.advance_x,
                    widget->placeholder_metrics.advance_x)
         : widget->text_metrics.advance_x +
@@ -284,7 +290,8 @@ plainroot_ui_natural_size natural_content_size_internal(
     const float minimum_width =
         field ? 180.0F : 0.0F;
     const float minimum_height = field ? plainroot::ui::material::kTextFieldHeight
-                                       : plainroot::ui::material::kButtonHeight;
+        : chip ? plainroot::ui::material::kChipTargetHeight
+               : plainroot::ui::material::kButtonHeight;
     return {std::max(minimum_width, text_width + pad_left + pad_right),
             std::max(minimum_height, text_height + pad_top + pad_bottom)};
   }

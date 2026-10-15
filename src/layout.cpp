@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <new>
 #include <vector>
 
@@ -58,19 +59,24 @@ plainroot_ui_result_v1 plainroot_ui_layout_linear_v1(
     const double available = main_extent - total_spacing;
     if (preferred_total > available) {
       double deficit = preferred_total - available;
+      const double tolerance = std::max(
+          1e-6,
+          static_cast<double>(std::numeric_limits<float>::epsilon()) *
+              std::max(1.0, main_extent) * 4.0);
+      if (deficit <= tolerance) deficit = 0.0;
       double shrink_capacity = 0.0;
       for (size_t index = 0; index < item_count; ++index) {
         if (items[index].flex_weight > 0.0F)
           shrink_capacity += sizes[index] - items[index].minimum_size;
       }
-      if (deficit > shrink_capacity + 1e-6)
+      if (deficit > shrink_capacity + tolerance)
         return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
-      while (deficit > 1e-6) {
+      while (deficit > tolerance) {
         double active_weight = 0.0;
         for (size_t index = 0; index < item_count; ++index) {
           if (items[index].flex_weight > 0.0F &&
-              sizes[index] > items[index].minimum_size + 1e-6)
+              sizes[index] > items[index].minimum_size + tolerance)
             active_weight += items[index].flex_weight;
         }
         if (active_weight <= 0.0)
@@ -80,14 +86,14 @@ plainroot_ui_result_v1 plainroot_ui_layout_linear_v1(
         for (size_t index = 0; index < item_count; ++index) {
           if (items[index].flex_weight <= 0.0F) continue;
           const double capacity = sizes[index] - items[index].minimum_size;
-          if (capacity <= 1e-6) continue;
+          if (capacity <= tolerance) continue;
           const double share = deficit * items[index].flex_weight /
                                active_weight;
           const double amount = std::min(capacity, share);
           sizes[index] -= amount;
           removed += amount;
         }
-        if (removed <= 1e-9)
+        if (removed <= tolerance)
           return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
         deficit = std::max(0.0, deficit - removed);
       }

@@ -43,7 +43,8 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
           widget->role == PLAINROOT_UI_WIDGET_PAGINATION ||
           widget->role == PLAINROOT_UI_WIDGET_LIST ||
-          widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM);
+          widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM ||
+          widget->role == PLAINROOT_UI_WIDGET_CARD);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,

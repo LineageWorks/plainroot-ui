@@ -110,6 +110,7 @@ struct plainroot_ui_widget {
   bool tab_indicator_initialized = false;
   bool tab_indicator_animating = false;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
+  uint32_t card_variant = PLAINROOT_UI_CARD_ELEVATED;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;

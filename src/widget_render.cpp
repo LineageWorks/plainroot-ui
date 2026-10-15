@@ -88,6 +88,45 @@ bool emit_style_border(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_card_shadow(plainroot_ui_context* context,
+                      plainroot_render_command_list_v2* commands,
+                      const plainroot_ui_rect_v1& bounds, float radius) {
+  float shadow[4];
+  std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].begin(),
+            context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].end(),
+            shadow);
+  shadow[3] *= 0.14F;
+  auto shadow_bounds = bounds;
+  shadow_bounds.y += 2.0F;
+  return emit_rectangle_rgba(context, commands, shadow, shadow_bounds, radius);
+}
+
+bool emit_card_outline(plainroot_ui_context* context,
+                       plainroot_render_command_list_v2* commands,
+                       const plainroot_ui_rect_v1& bounds, float radius,
+                       uint32_t color_role) {
+  const float border = std::min(1.0F,
+      std::min(bounds.width, bounds.height) * 0.5F);
+  if (border <= 0.0F) return true;
+  const plainroot_ui_rect_v1 edges[] = {
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y, bounds.width, border},
+      {sizeof(plainroot_ui_rect_v1), bounds.x,
+       bounds.y + bounds.height - border, bounds.width, border},
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + border, border,
+       std::max(0.0F, bounds.height - 2.0F * border)},
+      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - border,
+       bounds.y + border, border,
+       std::max(0.0F, bounds.height - 2.0F * border)},
+  };
+  for (size_t index = 0; index < std::size(edges); ++index) {
+    const float edge_radius = index < 2
+        ? std::min(radius, border * 0.5F) : 0.0F;
+    if (!emit_rectangle(context, commands, color_role, edges[index], edge_radius))
+      return false;
+  }
+  return true;
+}
+
 bool emit_button_outline(plainroot_ui_context* context,
                          plainroot_render_command_list_v2* commands,
                          const plainroot_ui_rect_v1& bounds, float radius) {
@@ -555,7 +594,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         widget->render_callback(widget->callback_data, &widget->bounds,
                                 &context->theme, commands) != 0;
   };
-  if ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
+  if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
+      (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
     return false;
@@ -649,7 +689,29 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     context->has_active_clip = had_previous_clip;
     return result && emit_style_border(context, commands, widget, style);
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT) {
+  if (widget->role == PLAINROOT_UI_WIDGET_CARD) {
+    const float radius = widget_corner_radius(widget);
+    if (widget->card_variant == PLAINROOT_UI_CARD_ELEVATED &&
+        !emit_card_shadow(context, commands, widget->bounds, radius))
+      return false;
+    const uint32_t surface_role =
+        widget->card_variant == PLAINROOT_UI_CARD_ELEVATED
+            ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
+        : widget->card_variant == PLAINROOT_UI_CARD_FILLED
+            ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGH_V3
+            : PLAINROOT_UI_COLOR_SURFACE_V3;
+    if (!emit_fill(surface_role, widget->bounds, radius)) return false;
+    constexpr uint32_t border_mask =
+        PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2 |
+        PLAINROOT_UI_STYLE_BORDER_WIDTH_V2;
+    const bool has_custom_border = (style.property_mask & border_mask) ==
+                                   border_mask;
+    if (widget->card_variant == PLAINROOT_UI_CARD_OUTLINED &&
+        !has_custom_border &&
+        !emit_card_outline(context, commands, widget->bounds, radius,
+                           PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3))
+      return false;
+  } else if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT) {
     if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, widget->bounds,
                    widget_corner_radius(widget)))
       return false;

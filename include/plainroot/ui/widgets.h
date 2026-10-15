@@ -64,7 +64,14 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_LIST = 37,
   PLAINROOT_UI_WIDGET_LIST_ITEM = 38,
   PLAINROOT_UI_WIDGET_ICON = 39,
+  PLAINROOT_UI_WIDGET_CARD = 40,
 } plainroot_ui_widget_role_v1;
+
+typedef enum plainroot_ui_card_variant_v1 {
+  PLAINROOT_UI_CARD_ELEVATED = 1,
+  PLAINROOT_UI_CARD_FILLED = 2,
+  PLAINROOT_UI_CARD_OUTLINED = 3,
+} plainroot_ui_card_variant_v1;
 
 /* Stable semantic identifiers from the bundled Material Symbols Outlined
  * subset. Keep upstream glyph codepoints private to plainroot-ui. */
@@ -424,6 +431,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);
+/* Cards are non-interactive content containers. Add vertically arranged
+ * content as children; the card applies Material 3 padding, spacing, shape,
+ * and one of the elevated, filled, or outlined surface treatments. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_card_create_v1(
+    plainroot_ui_context *context, uint32_t variant, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_card_get_variant_v1(
+    const plainroot_ui_widget *card, uint32_t *variant);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_card_set_variant_v1(
+    plainroot_ui_widget *card, uint32_t variant);
 /* A square, non-interactive Material Symbols Outlined icon. The subset is
  * bundled with plainroot-ui and kept out of the application text font set.
  * An accessible name is required. Size is in

@@ -17,7 +17,8 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
   return widget->role == PLAINROOT_UI_WIDGET_WRAP ||
          widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
          widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-         widget->role == PLAINROOT_UI_WIDGET_CALLOUT;
+         widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+         widget->role == PLAINROOT_UI_WIDGET_CARD;
 }
 
 plainroot_ui_rect_v1 child_rect(float x, float y, float width, float height) {
@@ -235,7 +236,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         staged);
     return;
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT &&
+  if ((widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+       widget->role == PLAINROOT_UI_WIDGET_CARD) &&
       !widget->children.empty()) {
     const float pad_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, widget->padding_left);

@@ -15,7 +15,8 @@ Size measure_layout(const plainroot_ui_widget* widget) {
   if (widget->children.empty() &&
       widget->role != PLAINROOT_UI_WIDGET_LIST_ITEM)
     return {};
-  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT) {
+  if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+      widget->role == PLAINROOT_UI_WIDGET_CARD) {
     float width = 0.0F;
     float height = 0.0F;
     for (size_t index = 0; index < widget->children.size(); ++index) {
@@ -428,7 +429,8 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
       height += child->role == PLAINROOT_UI_WIDGET_WRAP ||
                         child->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
                         child->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-                        child->role == PLAINROOT_UI_WIDGET_CALLOUT
+                        child->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+                        child->role == PLAINROOT_UI_WIDGET_CARD
           ? wrap_height_for_width_internal(child, body_width) : size.height;
       if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);
@@ -451,7 +453,8 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
       height += child->role == PLAINROOT_UI_WIDGET_WRAP ||
                         child->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
                         child->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-                        child->role == PLAINROOT_UI_WIDGET_CALLOUT
+                        child->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+                        child->role == PLAINROOT_UI_WIDGET_CARD
           ? wrap_height_for_width_internal(child, content_width) : size.height;
       if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);

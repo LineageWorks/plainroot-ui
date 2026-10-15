@@ -5,6 +5,57 @@
 #include <new>
 #include <string>
 
+namespace {
+
+bool valid_card_variant(uint32_t variant) {
+  return variant >= PLAINROOT_UI_CARD_ELEVATED &&
+         variant <= PLAINROOT_UI_CARD_OUTLINED;
+}
+
+bool is_valid_card(const plainroot_ui_widget* card) {
+  return card != nullptr && card->role == PLAINROOT_UI_WIDGET_CARD &&
+         plainroot::ui::widgets::owns_widget(card->owner, card);
+}
+
+}  // namespace
+
+extern "C" plainroot_ui_widget* plainroot_ui_card_create_v1(
+    plainroot_ui_context* context, uint32_t variant, float flex_weight) {
+  if (context == nullptr || !valid_card_variant(variant)) return nullptr;
+  auto* widget = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_CARD, flex_weight);
+  if (widget == nullptr) return nullptr;
+  widget->axis = PLAINROOT_UI_AXIS_VERTICAL;
+  widget->spacing = plainroot::ui::widgets::spacing_token_internal(
+      context, PLAINROOT_UI_SPACE_3);
+  widget->padding_left = plainroot::ui::widgets::spacing_token_internal(
+      context, PLAINROOT_UI_SPACE_4);
+  widget->padding_top = widget->padding_left;
+  widget->padding_right = widget->padding_left;
+  widget->padding_bottom = widget->padding_left;
+  widget->corner_radius_override = 12.0F;
+  widget->card_variant = variant;
+  return widget;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_card_get_variant_v1(
+    const plainroot_ui_widget* card, uint32_t* variant) {
+  if (!is_valid_card(card) || variant == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *variant = card->card_variant;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_card_set_variant_v1(
+    plainroot_ui_widget* card, uint32_t variant) {
+  if (!is_valid_card(card) || !valid_card_variant(variant))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (card->card_variant == variant) return PLAINROOT_UI_RESULT_OK;
+  card->card_variant = variant;
+  plainroot::ui::widgets::mark_dirty(card->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_callout_create_v1(
     plainroot_ui_context* context, uint32_t accent_color_role,
     float flex_weight) {

@@ -11,6 +11,13 @@ namespace {
 
 using Size = plainroot_ui_natural_size;
 
+float rounded_up_height(double height) {
+  const float rounded = static_cast<float>(height);
+  return static_cast<double>(rounded) < height
+      ? std::nextafter(rounded, std::numeric_limits<float>::infinity())
+      : rounded;
+}
+
 Size measure_layout(const plainroot_ui_widget* widget) {
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR) {
     if (widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY)
@@ -488,23 +495,18 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
     const float body_width = std::max(0.0F,
         width - widget->owner->theme.font_size * 1.4F);
-    float height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + plainroot::ui::widgets::styled_gap_internal(
-            widget, widget->spacing);
-    if (!widget->expanded) return height;
+    double height = widget->text_metrics.ascent +
+                    widget->text_metrics.descent +
+                    plainroot::ui::widgets::styled_gap_internal(
+                        widget, widget->spacing);
+    if (!widget->expanded) return rounded_up_height(height);
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const auto* child = widget->children[index];
-      const Size size = natural_size_internal(child);
-      height += child->role == PLAINROOT_UI_WIDGET_WRAP ||
-                        child->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
-                        child->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-                        child->role == PLAINROOT_UI_WIDGET_CALLOUT ||
-                        child->role == PLAINROOT_UI_WIDGET_CARD
-          ? wrap_height_for_width_internal(child, body_width) : size.height;
+      height += wrap_height_for_width_internal(child, body_width);
       if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);
     }
-    return height;
+    return rounded_up_height(height);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
       widget->role == PLAINROOT_UI_WIDGET_CARD) {
@@ -513,49 +515,130 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
             widget, 0, widget->padding_left) -
         plainroot::ui::widgets::styled_padding_internal(
             widget, 2, widget->padding_right));
-    float height = plainroot::ui::widgets::styled_padding_internal(
+    double height = plainroot::ui::widgets::styled_padding_internal(
                        widget, 1, widget->padding_top) +
                    plainroot::ui::widgets::styled_padding_internal(
                        widget, 3, widget->padding_bottom);
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const auto* child = widget->children[index];
-      const Size size = natural_size_internal(child);
-      height += child->role == PLAINROOT_UI_WIDGET_WRAP ||
-                        child->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
-                        child->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-                        child->role == PLAINROOT_UI_WIDGET_CALLOUT ||
-                        child->role == PLAINROOT_UI_WIDGET_CARD
-          ? wrap_height_for_width_internal(child, content_width) : size.height;
+      height += wrap_height_for_width_internal(child, content_width);
       if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);
     }
+    return rounded_up_height(height);
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_PADDING &&
+      !widget->children.empty()) {
+    const float left = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float top = plainroot::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float bottom = plainroot::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
+    return rounded_up_height(
+        top + wrap_height_for_width_internal(
+                  widget->children.front(), std::max(0.0F, width - left - right)) +
+        bottom);
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_ALIGNMENT &&
+      !widget->children.empty()) {
+    const auto* child = widget->children.front();
+    const float child_width =
+        widget->horizontal_alignment == PLAINROOT_UI_ALIGN_STRETCH
+            ? width
+            : std::min(natural_size_internal(child).width, width);
+    return wrap_height_for_width_internal(child, child_width);
+  }
+  if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+       widget->role == PLAINROOT_UI_WIDGET_TABS) &&
+      widget->active_index < widget->children.size()) {
+    const auto* active = widget->children[widget->active_index];
+    const float header = widget->role == PLAINROOT_UI_WIDGET_TABS
+        ? tabs_header_height_internal(widget) : 0.0F;
+    const auto* page = widget->role == PLAINROOT_UI_WIDGET_TABS &&
+                               active->role == PLAINROOT_UI_WIDGET_TAB
+        ? (active->children.empty() ? nullptr : active->children.front())
+        : active;
+    return rounded_up_height(
+        header + (page == nullptr ? 0.0F
+                                  : wrap_height_for_width_internal(page, width)));
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB && !widget->children.empty())
+    return wrap_height_for_width_internal(widget->children.front(), width);
+  if (widget->role == PLAINROOT_UI_WIDGET_OVERLAY) {
+    float height = 0.0F;
+    for (const auto* child : widget->children)
+      height = std::max(height, wrap_height_for_width_internal(child, width));
     return height;
   }
-  if (widget->role != PLAINROOT_UI_WIDGET_WRAP || widget->children.empty())
-    return 0.0F;
-  float row_width = 0.0F;
-  float row_height = 0.0F;
-  float total_height = 0.0F;
-  bool has_row = false;
-  for (const auto* child : widget->children) {
-    const Size size = natural_size_internal(child);
-    const float child_width = std::min(size.width, width);
-    const float column_gap = plainroot::ui::widgets::styled_gap_internal(
-        widget, widget->column_spacing);
-    const float row_gap = plainroot::ui::widgets::styled_gap_internal(
-        widget, widget->row_spacing);
-    if (has_row && row_width + column_gap + child_width > width) {
-      total_height += row_height + row_gap;
-      row_width = 0.0F;
-      row_height = 0.0F;
-      has_row = false;
+  if (widget->role == PLAINROOT_UI_WIDGET_WRAP && !widget->children.empty()) {
+    float row_width = 0.0F;
+    double row_height = 0.0;
+    double total_height = 0.0;
+    bool has_row = false;
+    for (const auto* child : widget->children) {
+      const Size size = natural_size_internal(child);
+      const float child_width = std::min(size.width, width);
+      const float column_gap = plainroot::ui::widgets::styled_gap_internal(
+          widget, widget->column_spacing);
+      const float row_gap = plainroot::ui::widgets::styled_gap_internal(
+          widget, widget->row_spacing);
+      if (has_row && row_width + column_gap + child_width > width) {
+        total_height += row_height + row_gap;
+        row_width = 0.0F;
+        row_height = 0.0F;
+        has_row = false;
+      }
+      if (has_row) row_width += column_gap;
+      row_width += child_width;
+      row_height = std::max(
+          row_height, static_cast<double>(
+                          wrap_height_for_width_internal(child, child_width)));
+      has_row = true;
     }
-    if (has_row) row_width += column_gap;
-    row_width += child_width;
-    row_height = std::max(row_height, size.height);
-    has_row = true;
+    return rounded_up_height(total_height + row_height);
   }
-  return total_height + row_height;
+  if (widget->role == PLAINROOT_UI_WIDGET_CONTAINER &&
+      !widget->children.empty()) {
+    const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
+    const float gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    if (!horizontal) {
+      double height = 0.0;
+      for (size_t index = 0; index < widget->children.size(); ++index) {
+        height += wrap_height_for_width_internal(widget->children[index], width);
+        if (index != 0) height += gap;
+      }
+      return rounded_up_height(height);
+    }
+
+    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const auto* child = widget->children[index];
+      items[index].struct_size = sizeof(items[index]);
+      items[index].minimum_size = 0.0F;
+      items[index].preferred_size = natural_size_internal(child).width;
+      items[index].flex_weight = child->flex_weight;
+      outputs[index].struct_size = sizeof(outputs[index]);
+    }
+    plainroot_ui_rect_v1 bounds{};
+    bounds.struct_size = sizeof(bounds);
+    bounds.width = width;
+    if (plainroot_ui_layout_linear_v1(
+            PLAINROOT_UI_AXIS_HORIZONTAL, gap, &bounds, items.data(),
+            items.size(), outputs.data()) == PLAINROOT_UI_RESULT_OK) {
+      float height = 0.0F;
+      for (size_t index = 0; index < widget->children.size(); ++index)
+        height = std::max(height, wrap_height_for_width_internal(
+                                      widget->children[index],
+                                      outputs[index].width));
+      return height;
+    }
+  }
+  return natural_size_internal(widget).height;
 }
 
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
@@ -565,8 +648,10 @@ float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
   const float right = plainroot::ui::widgets::styled_margin_internal(widget, 2, 0);
   const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
   const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
-  return wrap_content_height_for_width_internal(
-             widget, std::max(0.0F, width - left - right)) + top + bottom;
+  return rounded_up_height(
+      static_cast<double>(wrap_content_height_for_width_internal(
+          widget, std::max(0.0F, width - left - right))) +
+      top + bottom);
 }
 
 }  // namespace plainroot::ui::widgets

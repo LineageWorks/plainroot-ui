@@ -14,11 +14,31 @@ using Size = plainroot_ui_natural_size;
 using Stage = plainroot_ui_layout_stage;
 
 bool needs_width_aware_height(const plainroot_ui_widget* widget) {
-  return widget->role == PLAINROOT_UI_WIDGET_WRAP ||
-         widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
-         widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-         widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
-         widget->role == PLAINROOT_UI_WIDGET_CARD;
+  if (widget == nullptr || widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
+    return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+      widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
+      widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
+      widget->role == PLAINROOT_UI_WIDGET_CARD)
+    return true;
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == PLAINROOT_UI_WIDGET_TAB ||
+      widget->role == PLAINROOT_UI_WIDGET_TABS) {
+    if (widget->active_index < widget->children.size())
+      return needs_width_aware_height(widget->children[widget->active_index]);
+    return false;
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_OVERLAY)
+    return std::any_of(widget->children.begin(), widget->children.end(),
+                       needs_width_aware_height);
+  if (widget->role == PLAINROOT_UI_WIDGET_ALIGNMENT ||
+      widget->role == PLAINROOT_UI_WIDGET_PADDING ||
+      widget->role == PLAINROOT_UI_WIDGET_CONTAINER) {
+    return std::any_of(widget->children.begin(), widget->children.end(),
+                       needs_width_aware_height);
+  }
+  return false;
 }
 
 plainroot_ui_rect_v1 child_rect(float x, float y, float width, float height) {
@@ -133,6 +153,9 @@ void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
   for (auto* child : widget->children) {
     const Size size = plainroot::ui::widgets::natural_size_internal(child);
     const float width = std::min(size.width, bounds.width);
+    const float height = needs_width_aware_height(child)
+        ? plainroot::ui::widgets::wrap_height_for_width_internal(child, width)
+        : size.height;
     if (has_child && (rtl ? x - width < bounds.x
                           : x + width > bounds.x + bounds.width)) {
       x = rtl ? bounds.x + bounds.width : bounds.x;
@@ -143,12 +166,14 @@ void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
     }
     const float child_x = rtl ? x - width : x;
     plainroot::ui::widgets::stage_layout_internal(child,
-        child_rect(child_x, y, width, std::min(size.height, bounds.height)),
+        child_rect(child_x, y, width,
+                   std::min(height, std::max(0.0F,
+                                             bounds.y + bounds.height - y))),
         staged);
     const float gap = plainroot::ui::widgets::styled_gap_internal(
         widget, widget->column_spacing);
     x += rtl ? -(width + gap) : width + gap;
-    row_height = std::max(row_height, size.height);
+    row_height = std::max(row_height, height);
     has_child = true;
   }
 }
@@ -203,7 +228,7 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       widget->content_bounds = bounds;
       return;
     }
-    const Size size = natural_size_internal(widget->children.front());
+    Size size = natural_size_internal(widget->children.front());
     for (size_t pass = 0; pass < 3; ++pass) {
       const float viewport_width = std::max(
           0.0F, bounds.width -
@@ -213,6 +238,10 @@ void stage_layout_internal(plainroot_ui_widget* widget,
           0.0F, bounds.height -
                     (horizontal_scrollbar ?
                          plainroot::ui::widgets::kScrollBarSize : 0.0F));
+      const float content_width = std::max(viewport_width, size.width);
+      if (needs_width_aware_height(widget->children.front()))
+        size.height = wrap_height_for_width_internal(
+            widget->children.front(), content_width);
       const bool next_horizontal = size.width > viewport_width;
       const bool next_vertical = size.height > viewport_height;
       if (next_horizontal == horizontal_scrollbar &&
@@ -443,8 +472,11 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     const Size size = natural_size_internal(child);
     const float width = widget->horizontal_alignment == PLAINROOT_UI_ALIGN_STRETCH
         ? bounds.width : std::min(size.width, bounds.width);
+    const float preferred_height = needs_width_aware_height(child)
+        ? wrap_height_for_width_internal(child, width)
+        : size.height;
     const float height = widget->vertical_alignment == PLAINROOT_UI_ALIGN_STRETCH
-        ? bounds.height : std::min(size.height, bounds.height);
+        ? bounds.height : std::min(preferred_height, bounds.height);
     stage_layout_internal(child,
         child_rect(aligned_origin(bounds.x, bounds.width, width,
                                   widget->horizontal_alignment),
@@ -636,14 +668,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
           context->modal_root);
       const float wanted_width = context->modal_options.width > 0.0F
           ? context->modal_options.width : preferred.width + 2.0F * padding;
-      const float wanted_height = context->modal_options.height > 0.0F
-          ? context->modal_options.height : preferred.height + 2.0F * padding;
       modal_panel.struct_size = sizeof(modal_panel);
       modal_panel.width = std::min(wanted_width, available_width);
+      const float inset_x = std::min(padding, modal_panel.width * 0.5F);
+      const float wanted_height = context->modal_options.height > 0.0F
+          ? context->modal_options.height
+          : plainroot::ui::widgets::wrap_height_for_width_internal(
+                context->modal_root,
+                modal_panel.width - 2.0F * inset_x) + 2.0F * padding;
       modal_panel.height = std::min(wanted_height, available_height);
       modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
       modal_panel.y = bounds->y + (bounds->height - modal_panel.height) * 0.5F;
-      const float inset_x = std::min(padding, modal_panel.width * 0.5F);
       const float inset_y = std::min(padding, modal_panel.height * 0.5F);
       plainroot::ui::widgets::stage_layout_internal(context->modal_root,
           child_rect(modal_panel.x + inset_x, modal_panel.y + inset_y,

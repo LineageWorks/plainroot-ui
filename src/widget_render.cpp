@@ -857,8 +857,10 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
     const bool selected = widget->chip_type == PLAINROOT_UI_CHIP_FILTER &&
                           widget->checked;
+    const bool unselected_filter =
+        widget->chip_type == PLAINROOT_UI_CHIP_FILTER && !selected;
     const bool outlined = widget->chip_type == PLAINROOT_UI_CHIP_ASSIST ||
-        (widget->chip_type == PLAINROOT_UI_CHIP_FILTER && !selected);
+        unselected_filter;
     const bool focused = context->focused == widget;
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
@@ -882,13 +884,14 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const float radius = face.height * 0.5F;
     const uint32_t foreground = selected
         ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
-        : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+        : unselected_filter ? PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3
+                            : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
     const uint32_t background = selected
         ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
         : widget->chip_type == PLAINROOT_UI_CHIP_SUGGESTION
             ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
             : PLAINROOT_UI_COLOR_SURFACE_V3;
-    if (!emit_fill(background, face, radius)) return false;
+    if (!unselected_filter && !emit_fill(background, face, radius)) return false;
     const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
     if (state_opacity > 0.0F) {
       auto layer = context->semantic_colors[foreground];
@@ -902,8 +905,10 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2 |
         PLAINROOT_UI_STYLE_BORDER_WIDTH_V2;
     if (outlined && (chip_style.property_mask & custom_border) != custom_border) {
-      auto outline_color = context->semantic_colors[
-          PLAINROOT_UI_COLOR_OUTLINE_V3];
+      const uint32_t outline_role = unselected_filter
+          ? PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3
+          : PLAINROOT_UI_COLOR_OUTLINE_V3;
+      auto outline_color = context->semantic_colors[outline_role];
       if (!widget->enabled) outline_color[3] *= 0.12F;
       const float border = 1.0F;
       const plainroot_ui_rect_v1 edges[] = {

@@ -97,7 +97,9 @@ accessibility contract, and RTL behavior in its API and showcase example.
 Chips use a 32-unit visual face within a 40-unit desktop target so pointer and
 focus interaction remains comfortable. Each chip is an independent Tab stop;
 wrapping sets follow the logical leading edge in RTL. Filter chips expose their
-selected state and render a leading checkmark; assist and suggestion chips are
+selected state and render a leading checkmark. Unselected filter chips use a
+transparent fill, on-surface-variant label, and outline-variant border; the
+selected state uses the secondary container. Assist and suggestion chips are
 actions. Input chips remain deferred until removable token behavior is needed.
 
 ## Material 3 references

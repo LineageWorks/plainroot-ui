@@ -7,8 +7,6 @@
 
 namespace {
 
-constexpr float kPi = 3.14159265358979323846F;
-
 bool valid_progress(const plainroot_ui_widget *widget) {
   return widget != nullptr &&
          widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
@@ -80,51 +78,24 @@ bool emit_status_rectangle(plainroot_ui_context *context,
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
-bool emit_ring_segment(plainroot_ui_context *context,
-                       plainroot_render_command_list_v2 *commands,
-                       const plainroot_ui_rect_v1 &bounds, float angle,
-                       float radius, float thickness, float length,
-                       uint32_t color_role) {
-  const float cosine = std::cos(angle);
-  const float sine = std::sin(angle);
-  const float tx = -sine;
-  const float ty = cosine;
-  const float cx = bounds.x + bounds.width * 0.5F + cosine * radius;
-  const float cy = bounds.y + bounds.height * 0.5F + sine * radius;
-  const float half_length = length * 0.5F;
-  const float half_thickness = thickness * 0.5F;
-  const std::array<double, 8> points{
-      cx - tx * half_length - cosine * half_thickness,
-      cy - ty * half_length - sine * half_thickness,
-      cx + tx * half_length - cosine * half_thickness,
-      cy + ty * half_length - sine * half_thickness,
-      cx + tx * half_length + cosine * half_thickness,
-      cy + ty * half_length + sine * half_thickness,
-      cx - tx * half_length + cosine * half_thickness,
-      cy - ty * half_length + sine * half_thickness};
-  float left = static_cast<float>(points[0]);
-  float right = left;
-  float top = static_cast<float>(points[1]);
-  float bottom = top;
-  for (size_t index = 2; index < points.size(); index += 2) {
-    left = std::min(left, static_cast<float>(points[index]));
-    right = std::max(right, static_cast<float>(points[index]));
-    top = std::min(top, static_cast<float>(points[index + 1]));
-    bottom = std::max(bottom, static_cast<float>(points[index + 1]));
-  }
+bool emit_status_arc(plainroot_ui_context *context,
+                     plainroot_render_command_list_v2 *commands,
+                     const plainroot_ui_rect_v1 &bounds, float start_turn,
+                     float sweep_turn, float stroke_width,
+                     uint32_t color_role) {
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_CONVEX_POLYGON;
+  command.base.type = PLAINROOT_RENDER_COMMAND_ARC;
   const auto &color = context->semantic_colors[color_role];
   std::copy(color.begin(), color.end(), command.base.color);
-  command.base.x = left;
-  command.base.y = top;
-  command.base.width = right - left;
-  command.base.height = bottom - top;
-  command.base.bar_count = 4;
-  command.base.spectrum = points.data();
-  command.base.spectrum_count = static_cast<uint32_t>(points.size());
+  command.base.x = bounds.x;
+  command.base.y = bounds.y;
+  command.base.width = bounds.width;
+  command.base.height = bounds.height;
+  command.base.corner_radius = stroke_width;
+  command.uv[0] = start_turn;
+  command.uv[1] = sweep_turn;
   if (context->has_active_clip) {
     command.base.has_clip = 1;
     command.base.clip_x = context->active_clip.x;
@@ -179,42 +150,30 @@ bool emit_progress_indicator_internal(
                                  track_height * 0.5F);
   }
 
-  constexpr size_t kSegments = 60;
   const float diameter = std::min(widget->bounds.width, widget->bounds.height);
-  const float thickness = std::clamp(diameter * 0.09F, 3.0F, 4.0F);
-  const float radius = std::max(0.0F, diameter * 0.5F - thickness * 0.5F);
-  const float segment_length = std::max(
-      0.75F, 2.0F * radius * std::sin(kPi / static_cast<float>(kSegments)) -
-                 1.0F);
+  const float thickness = std::min(
+      std::clamp(diameter * 0.09F, 3.0F, 4.0F), diameter * 0.5F);
+  const plainroot_ui_rect_v1 circle_bounds{
+      sizeof(circle_bounds),
+      widget->bounds.x + (widget->bounds.width - diameter) * 0.5F,
+      widget->bounds.y + (widget->bounds.height - diameter) * 0.5F,
+      diameter, diameter};
   const float phase = context->theme.reduced_motion != 0U ||
                               context->theme.motion_scale <= 0.0F
                           ? 0.0F
                           : context->progress_phase;
-  const size_t first = widget->progress_determinate
-                           ? 0
-                           : static_cast<size_t>(phase * kSegments) % kSegments;
-  const size_t active_count = widget->progress_determinate
-                                  ? static_cast<size_t>(std::ceil(
-                                        widget->progress_value * kSegments))
-                                  : 15;
-  for (size_t index = 0; index < kSegments; ++index) {
-    const float angle = -kPi * 0.5F + static_cast<float>(index) *
-                            (2.0F * kPi / static_cast<float>(kSegments));
-    if (!emit_ring_segment(context, commands, widget->bounds, angle, radius,
-                           thickness, segment_length,
-                           PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3))
-      return false;
-  }
-  for (size_t index = 0; index < active_count; ++index) {
-    const size_t segment = (first + index) % kSegments;
-    const float angle = -kPi * 0.5F + static_cast<float>(segment) *
-                            (2.0F * kPi / static_cast<float>(kSegments));
-    if (!emit_ring_segment(context, commands, widget->bounds, angle, radius,
-                           thickness, segment_length,
-                           PLAINROOT_UI_COLOR_PRIMARY_V3))
-      return false;
-  }
-  return true;
+  if (!emit_status_arc(context, commands, circle_bounds, 0.75F, 1.0F,
+                       thickness,
+                       PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3))
+    return false;
+  const float start_turn = widget->progress_determinate
+                               ? 0.75F
+                               : std::fmod(0.75F + phase, 1.0F);
+  const float sweep_turn = widget->progress_determinate
+                               ? widget->progress_value
+                               : 0.25F;
+  return emit_status_arc(context, commands, circle_bounds, start_turn,
+                         sweep_turn, thickness, PLAINROOT_UI_COLOR_PRIMARY_V3);
 }
 
 } // namespace plainroot::ui::widgets

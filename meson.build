@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.12.0',
+  version: '0.13.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -28,7 +28,7 @@ if render_source_dir != '' or render_build_dir != ''
     link_args: ['-Wl,-rpath,' + render_build_dir],
   )
 else
-  render_dep = dependency('plainroot-render', version: '>= 0.5.0')
+  render_dep = dependency('plainroot-render', version: '>= 0.6.0')
 endif
 json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
 python = import('python').find_installation(required: true)
@@ -112,7 +112,7 @@ pkg.generate(
   description: 'Retained widgets, themed layout, and scene emission for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['plainroot-render >= 0.5.0'],
+  requires: ['plainroot-render >= 0.6.0'],
   requires_private: ['json-glib-1.0 >= 1.6.0'],
 )
 

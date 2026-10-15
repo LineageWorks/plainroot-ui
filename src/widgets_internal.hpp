@@ -126,6 +126,7 @@ struct plainroot_ui_widget {
   bool fab_large = false;
   float fab_icon_size = 24.0F;
   uint32_t progress_type = PLAINROOT_UI_PROGRESS_LINEAR;
+  uint32_t progress_style = PLAINROOT_UI_PROGRESS_STYLE_STANDARD;
   float progress_value = 0.0F;
   bool progress_determinate = true;
   plainroot_render_image_id image_id = 0;

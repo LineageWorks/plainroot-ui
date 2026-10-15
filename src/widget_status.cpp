@@ -82,7 +82,8 @@ bool emit_status_arc(plainroot_ui_context *context,
                      plainroot_render_command_list_v2 *commands,
                      const plainroot_ui_rect_v1 &bounds, float start_turn,
                      float sweep_turn, float stroke_width,
-                     uint32_t color_role) {
+                     uint32_t color_role, float wave_amplitude = 0.0F,
+                     float wave_length = 0.0F, float wave_phase = 0.0F) {
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
@@ -94,8 +95,44 @@ bool emit_status_arc(plainroot_ui_context *context,
   command.base.width = bounds.width;
   command.base.height = bounds.height;
   command.base.corner_radius = stroke_width;
+  command.base.bar_gap = wave_length;
   command.uv[0] = start_turn;
   command.uv[1] = sweep_turn;
+  command.uv[2] = wave_amplitude;
+  command.uv[3] = wave_phase;
+  if (context->has_active_clip) {
+    command.base.has_clip = 1;
+    command.base.clip_x = context->active_clip.x;
+    command.base.clip_y = context->active_clip.y;
+    command.base.clip_width = context->active_clip.width;
+    command.base.clip_height = context->active_clip.height;
+  }
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
+bool emit_status_wavy_line(plainroot_ui_context *context,
+                           plainroot_render_command_list_v2 *commands,
+                           const plainroot_ui_rect_v1 &bounds,
+                           float stroke_width, float wave_amplitude,
+                           float wave_length, float wave_phase,
+                           float start_fraction, float extent_fraction,
+                           uint32_t color_role) {
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_WAVY_LINE;
+  const auto &color = context->semantic_colors[color_role];
+  std::copy(color.begin(), color.end(), command.base.color);
+  command.base.x = bounds.x;
+  command.base.y = bounds.y;
+  command.base.width = bounds.width;
+  command.base.height = bounds.height;
+  command.base.corner_radius = stroke_width;
+  command.base.bar_gap = wave_length;
+  command.uv[0] = wave_amplitude;
+  command.uv[1] = wave_phase;
+  command.uv[2] = start_fraction;
+  command.uv[3] = extent_fraction;
   if (context->has_active_clip) {
     command.base.has_clip = 1;
     command.base.clip_x = context->active_clip.x;
@@ -116,6 +153,41 @@ bool emit_progress_indicator_internal(
   if (widget->role != PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR ||
       widget->bounds.width <= 0.0F || widget->bounds.height <= 0.0F)
     return true;
+  const bool wavy =
+      widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY;
+  const float phase = !widget->progress_determinate &&
+                              context->theme.reduced_motion == 0U &&
+                              context->theme.motion_scale > 0.0F
+                          ? context->progress_phase
+                          : 0.0F;
+  if (wavy && widget->progress_type == PLAINROOT_UI_PROGRESS_LINEAR) {
+    const float stroke_width = std::min(8.0F, widget->bounds.height);
+    const float wave_amplitude = std::min(
+        2.0F, std::max(0.0F, (widget->bounds.height - stroke_width) * 0.5F));
+    if (wave_amplitude <= 0.0F) return true;
+    const plainroot_ui_rect_v1 bounds{sizeof(bounds), widget->bounds.x,
+                                     widget->bounds.y, widget->bounds.width,
+                                     widget->bounds.height};
+    if (!emit_status_wavy_line(
+            context, commands, bounds, stroke_width, wave_amplitude, 20.0F,
+            phase, 0.0F, 1.0F,
+            PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3))
+      return false;
+    float start_fraction = 0.0F;
+    float extent_fraction = widget->progress_value;
+    if (!widget->progress_determinate) {
+      extent_fraction = 0.32F;
+      const float travel = 1.0F - extent_fraction;
+      const float triangle = phase < 0.5F ? phase * 2.0F
+                                          : 2.0F - phase * 2.0F;
+      start_fraction = travel * triangle;
+    }
+    return extent_fraction <= 0.0F ||
+           emit_status_wavy_line(
+               context, commands, bounds, stroke_width, wave_amplitude, 20.0F,
+               phase, start_fraction, extent_fraction,
+               PLAINROOT_UI_COLOR_PRIMARY_V3);
+  }
   if (widget->progress_type == PLAINROOT_UI_PROGRESS_LINEAR) {
     const float track_height = std::min(4.0F, widget->bounds.height);
     const float y = widget->bounds.y +
@@ -151,20 +223,22 @@ bool emit_progress_indicator_internal(
   }
 
   const float diameter = std::min(widget->bounds.width, widget->bounds.height);
-  const float thickness = std::min(
-      std::clamp(diameter * 0.09F, 3.0F, 4.0F), diameter * 0.5F);
   const plainroot_ui_rect_v1 circle_bounds{
       sizeof(circle_bounds),
       widget->bounds.x + (widget->bounds.width - diameter) * 0.5F,
       widget->bounds.y + (widget->bounds.height - diameter) * 0.5F,
       diameter, diameter};
-  const float phase = context->theme.reduced_motion != 0U ||
-                              context->theme.motion_scale <= 0.0F
-                          ? 0.0F
-                          : context->progress_phase;
+  const float stroke_width = wavy
+                                 ? std::min(8.0F, diameter * 0.25F)
+                                 : std::min(
+                                       std::clamp(diameter * 0.09F, 3.0F,
+                                                  4.0F),
+                                       diameter * 0.5F);
+  const float wave_amplitude = wavy ? std::min(2.0F, diameter * 0.05F) : 0.0F;
   if (!emit_status_arc(context, commands, circle_bounds, 0.75F, 1.0F,
-                       thickness,
-                       PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3))
+                       stroke_width,
+                       PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3,
+                       wave_amplitude, wavy ? 20.0F : 0.0F, phase))
     return false;
   const float start_turn = widget->progress_determinate
                                ? 0.75F
@@ -173,7 +247,8 @@ bool emit_progress_indicator_internal(
                                ? widget->progress_value
                                : 0.25F;
   return emit_status_arc(context, commands, circle_bounds, start_turn,
-                         sweep_turn, thickness, PLAINROOT_UI_COLOR_PRIMARY_V3);
+                         sweep_turn, stroke_width, PLAINROOT_UI_COLOR_PRIMARY_V3,
+                         wave_amplitude, wavy ? 20.0F : 0.0F, phase);
 }
 
 } // namespace plainroot::ui::widgets
@@ -225,6 +300,29 @@ plainroot_ui_progress_indicator_set_indeterminate_v1(
       set_progress_animation_state(indicator->owner);
     plainroot::ui::widgets::mark_dirty(indicator->owner);
   }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_style_v1(plainroot_ui_widget *indicator,
+                                             uint32_t style) {
+  if (!valid_progress(indicator) ||
+      (style != PLAINROOT_UI_PROGRESS_STYLE_STANDARD &&
+       style != PLAINROOT_UI_PROGRESS_STYLE_WAVY))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (indicator->progress_style != style) {
+    indicator->progress_style = style;
+    plainroot::ui::widgets::mark_dirty(indicator->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_progress_indicator_get_style_v1(
+    const plainroot_ui_widget *indicator, uint32_t *style) {
+  if (!valid_progress(indicator) || style == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *style = indicator->progress_style;
   return PLAINROOT_UI_RESULT_OK;
 }
 

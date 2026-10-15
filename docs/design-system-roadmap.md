@@ -115,8 +115,10 @@ Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
 the inverse surface color roles. Tooltip text supplements the accessible name.
 Nested submenus and scrolling for long menus remain follow-up work.
 
-Progress indicators support normalized determinate values and indeterminate
-motion. Reduced motion keeps indeterminate indicators static, while
+Progress indicators support normalized determinate values, standard and wavy
+visual styles, and indeterminate motion for both linear and circular shapes.
+The public style enum leaves room to add treatments without changing widget
+creation. Reduced motion keeps indeterminate indicators static, while
 accessibility snapshots report a busy state and expose a value only when the
 indicator is determinate. Snackbars sit above the window content, use inverse
 surface colors, preserve the user's existing focus, and can expose one action.

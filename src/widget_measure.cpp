@@ -12,10 +12,15 @@ namespace {
 using Size = plainroot_ui_natural_size;
 
 Size measure_layout(const plainroot_ui_widget* widget) {
-  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
+  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR) {
+    if (widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY)
+      return widget->progress_type == PLAINROOT_UI_PROGRESS_CIRCULAR
+                 ? Size{52.0F, 52.0F}
+                 : Size{160.0F, 16.0F};
     return widget->progress_type == PLAINROOT_UI_PROGRESS_CIRCULAR
                ? Size{48.0F, 48.0F}
                : Size{160.0F, 4.0F};
+  }
   if (widget->children.empty() &&
       widget->role != PLAINROOT_UI_WIDGET_LIST_ITEM)
     return {};

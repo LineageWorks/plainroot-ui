@@ -117,6 +117,12 @@ typedef enum plainroot_ui_progress_indicator_type_v1 {
   PLAINROOT_UI_PROGRESS_CIRCULAR = 2,
 } plainroot_ui_progress_indicator_type_v1;
 
+typedef enum plainroot_ui_progress_indicator_style_v1 {
+  /* Append new styles while preserving existing values. */
+  PLAINROOT_UI_PROGRESS_STYLE_STANDARD = 1,
+  PLAINROOT_UI_PROGRESS_STYLE_WAVY = 2,
+} plainroot_ui_progress_indicator_style_v1;
+
 typedef enum plainroot_ui_button_style_v1 {
   /* RAISED is retained as the original name for the filled style. */
   PLAINROOT_UI_BUTTON_STYLE_RAISED = 1,
@@ -654,7 +660,8 @@ plainroot_ui_widget_set_tooltip_v1(plainroot_ui_widget *widget,
                                    const char *utf8, uint32_t utf8_length);
 /* Progress values are normalized to 0..1. Indeterminate indicators animate
  * through the context animation API and become static when reduced motion is
- * enabled. Their accessibility snapshot reports determinate values. */
+ * enabled. Their accessibility snapshot reports determinate values. The
+ * extensible style enum selects the visual treatment. STANDARD is the default. */
 PLAINROOT_UI_API plainroot_ui_widget *
 plainroot_ui_progress_indicator_create_v1(
     plainroot_ui_context *context, uint32_t type, uint32_t determinate,
@@ -665,6 +672,12 @@ plainroot_ui_progress_indicator_set_value_v1(plainroot_ui_widget *indicator,
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_progress_indicator_set_indeterminate_v1(
     plainroot_ui_widget *indicator, uint32_t indeterminate);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_style_v1(plainroot_ui_widget *indicator,
+                                             uint32_t style);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_get_style_v1(
+    const plainroot_ui_widget *indicator, uint32_t *style);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_progress_indicator_get_value_v1(
     const plainroot_ui_widget *indicator, float *value,

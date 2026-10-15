@@ -274,12 +274,15 @@ size_t cursor_in_line(const plainroot_ui_widget* field,
   metrics.struct_size = sizeof(metrics);
   if (!plainroot_render_text_layout_metrics_v1(layout, &metrics))
     return line_start;
-  const bool rtl = field->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+  const uint32_t direction =
+      plainroot::ui::widgets::text_direction_internal(field);
+  const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
   const float origin = rtl
       ? field->bounds.x + field->bounds.width - right - metrics.advance_x
       : field->bounds.x + left;
-  const size_t local = plainroot::ui::widgets::text_layout_cursor_from_x_internal(
-      layout, line_length, x - origin, field->owner->text_direction);
+  const size_t local =
+      plainroot::ui::widgets::text_layout_cursor_from_x_internal(
+          layout, line_length, x - origin, direction);
   return line_start + std::min(local, line_length);
 }
 
@@ -291,7 +294,9 @@ size_t cursor_from_x(const plainroot_ui_widget* field, float x) {
     const float right = plainroot::ui::widgets::styled_padding_internal(
         field, 2, plainroot::ui::widgets::spacing_token_internal(
                       field->owner, PLAINROOT_UI_SPACE_4));
-    const bool rtl = field->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+    const uint32_t direction =
+        plainroot::ui::widgets::text_direction_internal(field);
+    const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
     const float origin = rtl
         ? field->bounds.x + field->bounds.width - right -
               field->display_metrics.advance_x
@@ -305,7 +310,7 @@ size_t cursor_from_x(const plainroot_ui_widget* field, float x) {
     const size_t position =
         plainroot::ui::widgets::text_layout_cursor_from_x_internal(
             field->display_layout, masked_length, x - origin,
-            field->owner->text_direction);
+            direction);
     const size_t character = std::min(position / 3, byte_positions.size() - 1);
     return byte_positions[character];
   }
@@ -1075,12 +1080,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               (void)plainroot::ui::widgets::rich_text_activate_link_internal(
                   focused, context->focused_link_run);
           } else if (event->key == PLAINROOT_UI_KEY_LEFT) {
-            focused->cursor = context->text_direction == PLAINROOT_UI_TEXT_RTL
+            const bool rtl =
+                plainroot::ui::widgets::text_direction_internal(focused) ==
+                PLAINROOT_UI_TEXT_RTL;
+            focused->cursor = rtl
                 ? next_character(focused->text, focused->cursor)
                 : previous_character(focused->text, focused->cursor);
             if (!shift) focused->selection_anchor = focused->cursor;
           } else if (event->key == PLAINROOT_UI_KEY_RIGHT) {
-            focused->cursor = context->text_direction == PLAINROOT_UI_TEXT_RTL
+            const bool rtl =
+                plainroot::ui::widgets::text_direction_internal(focused) ==
+                PLAINROOT_UI_TEXT_RTL;
+            focused->cursor = rtl
                 ? previous_character(focused->text, focused->cursor)
                 : next_character(focused->text, focused->cursor);
             if (!shift) focused->selection_anchor = focused->cursor;
@@ -1124,7 +1135,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           const uint32_t count = static_cast<uint32_t>(focused->children.size());
           const bool move_to_previous =
               (event->key == PLAINROOT_UI_KEY_LEFT) !=
-              (context->text_direction == PLAINROOT_UI_TEXT_RTL);
+              (plainroot::ui::widgets::text_direction_internal(focused) ==
+               PLAINROOT_UI_TEXT_RTL);
           const uint32_t next = move_to_previous
               ? (focused->active_index + count - 1) % count
               : (focused->active_index + 1) % count;
@@ -1187,7 +1199,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           move_radio(context,
               focused->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
               event->key == PLAINROOT_UI_KEY_UP ||
-              context->text_direction != PLAINROOT_UI_TEXT_RTL);
+              plainroot::ui::widgets::text_direction_internal(focused) !=
+                  PLAINROOT_UI_TEXT_RTL);
         } else if (focused != nullptr &&
                    (focused->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
                     focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
@@ -1197,7 +1210,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           move_radio(context,
               focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION &&
               event->key == PLAINROOT_UI_KEY_RIGHT &&
-              context->text_direction == PLAINROOT_UI_TEXT_RTL);
+              plainroot::ui::widgets::text_direction_internal(focused) ==
+                  PLAINROOT_UI_TEXT_RTL);
         } else if (focused != nullptr &&
                    (focused->role == PLAINROOT_UI_WIDGET_SLIDER ||
                     focused->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) &&

@@ -49,7 +49,7 @@ plainroot_ui_result_v1 make_text_layout(
     const plainroot_ui_context* context, const std::string& text,
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
-    plainroot_render_text_metrics_v1* metrics) {
+    plainroot_render_text_metrics_v1* metrics, uint32_t text_direction) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -59,7 +59,10 @@ plainroot_ui_result_v1 make_text_layout(
   options.utf8 = text.data();
   options.utf8_length = static_cast<uint32_t>(text.size());
   options.font_size = context->theme.font_size;
-  options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
+  const uint32_t direction =
+      text_direction == PLAINROOT_UI_TEXT_DIRECTION_INHERIT
+          ? context->text_direction : text_direction;
+  options.direction = direction == PLAINROOT_UI_TEXT_RTL
                           ? PLAINROOT_RENDER_TEXT_RTL
                           : PLAINROOT_RENDER_TEXT_LTR;
   // A single run can contain both a Latin product name and Arabic prose.

@@ -12,6 +12,15 @@
 
 namespace plainroot::ui::widgets {
 
+uint32_t text_direction_internal(const plainroot_ui_widget* widget) {
+  for (auto* current = widget; current != nullptr; current = current->parent)
+    if (current->text_direction != PLAINROOT_UI_TEXT_DIRECTION_INHERIT)
+      return current->text_direction;
+  return widget != nullptr && widget->owner != nullptr
+      ? widget->owner->text_direction
+      : static_cast<uint32_t>(PLAINROOT_UI_TEXT_LTR);
+}
+
 bool owns_widget(const plainroot_ui_context* context,
                  const plainroot_ui_widget* widget) {
   if (context == nullptr || widget == nullptr || widget->owner != context)
@@ -78,7 +87,8 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
   metrics.struct_size = sizeof(metrics);
   const auto result = make_text_layout(widget->owner, text,
                                       widget->owner->text_context, &layout,
-                                      &metrics);
+                                      &metrics,
+                                      text_direction_internal(widget));
   if (result != PLAINROOT_UI_RESULT_OK) return result;
   plainroot_render_text_layout* display_layout = nullptr;
   if (widget->field_mode == 2) {
@@ -89,7 +99,7 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
     display_metrics.struct_size = sizeof(display_metrics);
     const auto display_result = make_text_layout(
         widget->owner, masked, widget->owner->text_context, &display_layout,
-        &display_metrics);
+        &display_metrics, text_direction_internal(widget));
     if (display_result != PLAINROOT_UI_RESULT_OK) {
       plainroot_render_text_layout_destroy(layout);
       return display_result;
@@ -104,6 +114,7 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
   widget->text_layout = layout;
   widget->display_layout = display_layout;
   widget->text_metrics = metrics;
+  widget->text_layout_direction = text_direction_internal(widget);
   mark_dirty(widget->owner);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -200,6 +211,7 @@ plainroot_ui_widget* create_text_widget(plainroot_ui_context* context,
     widget->text = std::move(text);
     widget->text_layout = layout;
     widget->text_metrics = metrics;
+    widget->text_layout_direction = context->text_direction;
     widget->color_role = color_role;
     widget->callback = callback;
     widget->callback_data = callback_data;
@@ -776,6 +788,20 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
   } catch (...) {
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
+}
+
+plainroot_ui_result_v1 plainroot_ui_widget_set_text_direction_v1(
+    plainroot_ui_widget* widget, uint32_t text_direction) {
+  if (widget == nullptr ||
+      (text_direction != PLAINROOT_UI_TEXT_DIRECTION_INHERIT &&
+       text_direction != PLAINROOT_UI_TEXT_LTR &&
+       text_direction != PLAINROOT_UI_TEXT_RTL) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->text_direction == text_direction) return PLAINROOT_UI_RESULT_OK;
+  widget->text_direction = text_direction;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(

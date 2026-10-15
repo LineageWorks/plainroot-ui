@@ -79,7 +79,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
   try {
     const auto& context = *widget->owner;
     const float font_size = context.theme.font_size;
-    const uint32_t direction = context.text_direction;
+    const uint32_t direction = text_direction_internal(widget);
     const std::string& language = context.language;
     for (auto& entry : widget->paragraph_layout_cache) {
       if (entry.text_revision == widget->rich_text_revision &&
@@ -214,10 +214,10 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
     if (local_x >= fragment_left && local_x <= fragment_right)
       return fragment_cursor_at_x(
           fragment, metrics, begin, end, local_x,
-          widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL);
+          text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL);
   }
   if (!has_fragment) return 0;
-  const bool rtl = widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
   if (local_x < visual_left) return rtl ? logical_end : logical_begin;
   if (local_x > visual_right) return rtl ? logical_begin : logical_end;
   return rtl ? logical_end : logical_begin;

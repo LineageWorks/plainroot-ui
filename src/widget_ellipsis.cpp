@@ -9,6 +9,11 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_LABEL)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t text_direction = text_direction_internal(widget);
+  if (widget->text_layout_direction != text_direction) {
+    const auto result = set_widget_text_internal(widget, widget->text);
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
+  }
   if (widget->ellipsis_source_layout == widget->text_layout &&
       widget->ellipsis_width == available_width)
     return PLAINROOT_UI_RESULT_OK;
@@ -54,7 +59,7 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
     metrics.struct_size = sizeof(metrics);
     const auto result = make_text_layout(widget->owner, candidate,
                                         widget->owner->text_context, &layout,
-                                        &metrics);
+                                        &metrics, text_direction);
     if (result != PLAINROOT_UI_RESULT_OK) {
       plainroot_render_text_layout_destroy(best_layout);
       return result;

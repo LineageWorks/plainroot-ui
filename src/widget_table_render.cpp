@@ -79,7 +79,9 @@ bool emit_cell_text(plainroot_ui_context* context,
     color_role = style.text_color_role;
   std::copy(context->semantic_colors[color_role].begin(),
             context->semantic_colors[color_role].end(), command.base.color);
-  const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+  const bool rtl =
+      plainroot::ui::widgets::text_direction_internal(table) ==
+      PLAINROOT_UI_TEXT_RTL;
   command.base.x = rtl
       ? cell_bounds.x + cell_bounds.width - horizontal_padding -
             text.metrics.advance_x
@@ -119,6 +121,7 @@ std::vector<float> table_column_widths_internal(
     const plainroot_ui_widget* table, float available_width) {
   std::vector<float> widths;
   if (table == nullptr || table->owner == nullptr) return widths;
+  (void)ensure_table_text_direction_internal(table);
   widths.reserve(table->table_columns.size());
   const float horizontal_padding = 2.0F * spacing_token_internal(
       table->owner, PLAINROOT_UI_SPACE_3);
@@ -164,9 +167,12 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* table,
                                 plainroot_render_command_list_v2* commands) {
   if (context == nullptr || table == nullptr || commands == nullptr) return false;
+  if (ensure_table_text_direction_internal(table) != PLAINROOT_UI_RESULT_OK)
+    return false;
   const auto widths = table_column_widths_internal(table, table->bounds.width);
   const float row_height = table_row_height_internal(table);
   const float rule = kTableRuleWidth;
+  const bool rtl = text_direction_internal(table) == PLAINROOT_UI_TEXT_RTL;
   const auto row_bounds = [&](size_t row) {
     const float y = table->bounds.y +
                     static_cast<float>(row) * (row_height + rule);
@@ -178,20 +184,20 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
                       PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGH_V3,
                       row_bounds(0)))
     return false;
-  float x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+  float x = rtl
       ? table->bounds.x + table->bounds.width : table->bounds.x;
   for (size_t column = 0; column < widths.size(); ++column) {
     const float width = widths[column];
-    if (context->text_direction == PLAINROOT_UI_TEXT_RTL) x -= width;
+    if (rtl) x -= width;
     const plainroot_ui_rect_v1 cell{sizeof(plainroot_ui_rect_v1), x,
         table->bounds.y, width, row_height};
     if (!emit_cell_text(context, table, commands,
                         table->table_columns[column].header, cell,
                         PLAINROOT_UI_COLOR_ON_SURFACE_V3))
       return false;
-    if (context->text_direction == PLAINROOT_UI_TEXT_LTR) x += width;
+    if (!rtl) x += width;
     if (column + 1 < widths.size()) {
-      const float rule_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+      const float rule_x = rtl
           ? x - rule : x;
       if (!emit_rectangle(context, table, commands,
                           PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3,
@@ -199,7 +205,7 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
                               rule_x, table->bounds.y, rule,
                               row_height + rule}))
         return false;
-      if (context->text_direction == PLAINROOT_UI_TEXT_RTL) x -= rule;
+      if (rtl) x -= rule;
       else x += rule;
     }
   }
@@ -216,20 +222,20 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
         !emit_rectangle(context, table, commands,
                         PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3, bounds))
       return false;
-    x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    x = rtl
         ? table->bounds.x + table->bounds.width : table->bounds.x;
     for (size_t column = 0; column < widths.size(); ++column) {
       const float width = widths[column];
-      if (context->text_direction == PLAINROOT_UI_TEXT_RTL) x -= width;
+      if (rtl) x -= width;
       const plainroot_ui_rect_v1 cell{sizeof(plainroot_ui_rect_v1), x,
           bounds.y, width, row_height};
       if (!emit_cell_text(context, table, commands,
                           table->table_rows[row].cells[column], cell,
                           PLAINROOT_UI_COLOR_ON_SURFACE_V3))
         return false;
-      if (context->text_direction == PLAINROOT_UI_TEXT_LTR) x += width;
+      if (!rtl) x += width;
       if (column + 1 < widths.size()) {
-        const float rule_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+        const float rule_x = rtl
             ? x - rule : x;
         if (!emit_rectangle(context, table, commands,
                             PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3,
@@ -237,7 +243,7 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
                                 rule_x, bounds.y, rule,
                                 row_height + rule}))
           return false;
-        if (context->text_direction == PLAINROOT_UI_TEXT_RTL) x -= rule;
+        if (rtl) x -= rule;
         else x += rule;
       }
     }

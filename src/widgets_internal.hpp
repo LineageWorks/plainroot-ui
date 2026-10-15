@@ -52,6 +52,7 @@ struct plainroot_ui_table_text_data {
   std::string text;
   plainroot_render_text_layout* layout = nullptr;
   plainroot_render_text_metrics_v1 metrics{};
+  uint32_t layout_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
 };
 
 struct plainroot_ui_table_column_data {
@@ -67,6 +68,8 @@ struct plainroot_ui_widget {
   plainroot_ui_context* owner = nullptr;
   uint32_t role = PLAINROOT_UI_WIDGET_CONTAINER;
   uint32_t axis = PLAINROOT_UI_AXIS_VERTICAL;
+  uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  uint32_t text_layout_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
   uint32_t color_role = PLAINROOT_UI_COLOR_ON_SURFACE_V3;
   float spacing = 0.0F;
   float flex_weight = 0.0F;
@@ -282,12 +285,14 @@ float styled_margin_internal(const plainroot_ui_widget* widget,
                              uint32_t edge, float fallback);
 float spacing_token_internal(const plainroot_ui_context* context,
                             uint32_t token);
+uint32_t text_direction_internal(const plainroot_ui_widget* widget);
 
 plainroot_ui_result_v1 make_text_layout(
     const plainroot_ui_context* context, const std::string& text,
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
-    plainroot_render_text_metrics_v1* metrics);
+    plainroot_render_text_metrics_v1* metrics,
+    uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 
@@ -337,6 +342,8 @@ bool dropdown_contains_point_internal(const plainroot_ui_widget* dropdown,
 bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
 plainroot_ui_natural_size table_natural_size_internal(
+    const plainroot_ui_widget* table);
+plainroot_ui_result_v1 ensure_table_text_direction_internal(
     const plainroot_ui_widget* table);
 float table_row_height_internal(const plainroot_ui_widget* table);
 std::vector<float> table_column_widths_internal(

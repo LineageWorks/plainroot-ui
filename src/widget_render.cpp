@@ -335,7 +335,9 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
             context->semantic_colors[color_role].end(), command.base.color);
   command.base.color[3] *= opacity;
   command.base.x = widget->bounds.x + x_offset;
-  if (context->text_direction == PLAINROOT_UI_TEXT_RTL && align_end)
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  if (rtl && align_end)
     command.base.x = widget->bounds.x + widget->bounds.width - x_offset -
                      std::abs(metrics.advance_x);
   const float text_height = metrics.ascent + metrics.descent;
@@ -426,7 +428,8 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
       const size_t local_end = selection_end >= source_end
           ? fragment.source_length
           : std::min(fragment.source_length, selection_end - source_begin);
-      const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                       PLAINROOT_UI_TEXT_RTL;
       const auto position_x = [&](size_t byte_offset) {
         if (byte_offset >= fragment.source_length)
           return rtl ? 0.0F : metrics.advance_x;
@@ -555,7 +558,8 @@ float text_position_x(const plainroot_ui_widget* widget, size_t position) {
     layout = widget->display_layout;
   }
   return plainroot::ui::widgets::text_layout_cursor_x_internal(
-      layout, layout_position, layout_length, widget->owner->text_direction);
+      layout, layout_position, layout_length,
+      plainroot::ui::widgets::text_direction_internal(widget));
 }
 
 size_t text_character_index(const std::string& text, size_t byte_offset) {
@@ -742,7 +746,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                    0.0F, true))
       return false;
     const float thickness = std::max(1.0F, context->theme.focus_width);
-    const float underline_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float underline_x =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width - widget->text_metrics.advance_x
         : widget->bounds.x;
     plainroot_ui_rect_v1 underline{sizeof(underline), underline_x,
@@ -764,7 +770,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
             header, widget_corner_radius(widget)) ||
         !emit_text_at(context, widget, commands, widget->text_layout,
                       widget->text_metrics, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-                      context->text_direction == PLAINROOT_UI_TEXT_RTL
+                      plainroot::ui::widgets::text_direction_internal(widget) ==
+                              PLAINROOT_UI_TEXT_RTL
                           ? widget->bounds.x + widget->bounds.width -
                                 widget->text_metrics.advance_x -
                                 context->theme.font_size * 1.4F
@@ -772,7 +779,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                       widget->bounds.y + 2.0F))
       return false;
     const float indicator_size = std::max(2.0F, context->theme.focus_width);
-    const float center_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float center_x =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width -
               context->theme.font_size * 0.55F
         : widget->bounds.x + context->theme.font_size * 0.55F;
@@ -806,7 +815,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     control.y += outline;
     control.width = std::max(0.0F, control.width - outline * 2.0F);
     control.height = std::max(0.0F, control.height - outline * 2.0F);
-    const float text_edge_inset = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float text_edge_inset =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? plainroot::ui::widgets::styled_padding_internal(
               widget, 2, plainroot::ui::widgets::spacing_token_internal(
                   context, PLAINROOT_UI_SPACE_4)) + 28.0F
@@ -818,7 +829,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         !emit_text(context, widget, commands, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
                    text_edge_inset, true))
       return false;
-    const float center_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float center_x =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? control.x + plainroot::ui::widgets::styled_padding_internal(
               widget, 0, plainroot::ui::widgets::spacing_token_internal(
                   context, PLAINROOT_UI_SPACE_4))
@@ -1012,7 +1025,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const auto& field_metrics = widget->field_mode == 2 &&
                                         widget->display_layout != nullptr
         ? widget->display_metrics : widget->text_metrics;
-    const float text_origin = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float text_origin =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width - inset -
               field_metrics.advance_x
         : widget->bounds.x + inset;
@@ -1111,7 +1126,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       const float top = area.y + inset_top +
                         static_cast<float>(index - first_line) * line_height;
       float x = area.x + inset_left;
-      if (context->text_direction == PLAINROOT_UI_TEXT_RTL)
+      if (plainroot::ui::widgets::text_direction_internal(widget) ==
+          PLAINROOT_UI_TEXT_RTL)
         x += std::max(0.0F, area.width - inset_left - inset_right -
                               line.metrics.advance_x);
       const size_t line_end = line.start + line.length;
@@ -1150,7 +1166,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         const size_t local = widget->cursor - line.start;
         const float caret_offset =
             plainroot::ui::widgets::text_layout_cursor_x_internal(
-                line.layout, local, line.length, context->text_direction);
+                line.layout, local, line.length,
+                plainroot::ui::widgets::text_direction_internal(widget));
         plainroot_ui_rect_v1 caret{};
         caret.struct_size = sizeof(caret);
         caret.x = x + caret_offset;
@@ -1222,7 +1239,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   } else if (widget->role == PLAINROOT_UI_WIDGET_SLIDER) {
     const float label_height = widget->text_metrics.ascent +
                                widget->text_metrics.descent;
-    const float label_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float label_x =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width -
               plainroot::ui::widgets::styled_padding_internal(widget, 2, 0.0F) -
               widget->text_metrics.advance_x
@@ -1267,7 +1286,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                         thumb, thumb_size * 0.5F))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) {
-    const float label_x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float label_x =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width -
               plainroot::ui::widgets::styled_padding_internal(widget, 2, 0.0F) -
               widget->text_metrics.advance_x
@@ -1389,7 +1410,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         std::max(0.0F, (content_height - side) * 0.5F);
     plainroot_ui_rect_v1 indicator{};
     indicator.struct_size = sizeof(indicator);
-    indicator.x = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    indicator.x = plainroot::ui::widgets::text_direction_internal(widget) ==
+                          PLAINROOT_UI_TEXT_RTL
         ? widget->bounds.x + widget->bounds.width -
               plainroot::ui::widgets::styled_padding_internal(widget, 2, 0.0F) -
               side
@@ -1429,7 +1451,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           indicator, radio ? side * 0.22F : 1.0F))
         return false;
     }
-    const float label_edge_inset = context->text_direction == PLAINROOT_UI_TEXT_RTL
+    const float label_edge_inset =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
         ? plainroot::ui::widgets::styled_padding_internal(widget, 2, 0.0F) + side +
               plainroot::ui::widgets::spacing_token_internal(
                   context, PLAINROOT_UI_SPACE_3)
@@ -1447,7 +1471,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         plainroot::ui::widgets::tabs_header_height_internal(widget));
     const float tab_width = widget->bounds.width /
                             static_cast<float>(widget->children.size());
-    const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const size_t visual_index = rtl
           ? widget->children.size() - index - 1 : index;

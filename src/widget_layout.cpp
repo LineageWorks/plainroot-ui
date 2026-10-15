@@ -84,6 +84,8 @@ void stage_grid(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
   if (widget->children.empty()) return;
   const size_t columns = widget->grid_columns;
   const size_t rows = (widget->children.size() + columns - 1) / columns;
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                   PLAINROOT_UI_TEXT_RTL;
   const float column_spacing = columns > 1
       ? std::min(plainroot::ui::widgets::styled_gap_internal(
                      widget, widget->column_spacing),
@@ -109,7 +111,8 @@ void stage_grid(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
     for (size_t column = 0; column < columns; ++column) {
       const size_t index = row * columns + column;
       if (index >= widget->children.size()) break;
-      const float x = bounds.x + static_cast<float>(column) *
+      const size_t visual_column = rtl ? columns - column - 1 : column;
+      const float x = bounds.x + static_cast<float>(visual_column) *
           (width + column_spacing);
       plainroot::ui::widgets::stage_layout_internal(widget->children[index],
           child_rect(x, y, width, row_heights[row]), staged);
@@ -415,7 +418,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         std::max(0.0F, bounds.height - top - bottom));
     std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
     std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
-    const bool rtl = widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL;
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const size_t child_index = rtl ? widget->children.size() - index - 1 : index;
       const Size size = natural_size_internal(widget->children[child_index]);
@@ -448,7 +452,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
   const bool reverse_horizontal =
       widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL &&
-      widget->owner->text_direction == PLAINROOT_UI_TEXT_RTL &&
+      plainroot::ui::widgets::text_direction_internal(widget) ==
+          PLAINROOT_UI_TEXT_RTL &&
       (widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
        widget->role == PLAINROOT_UI_WIDGET_PAGINATION);
   for (size_t index = 0; index < widget->children.size(); ++index) {

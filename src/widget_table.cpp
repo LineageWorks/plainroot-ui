@@ -23,6 +23,45 @@ void destroy_rows(std::vector<plainroot_ui_table_row_data>& rows) {
 
 }  // namespace
 
+namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 ensure_table_text_direction_internal(
+    const plainroot_ui_widget* table) {
+  if (table == nullptr || table->role != PLAINROOT_UI_WIDGET_TABLE ||
+      table->owner == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t direction = text_direction_internal(table);
+  auto refresh = [table, direction](plainroot_ui_table_text_data& text) {
+    if (text.layout_direction == direction) return PLAINROOT_UI_RESULT_OK;
+    plainroot_render_text_layout* layout = nullptr;
+    plainroot_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    const auto result = make_text_layout(
+        table->owner, text.text, table->owner->text_context, &layout, &metrics,
+        direction);
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
+    plainroot_render_text_layout_destroy(text.layout);
+    text.layout = layout;
+    text.metrics = metrics;
+    text.layout_direction = direction;
+    return PLAINROOT_UI_RESULT_OK;
+  };
+  auto* mutable_table = const_cast<plainroot_ui_widget*>(table);
+  for (auto& column : mutable_table->table_columns) {
+    const auto result = refresh(column.header);
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
+  }
+  for (auto& row : mutable_table->table_rows) {
+    for (auto& cell : row.cells) {
+      const auto result = refresh(cell);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+    }
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+}  // namespace plainroot::ui::widgets
+
 extern "C" plainroot_ui_widget* plainroot_ui_table_create_v1(
     plainroot_ui_context* context,
     const plainroot_ui_table_column_v1* columns, uint32_t column_count,
@@ -60,11 +99,13 @@ extern "C" plainroot_ui_widget* plainroot_ui_table_create_v1(
       column.header.text.assign(input.header_utf8, input.header_length);
       const auto result = plainroot::ui::widgets::make_text_layout(
           context, column.header.text, context->text_context,
-          &column.header.layout, &column.header.metrics);
+          &column.header.layout, &column.header.metrics,
+          context->text_direction);
       if (result != PLAINROOT_UI_RESULT_OK) {
         destroy_columns(prepared);
         return nullptr;
       }
+      column.header.layout_direction = context->text_direction;
     }
     if (total_weight <= 0.0) {
       destroy_columns(prepared);
@@ -119,11 +160,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_table_set_rows_v1(
                          input.utf8_length);
         const auto result = plainroot::ui::widgets::make_text_layout(
             table->owner, cell.text, table->owner->text_context,
-            &cell.layout, &cell.metrics);
+            &cell.layout, &cell.metrics, table->owner->text_direction);
         if (result != PLAINROOT_UI_RESULT_OK) {
           destroy_rows(replacement);
           return result;
         }
+        cell.layout_direction = table->owner->text_direction;
       }
     }
   } catch (const std::bad_alloc&) {

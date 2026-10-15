@@ -20,6 +20,7 @@ typedef int (*plainroot_ui_widget_render_fn)(
     plainroot_render_command_list_v2 *commands);
 
 typedef enum plainroot_ui_text_direction_v1 {
+  PLAINROOT_UI_TEXT_DIRECTION_INHERIT = 0,
   PLAINROOT_UI_TEXT_LTR = 1,
   PLAINROOT_UI_TEXT_RTL = 2,
 } plainroot_ui_text_direction_v1;
@@ -639,6 +640,11 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_form_field_create_v1(
     uint32_t description_length, float spacing, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
     plainroot_ui_widget *parent, plainroot_ui_widget *child);
+/* Overrides text direction for this widget and its descendants. INHERIT
+ * clears the override and follows the nearest ancestor or UI context. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_text_direction_v1(
+    plainroot_ui_widget *widget, uint32_t text_direction);
 /* Detaches a child while keeping the widget owned by its context. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     plainroot_ui_widget *parent, plainroot_ui_widget *child);

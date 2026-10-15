@@ -21,6 +21,16 @@ bool contains_descendant(const plainroot_ui_widget* root,
   return false;
 }
 
+bool contains_indeterminate_progress(const plainroot_ui_widget* root) {
+  if (root == nullptr) return false;
+  if (root->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+      !root->progress_determinate)
+    return true;
+  for (const auto* child : root->children)
+    if (contains_indeterminate_progress(child)) return true;
+  return false;
+}
+
 }  // namespace
 
 namespace plainroot::ui::widgets {
@@ -65,6 +75,8 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
         switcher->tab_indicator_animating;
   }
   switcher->active_index = index;
+  if (contains_indeterminate_progress(switcher->children[index]))
+    switcher->owner->has_active_animations = true;
   if (switcher->role == PLAINROOT_UI_WIDGET_TABS &&
       switcher->owner->focused != switcher &&
       contains_descendant(old_view, switcher->owner->focused))

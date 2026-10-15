@@ -672,11 +672,26 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   };
   if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
       widget->role != PLAINROOT_UI_WIDGET_CHIP &&
+      widget->role != PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+      widget->role != PLAINROOT_UI_WIDGET_SNACKBAR &&
       !widget->fab_button &&
       (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
     return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
+    return plainroot::ui::widgets::emit_progress_indicator_internal(
+        context, widget, commands);
+  if (widget->role == PLAINROOT_UI_WIDGET_SNACKBAR) {
+    if (!emit_fill(PLAINROOT_UI_COLOR_INVERSE_SURFACE_V3, widget->bounds,
+                   widget_corner_radius(widget)) ||
+        !emit_custom_render())
+      return false;
+    for (auto *child : widget->children)
+      if (!emit_widget(context, child, commands))
+        return false;
+    return emit_style_border(context, commands, widget, style);
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_TABLE)
     return plainroot::ui::widgets::emit_table_widget_internal(
                context, widget, commands) &&
@@ -1171,7 +1186,11 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_ELEVATED;
     const bool tonal =
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL;
-    const uint32_t foreground = tonal
+    const bool snackbar_action = widget->parent != nullptr &&
+        widget->parent->role == PLAINROOT_UI_WIDGET_SNACKBAR;
+    const uint32_t foreground = snackbar_action
+        ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
+        : tonal
         ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
         : (text_button || outlined || elevated
                ? PLAINROOT_UI_COLOR_PRIMARY_V3
@@ -1207,7 +1226,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const bool hovered = context->hovered == widget;
     const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
     if (state_opacity > 0.0F) {
-      const uint32_t state_color = tonal
+      const uint32_t state_color = snackbar_action
+          ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
+          : tonal
           ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
           : (text_button || outlined || elevated
                  ? PLAINROOT_UI_COLOR_PRIMARY_V3
@@ -1982,8 +2003,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (!emit_open_dropdown_popup(context, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
-    if (!emit_open_menu_popup(context, commands) ||
-        !emit_context_tooltip(context, commands))
+    if (!emit_open_menu_popup(context, commands))
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (context->snackbar_widget != nullptr &&
+        !emit_widget(context, context->snackbar_widget, commands))
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (!emit_context_tooltip(context, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     return PLAINROOT_UI_RESULT_OK;
   } catch (...) {

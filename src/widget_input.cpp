@@ -186,8 +186,11 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
     auto* option = menu_item == nullptr
         ? plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y)
         : nullptr;
+    const bool inside_snackbar =
+        plainroot::ui::widgets::snackbar_contains_point_internal(context, x, y);
     context->hovered = inside_menu ? menu_item
         : menu_item != nullptr ? menu_item
+        : inside_snackbar ? hover_test(context->snackbar_widget, x, y)
         : option == nullptr ? hover_test(root, x, y) : option;
   }
   if (context->hovered != previous || modality_changed) {
@@ -271,6 +274,8 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
   collect_focusable(context->modal_root == nullptr ? context->root
                                                     : context->modal_root,
                     focusables);
+  if (context->modal_root == nullptr)
+    collect_focusable(context->snackbar_widget, focusables);
   if (focusables.empty()) {
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);
@@ -676,8 +681,15 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
           widget, widget->checked ? 0u : 1u);
       return;
     }
+    auto* context = widget->owner;
+    auto* snackbar = widget->parent != nullptr &&
+                             widget->parent->role == PLAINROOT_UI_WIDGET_SNACKBAR
+                         ? widget->parent
+                         : nullptr;
     auto callback = secondary ? widget->secondary_callback : widget->callback;
     if (callback != nullptr) callback(widget->callback_data, widget);
+    if (snackbar != nullptr)
+      (void)plainroot_ui_context_dismiss_snackbar_v1(context, snackbar);
   }
 }
 
@@ -748,6 +760,8 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        key == PLAINROOT_UI_KEY_SPACE || key == PLAINROOT_UI_KEY_UP ||
        key == PLAINROOT_UI_KEY_DOWN || key == PLAINROOT_UI_KEY_HOME ||
        key == PLAINROOT_UI_KEY_END))
+    return true;
+  if (context->snackbar_widget != nullptr && key == PLAINROOT_UI_KEY_ESCAPE)
     return true;
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_TABS &&
       (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT))
@@ -922,6 +936,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             : nullptr;
         if (menu_hit != nullptr) hit = menu_hit;
         else if (option_hit != nullptr) hit = option_hit;
+        else if (plainroot::ui::widgets::snackbar_contains_point_internal(
+                     context, event->x, event->y))
+          hit = hit_test(context->snackbar_widget, event->x, event->y);
         else hit = hit_test(hit, event->x, event->y);
         if (hit == nullptr || hit->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) {
           context->focused = hit;
@@ -1086,6 +1103,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             : nullptr;
         if (menu_hit != nullptr) hit = menu_hit;
         else if (option_hit != nullptr) hit = option_hit;
+        else if (plainroot::ui::widgets::snackbar_contains_point_internal(
+                     context, event->x, event->y))
+          hit = hit_test(context->snackbar_widget, event->x, event->y);
         else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
         const bool activate_secondary = activated != nullptr &&
@@ -1293,6 +1313,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               context->modal_options.dismiss_on_escape != 0)
             return plainroot::ui::widgets::dismiss_modal(
                 context, PLAINROOT_UI_MODAL_DISMISS_ESCAPE);
+          if (context->snackbar_widget != nullptr)
+            return plainroot_ui_context_dismiss_current_snackbar_v1(context);
         } else if (event->key == PLAINROOT_UI_KEY_PAGE_UP &&
                    context->focused != nullptr) {
           plainroot::ui::widgets::scroll_area_page_internal(

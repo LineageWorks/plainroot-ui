@@ -131,6 +131,25 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
 
   bool redraw = false;
   bool active = false;
+  bool has_indeterminate_progress = false;
+  for (const auto& owned : context->widgets) {
+    if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+        !owned->progress_determinate && owned->bounds.width > 0.0F &&
+        owned->bounds.height > 0.0F) {
+      has_indeterminate_progress = true;
+      break;
+    }
+  }
+  if (has_indeterminate_progress && context->theme.reduced_motion == 0U &&
+      context->theme.motion_scale > 0.0F) {
+    if (delta_seconds > 0.0F) {
+      context->progress_phase = std::fmod(
+          context->progress_phase + delta_seconds * context->theme.motion_scale,
+          1.0F);
+      redraw = true;
+    }
+    active = true;
+  }
   for (const auto& owned : context->widgets) {
     auto* widget = owned.get();
     if (widget->role != PLAINROOT_UI_WIDGET_TABS ||

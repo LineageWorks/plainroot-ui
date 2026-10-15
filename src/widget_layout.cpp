@@ -295,6 +295,49 @@ void stage_layout_internal(plainroot_ui_widget* widget,
                                                   outputs[index], staged);
     return;
   }
+  if (widget->role == PLAINROOT_UI_WIDGET_SNACKBAR &&
+      !widget->children.empty()) {
+    const float left = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float top = plainroot::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float bottom = plainroot::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
+    const auto inner = child_rect(bounds.x + left, bounds.y + top,
+        std::max(0.0F, bounds.width - left - right),
+        std::max(0.0F, bounds.height - top - bottom));
+    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const size_t child_index = rtl ? widget->children.size() - index - 1
+                                     : index;
+      const Size size = plainroot::ui::widgets::natural_size_internal(
+          widget->children[child_index]);
+      items[index].struct_size = sizeof(items[index]);
+      items[index].minimum_size = 0.0F;
+      items[index].preferred_size = size.width;
+      items[index].flex_weight =
+          widget->children[child_index]->flex_weight;
+      outputs[index].struct_size = sizeof(outputs[index]);
+    }
+    const auto result = plainroot_ui_layout_linear_v1(
+        PLAINROOT_UI_AXIS_HORIZONTAL,
+        plainroot::ui::widgets::styled_gap_internal(widget, widget->spacing),
+        &inner, items.data(), items.size(), outputs.data());
+    if (result != PLAINROOT_UI_RESULT_OK)
+      throw result;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const size_t child_index = rtl ? widget->children.size() - index - 1
+                                     : index;
+      plainroot::ui::widgets::stage_layout_internal(
+          widget->children[child_index], outputs[index], staged);
+    }
+    return;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
     const float header_height = widget->text_metrics.ascent +
         widget->text_metrics.descent + plainroot::ui::widgets::styled_gap_internal(
@@ -563,6 +606,21 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         item_y += item_size.height;
       }
     }
+    if (context->snackbar_widget != nullptr) {
+      auto *snackbar = context->snackbar_widget;
+      const Size preferred =
+          plainroot::ui::widgets::natural_size_internal(snackbar);
+      const float max_width = std::max(0.0F, bounds->width - 32.0F);
+      const float width = std::min(
+          max_width, std::min(560.0F, std::max(288.0F, preferred.width)));
+      const float height = std::min(
+          bounds->height, std::max(48.0F, preferred.height));
+      const float x = bounds->x + (bounds->width - width) * 0.5F;
+      const float y = std::max(bounds->y,
+          bounds->y + bounds->height - height - 24.0F);
+      plainroot::ui::widgets::stage_layout_internal(
+          snackbar, child_rect(x, y, width, height), staged);
+    }
     plainroot_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
       const float margin = std::min(
@@ -610,6 +668,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     context->modal_panel_bounds = modal_panel;
     context->laid_out = true;
     context->has_layout = true;
+    if (context->theme.reduced_motion == 0U &&
+        context->theme.motion_scale > 0.0F) {
+      for (const auto& owned : context->widgets) {
+        if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+            !owned->progress_determinate && owned->bounds.width > 0.0F &&
+            owned->bounds.height > 0.0F) {
+          context->has_active_animations = true;
+          break;
+        }
+      }
+    }
     return PLAINROOT_UI_RESULT_OK;
   } catch (plainroot_ui_result_v1 result) {
     return result;

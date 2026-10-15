@@ -69,8 +69,8 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips remain separate follow-up work. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
 | Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, separators, dismissal, keyboard navigation, and RTL-aware anchoring | Add nested submenu chains and scrolling for long menus when a consumer needs them. Keep dropdown for choosing a value. |
 | Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; they supplement accessible names | Add rich tooltips only when a consumer needs longer supporting content. |
-| Progress indicators | No shared progress indicator | Add linear determinate/indeterminate and circular indeterminate forms, with reduced-motion behavior and accessible progress values. |
-| Snackbar | No transient feedback component | Add after toolkit has a window-level overlay/timeout owner; expose an optional single action and dismissal. |
+| Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
+| Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
 | Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
 | Dialogs | Generic modal foundation exists | Add alert and confirmation compositions over the existing modal instead of another modal lifecycle API. |
 | Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
@@ -85,10 +85,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 3. Add showcase coverage for cards, assist/filter/suggestion chips,
    icon-button states, and FAB forms. Cards, chips, icon buttons, and FABs
    now have examples.
-4. Add the general action menu and tooltip; then add progress indicators and
-   snackbar once toolkit overlay ownership is in place. The menu and tooltip
-   foundation is now implemented in `plainroot-ui` and shown in the toolkit
-   showcase.
+4. Add the general action menu and tooltip, then progress indicators and
+   snackbar. All four are implemented in `plainroot-ui` and shown in the
+   toolkit showcase; toolkit owns snackbar deadlines per window.
 5. Add dialog compositions, badges, or sheets when consumers need them. Keep
    date/time pickers lower priority until locale-aware behavior is specified.
 
@@ -116,6 +115,16 @@ Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
 the inverse surface color roles. Tooltip text supplements the accessible name.
 Nested submenus and scrolling for long menus remain follow-up work.
 
+Progress indicators support normalized determinate values and indeterminate
+motion. Reduced motion keeps indeterminate indicators static, while
+accessibility snapshots report a busy state and expose a value only when the
+indicator is determinate. Snackbars sit above the window content, use inverse
+surface colors, preserve the user's existing focus, and can expose one action.
+Their action, Escape, manual dismissal, or a toolkit-owned deadline removes the
+message. Persistent snackbars use a zero timeout and require an action or
+explicit dismissal. The toolkit expires each window's snackbar on its event
+loop, so the UI library does not own an application timer.
+
 ## Material 3 references
 
 - [Typography roles and readability](https://m3.material.io/styles/typography/applying-type)
@@ -125,5 +134,5 @@ Nested submenus and scrolling for long menus remain follow-up work.
 - [Floating action buttons](https://m3.material.io/components/floating-action-button/overview)
 - [Menus](https://m3.material.io/components/menus)
 - [Tooltips](https://m3.material.io/components/tooltips)
-- [Progress indicators](https://m3.material.io/components/progress-indicators)
-- [Snackbar](https://m3.material.io/components/snackbar)
+- [Progress indicators](https://m3.material.io/components/progress-indicators/overview)
+- [Snackbar](https://m3.material.io/components/snackbar/overview)

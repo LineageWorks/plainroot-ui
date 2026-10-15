@@ -19,7 +19,7 @@ struct parsed_rule {
   plainroot_ui_style_declarations_v3 declarations{};
 };
 
-constexpr std::array<std::pair<std::string_view, uint32_t>, 44> widget_roles{{
+constexpr std::array<std::pair<std::string_view, uint32_t>, 46> widget_roles{{
     {"container", PLAINROOT_UI_WIDGET_CONTAINER},
     {"label", PLAINROOT_UI_WIDGET_LABEL},
     {"button", PLAINROOT_UI_WIDGET_BUTTON},
@@ -64,6 +64,8 @@ constexpr std::array<std::pair<std::string_view, uint32_t>, 44> widget_roles{{
     {"menu", PLAINROOT_UI_WIDGET_MENU},
     {"menu-item", PLAINROOT_UI_WIDGET_MENU_ITEM},
     {"menu-separator", PLAINROOT_UI_WIDGET_MENU_SEPARATOR},
+    {"progress-indicator", PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR},
+    {"snackbar", PLAINROOT_UI_WIDGET_SNACKBAR},
 }};
 
 struct state_selector {
@@ -71,7 +73,7 @@ struct state_selector {
   uint32_t state;
 };
 
-constexpr std::array<state_selector, 9> states{{
+constexpr std::array<state_selector, 10> states{{
     {"hover", PLAINROOT_UI_WIDGET_STATE_HOVERED},
     {"focus", PLAINROOT_UI_WIDGET_STATE_FOCUSED},
     {"active", PLAINROOT_UI_WIDGET_STATE_PRESSED},
@@ -81,6 +83,7 @@ constexpr std::array<state_selector, 9> states{{
     {"selected", PLAINROOT_UI_WIDGET_STATE_SELECTED},
     {"invalid", PLAINROOT_UI_WIDGET_STATE_INVALID},
     {"expanded", PLAINROOT_UI_WIDGET_STATE_EXPANDED},
+    {"busy", PLAINROOT_UI_WIDGET_STATE_BUSY},
 }};
 
 std::string_view trim(std::string_view text) {

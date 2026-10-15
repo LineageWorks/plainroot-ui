@@ -54,7 +54,8 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_LIST ||
           widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM ||
           widget->role == PLAINROOT_UI_WIDGET_CARD ||
-          widget->role == PLAINROOT_UI_WIDGET_MENU);
+          widget->role == PLAINROOT_UI_WIDGET_MENU ||
+          widget->role == PLAINROOT_UI_WIDGET_SNACKBAR);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
@@ -442,6 +443,9 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->modal_root = nullptr;
   context->open_dropdown = nullptr;
   context->open_menu = nullptr;
+  context->snackbar_widget = nullptr;
+  context->focus_before_snackbar = nullptr;
+  context->progress_phase = 0.0F;
   context->menu_focus_before = nullptr;
   context->tooltip_target = nullptr;
   context->tooltip_visible = nullptr;
@@ -590,6 +594,16 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
       }
     }
     reset_semantic_colors_from_legacy(context, *theme);
+    if (context->theme.reduced_motion == 0U &&
+        context->theme.motion_scale > 0.0F) {
+      for (const auto& owned : context->widgets) {
+        if (owned->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+            !owned->progress_determinate) {
+          context->has_active_animations = true;
+          break;
+        }
+      }
+    }
     plainroot::ui::widgets::mark_dirty(context);
     return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -743,6 +757,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
       (parent->role == PLAINROOT_UI_WIDGET_MENU &&
        child->role != PLAINROOT_UI_WIDGET_MENU_ITEM &&
        child->role != PLAINROOT_UI_WIDGET_MENU_SEPARATOR) ||
+      (parent->role == PLAINROOT_UI_WIDGET_SNACKBAR &&
+       child->role != PLAINROOT_UI_WIDGET_LABEL &&
+       child->role != PLAINROOT_UI_WIDGET_BUTTON) ||
+      child->role == PLAINROOT_UI_WIDGET_SNACKBAR ||
       (parent->role != PLAINROOT_UI_WIDGET_LIST &&
        child->role == PLAINROOT_UI_WIDGET_LIST_ITEM) ||
       (parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
@@ -999,7 +1017,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     const plainroot_ui_widget* widget,
     plainroot_ui_accessibility_info_v1* information) {
   if (widget == nullptr || information == nullptr ||
-      information->struct_size < sizeof(*information) ||
+      information->struct_size < offsetof(plainroot_ui_accessibility_info_v1,
+                                           value) ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t struct_size = information->struct_size;
@@ -1009,6 +1028,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     enabled = enabled && current->enabled;
   information->state = enabled ? PLAINROOT_UI_WIDGET_STATE_ENABLED
                                : PLAINROOT_UI_WIDGET_STATE_DISABLED;
+  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+      !widget->progress_determinate)
+    information->state |= PLAINROOT_UI_WIDGET_STATE_BUSY;
   if ((widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
        widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
        (widget->role == PLAINROOT_UI_WIDGET_CHIP &&
@@ -1066,6 +1088,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string list_item_name = "List item";
   static const std::string menu_name = "Menu";
   static const std::string menu_separator_name = "Menu separator";
+  static const std::string progress_name = "Progress indicator";
+  static const std::string snackbar_name = "Snackbar";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -1098,9 +1122,24 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? widget->text
                             : widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR
                                 ? menu_separator_name
+                            : widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR
+                                ? progress_name
+                            : widget->role == PLAINROOT_UI_WIDGET_SNACKBAR
+                                ? snackbar_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());
+  if (struct_size >= sizeof(*information)) {
+    information->value = widget->role ==
+                                 PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR
+                             ? widget->progress_value
+                             : 0.0F;
+    information->has_value =
+        widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+                widget->progress_determinate
+            ? 1U
+            : 0U;
+  }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;
 }

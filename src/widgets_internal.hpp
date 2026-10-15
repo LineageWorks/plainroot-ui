@@ -125,6 +125,9 @@ struct plainroot_ui_widget {
   bool extended_fab = false;
   bool fab_large = false;
   float fab_icon_size = 24.0F;
+  uint32_t progress_type = PLAINROOT_UI_PROGRESS_LINEAR;
+  float progress_value = 0.0F;
+  bool progress_determinate = true;
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;
@@ -248,6 +251,9 @@ struct plainroot_ui_context {
   plainroot_ui_widget* modal_root = nullptr;
   plainroot_ui_widget* open_dropdown = nullptr;
   plainroot_ui_widget* open_menu = nullptr;
+  plainroot_ui_widget* snackbar_widget = nullptr;
+  plainroot_ui_widget* focus_before_snackbar = nullptr;
+  float progress_phase = 0.0F;
   plainroot_ui_widget* menu_focus_before = nullptr;
   plainroot_ui_widget* tooltip_target = nullptr;
   plainroot_ui_widget* tooltip_visible = nullptr;
@@ -374,6 +380,11 @@ plainroot_ui_widget* menu_hit_item_internal(plainroot_ui_widget* menu,
 bool menu_contains_point_internal(const plainroot_ui_widget* menu,
                                   float x, float y);
 bool menu_handle_key_internal(plainroot_ui_context* context, uint32_t key);
+bool snackbar_contains_point_internal(const plainroot_ui_context* context,
+                                      float x, float y);
+bool emit_progress_indicator_internal(
+    plainroot_ui_context* context, const plainroot_ui_widget* widget,
+    plainroot_render_command_list_v2* commands);
 void menu_close_internal(plainroot_ui_context* context, bool restore_anchor);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
 plainroot_ui_natural_size table_natural_size_internal(

@@ -70,6 +70,8 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_MENU = 42,
   PLAINROOT_UI_WIDGET_MENU_ITEM = 43,
   PLAINROOT_UI_WIDGET_MENU_SEPARATOR = 44,
+  PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR = 45,
+  PLAINROOT_UI_WIDGET_SNACKBAR = 46,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -110,6 +112,11 @@ typedef enum plainroot_ui_fab_size_v1 {
   PLAINROOT_UI_FAB_SIZE_LARGE = 2,
 } plainroot_ui_fab_size_v1;
 
+typedef enum plainroot_ui_progress_indicator_type_v1 {
+  PLAINROOT_UI_PROGRESS_LINEAR = 1,
+  PLAINROOT_UI_PROGRESS_CIRCULAR = 2,
+} plainroot_ui_progress_indicator_type_v1;
+
 typedef enum plainroot_ui_button_style_v1 {
   /* RAISED is retained as the original name for the filled style. */
   PLAINROOT_UI_BUTTON_STYLE_RAISED = 1,
@@ -145,6 +152,7 @@ typedef enum plainroot_ui_widget_state_v1 {
   PLAINROOT_UI_WIDGET_STATE_EXPANDED = 1u << 6,
   PLAINROOT_UI_WIDGET_STATE_HOVERED = 1u << 7,
   PLAINROOT_UI_WIDGET_STATE_DISABLED = 1u << 8,
+  PLAINROOT_UI_WIDGET_STATE_BUSY = 1u << 9,
 } plainroot_ui_widget_state_v1;
 
 typedef enum plainroot_ui_event_type_v1 {
@@ -268,6 +276,9 @@ typedef struct plainroot_ui_accessibility_info_v1 {
   uint32_t state;
   const char *name_utf8; /* Borrowed until the widget text changes. */
   uint32_t name_length;
+  /* Available when struct_size includes these appended V2 fields. */
+  float value;
+  uint32_t has_value;
 } plainroot_ui_accessibility_info_v1;
 
 typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
@@ -641,6 +652,39 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_open_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_tooltip_v1(plainroot_ui_widget *widget,
                                    const char *utf8, uint32_t utf8_length);
+/* Progress values are normalized to 0..1. Indeterminate indicators animate
+ * through the context animation API and become static when reduced motion is
+ * enabled. Their accessibility snapshot reports determinate values. */
+PLAINROOT_UI_API plainroot_ui_widget *
+plainroot_ui_progress_indicator_create_v1(
+    plainroot_ui_context *context, uint32_t type, uint32_t determinate,
+    float value, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_value_v1(plainroot_ui_widget *indicator,
+                                             float value);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_set_indeterminate_v1(
+    plainroot_ui_widget *indicator, uint32_t indeterminate);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_progress_indicator_get_value_v1(
+    const plainroot_ui_widget *indicator, float *value,
+    uint32_t *determinate);
+/* Snackbars are reusable, detached status surfaces. Show them through the UI
+ * context or toolkit window API. A nonempty action label requires a callback. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_snackbar_create_v1(
+    plainroot_ui_context *context, const char *message_utf8,
+    uint32_t message_length, const char *action_label_utf8,
+    uint32_t action_label_length,
+    plainroot_ui_button_activated_fn action_activated, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_show_snackbar_v1(plainroot_ui_context *context,
+                                      plainroot_ui_widget *snackbar);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_dismiss_snackbar_v1(plainroot_ui_context *context,
+                                         plainroot_ui_widget *snackbar);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_dismiss_current_snackbar_v1(
+    plainroot_ui_context *context);
 /* View switchers keep several child trees and expose only the active child to
  * layout, rendering, input, and focus traversal. Indices are zero-based. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_view_switcher_create_v1(

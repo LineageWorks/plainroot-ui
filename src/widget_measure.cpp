@@ -12,9 +12,35 @@ namespace {
 using Size = plainroot_ui_natural_size;
 
 Size measure_layout(const plainroot_ui_widget* widget) {
+  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
+    return widget->progress_type == PLAINROOT_UI_PROGRESS_CIRCULAR
+               ? Size{48.0F, 48.0F}
+               : Size{160.0F, 4.0F};
   if (widget->children.empty() &&
       widget->role != PLAINROOT_UI_WIDGET_LIST_ITEM)
     return {};
+  if (widget->role == PLAINROOT_UI_WIDGET_SNACKBAR) {
+    float width = 0.0F;
+    float height = 0.0F;
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const Size child = plainroot::ui::widgets::natural_size_internal(
+          widget->children[index]);
+      width += child.width;
+      height = std::max(height, child.height);
+      if (index != 0)
+        width += plainroot::ui::widgets::styled_gap_internal(
+            widget, widget->spacing);
+    }
+    return {width + plainroot::ui::widgets::styled_padding_internal(
+                        widget, 0, widget->padding_left) +
+                    plainroot::ui::widgets::styled_padding_internal(
+                        widget, 2, widget->padding_right),
+            std::max(48.0F, height +
+                                plainroot::ui::widgets::styled_padding_internal(
+                                    widget, 1, widget->padding_top) +
+                                plainroot::ui::widgets::styled_padding_internal(
+                                    widget, 3, widget->padding_bottom))};
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
       widget->role == PLAINROOT_UI_WIDGET_CARD) {
     float width = 0.0F;

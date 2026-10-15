@@ -72,7 +72,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
 | Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
 | Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
-| Dialogs | Generic modal foundation exists | Add alert and confirmation compositions over the existing modal instead of another modal lifecycle API. |
+| Dialogs | Generic modal foundation exists; toolkit showcase includes alert and confirmation examples | Keep dialog content as compositions over the modal foundation; add reusable UI-level compositions when a consumer establishes a stable shared contract. |
 | Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
 | Date/time pickers | No shared picker | Defer until a consumer requires date or time input and the locale/calendar contract is defined. |
 
@@ -88,8 +88,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 4. Add the general action menu and tooltip, then progress indicators and
    snackbar. All four are implemented in `plainroot-ui` and shown in the
    toolkit showcase; toolkit owns snackbar deadlines per window.
-5. Add dialog compositions, badges, or sheets when consumers need them. Keep
-   date/time pickers lower priority until locale-aware behavior is specified.
+5. Add badges or sheets when consumers need them. Keep date/time pickers lower
+   priority until locale-aware behavior is specified. The toolkit showcase
+   demonstrates alert and confirmation dialogs over the existing modal.
 
 Before each component is implemented, review its current Material 3 guidance
 and document the desktop adaptation, state behavior, keyboard operation,

@@ -99,8 +99,10 @@ focus interaction remains comfortable. Each chip is an independent Tab stop;
 wrapping sets follow the logical leading edge in RTL. Filter chips expose their
 selected state and render a leading checkmark. Unselected filter chips use a
 transparent fill, on-surface-variant label, and outline-variant border; the
-selected state uses the secondary container. Assist and suggestion chips are
-actions. Input chips remain deferred until removable token behavior is needed.
+selected state uses the secondary container. All chip types and interaction
+states use the MD3 small corner shape; outlined assist and unselected filter
+chips retain that rounded shape. Assist and suggestion chips are actions. Input
+chips remain deferred until removable token behavior is needed.
 
 ## Material 3 references
 

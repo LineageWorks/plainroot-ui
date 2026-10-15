@@ -71,7 +71,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_chip_create_v1(
     chip->checked = selected != 0;
     chip->callback = activated;
     chip->callback_data = user_data;
-    chip->corner_radius_override = 16.0F;
+    chip->corner_radius_override = 8.0F;
     if (plainroot::ui::widgets::set_widget_text_internal(
             chip, std::string(label_utf8, label_length)) !=
         PLAINROOT_UI_RESULT_OK)

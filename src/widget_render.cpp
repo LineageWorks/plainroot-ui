@@ -151,6 +151,78 @@ bool emit_button_outline(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_chip_outline(plainroot_ui_context* context,
+                       plainroot_render_command_list_v2* commands,
+                       const plainroot_ui_rect_v1& bounds, float radius,
+                       const float color[4]) {
+  const float border = std::min(1.0F,
+      std::min(bounds.width, bounds.height) * 0.5F);
+  radius = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
+  if (border <= 0.0F) return true;
+
+  const plainroot_ui_rect_v1 sides[] = {
+      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + radius, border,
+       std::max(0.0F, bounds.height - 2.0F * radius)},
+      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - border,
+       bounds.y + radius, border,
+       std::max(0.0F, bounds.height - 2.0F * radius)},
+  };
+  for (const auto& side : sides) {
+    if (!emit_rectangle_rgba(context, commands, color, side, 0.0F))
+      return false;
+  }
+
+  const float inner_radius = std::max(0.0F, radius - border);
+  const int corner_rows = static_cast<int>(std::ceil(radius));
+  for (int row = 0; row < corner_rows; ++row) {
+    const float sample_y = static_cast<float>(row) + 0.5F;
+    if (sample_y >= radius) break;
+    const float outer_offset = radius - std::sqrt(std::max(
+        0.0F, radius * radius - (radius - sample_y) * (radius - sample_y)));
+    const float top = bounds.y + static_cast<float>(row);
+    const float bottom = bounds.y + bounds.height -
+                         static_cast<float>(row + 1);
+    if (sample_y <= border || inner_radius <= 0.0F) {
+      const float span = std::max(0.0F, bounds.width - 2.0F * outer_offset);
+      const plainroot_ui_rect_v1 top_edge{
+          sizeof(plainroot_ui_rect_v1), bounds.x + outer_offset, top, span,
+          1.0F};
+      const plainroot_ui_rect_v1 bottom_edge{
+          sizeof(plainroot_ui_rect_v1), bounds.x + outer_offset, bottom, span,
+          1.0F};
+      if (!emit_rectangle_rgba(context, commands, color, top_edge, 0.0F) ||
+          !emit_rectangle_rgba(context, commands, color, bottom_edge, 0.0F))
+        return false;
+      continue;
+    }
+
+    const float inner_y = sample_y - border;
+    if (inner_y >= inner_radius) continue;
+    const float inner_offset = border + inner_radius - std::sqrt(std::max(
+        0.0F, inner_radius * inner_radius -
+                  (inner_radius - inner_y) * (inner_radius - inner_y)));
+    const float thickness = std::max(0.0F, inner_offset - outer_offset);
+    const plainroot_ui_rect_v1 top_left{
+        sizeof(plainroot_ui_rect_v1), bounds.x + outer_offset, top, thickness,
+        1.0F};
+    const plainroot_ui_rect_v1 top_right{
+        sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - inner_offset,
+        top, thickness, 1.0F};
+    const plainroot_ui_rect_v1 bottom_left{
+        sizeof(plainroot_ui_rect_v1), bounds.x + outer_offset, bottom,
+        thickness, 1.0F};
+    const plainroot_ui_rect_v1 bottom_right{
+        sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - inner_offset,
+        bottom, thickness, 1.0F};
+    if (!emit_rectangle_rgba(context, commands, color, top_left, 0.0F) ||
+        !emit_rectangle_rgba(context, commands, color, top_right, 0.0F) ||
+        !emit_rectangle_rgba(context, commands, color, bottom_left, 0.0F) ||
+        !emit_rectangle_rgba(context, commands, color, bottom_right, 0.0F))
+      return false;
+  }
+  return true;
+}
+
 bool emit_button_focus_ring(plainroot_ui_context* context,
                             plainroot_render_command_list_v2* commands,
                             const plainroot_ui_rect_v1& bounds, float radius,
@@ -881,7 +953,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       face.width = std::max(0.0F, face.width - outer * 2.0F);
       face.height = std::max(0.0F, face.height - outer * 2.0F);
     }
-    const float radius = face.height * 0.5F;
+    const float radius = std::min(8.0F, face.height * 0.5F);
     const uint32_t foreground = selected
         ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
         : unselected_filter ? PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3
@@ -910,24 +982,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           : PLAINROOT_UI_COLOR_OUTLINE_V3;
       auto outline_color = context->semantic_colors[outline_role];
       if (!widget->enabled) outline_color[3] *= 0.12F;
-      const float border = 1.0F;
-      const plainroot_ui_rect_v1 edges[] = {
-          {sizeof(plainroot_ui_rect_v1), face.x, face.y, face.width, border},
-          {sizeof(plainroot_ui_rect_v1), face.x,
-           face.y + face.height - border, face.width, border},
-          {sizeof(plainroot_ui_rect_v1), face.x, face.y + border, border,
-           std::max(0.0F, face.height - 2.0F * border)},
-          {sizeof(plainroot_ui_rect_v1), face.x + face.width - border,
-           face.y + border, border,
-           std::max(0.0F, face.height - 2.0F * border)},
-      };
-      for (size_t index = 0; index < std::size(edges); ++index) {
-        const float edge_radius = index < 2
-            ? std::min(radius, border * 0.5F) : 0.0F;
-        if (!emit_rectangle_rgba(context, commands, outline_color.data(),
-                                 edges[index], edge_radius))
-          return false;
-      }
+      if (!emit_chip_outline(context, commands, face, radius,
+                             outline_color.data()))
+        return false;
     }
     const float pad_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, 12.0F);

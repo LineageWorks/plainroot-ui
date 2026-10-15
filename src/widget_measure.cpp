@@ -192,6 +192,8 @@ namespace plainroot::ui::widgets {
 plainroot_ui_natural_size natural_content_size_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
+    return measure_layout(widget);
   if (widget->fab_button) {
     if (widget->extended_fab) {
       const float icon_width = widget->fab_icon_layout == nullptr

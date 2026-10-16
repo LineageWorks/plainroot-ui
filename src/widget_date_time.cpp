@@ -373,17 +373,21 @@ bool build_calendar_page(plainroot_ui_widget* widget, uint32_t calendar_system,
 
 bool set_calendar_page(plainroot_ui_widget* widget, uint32_t year_value,
                        uint32_t month_value) {
-  calendar::MonthPage page;
-  if (!build_calendar_page(widget, widget->picker_calendar_system, year_value,
-                           month_value, &page))
+  try {
+    calendar::MonthPage page;
+    if (!build_calendar_page(widget, widget->picker_calendar_system, year_value,
+                             month_value, &page))
+      return false;
+    widget->picker_display_year = year_value;
+    widget->picker_display_month = month_value;
+    widget->picker_calendar_title = std::move(page.title);
+    widget->picker_calendar_cells = std::move(page.dates);
+    widget->picker_calendar_cell_days = std::move(page.day_numbers);
+    widget->picker_calendar_cell_in_month = std::move(page.in_month);
+    return true;
+  } catch (...) {
     return false;
-  widget->picker_display_year = year_value;
-  widget->picker_display_month = month_value;
-  widget->picker_calendar_title = std::move(page.title);
-  widget->picker_calendar_cells = std::move(page.dates);
-  widget->picker_calendar_cell_days = std::move(page.day_numbers);
-  widget->picker_calendar_cell_in_month = std::move(page.in_month);
-  return true;
+  }
 }
 
 bool set_calendar_page_for_date(plainroot_ui_widget* widget, const Date& date) {
@@ -397,12 +401,16 @@ bool set_calendar_page_for_date(plainroot_ui_widget* widget, const Date& date) {
   int32_t year_value = 0;
   uint32_t month_value = 0;
   uint32_t day_value = 0;
-  if (!calendar::fields_for_date(widget->picker_calendar_system, locale, date,
-                                 &year_value, &month_value, &day_value) ||
-      year_value < 1 || year_value > 9999)
+  try {
+    if (!calendar::fields_for_date(widget->picker_calendar_system, locale, date,
+                                   &year_value, &month_value, &day_value) ||
+        year_value < 1 || year_value > 9999)
+      return false;
+    return set_calendar_page(widget, static_cast<uint32_t>(year_value),
+                             month_value);
+  } catch (...) {
     return false;
-  return set_calendar_page(widget, static_cast<uint32_t>(year_value),
-                           month_value);
+  }
 }
 
 uint32_t cell_index_at(const plainroot_ui_widget* widget, float x, float y) {
@@ -424,27 +432,30 @@ uint32_t cell_index_at(const plainroot_ui_widget* widget, float x, float y) {
 
 void change_displayed_month(plainroot_ui_widget* widget, int delta) {
   if (widget->picker_calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    const char* locale = widget->picker_calendar_locale.empty()
-        ? "en-US" : widget->picker_calendar_locale.c_str();
-    Date first_day{};
-    Date next_month{};
-    int32_t next_year = 0;
-    uint32_t next_month_number = 0;
-    uint32_t next_day = 0;
-    if (!calendar::date_for_fields(widget->picker_calendar_system, locale,
-                                   static_cast<int32_t>(widget->picker_display_year),
-                                   widget->picker_display_month, 1, &first_day) ||
-        !calendar::add_months(widget->picker_calendar_system, locale, first_day,
-                              delta, false, &next_month) ||
-        !calendar::fields_for_date(widget->picker_calendar_system, locale,
-                                   next_month, &next_year, &next_month_number,
-                                   &next_day) ||
-        next_year < 1 || next_year > 9999 ||
-        !set_calendar_page(widget, static_cast<uint32_t>(next_year),
-                           next_month_number))
+    try {
+      const char* locale = widget->picker_calendar_locale.empty()
+          ? "en-US" : widget->picker_calendar_locale.c_str();
+      Date first_day{};
+      Date next_month{};
+      int32_t next_year = 0;
+      uint32_t next_month_number = 0;
+      uint32_t next_day = 0;
+      if (!calendar::date_for_fields(widget->picker_calendar_system, locale,
+              static_cast<int32_t>(widget->picker_display_year),
+              widget->picker_display_month, 1, &first_day) ||
+          !calendar::add_months(widget->picker_calendar_system, locale,
+              first_day, delta, false, &next_month) ||
+          !calendar::fields_for_date(widget->picker_calendar_system, locale,
+              next_month, &next_year, &next_month_number, &next_day) ||
+          next_year < 1 || next_year > 9999 ||
+          !set_calendar_page(widget, static_cast<uint32_t>(next_year),
+                             next_month_number))
+        return;
+      plainroot::ui::widgets::mark_dirty(widget->owner);
       return;
-    plainroot::ui::widgets::mark_dirty(widget->owner);
-    return;
+    } catch (...) {
+      return;
+    }
   }
   const year_month current{year{static_cast<int>(widget->picker_display_year)},
                            month{widget->picker_display_month}};
@@ -456,56 +467,95 @@ void change_displayed_month(plainroot_ui_widget* widget, int delta) {
   plainroot::ui::widgets::mark_dirty(widget->owner);
 }
 
-void set_date_selected(plainroot_ui_widget* widget, const Date& date,
-                       bool notify) {
+plainroot_ui_result_v1 set_date_selected(plainroot_ui_widget* widget,
+                                         const Date& date, bool notify) {
   const bool changed = !widget->picker_has_selected_date ||
       !same_date(widget->picker_selected_date, date);
+  uint32_t display_year = static_cast<uint32_t>(date.year);
+  uint32_t display_month = date.month;
+  calendar::MonthPage page;
+  std::string accessibility_value;
+  try {
+    if (widget->picker_calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
+      const char* locale = widget->picker_calendar_locale.empty()
+          ? "en-US" : widget->picker_calendar_locale.c_str();
+      int32_t calendar_year = 0;
+      uint32_t calendar_month = 0;
+      uint32_t calendar_day = 0;
+      if (!calendar::fields_for_date(widget->picker_calendar_system, locale,
+              date, &calendar_year, &calendar_month, &calendar_day) ||
+          calendar_year < 1 || calendar_year > 9999 ||
+          !build_calendar_page(widget, widget->picker_calendar_system,
+              static_cast<uint32_t>(calendar_year), calendar_month, &page))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      display_year = static_cast<uint32_t>(calendar_year);
+      display_month = calendar_month;
+      if (!calendar::format_date(widget->picker_calendar_system, locale, date,
+                                 &accessibility_value))
+        accessibility_value = number_text(widget->owner,
+            static_cast<uint32_t>(date.year), 4) + "-" +
+            number_text(widget->owner, date.month, 2) + "-" +
+            number_text(widget->owner, date.day, 2);
+    } else {
+      accessibility_value = number_text(widget->owner,
+          static_cast<uint32_t>(date.year), 4) + "-" +
+          number_text(widget->owner, date.month, 2) + "-" +
+          number_text(widget->owner, date.day, 2);
+    }
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+
   widget->picker_selected_date = date;
   widget->picker_focused_date = date;
   widget->picker_has_selected_date = true;
-  (void)set_calendar_page_for_date(widget, date);
-  if (widget->picker_calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    widget->accessibility_value = number_text(widget->owner,
-        static_cast<uint32_t>(date.year), 4) + "-" +
-        number_text(widget->owner, date.month, 2) + "-" +
-        number_text(widget->owner, date.day, 2);
-  } else {
-    std::string localized_date;
-    const char* locale = widget->picker_calendar_locale.empty()
-        ? "en-US" : widget->picker_calendar_locale.c_str();
-    widget->accessibility_value = calendar::format_date(
-        widget->picker_calendar_system, locale, date, &localized_date)
-        ? std::move(localized_date)
-        : number_text(widget->owner, static_cast<uint32_t>(date.year), 4) + "-" +
-              number_text(widget->owner, date.month, 2) + "-" +
-              number_text(widget->owner, date.day, 2);
+  widget->picker_display_year = display_year;
+  widget->picker_display_month = display_month;
+  if (widget->picker_calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
+    widget->picker_calendar_title = std::move(page.title);
+    widget->picker_calendar_cells = std::move(page.dates);
+    widget->picker_calendar_cell_days = std::move(page.day_numbers);
+    widget->picker_calendar_cell_in_month = std::move(page.in_month);
   }
+  widget->accessibility_value = std::move(accessibility_value);
   plainroot::ui::widgets::mark_dirty(widget->owner);
   if (notify && changed && widget->value_changed != nullptr)
     widget->value_changed(widget->callback_data, widget);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
-void set_time(plainroot_ui_widget* widget, uint32_t hour, uint32_t minute,
-              bool notify) {
+plainroot_ui_result_v1 set_time(plainroot_ui_widget* widget, uint32_t hour,
+                                uint32_t minute, bool notify) {
   hour %= 24U;
   minute %= 60U;
   const bool changed = widget->picker_hour != hour ||
                        widget->picker_minute != minute;
+  std::string accessibility_value;
+  try {
+    const uint32_t display_hour = widget->picker_use_24_hour_time
+        ? hour : ((hour + 11U) % 12U) + 1U;
+    accessibility_value = number_text(widget->owner, display_hour, 2) +
+        ":" + number_text(widget->owner, minute, 2);
+    if (!widget->picker_use_24_hour_time)
+      accessibility_value += hour < 12
+          ? " " + widget->picker_am_label : " " + widget->picker_pm_label;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
   widget->picker_hour = hour;
   widget->picker_minute = minute;
   widget->picker_second = 0;
   widget->picker_nanosecond = 0;
   widget->picker_time_digit_buffer.clear();
-  const uint32_t display_hour = widget->picker_use_24_hour_time
-      ? hour : ((hour + 11U) % 12U) + 1U;
-  widget->accessibility_value = number_text(widget->owner, display_hour, 2) +
-      ":" + number_text(widget->owner, minute, 2);
-  if (!widget->picker_use_24_hour_time)
-    widget->accessibility_value += hour < 12
-        ? " " + widget->picker_am_label : " " + widget->picker_pm_label;
+  widget->accessibility_value = std::move(accessibility_value);
   plainroot::ui::widgets::mark_dirty(widget->owner);
   if (notify && changed && widget->value_changed != nullptr)
     widget->value_changed(widget->callback_data, widget);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 bool valid_time(const plainroot_core_time_of_day_v1& time) {
@@ -888,7 +938,8 @@ bool date_time_picker_pointer_internal(plainroot_ui_context* context,
     const uint32_t cell = cell_index_at(widget, x, y);
     if (cell < 42) {
       const Date date = date_for_cell(widget, cell);
-      if (date_in_range(widget, date)) set_date_selected(widget, date, true);
+      if (date_in_range(widget, date))
+        (void)set_date_selected(widget, date, true);
     }
     return true;
   }
@@ -1029,7 +1080,8 @@ bool date_time_picker_key_internal(plainroot_ui_context* context,
           focus = shifted;
       }
     } else if (key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE) {
-      if (date_in_range(widget, focus)) set_date_selected(widget, focus, true);
+      if (date_in_range(widget, focus))
+        (void)set_date_selected(widget, focus, true);
       return true;
     } else {
       return false;
@@ -1146,6 +1198,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
        (options->displayed_year < 1 || options->displayed_year > 9999 ||
         options->displayed_month < 1 || options->displayed_month > 12)))
     return nullptr;
+  plainroot_ui_widget* widget = nullptr;
   try {
     std::array<std::string, 12> month_names;
     std::array<std::string, 7> weekday_names;
@@ -1158,7 +1211,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
         return nullptr;
     if (!copy_string(options->accessible_name, accessible_label, true))
       return nullptr;
-    auto* widget = plainroot::ui::widgets::create_widget_internal(
+    widget = plainroot::ui::widgets::create_widget_internal(
         context, PLAINROOT_UI_WIDGET_DATE_PICKER, flex_weight);
     if (widget == nullptr) return nullptr;
     widget->picker_has_selected_date = options->has_selected_date != 0;
@@ -1186,16 +1239,24 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
     widget->picker_calendar_locale = context->language.empty()
         ? "en-US" : context->language;
     widget->accessible_name = std::move(accessible_label);
-    (void)plainroot::ui::widgets::date_time_picker_ensure_accessible_name_internal(
-        widget);
-    if (widget->picker_has_selected_date)
-      set_date_selected(widget, widget->picker_selected_date, false);
+    if (plainroot::ui::widgets::date_time_picker_ensure_accessible_name_internal(
+            widget) != PLAINROOT_UI_RESULT_OK ||
+        (widget->picker_has_selected_date &&
+         set_date_selected(widget, widget->picker_selected_date, false) !=
+             PLAINROOT_UI_RESULT_OK)) {
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
+      return nullptr;
+    }
     widget->value_changed = options->changed;
     widget->callback_data = options->user_data;
     return widget;
   } catch (const std::bad_alloc&) {
+    if (widget != nullptr)
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
     return nullptr;
   } catch (...) {
+    if (widget != nullptr)
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
     return nullptr;
   }
 }
@@ -1218,18 +1279,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_date_picker_set_date_v1(
     plainroot_ui_widget* picker, const plainroot_core_civil_date_v1* date) {
   if (!date_picker_valid(picker) || date == nullptr || !valid_date(*date) ||
       !date_in_range(picker, *date)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (picker->picker_calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    int32_t calendar_year = 0;
-    uint32_t calendar_month = 0;
-    uint32_t calendar_day = 0;
-    if (!calendar::fields_for_date(picker->picker_calendar_system,
-            picker->picker_calendar_locale.c_str(), *date, &calendar_year,
-            &calendar_month, &calendar_day) || calendar_year < 1 ||
-        calendar_year > 9999)
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  }
-  set_date_selected(picker, *date, false);
-  return PLAINROOT_UI_RESULT_OK;
+  return set_date_selected(picker, *date, false);
 }
 
 extern "C" plainroot_ui_result_v1
@@ -1243,44 +1293,69 @@ plainroot_ui_date_picker_set_calendar_system_v1(
   if (picker->picker_calendar_system == calendar_system)
     return PLAINROOT_UI_RESULT_OK;
 
-  const Date base_date = picker->picker_has_selected_date
-      ? picker->picker_selected_date : picker->picker_focused_date;
-  if (!valid_date(base_date)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    const Date base_date = picker->picker_has_selected_date
+        ? picker->picker_selected_date : picker->picker_focused_date;
+    if (!valid_date(base_date)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
-  uint32_t next_year = static_cast<uint32_t>(base_date.year);
-  uint32_t next_month = base_date.month;
-  calendar::MonthPage page;
-  if (calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    int32_t calendar_year = 0;
-    uint32_t calendar_month = 0;
-    uint32_t calendar_day = 0;
-    if (!calendar::fields_for_date(calendar_system,
-            picker->picker_calendar_locale.c_str(), base_date, &calendar_year,
-            &calendar_month, &calendar_day) || calendar_year < 1 ||
-        calendar_year > 9999 ||
-        !calendar::build_month_page(calendar_system,
-            picker->picker_calendar_locale.c_str(), calendar_year,
-            calendar_month, picker->picker_first_day_of_week, &page))
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    next_year = static_cast<uint32_t>(calendar_year);
-    next_month = calendar_month;
-  }
+    uint32_t next_year = static_cast<uint32_t>(base_date.year);
+    uint32_t next_month = base_date.month;
+    calendar::MonthPage page;
+    std::string accessibility_value;
+    if (calendar_system != PLAINROOT_UI_CALENDAR_GREGORIAN) {
+      int32_t calendar_year = 0;
+      uint32_t calendar_month = 0;
+      uint32_t calendar_day = 0;
+      if (!calendar::fields_for_date(calendar_system,
+              picker->picker_calendar_locale.c_str(), base_date, &calendar_year,
+              &calendar_month, &calendar_day) || calendar_year < 1 ||
+          calendar_year > 9999 ||
+          !calendar::build_month_page(calendar_system,
+              picker->picker_calendar_locale.c_str(), calendar_year,
+              calendar_month, picker->picker_first_day_of_week, &page))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      next_year = static_cast<uint32_t>(calendar_year);
+      next_month = calendar_month;
+      if (picker->picker_has_selected_date) {
+        const Date selected = picker->picker_selected_date;
+        if (!calendar::format_date(calendar_system,
+                picker->picker_calendar_locale.c_str(), selected,
+                &accessibility_value))
+          accessibility_value = number_text(picker->owner,
+              static_cast<uint32_t>(selected.year), 4) + "-" +
+              number_text(picker->owner, selected.month, 2) + "-" +
+              number_text(picker->owner, selected.day, 2);
+      }
+    } else if (picker->picker_has_selected_date) {
+      const Date selected = picker->picker_selected_date;
+      accessibility_value = number_text(picker->owner,
+          static_cast<uint32_t>(selected.year), 4) + "-" +
+          number_text(picker->owner, selected.month, 2) + "-" +
+          number_text(picker->owner, selected.day, 2);
+    }
 
-  picker->picker_calendar_system = calendar_system;
-  picker->picker_display_year = next_year;
-  picker->picker_display_month = next_month;
-  if (calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    picker->picker_calendar_title.clear();
-  } else {
-    picker->picker_calendar_title = std::move(page.title);
-    picker->picker_calendar_cells = std::move(page.dates);
-    picker->picker_calendar_cell_days = std::move(page.day_numbers);
-    picker->picker_calendar_cell_in_month = std::move(page.in_month);
+    picker->picker_calendar_system = calendar_system;
+    picker->picker_display_year = next_year;
+    picker->picker_display_month = next_month;
+    if (calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
+      picker->picker_calendar_title.clear();
+    } else {
+      picker->picker_calendar_title = std::move(page.title);
+      picker->picker_calendar_cells = std::move(page.dates);
+      picker->picker_calendar_cell_days = std::move(page.day_numbers);
+      picker->picker_calendar_cell_in_month = std::move(page.in_month);
+    }
+    if (picker->picker_has_selected_date) {
+      picker->picker_focused_date = picker->picker_selected_date;
+      picker->accessibility_value = std::move(accessibility_value);
+    }
+    plainroot::ui::widgets::mark_dirty(picker->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
-  if (picker->picker_has_selected_date)
-    set_date_selected(picker, picker->picker_selected_date, false);
-  plainroot::ui::widgets::mark_dirty(picker->owner);
-  return PLAINROOT_UI_RESULT_OK;
 }
 
 extern "C" plainroot_ui_result_v1
@@ -1303,28 +1378,63 @@ plainroot_ui_date_picker_get_displayed_month_v1(
 }
 
 extern "C" plainroot_ui_result_v1
+plainroot_ui_date_picker_get_month_count_for_year_v1(
+    const plainroot_ui_widget* picker, uint32_t year,
+    uint32_t* month_count) {
+  if (!date_picker_valid(picker) || month_count == nullptr || year < 1 ||
+      year > 9999)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (picker->picker_calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
+    *month_count = 12;
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  try {
+    uint32_t count = 0;
+    if (!calendar::month_count_for_year(picker->picker_calendar_system,
+            picker->picker_calendar_locale.c_str(), static_cast<int32_t>(year),
+            &count))
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    *month_count = count;
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
 plainroot_ui_date_picker_set_displayed_month_v1(
     plainroot_ui_widget* picker, uint32_t year, uint32_t month) {
   if (!date_picker_valid(picker) || year < 1 || year > 9999 ||
       month < 1 || month > 13) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  Date first_date{};
-  if (picker->picker_calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
-    if (month > 12) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    first_date = Date{sizeof(Date), static_cast<int32_t>(year), month, 1};
-    if (!valid_date(first_date)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    picker->picker_display_year = year;
-    picker->picker_display_month = month;
-    picker->picker_calendar_title.clear();
-  } else {
-    if (!calendar::date_for_fields(picker->picker_calendar_system,
-            picker->picker_calendar_locale.c_str(), static_cast<int32_t>(year),
-            month, 1, &first_date) ||
-        !set_calendar_page(picker, year, month))
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    Date first_date{};
+    if (picker->picker_calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN) {
+      if (month > 12) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      first_date = Date{sizeof(Date), static_cast<int32_t>(year), month, 1};
+      if (!valid_date(first_date)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      picker->picker_display_year = year;
+      picker->picker_display_month = month;
+      picker->picker_calendar_title.clear();
+    } else {
+      uint32_t month_count = 0;
+      if (!calendar::month_count_for_year(picker->picker_calendar_system,
+              picker->picker_calendar_locale.c_str(), static_cast<int32_t>(year),
+              &month_count) || month > month_count ||
+          !calendar::date_for_fields(picker->picker_calendar_system,
+              picker->picker_calendar_locale.c_str(), static_cast<int32_t>(year),
+              month, 1, &first_date) || !set_calendar_page(picker, year, month))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    }
+    picker->picker_focused_date = first_date;
+    plainroot::ui::widgets::mark_dirty(picker->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
-  picker->picker_focused_date = first_date;
-  plainroot::ui::widgets::mark_dirty(picker->owner);
-  return PLAINROOT_UI_RESULT_OK;
 }
 
 extern "C" plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
@@ -1335,6 +1445,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
       options->use_24_hour_time > 1 ||
       (options->mode != PLAINROOT_UI_TIME_PICKER_DIAL &&
        options->mode != PLAINROOT_UI_TIME_PICKER_INPUT)) return nullptr;
+  plainroot_ui_widget* widget = nullptr;
   try {
     std::string am_label;
     std::string pm_label;
@@ -1348,7 +1459,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
         !copy_string(options->input_mode_label, input_mode_label) ||
         !copy_string(options->accessible_name, accessible_label, true))
       return nullptr;
-    auto* widget = plainroot::ui::widgets::create_widget_internal(
+    widget = plainroot::ui::widgets::create_widget_internal(
         context, PLAINROOT_UI_WIDGET_TIME_PICKER, flex_weight);
     if (widget == nullptr) return nullptr;
     widget->picker_hour = options->initial_time.hour;
@@ -1362,15 +1473,23 @@ extern "C" plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
     widget->picker_dial_mode_name = std::move(dial_mode_label);
     widget->picker_input_mode_name = std::move(input_mode_label);
     widget->accessible_name = std::move(accessible_label);
-    (void)plainroot::ui::widgets::date_time_picker_ensure_accessible_name_internal(
-        widget);
-    set_time(widget, widget->picker_hour, widget->picker_minute, false);
+    if (plainroot::ui::widgets::date_time_picker_ensure_accessible_name_internal(
+            widget) != PLAINROOT_UI_RESULT_OK ||
+        set_time(widget, widget->picker_hour, widget->picker_minute, false) !=
+            PLAINROOT_UI_RESULT_OK) {
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
+      return nullptr;
+    }
     widget->value_changed = options->changed;
     widget->callback_data = options->user_data;
     return widget;
   } catch (const std::bad_alloc&) {
+    if (widget != nullptr)
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
     return nullptr;
   } catch (...) {
+    if (widget != nullptr)
+      (void)plainroot_ui_widget_destroy_subtree_v1(widget);
     return nullptr;
   }
 }
@@ -1394,8 +1513,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_set_time_v1(
     const plainroot_core_time_of_day_v1* time) {
   if (!time_picker_valid(picker) || time == nullptr || !valid_time(*time))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  set_time(picker, time->hour, time->minute, false);
-  return PLAINROOT_UI_RESULT_OK;
+  return set_time(picker, time->hour, time->minute, false);
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_get_mode_v1(

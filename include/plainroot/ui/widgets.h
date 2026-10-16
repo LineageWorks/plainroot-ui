@@ -830,14 +830,18 @@ plainroot_ui_date_picker_set_calendar_system_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_date_picker_get_calendar_system_v1(
     const plainroot_ui_widget *picker, uint32_t *calendar_system);
-/* Displayed year and month use the selected calendar system. Month numbering
- * starts at 1; Hebrew leap years can have month 13. */
+/* Displayed year and month use the selected calendar system. Month is a
+ * 1-based ordinal within that year, not a stable Hebrew month identity. Query
+ * the count for a year before setting its month; valid ordinals are 1..count. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_date_picker_get_displayed_month_v1(
     const plainroot_ui_widget *picker, uint32_t *year, uint32_t *month);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_date_picker_set_displayed_month_v1(
     plainroot_ui_widget *picker, uint32_t year, uint32_t month);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_date_picker_get_month_count_for_year_v1(
+    const plainroot_ui_widget *picker, uint32_t year, uint32_t *month_count);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
     plainroot_ui_context *context,
     const plainroot_ui_time_picker_options_v1 *options, float flex_weight);

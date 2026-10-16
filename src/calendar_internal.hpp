@@ -21,6 +21,8 @@ bool fields_for_date(uint32_t calendar_system, const char* language_tag,
 bool date_for_fields(uint32_t calendar_system, const char* language_tag,
                      int32_t year, uint32_t month, uint32_t day,
                      plainroot_core_civil_date_v1* date);
+bool month_count_for_year(uint32_t calendar_system, const char* language_tag,
+                          int32_t year, uint32_t* count);
 bool build_month_page(uint32_t calendar_system, const char* language_tag,
                       int32_t year, uint32_t month,
                       uint32_t first_day_of_week, MonthPage* output);

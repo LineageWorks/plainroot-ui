@@ -265,6 +265,10 @@ bool date_for_fields(uint32_t calendar_system, const char* language_tag,
                      int32_t year_value, uint32_t month_value,
                      uint32_t day_value, Date* date) {
   if (date == nullptr) return false;
+  uint32_t month_count = 0;
+  if (!month_count_for_year(calendar_system, language_tag, year_value,
+                            &month_count) || month_value > month_count)
+    return false;
   auto calendar = open_calendar(language_tag, calendar_system);
   if (calendar == nullptr) return false;
   UDate milliseconds = 0.0;
@@ -274,10 +278,33 @@ bool date_for_fields(uint32_t calendar_system, const char* language_tag,
   return from_milliseconds(milliseconds, date);
 }
 
+bool month_count_for_year(uint32_t calendar_system, const char* language_tag,
+                          int32_t year_value, uint32_t* count) {
+  if (count == nullptr || year_value < 1 || year_value > 9999) return false;
+  if (calendar_system == PLAINROOT_UI_CALENDAR_GREGORIAN ||
+      calendar_system == PLAINROOT_UI_CALENDAR_ISLAMIC_CIVIL) {
+    *count = 12;
+    return true;
+  }
+  if (calendar_system != PLAINROOT_UI_CALENDAR_HEBREW) return false;
+  const int32_t cycle_year = year_value % 19;
+  const bool leap_year = cycle_year == 0 || cycle_year == 3 ||
+      cycle_year == 6 || cycle_year == 8 || cycle_year == 11 ||
+      cycle_year == 14 || cycle_year == 17;
+  (void)language_tag;
+  *count = leap_year ? 13U : 12U;
+  return true;
+}
+
 bool build_month_page(uint32_t calendar_system, const char* language_tag,
                       int32_t year_value, uint32_t month_value,
                       uint32_t first_day_of_week, MonthPage* output) {
   if (output == nullptr || first_day_of_week > 6) return false;
+  uint32_t month_count = 0;
+  if (!month_count_for_year(calendar_system, language_tag, year_value,
+                            &month_count) || month_value < 1 ||
+      month_value > month_count)
+    return false;
   auto calendar = open_calendar(language_tag, calendar_system);
   if (calendar == nullptr) return false;
 

@@ -180,6 +180,15 @@ widget_lifetime_test = executable(
 )
 test('UI widget lifetime', widget_lifetime_test)
 
+calendar_api_test = executable(
+  'plainroot-ui-calendar-api-tests',
+  'tests/calendar_api_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI calendar API guarantees', calendar_api_test)
+
 rich_text_rtl_test = executable(
   'plainroot-ui-rich-text-rtl-tests',
   'tests/rich_text_rtl_test.cpp',

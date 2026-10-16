@@ -319,6 +319,7 @@ bool emit_hand(plainroot_ui_context* context,
   command.base.height = std::max(1.0F, static_cast<float>(bounds_max_y - bounds_min_y));
   command.base.bar_count = 4;
   command.base.spectrum = points;
+  command.base.spectrum_count = 8;
   if (context->has_active_clip) {
     command.base.has_clip = 1;
     command.base.clip_x = context->active_clip.x;

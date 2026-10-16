@@ -55,6 +55,35 @@ bool emit_rectangle(plainroot_ui_context* context,
                              bounds, radius);
 }
 
+bool emit_menu_chevron(plainroot_ui_context* context,
+                       plainroot_render_command_list_v2* commands,
+                       const plainroot_ui_widget* item, bool rtl) {
+  const float center_x = rtl ? item->bounds.x + 12.0F
+      : item->bounds.x + item->bounds.width - 12.0F;
+  const float center_y = item->bounds.y + item->bounds.height * 0.5F;
+  const float direction = rtl ? -1.0F : 1.0F;
+  const double points[] = {
+      center_x - direction * 2.5F, center_y - 4.0F,
+      center_x + direction * 2.5F, center_y,
+      center_x - direction * 2.5F, center_y + 4.0F};
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_CONVEX_POLYGON;
+  std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3].begin(),
+            context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3].end(),
+            command.base.color);
+  command.base.x = center_x - 3.0F;
+  command.base.y = center_y - 4.5F;
+  command.base.width = 6.0F;
+  command.base.height = 9.0F;
+  command.base.bar_count = 3;
+  command.base.spectrum = points;
+  command.base.spectrum_count = 6;
+  apply_active_clip(context, command);
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_style_border(plainroot_ui_context* context,
                        plainroot_render_command_list_v2* commands,
                        const plainroot_ui_widget* widget,
@@ -1726,6 +1755,12 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
             widget->text_metrics, widget->padding_left, true,
             widget->enabled ? 1.0F : 0.38F))
       return false;
+    if (widget->menu_submenu != nullptr &&
+        !emit_menu_chevron(
+            context, commands, widget,
+            plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL))
+      return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR) {
     plainroot_ui_rect_v1 line{sizeof(line), widget->bounds.x + 8.0F,
         widget->bounds.y + widget->bounds.height * 0.5F,
@@ -1949,33 +1984,69 @@ bool emit_open_dropdown_popup(plainroot_ui_context* context,
 
 bool emit_open_menu_popup(plainroot_ui_context* context,
                           plainroot_render_command_list_v2* commands) {
-  auto* menu = context->open_menu;
-  if (menu == nullptr || !menu->menu_open) return true;
-  const auto style = plainroot::ui::widgets::resolve_style_internal_v2(menu);
-  const uint32_t surface =
-      (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0
-          ? style.surface_color_role
-          : static_cast<uint32_t>(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3);
-  if (!emit_card_shadow(context, commands, menu->bounds,
-                        widget_corner_radius(menu)) ||
-      !emit_rectangle(context, commands, surface, menu->bounds,
-                      widget_corner_radius(menu)))
-    return false;
-  const bool old_has_clip = context->has_active_clip;
-  const auto old_clip = context->active_clip;
-  context->active_clip = menu->bounds;
-  context->has_active_clip = true;
-  bool result = true;
-  for (auto* item : menu->children) {
-    if (!emit_widget(context, item, commands)) {
-      result = false;
-      break;
+  std::vector<plainroot_ui_widget*> menu_chain;
+  for (auto* menu = context->open_menu; menu != nullptr;
+       menu = menu->menu_parent)
+    menu_chain.push_back(menu);
+  std::reverse(menu_chain.begin(), menu_chain.end());
+  for (auto* menu : menu_chain) {
+    const auto style = plainroot::ui::widgets::resolve_style_internal_v2(menu);
+    const uint32_t surface =
+        (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0
+            ? style.surface_color_role
+            : static_cast<uint32_t>(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3);
+    if (!emit_card_shadow(context, commands, menu->bounds,
+                          widget_corner_radius(menu)) ||
+        !emit_rectangle(context, commands, surface, menu->bounds,
+                        widget_corner_radius(menu)))
+      return false;
+    const bool old_has_clip = context->has_active_clip;
+    const auto old_clip = context->active_clip;
+    context->active_clip = menu->bounds;
+    context->has_active_clip = true;
+    bool result = true;
+    for (auto* item : menu->children) {
+      if (!emit_widget(context, item, commands)) {
+        result = false;
+        break;
+      }
     }
+    float content_height = 0.0F;
+    for (const auto* item : menu->children)
+      content_height +=
+          plainroot::ui::widgets::natural_size_internal(item).height;
+    if (result && content_height > menu->bounds.height) {
+      constexpr float inset = 8.0F;
+      constexpr float bar_width = 4.0F;
+      const float track_height = std::max(0.0F, menu->bounds.height - 2.0F * inset);
+      const float thumb_height = std::min(
+          track_height, std::max(24.0F,
+              track_height * menu->bounds.height / content_height));
+      const float maximum = content_height - menu->bounds.height;
+      const float travel = std::max(0.0F, track_height - thumb_height);
+      const float thumb_y = menu->bounds.y + inset +
+          (maximum > 0.0F ? menu->menu_scroll_offset / maximum * travel : 0.0F);
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(menu) ==
+                       PLAINROOT_UI_TEXT_RTL;
+      const float track_x = rtl ? menu->bounds.x + 4.0F
+                                : menu->bounds.x + menu->bounds.width - 8.0F;
+      plainroot_ui_rect_v1 track{sizeof(track), track_x,
+          menu->bounds.y + inset, bar_width, track_height};
+      plainroot_ui_rect_v1 thumb{sizeof(thumb), track_x, thumb_y,
+          bar_width, thumb_height};
+      result = emit_rectangle(context, commands,
+                              PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
+                              track, bar_width * 0.5F) &&
+               emit_rectangle(context, commands,
+                              PLAINROOT_UI_COLOR_PRIMARY_V3,
+                              thumb, bar_width * 0.5F);
+    }
+    context->has_active_clip = old_has_clip;
+    context->active_clip = old_clip;
+    if (!result || !emit_style_border(context, commands, menu, style))
+      return false;
   }
-  context->has_active_clip = old_has_clip;
-  context->active_clip = old_clip;
-  return result && emit_style_border(
-      context, commands, menu, plainroot::ui::widgets::resolve_style_internal_v2(menu));
+  return true;
 }
 
 bool emit_context_tooltip(plainroot_ui_context* context,

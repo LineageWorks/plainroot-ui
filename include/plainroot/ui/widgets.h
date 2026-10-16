@@ -520,8 +520,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget *scroll_area, float x, float y);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
     const plainroot_ui_widget *scroll_area, float *x, float *y);
-/* Forward compositor scroll deltas at the pointer position to the deepest
- * scroll area or text area under it. */
+/* Forward compositor scroll deltas at the pointer position to an open menu,
+ * the deepest scroll area, or a text area under it. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
     plainroot_ui_context *context, float pointer_x, float pointer_y,
     float delta_x, float delta_y);
@@ -720,8 +720,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
     plainroot_ui_widget *dropdown, uint32_t is_open);
 /* Action menus are detached popup containers. Attach menu items and optional
  * separators to the menu, then set an anchor (or pointer position) and open it.
- * Menus dismiss after an item is activated, Escape is pressed, or the user
- * clicks outside. Items are keyboard navigable; disabled items are skipped. */
+ * Menus dismiss after an action is activated, Escape is pressed, or the user
+ * clicks outside. Items are keyboard navigable; disabled items are skipped.
+ * Menus with a maximum height scroll with wheel input and keep keyboard focus
+ * visible. A maximum height of zero allows the menu to use available space. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_create_v1(
     plainroot_ui_context *context, plainroot_ui_widget *anchor,
     float flex_weight);
@@ -731,6 +733,16 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_item_create_v1(
     plainroot_ui_button_activated_fn activated, void *user_data);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_separator_create_v1(
     plainroot_ui_context *context, float flex_weight);
+/* A submenu is another detached menu. The parent item must already belong to
+ * a menu; the submenu opens from that item and is closed with its parent. Pass
+ * nullptr to remove an existing submenu. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_menu_item_set_submenu_v1(plainroot_ui_widget *item,
+                                      plainroot_ui_widget *submenu);
+/* Set zero to use all available window height; a positive limit enables menu
+ * scrolling when the items need more space. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_max_height_v1(
+    plainroot_ui_widget *menu, float max_height);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_anchor_v1(
     plainroot_ui_widget *menu, plainroot_ui_widget *anchor);
 /* Pointer coordinates are logical UI coordinates. Setting a position makes

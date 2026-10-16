@@ -286,7 +286,8 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget->text_metrics.ascent + widget->text_metrics.descent +
             widget->padding_top + widget->padding_bottom);
     return {widget->text_metrics.advance_x + widget->padding_left +
-                widget->padding_right,
+                widget->padding_right +
+                (widget->menu_submenu != nullptr ? 24.0F : 0.0F),
             height};
   }
   if (widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR)

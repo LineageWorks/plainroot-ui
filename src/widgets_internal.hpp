@@ -245,7 +245,12 @@ struct plainroot_ui_widget {
   bool menu_has_pointer_position = false;
   float menu_pointer_x = 0.0F;
   float menu_pointer_y = 0.0F;
+  float menu_max_height = 0.0F;
+  float menu_scroll_offset = 0.0F;
   plainroot_ui_widget* menu_anchor = nullptr;
+  plainroot_ui_widget* menu_parent = nullptr;
+  plainroot_ui_widget* menu_parent_item = nullptr;
+  plainroot_ui_widget* menu_submenu = nullptr;
   bool expanded = false;
   bool has_selected_value = false;
   plainroot_ui_button_activated_fn callback = nullptr;
@@ -446,8 +451,19 @@ bool dropdown_contains_point_internal(const plainroot_ui_widget* dropdown,
 bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key);
 plainroot_ui_widget* menu_hit_item_internal(plainroot_ui_widget* menu,
                                             float x, float y);
+plainroot_ui_widget* menu_hit_item_any_internal(
+    const plainroot_ui_context* context, float x, float y);
 bool menu_contains_point_internal(const plainroot_ui_widget* menu,
                                   float x, float y);
+bool menu_chain_contains_point_internal(const plainroot_ui_context* context,
+                                        float x, float y);
+bool menu_handle_scroll_internal(plainroot_ui_context* context, float x,
+                                 float y, float delta_y);
+void menu_open_submenu_internal(plainroot_ui_context* context,
+                                plainroot_ui_widget* item);
+void menu_hover_item_internal(plainroot_ui_context* context,
+                              plainroot_ui_widget* item);
+void menu_close_deepest_internal(plainroot_ui_context* context);
 bool menu_handle_key_internal(plainroot_ui_context* context, uint32_t key);
 bool input_chip_remove_hit_internal(const plainroot_ui_widget* chip,
                                     float x, float y);

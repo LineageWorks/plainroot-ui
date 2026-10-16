@@ -188,10 +188,12 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
   } else {
     auto* root = context->modal_root == nullptr ? context->root
                                                 : context->modal_root;
-    const bool inside_menu = plainroot::ui::widgets::menu_contains_point_internal(
-        context->open_menu, x, y);
-    auto* menu_item = plainroot::ui::widgets::menu_hit_item_internal(
-        context->open_menu, x, y);
+    const bool inside_menu =
+        plainroot::ui::widgets::menu_chain_contains_point_internal(context, x, y);
+    auto* menu_item =
+        plainroot::ui::widgets::menu_hit_item_any_internal(context, x, y);
+    if (menu_item != nullptr)
+      plainroot::ui::widgets::menu_hover_item_internal(context, menu_item);
     auto* option = menu_item == nullptr
         ? plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y)
         : nullptr;
@@ -625,6 +627,10 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
   if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
     if (!widget->enabled) return;
     auto* context = widget->owner;
+    if (widget->menu_submenu != nullptr) {
+      plainroot::ui::widgets::menu_open_submenu_internal(context, widget);
+      return;
+    }
     auto callback = widget->callback;
     void* user_data = widget->callback_data;
     plainroot::ui::widgets::menu_close_internal(context, true);
@@ -914,18 +920,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (context->open_menu != nullptr &&
-            !plainroot::ui::widgets::menu_contains_point_internal(
-                context->open_menu, event->x, event->y)) {
+            !plainroot::ui::widgets::menu_chain_contains_point_internal(
+                context, event->x, event->y)) {
           context->menu_dismissed_on_pointer_down = true;
           context->pressed = nullptr;
           plainroot::ui::widgets::menu_close_internal(context, true);
           return PLAINROOT_UI_RESULT_OK;
         }
         if (context->open_menu != nullptr &&
-            plainroot::ui::widgets::menu_contains_point_internal(
-                context->open_menu, event->x, event->y) &&
-            plainroot::ui::widgets::menu_hit_item_internal(
-                context->open_menu, event->x, event->y) == nullptr) {
+            plainroot::ui::widgets::menu_chain_contains_point_internal(
+                context, event->x, event->y) &&
+            plainroot::ui::widgets::menu_hit_item_any_internal(
+                context, event->x, event->y) == nullptr) {
           context->pressed = nullptr;
           return PLAINROOT_UI_RESULT_OK;
         }
@@ -940,8 +946,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->dropdown_dismissed_on_pointer_down = false;
         auto* hit = context->modal_root == nullptr ? context->root
                                                    : context->modal_root;
-        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_internal(
-            context->open_menu, event->x, event->y);
+        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_any_internal(
+            context, event->x, event->y);
         auto* option_hit = menu_hit == nullptr
             ? plainroot::ui::widgets::dropdown_hit_option_internal(
                   hit, event->x, event->y)
@@ -1113,8 +1119,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         auto* hit = context->modal_root == nullptr ? context->root
                                                    : context->modal_root;
-        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_internal(
-            context->open_menu, event->x, event->y);
+        auto* menu_hit = plainroot::ui::widgets::menu_hit_item_any_internal(
+            context, event->x, event->y);
         auto* option_hit = menu_hit == nullptr
             ? plainroot::ui::widgets::dropdown_hit_option_internal(
                   hit, event->x, event->y)

@@ -67,7 +67,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
 | Chips | Assist, filter, suggestion, and input chips with action callbacks, filter selection state, removable-token behavior, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Keep chip groups compact and use input chips for committed values that can be removed. |
 | Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips supplement their accessible names. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
-| Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, separators, dismissal, keyboard navigation, and RTL-aware anchoring | Add nested submenu chains and scrolling for long menus when a consumer needs them. Keep dropdown for choosing a value. |
+| Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, nested submenus, constrained scrolling, dismissal, keyboard navigation, and RTL-aware placement | Keep dropdown for choosing a value. Use a submenu for a second level of related actions and cap long menus when the available space is limited. |
 | Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; simple and rich forms supplement accessible names | Use the rich form for a concise title and wrapped supporting text; keep tooltip content non-interactive. |
 | Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
 | Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
@@ -90,9 +90,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    toolkit showcase; toolkit owns snackbar deadlines per window.
 5. Add badges as a small composition primitive. Dot and labeled badges now
    have API and showcase coverage. Rich tooltips now support a title and
-   wrapped supporting text. Continue with nested or scrolling menus, reusable
-   dialog compositions, and shared sheet APIs as consumer needs establish
-   stable behavior. Date/time picker views
+   wrapped supporting text. Nested and scrolling menus now have UI APIs and
+   showcase coverage. Continue with reusable dialog compositions and shared
+   sheet APIs as consumer needs establish stable behavior. Date/time picker views
    use the consumer-supplied locale contract and are demonstrated in modal
    form by the toolkit showcase. The showcase uses `plainroot-core` for its
    local initial date and time; the shared picker remains independent of
@@ -108,8 +108,9 @@ need to extend:
 2. Rich tooltips (implemented): extend the current delayed surface with a
    concise title and wrapped supporting text. Tooltip content stays
    non-interactive.
-3. Nested and scrolling menus: extend popup focus management, placement, and
-   scrolling while preserving the current simple action-menu behavior.
+3. Nested and scrolling menus (implemented): submenu chains open on hover,
+   pointer activation, or the direction arrow key; long menus can set a maximum
+   height and scroll with wheel input while keyboard focus stays visible.
 4. Reusable alert and confirmation compositions: build on the modal foundation
    after consumer flows establish shared content and action conventions.
 5. Shared bottom and side sheets: define presentation and dismissal behavior
@@ -138,12 +139,17 @@ focus moves with Up/Down and Home/End, Enter activates, Space activates on key
 release, Escape closes, and Tab closes before moving focus onward. Clicking
 outside dismisses the popup. Anchored menus align to the logical start edge in
 RTL and flip above the anchor when the lower edge has insufficient room.
+Nested menus open beside their parent item, prefer the inline direction, and
+flip to the opposite side when needed. Hover and pointer activation open a
+submenu; the arrow key toward it opens the submenu from the keyboard, while the
+opposite arrow key or Escape returns to its parent. Escape closes the root
+menu when no submenu is open. A menu maximum height enables wheel scrolling and
+a visible scrollbar; Up/Down and Home/End keep the focused item in view.
 Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
 the inverse surface color roles. Simple tooltip text supplements the
 accessible name. Rich tooltips add a concise title and wrapped supporting text;
 both forms align content to the logical start edge, remain non-interactive, and
-supplement rather than replace the accessible name. Nested submenus and
-scrolling for long menus remain follow-up work.
+supplement rather than replace the accessible name.
 
 Progress indicators support normalized determinate values, standard and wavy
 visual styles, and indeterminate motion for both linear and circular shapes.

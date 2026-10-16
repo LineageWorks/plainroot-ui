@@ -591,51 +591,83 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
     if (context->open_menu != nullptr && context->open_menu->menu_open) {
-      auto* menu = context->open_menu;
-      float desired_width = 192.0F;
-      float desired_height = 0.0F;
-      for (const auto* item : menu->children) {
-        const auto size = plainroot::ui::widgets::natural_size_internal(item);
-        desired_width = std::max(desired_width, size.width + 32.0F);
-        desired_height += size.height;
-      }
-      const float width = std::min(desired_width, bounds->width);
-      const float height = std::min(desired_height, bounds->height);
-      float x = bounds->x;
-      float y = bounds->y;
-      if (menu->menu_has_pointer_position) {
-        x = menu->menu_pointer_x;
-        y = menu->menu_pointer_y;
-      } else if (menu->menu_anchor != nullptr) {
-        const auto anchor_rect = std::find_if(
-            staged.begin(), staged.end(), [menu](const auto& entry) {
-              return entry.first == menu->menu_anchor;
-            });
-        const auto& anchor = anchor_rect == staged.end()
-            ? menu->menu_anchor->bounds : anchor_rect->second;
-        x = plainroot::ui::widgets::text_direction_internal(menu) ==
-                    PLAINROOT_UI_TEXT_RTL
-            ? anchor.x + anchor.width - width : anchor.x;
-        y = anchor.y + anchor.height;
-        if (y + height > bounds->y + bounds->height &&
-            anchor.y - height >= bounds->y)
-          y = anchor.y - height;
-      }
-      x = std::clamp(x, bounds->x,
-                     std::max(bounds->x, bounds->x + bounds->width - width));
-      y = std::clamp(y, bounds->y,
-                     std::max(bounds->y, bounds->y + bounds->height - height));
-      menu->bounds = child_rect(x, y, width, height);
-      float item_y = y;
-      for (auto* item : menu->children) {
-        const auto item_size =
-            plainroot::ui::widgets::natural_size_internal(item);
-        const float item_height = std::min(
-            item_size.height, std::max(0.0F, y + height - item_y));
-        plainroot::ui::widgets::stage_layout_internal(
-            item, child_rect(x + 8.0F, item_y, std::max(0.0F, width - 16.0F),
-                             item_height), staged);
-        item_y += item_size.height;
+      std::vector<plainroot_ui_widget*> menu_chain;
+      for (auto* menu = context->open_menu; menu != nullptr;
+           menu = menu->menu_parent)
+        menu_chain.push_back(menu);
+      std::reverse(menu_chain.begin(), menu_chain.end());
+      for (auto* menu : menu_chain) {
+        float desired_width = 192.0F;
+        float desired_height = 0.0F;
+        for (const auto* item : menu->children) {
+          const auto size = plainroot::ui::widgets::natural_size_internal(item);
+          desired_width = std::max(desired_width, size.width + 32.0F);
+          desired_height += size.height;
+        }
+        const float width = std::min(desired_width, bounds->width);
+        float height = std::min(desired_height, bounds->height);
+        if (menu->menu_max_height > 0.0F)
+          height = std::min(height, menu->menu_max_height);
+        float x = bounds->x;
+        float y = bounds->y;
+        const bool rtl = plainroot::ui::widgets::text_direction_internal(menu) ==
+                         PLAINROOT_UI_TEXT_RTL;
+        if (menu->menu_parent_item != nullptr) {
+          const auto anchor_rect = std::find_if(
+              staged.begin(), staged.end(), [menu](const auto& entry) {
+                return entry.first == menu->menu_parent_item;
+              });
+          const auto& anchor = anchor_rect == staged.end()
+              ? menu->menu_parent_item->bounds : anchor_rect->second;
+          auto *parent_menu = menu->menu_parent;
+          x = rtl ? parent_menu->bounds.x - width
+                  : parent_menu->bounds.x + parent_menu->bounds.width;
+          if (x < bounds->x || x + width > bounds->x + bounds->width) {
+            const float opposite = rtl
+                ? parent_menu->bounds.x + parent_menu->bounds.width
+                : parent_menu->bounds.x - width;
+            if (opposite >= bounds->x && opposite + width <= bounds->x + bounds->width)
+              x = opposite;
+          }
+          y = anchor.y;
+        } else if (menu->menu_has_pointer_position) {
+          x = menu->menu_pointer_x;
+          y = menu->menu_pointer_y;
+        } else if (menu->menu_anchor != nullptr) {
+          const auto anchor_rect = std::find_if(
+              staged.begin(), staged.end(), [menu](const auto& entry) {
+                return entry.first == menu->menu_anchor;
+              });
+          const auto& anchor = anchor_rect == staged.end()
+              ? menu->menu_anchor->bounds : anchor_rect->second;
+          x = rtl ? anchor.x + anchor.width - width : anchor.x;
+          y = anchor.y + anchor.height;
+          if (y + height > bounds->y + bounds->height &&
+              anchor.y - height >= bounds->y)
+            y = anchor.y - height;
+        }
+        x = std::clamp(x, bounds->x,
+                       std::max(bounds->x, bounds->x + bounds->width - width));
+        y = std::clamp(y, bounds->y,
+                       std::max(bounds->y, bounds->y + bounds->height - height));
+        menu->bounds = child_rect(x, y, width, height);
+        menu->menu_scroll_offset = std::clamp(
+            menu->menu_scroll_offset, 0.0F,
+            std::max(0.0F, desired_height - height));
+        const bool scrollable = desired_height > height;
+        const float scrollbar_gutter = scrollable ? 12.0F : 0.0F;
+        const float item_x = x + 8.0F + (rtl ? scrollbar_gutter : 0.0F);
+        const float item_width = std::max(
+            0.0F, width - 16.0F - scrollbar_gutter);
+        float item_y = y - menu->menu_scroll_offset;
+        for (auto* item : menu->children) {
+          const auto item_size =
+              plainroot::ui::widgets::natural_size_internal(item);
+          plainroot::ui::widgets::stage_layout_internal(
+              item, child_rect(item_x, item_y, item_width, item_size.height),
+              staged);
+          item_y += item_size.height;
+        }
       }
     }
     if (context->snackbar_widget != nullptr) {

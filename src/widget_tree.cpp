@@ -875,17 +875,46 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     context->open_dropdown = nullptr;
   }
   if (context->open_menu != nullptr) {
-    auto* open_menu = context->open_menu;
-    const bool menu_detached = contains(contains, child, open_menu);
-    const bool anchor_detached = open_menu->menu_anchor != nullptr &&
-        contains(contains, child, open_menu->menu_anchor);
+    bool menu_detached = false;
+    bool anchor_detached = false;
+    for (auto* menu = context->open_menu; menu != nullptr;
+         menu = menu->menu_parent) {
+      menu_detached = menu_detached || contains(contains, child, menu);
+      anchor_detached = anchor_detached ||
+          (menu->menu_anchor != nullptr &&
+           contains(contains, child, menu->menu_anchor)) ||
+          (menu->menu_parent_item != nullptr &&
+           contains(contains, child, menu->menu_parent_item));
+    }
     if (menu_detached || anchor_detached) {
       plainroot::ui::widgets::menu_close_internal(context, false);
       if (anchor_detached) {
-        open_menu->menu_anchor = nullptr;
-        open_menu->menu_has_pointer_position = false;
+        for (auto& owned : context->widgets) {
+          if (owned->role != PLAINROOT_UI_WIDGET_MENU) continue;
+          if (owned->menu_anchor != nullptr &&
+              contains(contains, child, owned->menu_anchor)) {
+            owned->menu_anchor = nullptr;
+            owned->menu_has_pointer_position = false;
+          }
+        }
       }
     }
+  }
+  if (child->role == PLAINROOT_UI_WIDGET_MENU_ITEM &&
+      child->menu_submenu != nullptr) {
+    auto* submenu = child->menu_submenu;
+    if (submenu->menu_open && context->open_menu != nullptr) {
+      bool active_descendant = false;
+      for (auto* menu = context->open_menu; menu != nullptr;
+           menu = menu->menu_parent)
+        active_descendant = active_descendant || menu == submenu;
+      if (active_descendant)
+        plainroot::ui::widgets::menu_close_internal(context, false);
+    }
+    submenu->menu_parent = nullptr;
+    submenu->menu_parent_item = nullptr;
+    submenu->menu_anchor = nullptr;
+    child->menu_submenu = nullptr;
   }
   auto found = std::find(parent->children.begin(), parent->children.end(), child);
   if (found == parent->children.end())
@@ -1064,11 +1093,17 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())
     information->state |= PLAINROOT_UI_WIDGET_STATE_INVALID;
+  bool menu_anchor_open = false;
+  for (auto* menu = widget->owner->open_menu; menu != nullptr;
+       menu = menu->menu_parent)
+    menu_anchor_open = menu_anchor_open ||
+        (menu->menu_open &&
+         (menu->menu_anchor == widget || menu->menu_parent_item == widget));
   if ((widget->role == PLAINROOT_UI_WIDGET_DROPDOWN && widget->dropdown_open) ||
       (widget->role == PLAINROOT_UI_WIDGET_MENU && widget->menu_open) ||
-      (widget->owner->open_menu != nullptr &&
-       widget->owner->open_menu->menu_open &&
-       widget->owner->open_menu->menu_anchor == widget) ||
+      menu_anchor_open ||
+      (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM &&
+       widget->menu_submenu != nullptr && widget->menu_submenu->menu_open) ||
       (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && widget->expanded))
     information->state |= PLAINROOT_UI_WIDGET_STATE_EXPANDED;
   if ((widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||

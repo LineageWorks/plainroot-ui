@@ -308,6 +308,9 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (!context->has_layout || context->root == nullptr)
     return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+  if (plainroot::ui::widgets::menu_handle_scroll_internal(
+          context, pointer_x, pointer_y, delta_y))
+    return PLAINROOT_UI_RESULT_OK;
   auto* hit = deepest_widget_at(context->modal_root == nullptr
                                     ? context->root : context->modal_root,
                                 pointer_x, pointer_y);

@@ -72,7 +72,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
 | Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
 | Badge / loading | Dot and labeled badges adorn existing widgets at the logical top-end, use tertiary theme roles, expose a localized accessibility description, and do not affect layout or hit targets | Use badges for concise counts or status; prefer progress indicators for ongoing work rather than a generic spinner API. |
-| Dialogs | Generic modal foundation exists; toolkit showcase includes alert and confirmation examples | Keep dialog content as compositions over the modal foundation; add reusable UI-level compositions when a consumer establishes a stable shared contract. |
+| Dialogs | Generic modal foundation in `plainroot-ui`; toolkit provides reusable alert and confirmation compositions with localized content, action callbacks, and dismissal callbacks | Keep application lifecycle and presentation in `plainroot-toolkit`; consumers own localized copy and choose Escape/backdrop dismissal policy. |
 | Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
 | Date/time pickers | Gregorian calendar and minute-precision time views with localized month, weekday, period, and mode labels; inclusive date bounds; dial/text entry; and keyboard navigation | Consumers provide locale labels, first weekday, and date limits. Compose the focusable picker views inside the generic modal foundation when modal presentation is appropriate. Use `plainroot-core` for local date/time conversion and timezone policy; the picker itself selects a civil date or wall-clock time without timezone ownership. |
 
@@ -91,8 +91,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 5. Add badges as a small composition primitive. Dot and labeled badges now
    have API and showcase coverage. Rich tooltips now support a title and
    wrapped supporting text. Nested and scrolling menus now have UI APIs and
-   showcase coverage. Continue with reusable dialog compositions and shared
-   sheet APIs as consumer needs establish stable behavior. Date/time picker views
+   showcase coverage. Reusable alert and confirmation dialogs now have toolkit
+   APIs and showcase coverage. Continue with shared sheet APIs as consumer
+   needs establish stable behavior. Date/time picker views
    use the consumer-supplied locale contract and are demonstrated in modal
    form by the toolkit showcase. The showcase uses `plainroot-core` for its
    local initial date and time; the shared picker remains independent of
@@ -111,8 +112,10 @@ need to extend:
 3. Nested and scrolling menus (implemented): submenu chains open on hover,
    pointer activation, or the direction arrow key; long menus can set a maximum
    height and scroll with wheel input while keyboard focus stays visible.
-4. Reusable alert and confirmation compositions: build on the modal foundation
-   after consumer flows establish shared content and action conventions.
+4. Reusable alert and confirmation compositions (implemented in
+   `plainroot-toolkit`): consumers provide translated titles, messages, and
+   action labels; the toolkit composes and presents the modal with focus,
+   action, dismissal, and RTL behavior.
 5. Shared bottom and side sheets: define presentation and dismissal behavior
    after the existing consumer compositions have been exercised.
 

@@ -65,7 +65,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Component | Current support | Recommendation |
 | --- | --- | --- |
 | Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
-| Chips | Assist, filter, and suggestion chips with action callbacks, filter selection state, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Add input chips when removable token behavior is needed. |
+| Chips | Assist, filter, suggestion, and input chips with action callbacks, filter selection state, removable-token behavior, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Keep chip groups compact and use input chips for committed values that can be removed. |
 | Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips remain separate follow-up work. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
 | Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, separators, dismissal, keyboard navigation, and RTL-aware anchoring | Add nested submenu chains and scrolling for long menus when a consumer needs them. Keep dropdown for choosing a value. |
 | Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; they supplement accessible names | Add rich tooltips only when a consumer needs longer supporting content. |
@@ -82,16 +82,16 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    roles and migrate shared widgets to those roles.
 2. Bundle the curated icon subset with its license and expose a semantic icon
    widget with accessible labels.
-3. Add showcase coverage for cards, assist/filter/suggestion chips,
+3. Add showcase coverage for cards, assist/filter/suggestion/input chips,
    icon-button states, and FAB forms. Cards, chips, icon buttons, and FABs
    now have examples.
 4. Add the general action menu and tooltip, then progress indicators and
    snackbar. All four are implemented in `plainroot-ui` and shown in the
    toolkit showcase; toolkit owns snackbar deadlines per window.
 5. Add badges as a small composition primitive. Dot and labeled badges now
-   have API and showcase coverage. Continue with input chips, richer tooltips,
-   nested or scrolling menus, reusable dialog compositions, and shared sheet
-   APIs as consumer needs establish stable behavior. Date/time picker views
+   have API and showcase coverage. Continue with richer tooltips, nested or
+   scrolling menus, reusable dialog compositions, and shared sheet APIs as
+   consumer needs establish stable behavior. Date/time picker views
    use the consumer-supplied locale contract and are demonstrated in modal
    form by the toolkit showcase. The showcase uses `plainroot-core` for its
    local initial date and time; the shared picker remains independent of
@@ -104,15 +104,13 @@ need to extend:
 
 1. Badges (implemented): a visual adornment over an existing widget, with no
    new layout or input behavior.
-2. Input chips: add removable-token semantics to the existing chip and button
-   contracts, including keyboard removal and accessible labels.
-3. Rich tooltips: extend the current delayed tooltip with structured content
+2. Rich tooltips: extend the current delayed tooltip with structured content
    only when a consumer needs it.
-4. Nested and scrolling menus: extend popup focus management, placement, and
+3. Nested and scrolling menus: extend popup focus management, placement, and
    scrolling while preserving the current simple action-menu behavior.
-5. Reusable alert and confirmation compositions: build on the modal foundation
+4. Reusable alert and confirmation compositions: build on the modal foundation
    after consumer flows establish shared content and action conventions.
-6. Shared bottom and side sheets: define presentation and dismissal behavior
+5. Shared bottom and side sheets: define presentation and dismissal behavior
    after the existing consumer compositions have been exercised.
 
 Before each component is implemented, review its current Material 3 guidance
@@ -127,7 +125,10 @@ transparent fill, on-surface-variant label, and outline-variant border; the
 selected state uses the secondary container. All chip types and interaction
 states use the MD3 small corner shape; outlined assist and unselected filter
 chips retain that rounded shape. Assist and suggestion chips are actions. Input
-chips remain deferred until removable token behavior is needed.
+chips represent committed values and use a trailing close icon. Clicking the
+close target or activating a focused chip with Enter, Space, Backspace, or
+Delete invokes the consumer's removal callback; the consumer owns model and
+widget-tree updates. The close target moves to the visual left edge in RTL.
 
 Action menus are detached overlays so they can open from any control or at a
 logical pointer position. Menu items use a 48-unit minimum height, keyboard

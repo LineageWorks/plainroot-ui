@@ -1006,6 +1006,23 @@ plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_name_v1(
   }
 }
 
+plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_description_v1(
+    plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
+  if (widget == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    widget->accessible_description.assign(utf8 == nullptr ? "" : utf8,
+                                          utf8_length);
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
 plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
     const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
   if (widget == nullptr || bounds == nullptr ||
@@ -1172,11 +1189,13 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   if (struct_size >=
       offsetof(plainroot_ui_accessibility_info_v1, description_length) +
           sizeof(information->description_length)) {
+    const auto& description = widget->accessible_description.empty()
+        ? widget->badge_accessible_description
+        : widget->accessible_description;
     information->description_utf8 =
-        widget->badge_accessible_description.empty()
-            ? nullptr : widget->badge_accessible_description.c_str();
+        description.empty() ? nullptr : description.c_str();
     information->description_length = static_cast<uint32_t>(
-        widget->badge_accessible_description.size());
+        description.size());
   }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;

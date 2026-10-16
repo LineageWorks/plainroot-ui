@@ -87,6 +87,7 @@ typedef enum plainroot_ui_chip_type_v1 {
   PLAINROOT_UI_CHIP_ASSIST = 1,
   PLAINROOT_UI_CHIP_FILTER = 2,
   PLAINROOT_UI_CHIP_SUGGESTION = 3,
+  PLAINROOT_UI_CHIP_INPUT = 4,
 } plainroot_ui_chip_type_v1;
 
 typedef enum plainroot_ui_badge_variant_v1 {
@@ -553,12 +554,22 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_card_set_variant_v1(
 /* Assist and suggestion chips invoke `activated`. Filter chips toggle their
  * selected state before invoking it. Chips are independent keyboard targets;
  * use a wrapping container for a set. Their visible face is 32 logical units
- * tall inside a 40-unit pointer and focus target. Input chips are deferred
- * until removable-token behavior is needed. */
+ * tall inside a 40-unit pointer and focus target. The generic constructor
+ * accepts ASSIST, FILTER, or SUGGESTION; use input_chip_create for removable
+ * tokens. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_chip_create_v1(
     plainroot_ui_context *context, uint32_t type, const char *label_utf8,
     uint32_t label_length, uint32_t selected, float flex_weight,
     plainroot_ui_button_activated_fn activated, void *user_data);
+/* Input chips represent committed values. Clicking their trailing close
+ * target or activating a focused chip with Enter, Space, Backspace, or Delete
+ * invokes `removed`. The callback requests removal; the consumer updates its
+ * model and/or detaches the widget. In RTL, the close target moves to the
+ * visual left edge. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_input_chip_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, float flex_weight,
+    plainroot_ui_button_activated_fn removed, void *user_data);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_chip_get_selected_v1(
     const plainroot_ui_widget *chip, uint32_t *selected);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_chip_set_selected_v1(
@@ -926,6 +937,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(
+    plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+/* Set or clear supplemental localized text exposed with the accessible name.
+ * It can describe an action or provide context not visible in the control. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_accessible_description_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
 /* A badge is a non-interactive top-end adornment. It mirrors to the logical
  * end in RTL, uses tertiary/on-tertiary theme roles, and does not change the

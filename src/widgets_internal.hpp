@@ -187,6 +187,7 @@ struct plainroot_ui_widget {
   std::vector<std::string> style_classes;
   bool enabled = true;
   std::string accessible_name;
+  std::string accessible_description;
   std::string accessibility_value;
   std::string form_label;
   std::string form_description;
@@ -209,6 +210,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* form_error_layout = nullptr;
   plainroot_render_text_layout* range_display_layout = nullptr;
   plainroot_render_text_layout* chip_check_layout = nullptr;
+  plainroot_render_text_layout* chip_remove_layout = nullptr;
   plainroot_render_text_layout* fab_icon_layout = nullptr;
   plainroot_render_text_layout* tooltip_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
@@ -217,6 +219,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_metrics_v1 form_error_metrics{};
   plainroot_render_text_metrics_v1 range_display_metrics{};
   plainroot_render_text_metrics_v1 chip_check_metrics{};
+  plainroot_render_text_metrics_v1 chip_remove_metrics{};
   plainroot_render_text_metrics_v1 fab_icon_metrics{};
   plainroot_render_text_metrics_v1 tooltip_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
@@ -257,6 +260,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(form_error_layout);
     plainroot_render_text_layout_destroy(range_display_layout);
     plainroot_render_text_layout_destroy(chip_check_layout);
+    plainroot_render_text_layout_destroy(chip_remove_layout);
     plainroot_render_text_layout_destroy(fab_icon_layout);
     plainroot_render_text_layout_destroy(tooltip_layout);
     plainroot_render_text_layout_destroy(badge_layout);
@@ -441,6 +445,8 @@ plainroot_ui_widget* menu_hit_item_internal(plainroot_ui_widget* menu,
 bool menu_contains_point_internal(const plainroot_ui_widget* menu,
                                   float x, float y);
 bool menu_handle_key_internal(plainroot_ui_context* context, uint32_t key);
+bool input_chip_remove_hit_internal(const plainroot_ui_widget* chip,
+                                    float x, float y);
 bool snackbar_contains_point_internal(const plainroot_ui_context* context,
                                       float x, float y);
 bool emit_progress_indicator_internal(

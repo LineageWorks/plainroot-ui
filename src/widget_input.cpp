@@ -37,6 +37,13 @@ bool focusable(const plainroot_ui_widget* widget) {
          widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER;
 }
 
+bool input_chip_removal_key(const plainroot_ui_widget* widget, uint32_t key) {
+  return widget != nullptr && widget->role == PLAINROOT_UI_WIDGET_CHIP &&
+         widget->chip_type == PLAINROOT_UI_CHIP_INPUT &&
+         (key == PLAINROOT_UI_KEY_BACKSPACE ||
+          key == PLAINROOT_UI_KEY_DELETE);
+}
+
 struct FocusTarget {
   plainroot_ui_widget* widget = nullptr;
   size_t link_run = static_cast<size_t>(-1);
@@ -768,6 +775,7 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_TABS &&
       (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT))
     return true;
+  if (input_chip_removal_key(focused, key)) return true;
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_RICH_TEXT &&
       (key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE ||
        key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT ||
@@ -1022,7 +1030,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 context, event->x, event->y);
           }
         }
-        context->pressed = hit;
+        context->pressed =
+            hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_CHIP &&
+                    hit->chip_type == PLAINROOT_UI_CHIP_INPUT &&
+                    !plainroot::ui::widgets::input_chip_remove_hit_internal(
+                        hit, event->x, event->y)
+                ? nullptr
+                : hit;
         context->pressed_link_run =
             hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_RICH_TEXT
                 ? plainroot::ui::widgets::rich_text_link_at_internal(
@@ -1146,6 +1160,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                     activated->role == PLAINROOT_UI_WIDGET_TIME_PICKER)) {
           (void)plainroot::ui::widgets::date_time_picker_pointer_internal(
               context, activated, event->type, event->x, event->y);
+        } else if (activated != nullptr &&
+                   activated->role == PLAINROOT_UI_WIDGET_CHIP &&
+                   activated->chip_type == PLAINROOT_UI_CHIP_INPUT) {
+          if (plainroot::ui::widgets::input_chip_remove_hit_internal(
+                  activated, event->x, event->y))
+            activate(activated);
         } else {
           activate(activated, activate_secondary);
         }
@@ -1208,6 +1228,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
+        if (input_chip_removal_key(focused, event->key)) {
+          if (focused->enabled) activate(focused);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         const bool button_like = focused != nullptr &&
             (focused->role == PLAINROOT_UI_WIDGET_BUTTON ||
              focused->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||

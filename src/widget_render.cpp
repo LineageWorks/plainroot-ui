@@ -962,10 +962,11 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
     const bool selected = widget->chip_type == PLAINROOT_UI_CHIP_FILTER &&
                           widget->checked;
+    const bool input = widget->chip_type == PLAINROOT_UI_CHIP_INPUT;
     const bool unselected_filter =
         widget->chip_type == PLAINROOT_UI_CHIP_FILTER && !selected;
     const bool outlined = widget->chip_type == PLAINROOT_UI_CHIP_ASSIST ||
-        unselected_filter;
+        unselected_filter || input;
     const bool focused = context->focused == widget;
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
@@ -1024,17 +1025,18 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const float pad_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, 12.0F);
     const float leading = selected ? 26.0F : 0.0F;
+    const float trailing = input ? 28.0F : 0.0F;
     const float text_inset = (rtl ? pad_right : pad_left) + leading + outer;
     const bool previous_has_clip = context->has_active_clip;
     const plainroot_ui_rect_v1 previous_clip = context->active_clip;
     plainroot_ui_rect_v1 text_clip{};
     text_clip.struct_size = sizeof(text_clip);
     text_clip.x = widget->bounds.x + outer + pad_left +
-                  (rtl ? 0.0F : leading);
+                  (rtl ? trailing : leading);
     text_clip.y = face.y;
     text_clip.width = std::max(
         0.0F, widget->bounds.width - outer * 2.0F - pad_left - pad_right -
-                  leading);
+                  leading - trailing);
     text_clip.height = face.height;
     if (previous_has_clip) {
       const float right = std::min(text_clip.x + text_clip.width,
@@ -1062,6 +1064,18 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                             PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3,
                             widget->chip_check_layout,
                             widget->chip_check_metrics, check_inset, rtl,
+                            widget->enabled ? 1.0F : 0.38F))
+        return false;
+    }
+    if (input && widget->chip_remove_layout != nullptr) {
+      const float close_inset = rtl
+          ? pad_left + trailing * 0.5F -
+                widget->chip_remove_metrics.advance_x * 0.5F
+          : widget->bounds.width - pad_right - trailing * 0.5F -
+                widget->chip_remove_metrics.advance_x * 0.5F;
+      if (!emit_text_layout(context, widget, commands, foreground,
+                            widget->chip_remove_layout,
+                            widget->chip_remove_metrics, close_inset, false,
                             widget->enabled ? 1.0F : 0.38F))
         return false;
     }

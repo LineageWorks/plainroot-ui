@@ -12,7 +12,8 @@ The current foundation provides:
 - versioned theme contracts, theme validation, and semantic color lookup;
 - a customizable logical-unit spacing scale, with V1 themes mapped from their
   existing base spacing value;
-- horizontal and vertical linear layout in logical units;
+- horizontal and vertical linear layout in logical units, with horizontal
+  widget rows following inline direction in RTL;
 - single-child padding and alignment containers;
 - equal-column grids with content-sized rows, insertion-order overlays, and
   wrapping row layouts;

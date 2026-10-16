@@ -326,6 +326,11 @@ plainroot_ui_natural_size natural_content_size_internal(
                 ? widget->preferred_viewport_width : 320.0F,
             widget->preferred_viewport_height > 0.0F
                 ? widget->preferred_viewport_height : 240.0F};
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+      widget->navigation_drawer) {
+    const Size measured = measure_layout(widget);
+    return {std::max(256.0F, measured.width), measured.height};
+  }
   if (is_container(widget)) return measure_layout(widget);
 
   const float text_height =
@@ -409,6 +414,15 @@ plainroot_ui_natural_size natural_content_size_internal(
   }
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION) {
+    if (widget->navigation_drawer_item) {
+      const float horizontal_padding = 16.0F;
+      const float pad_left = plainroot::ui::widgets::styled_padding_internal(
+          widget, 0, horizontal_padding);
+      const float pad_right = plainroot::ui::widgets::styled_padding_internal(
+          widget, 2, horizontal_padding);
+      return {widget->text_metrics.advance_x + pad_left + pad_right,
+              std::max(56.0F, text_height + 16.0F)};
+    }
     const float horizontal_padding = plainroot::ui::widgets::spacing_token_internal(
         widget->owner, PLAINROOT_UI_SPACE_4);
     const float vertical_padding = plainroot::ui::widgets::spacing_token_internal(

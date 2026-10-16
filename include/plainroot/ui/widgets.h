@@ -75,6 +75,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_SNACKBAR = 46,
   PLAINROOT_UI_WIDGET_DATE_PICKER = 47,
   PLAINROOT_UI_WIDGET_TIME_PICKER = 48,
+  PLAINROOT_UI_WIDGET_NAVIGATION_DRAWER_ITEM = 49,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -741,6 +742,22 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_list_box_get_value_v1(
     const plainroot_ui_widget *list_box, int32_t *value, uint32_t *has_value);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_list_box_set_value_v1(
     plainroot_ui_widget *list_box, int32_t value);
+/* A single-selection navigation drawer. Destinations use the same stable
+ * integer value contract as list-box options, with MD3 drawer styling and
+ * selected semantics. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_navigation_drawer_create_v1(
+    plainroot_ui_context *context, float flex_weight,
+    plainroot_ui_value_changed_fn changed, void *user_data);
+PLAINROOT_UI_API plainroot_ui_widget *
+plainroot_ui_navigation_drawer_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, int32_t value, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_navigation_drawer_get_value_v1(
+    const plainroot_ui_widget *drawer, int32_t *value, uint32_t *has_value);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_navigation_drawer_set_value_v1(
+    plainroot_ui_widget *drawer, int32_t value);
 /* A dropdown is a compact single-selection control with a popup option list.
  * Options use the same value and label contract as list-box options. It is a
  * single tab stop; arrows navigate its popup, Enter selects, and Escape

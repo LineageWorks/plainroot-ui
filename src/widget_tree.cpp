@@ -956,6 +956,12 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
        child->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION) ||
       (parent->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
        child->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) ||
+      (parent->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+       parent->navigation_drawer && !child->navigation_drawer_item) ||
+      (parent->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+       !parent->navigation_drawer && child->navigation_drawer_item) ||
+      (parent->role != PLAINROOT_UI_WIDGET_LIST_BOX &&
+       child->navigation_drawer_item) ||
       (parent->role == PLAINROOT_UI_WIDGET_LIST &&
        child->role != PLAINROOT_UI_WIDGET_LIST_ITEM) ||
       (parent->role == PLAINROOT_UI_WIDGET_MENU &&
@@ -1419,7 +1425,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t struct_size = information->struct_size;
-  information->role = widget->role;
+  information->role = widget->navigation_drawer_item
+      ? static_cast<uint32_t>(PLAINROOT_UI_WIDGET_NAVIGATION_DRAWER_ITEM)
+      : widget->role;
   bool enabled = true;
   for (auto* current = widget; current != nullptr; current = current->parent)
     enabled = enabled && current->enabled;

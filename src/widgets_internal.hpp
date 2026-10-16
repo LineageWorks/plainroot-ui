@@ -175,6 +175,8 @@ struct plainroot_ui_widget {
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
   bool icon_button = false;
+  bool navigation_drawer = false;
+  bool navigation_drawer_item = false;
   bool toggle_icon_button = false;
   bool fab_button = false;
   bool extended_fab = false;

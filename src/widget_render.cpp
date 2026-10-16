@@ -718,6 +718,11 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       !emit_rectangle(context, commands, style.surface_color_role,
                       widget->bounds, widget_corner_radius(widget)))
     return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+      widget->navigation_drawer &&
+      !emit_fill(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3, widget->bounds,
+                 widget_corner_radius(widget)))
+    return false;
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
     return plainroot::ui::widgets::emit_progress_indicator_internal(
                context, widget, commands) &&
@@ -1781,17 +1786,48 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         widget->parent->has_selected_value &&
         widget->parent->selected_value == widget->radio_value;
     const bool focused = context->focused == widget;
-    if ((selected || focused) &&
-        !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,
-                   widget_corner_radius(widget)))
+    const bool hovered = context->hovered == widget;
+    const bool pressed = context->pressed == widget ||
+                         context->keyboard_pressed == widget;
+    const float radius = widget->navigation_drawer_item
+        ? std::min(28.0F, widget->bounds.height * 0.5F)
+        : widget_corner_radius(widget);
+    if (widget->navigation_drawer_item) {
+      if (selected &&
+          !emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
+                     widget->bounds, radius))
+        return false;
+      if ((hovered || pressed) && !selected) {
+        auto state_layer = context->semantic_colors[
+            PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+        state_layer[3] = pressed ? 0.12F : 0.08F;
+        if (!emit_rectangle_rgba(context, commands, state_layer.data(),
+                                 widget->bounds, radius))
+          return false;
+      }
+      if (focused &&
+          !emit_card_outline(context, commands, widget->bounds, radius,
+                             PLAINROOT_UI_COLOR_PRIMARY_V3))
+        return false;
+    } else if ((selected || focused) &&
+               !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,
+                          radius)) {
       return false;
+    }
     if (!emit_text(context, widget, commands,
-                   selected || focused ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                                        : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+                   widget->navigation_drawer_item
+                       ? (selected
+                              ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+                              : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3)
+                       : (selected || focused
+                              ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                              : PLAINROOT_UI_COLOR_ON_SURFACE_V3),
                    plainroot::ui::widgets::styled_padding_internal(
                        widget, 0,
-                       plainroot::ui::widgets::spacing_token_internal(
-                           context, PLAINROOT_UI_SPACE_4)), true))
+                       widget->navigation_drawer_item
+                           ? 16.0F
+                           : plainroot::ui::widgets::spacing_token_internal(
+                                 context, PLAINROOT_UI_SPACE_4)), true))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
              widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON) {

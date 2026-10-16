@@ -164,6 +164,38 @@ plainroot_ui_result_v1 plainroot_ui_list_box_set_value_v1(
   return plainroot_ui_radio_group_set_value_v1(list_box, value);
 }
 
+plainroot_ui_widget* plainroot_ui_navigation_drawer_create_v1(
+    plainroot_ui_context* context, float flex_weight,
+    plainroot_ui_value_changed_fn changed, void* user_data) {
+  auto* widget = plainroot_ui_list_box_create_v1(
+      context, 4.0F, flex_weight, changed, user_data);
+  if (widget != nullptr) widget->navigation_drawer = true;
+  return widget;
+}
+
+plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v1(
+    plainroot_ui_context* context, const char* label_utf8,
+    uint32_t label_length, int32_t value, float flex_weight) {
+  auto* widget = plainroot_ui_list_box_option_create_v1(
+      context, label_utf8, label_length, value, flex_weight);
+  if (widget != nullptr) widget->navigation_drawer_item = true;
+  return widget;
+}
+
+plainroot_ui_result_v1 plainroot_ui_navigation_drawer_get_value_v1(
+    const plainroot_ui_widget* drawer, int32_t* value, uint32_t* has_value) {
+  return drawer != nullptr && drawer->navigation_drawer
+      ? plainroot_ui_list_box_get_value_v1(drawer, value, has_value)
+      : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+}
+
+plainroot_ui_result_v1 plainroot_ui_navigation_drawer_set_value_v1(
+    plainroot_ui_widget* drawer, int32_t value) {
+  return drawer != nullptr && drawer->navigation_drawer
+      ? plainroot_ui_list_box_set_value_v1(drawer, value)
+      : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+}
+
 plainroot_ui_widget* plainroot_ui_slider_create_v1(
     plainroot_ui_context* context, const char* label_utf8,
     uint32_t label_length, double minimum, double maximum, double step,

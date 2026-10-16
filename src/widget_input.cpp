@@ -1586,6 +1586,109 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
   return result;
 }
 
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_accessibility_perform_action_v1(
+    plainroot_ui_widget* widget, uint32_t action) {
+  if (widget == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      action < PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
+      action > PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto* context = widget->owner;
+  if (context->root == nullptr || !context->has_layout)
+    return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+
+  bool enabled = true;
+  const plainroot_ui_widget* branch = widget;
+  for (auto* current = widget; current != nullptr;
+       branch = current, current = current->parent) {
+    enabled = enabled && current->enabled;
+    if (current != widget &&
+        (current->role == PLAINROOT_UI_WIDGET_TABS ||
+         current->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER)) {
+      const auto found = std::find(current->children.begin(),
+                                   current->children.end(), branch);
+      if (found == current->children.end() ||
+          static_cast<uint32_t>(found - current->children.begin()) !=
+              current->active_index)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    }
+    if (current->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
+        current != widget && !current->expanded)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (current->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+        current != widget && !current->dropdown_open)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (current->role == PLAINROOT_UI_WIDGET_MENU &&
+        current != widget && !current->menu_open)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
+  bool in_tree = false;
+  bool inside_modal = context->modal_root == nullptr;
+  for (auto* current = widget; current != nullptr; current = current->parent) {
+    in_tree = in_tree || current == context->root;
+    inside_modal = inside_modal || current == context->modal_root;
+  }
+  if (!enabled || !in_tree || !inside_modal)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  if (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) {
+    if (!focusable(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    context->focused = widget;
+    context->focused_link_run = static_cast<size_t>(-1);
+    context->pointer_modality = false;
+    context->tooltip_refresh_pending = true;
+    plainroot::ui::widgets::scroll_area_keep_visible_internal(context, widget);
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
+  }
+
+  if (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_INCREMENT ||
+      action == PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT) {
+    if (widget->role != PLAINROOT_UI_WIDGET_SLIDER &&
+        widget->role != PLAINROOT_UI_WIDGET_NUMBER_STEPPER)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    context->focused = widget;
+    context->focused_link_run = static_cast<size_t>(-1);
+    context->pointer_modality = false;
+    adjust_range(widget,
+        action == PLAINROOT_UI_ACCESSIBILITY_ACTION_INCREMENT ? 1.0 : -1.0);
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
+  }
+
+  switch (widget->role) {
+    case PLAINROOT_UI_WIDGET_BUTTON:
+    case PLAINROOT_UI_WIDGET_SPLIT_BUTTON:
+    case PLAINROOT_UI_WIDGET_CHIP:
+    case PLAINROOT_UI_WIDGET_TEXT_FIELD:
+    case PLAINROOT_UI_WIDGET_TEXT_AREA:
+    case PLAINROOT_UI_WIDGET_CHECKBOX:
+    case PLAINROOT_UI_WIDGET_SWITCH:
+    case PLAINROOT_UI_WIDGET_DROPDOWN:
+    case PLAINROOT_UI_WIDGET_LINK:
+    case PLAINROOT_UI_WIDGET_DISCLOSURE:
+    case PLAINROOT_UI_WIDGET_RADIO_BUTTON:
+    case PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION:
+    case PLAINROOT_UI_WIDGET_LIST_BOX_OPTION:
+    case PLAINROOT_UI_WIDGET_MENU_ITEM:
+    case PLAINROOT_UI_WIDGET_RICH_TEXT:
+      break;
+    default:
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
+  if (focusable(widget)) {
+    context->focused = widget;
+    context->focused_link_run = static_cast<size_t>(-1);
+    context->pointer_modality = false;
+  }
+  context->has_active_animations = true;
+  activate(widget);
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_has_modal_v1(
     const plainroot_ui_context* context, uint8_t* is_open) {
   if (context == nullptr || is_open == nullptr)

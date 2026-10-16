@@ -220,6 +220,39 @@ int main() {
                    PLAINROOT_UI_RESULT_OK && checked == 0,
                "checkbox toggles through pointer activation")) return 1;
 
+  if (!require(plainroot_ui_widget_accessibility_perform_action_v1(
+                   button, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   callbacks.button_activations == 3,
+               "accessible default action invokes the button") ||
+      !require(plainroot_ui_widget_accessibility_perform_action_v1(
+                   checkbox, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_checkbox_get_checked_v1(checkbox, &checked) ==
+                       PLAINROOT_UI_RESULT_OK && checked == 1,
+               "accessible default action toggles a checkbox") ||
+      !require(plainroot_ui_widget_accessibility_perform_action_v1(
+                   slider, PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_slider_get_value_v1(slider, &number) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   std::abs(number - 8.0) < 0.001,
+               "accessible decrement adjusts a range control") ||
+      !require(plainroot_ui_widget_accessibility_perform_action_v1(
+                   root, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "unsupported accessible actions are rejected") ||
+      !require(plainroot_ui_widget_accessibility_perform_action_v1(
+                   text_field, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "accessible focus action focuses an editable control")) return 1;
+  plainroot_ui_accessibility_info_v1 focused_info{};
+  focused_info.struct_size = sizeof(focused_info);
+  if (!require(plainroot_ui_widget_accessibility_v1(text_field, &focused_info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (focused_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "accessible focus is reflected in the widget state")) return 1;
+
   if (!layout(ui, 0, 0, 420, 1800)) return 1;
   const auto field_bounds = bounds(text_field);
   auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN,

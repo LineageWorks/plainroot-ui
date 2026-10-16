@@ -36,8 +36,9 @@ The current foundation provides:
   clip glyph drawing to their assigned logical bounds;
 - raised, flat, and outlined button styles; split buttons with separate primary
   and secondary actions; and horizontal, single-selection button groups;
-- in-window modal overlays with a dimmed backdrop, modal input routing,
-  Escape handling, and focus restoration when dismissed;
+- in-window modal overlays, bottom sheets, and logical-end side sheets with a
+  dimmed backdrop, modal input routing, Escape handling, animated sheet
+  dismissal, and focus restoration when dismissed;
 - context v2 font options that pass OpenType variation axes through to
   `plainroot-render` and the rendering backend.
 

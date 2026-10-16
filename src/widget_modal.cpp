@@ -154,3 +154,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_dismiss_modal_v1(
   return plainroot::ui::widgets::dismiss_modal(
       context, PLAINROOT_UI_MODAL_DISMISS_PROGRAMMATIC);
 }
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_context_dismiss_modal_immediately_v1(
+    plainroot_ui_context* context) {
+  return plainroot::ui::widgets::finish_modal_dismiss(
+      context, PLAINROOT_UI_MODAL_DISMISS_PROGRAMMATIC);
+}

@@ -943,6 +943,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
     plainroot_ui_modal_dismissed_fn dismissed, void *user_data);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_dismiss_modal_v1(
     plainroot_ui_context *context);
+/* Dismisses an active modal synchronously and invokes its callback before
+ * returning. Intended for owner teardown when there will be no more frames to
+ * finish an animated sheet dismissal. Interactive dismissal should use the
+ * animated function above. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_dismiss_modal_immediately_v1(
+    plainroot_ui_context *context);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_flex_v1(
     plainroot_ui_widget *widget, float flex_weight);
 /* Rounded widget surfaces inherit the context theme radius by default. Set an

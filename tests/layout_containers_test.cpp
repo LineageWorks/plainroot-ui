@@ -32,6 +32,35 @@ int main() {
                    near(aligned.y + aligned.height / 2, 80),
                "alignment centers a natural-size child")) return 1;
 
+  Context rtl_context(PLAINROOT_UI_TEXT_RTL, "ar");
+  if (!require(static_cast<bool>(rtl_context), "RTL UI context creation"))
+    return 1;
+  auto* rtl_alignment = plainroot_ui_alignment_create_v1(
+      rtl_context.get(), PLAINROOT_UI_ALIGN_START, PLAINROOT_UI_ALIGN_CENTER,
+      0);
+  auto* rtl_label = plainroot_ui_label_create_v1(
+      rtl_context.get(), "RTL", 3, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+  if (!add(rtl_alignment, rtl_label) ||
+      plainroot_ui_context_set_root_v1(rtl_context.get(), rtl_alignment) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(rtl_context.get(), 10, 10, 240, 80)) return 1;
+  const auto rtl_start = bounds(rtl_label);
+  if (!require(near(rtl_start.x + rtl_start.width, 250),
+               "logical START alignment uses the visual right edge in RTL"))
+    return 1;
+  auto* rtl_end_alignment = plainroot_ui_alignment_create_v1(
+      rtl_context.get(), PLAINROOT_UI_ALIGN_END, PLAINROOT_UI_ALIGN_CENTER, 0);
+  auto* rtl_end_label = plainroot_ui_label_create_v1(
+      rtl_context.get(), "RTL", 3, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+  if (!add(rtl_end_alignment, rtl_end_label) ||
+      plainroot_ui_context_set_root_v1(rtl_context.get(), rtl_end_alignment) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(rtl_context.get(), 10, 10, 240, 80)) return 1;
+  const auto rtl_end = bounds(rtl_end_label);
+  if (!require(near(rtl_end.x, 10),
+               "logical END alignment uses the visual left edge in RTL"))
+    return 1;
+
   auto* grid = plainroot_ui_grid_create_v1(ui, 2, 12, 8, 0);
   plainroot_ui_widget* cells[4]{};
   for (int i = 0; i < 4; ++i) {

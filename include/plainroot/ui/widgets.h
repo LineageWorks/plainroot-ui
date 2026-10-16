@@ -556,6 +556,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_split_pane_set_ratio_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float viewport_height,
     float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_scroll_area_set_viewport_width_v1(
+    plainroot_ui_widget *scroll_area, float viewport_width);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget *scroll_area, float x, float y);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
@@ -759,6 +762,10 @@ plainroot_ui_navigation_drawer_item_create_v2(
     plainroot_ui_context *context, const char *label_utf8,
     uint32_t label_length, int32_t value, uint32_t icon,
     float flex_weight);
+/* Compact presentation renders destinations as a labeled navigation rail. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_navigation_drawer_set_compact_v1(
+    plainroot_ui_widget *drawer, uint32_t compact);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_navigation_drawer_get_value_v1(
     const plainroot_ui_widget *drawer, int32_t *value, uint32_t *has_value);

@@ -182,6 +182,19 @@ plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v1(
   return widget;
 }
 
+plainroot_ui_result_v1 plainroot_ui_navigation_drawer_set_compact_v1(
+    plainroot_ui_widget* drawer, uint32_t compact) {
+  if (drawer == nullptr || !drawer->navigation_drawer || compact > 1 ||
+      !plainroot::ui::widgets::owns_widget(drawer->owner, drawer))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool next = compact != 0;
+  if (drawer->navigation_drawer_compact != next) {
+    drawer->navigation_drawer_compact = next;
+    plainroot::ui::widgets::mark_dirty(drawer->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_navigation_drawer_get_value_v1(
     const plainroot_ui_widget* drawer, int32_t* value, uint32_t* has_value) {
   return drawer != nullptr && drawer->navigation_drawer

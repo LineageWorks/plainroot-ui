@@ -268,6 +268,21 @@ plainroot_ui_widget* plainroot_ui_scroll_area_create_v1(
   return area;
 }
 
+plainroot_ui_result_v1 plainroot_ui_scroll_area_set_viewport_width_v1(
+    plainroot_ui_widget* area, float viewport_width) {
+  if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area) ||
+      !std::isfinite(viewport_width) || viewport_width < 0.0F)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (area->preferred_viewport_width != viewport_width) {
+    area->preferred_viewport_width = viewport_width;
+    area->scroll_x = 0.0F;
+    area->scroll_y = 0.0F;
+    plainroot::ui::widgets::mark_dirty(area->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget* area, float x, float y) {
   if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||

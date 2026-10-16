@@ -431,7 +431,7 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
                       plainroot_render_text_layout* layout,
                       const plainroot_render_text_metrics_v1& metrics,
                       float x_offset = 0.0F, bool align_end = false,
-                      float opacity = 1.0F) {
+                      float opacity = 1.0F, float y_offset = 0.0F) {
   if (layout == nullptr) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
@@ -452,7 +452,7 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
   const float text_height = metrics.ascent + metrics.descent;
   command.base.y = widget->bounds.y +
                    (widget->bounds.height - text_height) * 0.5F +
-                   metrics.ascent;
+                   metrics.ascent + y_offset;
   command.layout = layout;
   apply_active_clip(context, command);
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
@@ -1789,14 +1789,27 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const bool hovered = context->hovered == widget;
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
+    const bool compact_navigation = widget->navigation_drawer_item &&
+        widget->parent != nullptr &&
+        widget->parent->navigation_drawer_compact;
     const float radius = widget->navigation_drawer_item
         ? std::min(28.0F, widget->bounds.height * 0.5F)
         : widget_corner_radius(widget);
     if (widget->navigation_drawer_item) {
-      if (selected &&
-          !emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
-                     widget->bounds, radius))
-        return false;
+      if (selected) {
+        plainroot_ui_rect_v1 indicator = widget->bounds;
+        float indicator_radius = radius;
+        if (compact_navigation) {
+          indicator.x += (indicator.width - 56.0F) * 0.5F;
+          indicator.y += 4.0F;
+          indicator.width = 56.0F;
+          indicator.height = 32.0F;
+          indicator_radius = 16.0F;
+        }
+        if (!emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
+                       indicator, indicator_radius))
+          return false;
+      }
       if ((hovered || pressed) && !selected) {
         auto state_layer = context->semantic_colors[
             PLAINROOT_UI_COLOR_ON_SURFACE_V3];
@@ -1821,6 +1834,39 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                                : PLAINROOT_UI_COLOR_ON_SURFACE_V3);
     const float drawer_padding = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, 16.0F);
+    if (compact_navigation) {
+      if (widget->navigation_drawer_icon_layout != nullptr &&
+          !emit_text_layout(context, widget, commands, foreground,
+                            widget->navigation_drawer_icon_layout,
+                            widget->navigation_drawer_icon_metrics,
+                            (widget->bounds.width - 24.0F) * 0.5F, false,
+                            1.0F, -16.0F))
+        return false;
+      const bool previous_has_clip = context->has_active_clip;
+      const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+      if (previous_has_clip) {
+        const float right = std::min(widget->bounds.x + widget->bounds.width,
+                                     previous_clip.x + previous_clip.width);
+        const float bottom = std::min(widget->bounds.y + widget->bounds.height,
+                                      previous_clip.y + previous_clip.height);
+        context->active_clip.x = std::max(widget->bounds.x, previous_clip.x);
+        context->active_clip.y = std::max(widget->bounds.y, previous_clip.y);
+        context->active_clip.width = std::max(0.0F, right - context->active_clip.x);
+        context->active_clip.height = std::max(0.0F, bottom - context->active_clip.y);
+      } else {
+        context->active_clip = widget->bounds;
+        context->has_active_clip = true;
+      }
+      const bool emitted_label = emit_text_layout(
+          context, widget, commands, foreground, widget->text_layout,
+          widget->text_metrics,
+          (widget->bounds.width - widget->text_metrics.advance_x) * 0.5F,
+          false, 1.0F, 12.0F);
+      context->has_active_clip = previous_has_clip;
+      context->active_clip = previous_clip;
+      if (!emitted_label) return false;
+      return true;
+    }
     const float label_offset = widget->navigation_drawer_icon_layout != nullptr
         ? drawer_padding + 36.0F : drawer_padding;
     if (widget->navigation_drawer_icon_layout != nullptr &&

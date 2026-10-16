@@ -176,6 +176,7 @@ struct plainroot_ui_widget {
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
   bool icon_button = false;
   bool navigation_drawer = false;
+  bool navigation_drawer_compact = false;
   bool navigation_drawer_item = false;
   uint32_t navigation_drawer_icon = 0;
   plainroot_render_text_layout* navigation_drawer_icon_layout = nullptr;

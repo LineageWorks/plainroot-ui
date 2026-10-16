@@ -329,7 +329,9 @@ plainroot_ui_natural_size natural_content_size_internal(
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
       widget->navigation_drawer) {
     const Size measured = measure_layout(widget);
-    return {std::max(256.0F, measured.width), measured.height};
+    return {widget->navigation_drawer_compact
+                ? 80.0F : std::max(256.0F, measured.width),
+            measured.height};
   }
   if (is_container(widget)) return measure_layout(widget);
 
@@ -415,6 +417,10 @@ plainroot_ui_natural_size natural_content_size_internal(
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION) {
     if (widget->navigation_drawer_item) {
+      const bool compact = widget->parent != nullptr &&
+          widget->parent->navigation_drawer_compact;
+      if (compact)
+        return {80.0F, 72.0F};
       const float horizontal_padding = 16.0F;
       const float pad_left = plainroot::ui::widgets::styled_padding_internal(
           widget, 0, horizontal_padding);

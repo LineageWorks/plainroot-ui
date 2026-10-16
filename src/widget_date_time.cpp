@@ -4,7 +4,6 @@
 #include <array>
 #include <charconv>
 #include <cmath>
-#include <cstdio>
 #include <limits>
 #include <new>
 #include <string>
@@ -101,12 +100,22 @@ uint32_t date_number(const Date& date) {
          date.day;
 }
 
-std::string number_text(uint32_t value, uint32_t width = 0) {
-  char buffer[16]{};
-  const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-  std::string text(buffer, result.ptr);
-  if (text.size() < width) text.insert(0, width - text.size(), '0');
-  return text;
+std::string number_text(const plainroot_ui_context* context, uint32_t value,
+                        uint32_t width = 0) {
+  return plainroot::ui::widgets::format_number_internal(
+      context, static_cast<double>(value), width, 0, 0, false);
+}
+
+std::string time_digit_buffer_text(const plainroot_ui_context* context,
+                                   const std::string& digit_buffer) {
+  uint32_t value = 0;
+  const auto parsed = std::from_chars(
+      digit_buffer.data(), digit_buffer.data() + digit_buffer.size(), value);
+  if (parsed.ec != std::errc{} || parsed.ptr !=
+          digit_buffer.data() + digit_buffer.size())
+    return digit_buffer;
+  return number_text(context, value,
+                     static_cast<uint32_t>(digit_buffer.size()));
 }
 
 bool digit_from_key(uint32_t key, uint32_t* digit) {
@@ -382,8 +391,10 @@ void set_date_selected(plainroot_ui_widget* widget, const Date& date,
   widget->picker_has_selected_date = true;
   widget->picker_display_year = static_cast<uint32_t>(date.year);
   widget->picker_display_month = date.month;
-  widget->accessibility_value = number_text(static_cast<uint32_t>(date.year), 4) +
-      "-" + number_text(date.month, 2) + "-" + number_text(date.day, 2);
+  widget->accessibility_value = number_text(widget->owner,
+      static_cast<uint32_t>(date.year), 4) + "-" +
+      number_text(widget->owner, date.month, 2) + "-" +
+      number_text(widget->owner, date.day, 2);
   plainroot::ui::widgets::mark_dirty(widget->owner);
   if (notify && changed && widget->value_changed != nullptr)
     widget->value_changed(widget->callback_data, widget);
@@ -402,8 +413,8 @@ void set_time(plainroot_ui_widget* widget, uint32_t hour, uint32_t minute,
   widget->picker_time_digit_buffer.clear();
   const uint32_t display_hour = widget->picker_use_24_hour_time
       ? hour : ((hour + 11U) % 12U) + 1U;
-  widget->accessibility_value = number_text(display_hour, 2) + ":" +
-      number_text(minute, 2);
+  widget->accessibility_value = number_text(widget->owner, display_hour, 2) +
+      ":" + number_text(widget->owner, minute, 2);
   if (!widget->picker_use_24_hour_time)
     widget->accessibility_value += hour < 12
         ? " " + widget->picker_am_label : " " + widget->picker_pm_label;
@@ -434,7 +445,7 @@ bool emit_calendar(plainroot_ui_context* context, plainroot_ui_widget* widget,
 
   const std::string title = widget->picker_month_names[
       widget->picker_display_month - 1] + " " +
-      number_text(widget->picker_display_year);
+      number_text(context, widget->picker_display_year);
   if (!emit_picker_text(context, widget, commands, title,
           PLAINROOT_UI_COLOR_ON_SURFACE_V3,
           bounds.x + bounds.width * 0.5F, bounds.y + 28.0F)) return false;
@@ -495,7 +506,7 @@ bool emit_calendar(plainroot_ui_context* context, plainroot_ui_widget* widget,
         ? PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3
         : selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                    : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
-    const auto day_text = number_text(date.day);
+    const auto day_text = number_text(context, date.day);
     if (!emit_picker_text(context, widget, commands, day_text, color, cx, cy))
       return false;
   }
@@ -552,12 +563,14 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
           PLAINROOT_UI_TIME_PICKER_INPUT &&
           widget->picker_time_segment == 0 &&
           !widget->picker_time_digit_buffer.empty()
-      ? widget->picker_time_digit_buffer : number_text(hour_display, 2);
+      ? time_digit_buffer_text(context, widget->picker_time_digit_buffer)
+      : number_text(context, hour_display, 2);
   const std::string minute = widget->picker_time_mode ==
           PLAINROOT_UI_TIME_PICKER_INPUT &&
           widget->picker_time_segment == 1 &&
           !widget->picker_time_digit_buffer.empty()
-      ? widget->picker_time_digit_buffer : number_text(widget->picker_minute, 2);
+      ? time_digit_buffer_text(context, widget->picker_time_digit_buffer)
+      : number_text(context, widget->picker_minute, 2);
   const auto header = time_header_layout(widget);
   const auto hour_box = plainroot_ui_rect_v1{sizeof(plainroot_ui_rect_v1),
       header.hour_left, header_y - 32.0F, header.segment_width, 64.0F};
@@ -652,7 +665,7 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
             return (!selected || emit_picker_ellipse(context, commands,
                     PLAINROOT_UI_COLOR_PRIMARY_V3, dot)) &&
                 emit_picker_text(context, widget, commands,
-                    number_text(hour_value, 2),
+                    number_text(context, hour_value, 2),
                     selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                              : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
                     px, py, PLAINROOT_UI_TEXT_LTR);
@@ -676,8 +689,7 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
       if (selected && !emit_picker_ellipse(context, commands,
               PLAINROOT_UI_COLOR_PRIMARY_V3, dot)) return false;
       if (!emit_picker_text(context, widget, commands,
-              widget->picker_time_segment == 0
-                  ? number_text(value, 2) : number_text(value, 2),
+              number_text(context, value, 2),
               selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                        : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
               px, py, PLAINROOT_UI_TEXT_LTR)) return false;
@@ -705,8 +717,8 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
             PLAINROOT_UI_COLOR_PRIMARY_V3, center)) return false;
   } else {
     const std::string hint = widget->picker_use_24_hour_time
-        ? number_text(widget->picker_hour, 2) + " : " + minute
-        : number_text(hour_display, 2) + " : " + minute;
+        ? number_text(context, widget->picker_hour, 2) + " : " + minute
+        : number_text(context, hour_display, 2) + " : " + minute;
     if (!emit_picker_text(context, widget, commands, hint,
             PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, center_x,
             bounds.y + bounds.height * 0.64F,

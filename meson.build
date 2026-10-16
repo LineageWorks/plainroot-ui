@@ -31,6 +31,7 @@ else
   render_dep = dependency('plainroot-render', version: '>= 0.6.0')
 endif
 core_dep = dependency('plainroot-core', version: '>= 0.2.0')
+i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
 python = import('python').find_installation(required: true)
 icon_font_source = custom_target(
@@ -85,9 +86,10 @@ ui_library = library(
     'src/widget_table.cpp',
     'src/widget_table_render.cpp',
     'src/widget_pagination.cpp',
+    'src/number_format.cpp',
     icon_font_source,
   ],
-  dependencies: [render_dep, core_dep, json_glib_dep],
+  dependencies: [render_dep, core_dep, i18n_dep, json_glib_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -115,7 +117,7 @@ pkg.generate(
   version: meson.project_version(),
   subdirs: '.',
   requires: ['plainroot-render >= 0.6.0', 'plainroot-core >= 0.2.0'],
-  requires_private: ['json-glib-1.0 >= 1.6.0'],
+  requires_private: ['plainroot-i18n >= 0.1.0', 'json-glib-1.0 >= 1.6.0'],
 )
 
 test_support = include_directories('tests')

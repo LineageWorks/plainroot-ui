@@ -1,6 +1,5 @@
 #include "widgets_internal.hpp"
 
-#include <cstdio>
 #include <new>
 #include <string>
 
@@ -17,16 +16,15 @@ plainroot_ui_result_v1 update_pagination(plainroot_ui_widget* pagination,
     page_index = page_count - 1;
   }
 
-  char indicator[32]{};
   const uint32_t display_page = page_count == 0 ? 0 : page_index + 1;
-  const int length = std::snprintf(indicator, sizeof(indicator), "%u / %u",
-                                   display_page, page_count);
-  if (length < 0 || static_cast<size_t>(length) >= sizeof(indicator))
-    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  const std::string indicator =
+      plainroot::ui::widgets::format_number_internal(
+          pagination->owner, display_page, 1, 0, 0, false) + " / " +
+      plainroot::ui::widgets::format_number_internal(
+          pagination->owner, page_count, 1, 0, 0, false);
 
   const auto text_result = plainroot::ui::widgets::set_widget_text_internal(
-      pagination->pagination_page_label,
-      std::string(indicator, static_cast<size_t>(length)));
+      pagination->pagination_page_label, indicator);
   if (text_result != PLAINROOT_UI_RESULT_OK) return text_result;
 
   pagination->pagination_page_count = page_count;
@@ -99,6 +97,9 @@ extern "C" plainroot_ui_widget* plainroot_ui_pagination_create_v1(
         context, next_utf8, next_length, 0.0F, on_next, pagination);
     if (previous == nullptr || indicator == nullptr || next == nullptr)
       return nullptr;
+    if (plainroot_ui_widget_set_text_direction_v1(
+            indicator, PLAINROOT_UI_TEXT_LTR) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
 
     if (plainroot_ui_button_set_style_v1(
             previous, PLAINROOT_UI_BUTTON_STYLE_FLAT) !=
@@ -118,6 +119,9 @@ extern "C" plainroot_ui_widget* plainroot_ui_pagination_create_v1(
     pagination->pagination_previous_button = previous;
     pagination->pagination_page_label = indicator;
     pagination->pagination_next_button = next;
+    if (update_pagination(pagination, 0, 0, false) !=
+        PLAINROOT_UI_RESULT_OK)
+      return nullptr;
     if (plainroot_ui_widget_set_enabled_v1(previous, 0) !=
             PLAINROOT_UI_RESULT_OK ||
         plainroot_ui_widget_set_enabled_v1(next, 0) !=

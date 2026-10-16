@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <new>
 
 namespace {
@@ -30,13 +29,14 @@ plainroot_ui_widget* create_range_widget(
     widget->range_step = step;
     widget->range_value = value;
     if (role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) {
-      char buffer[64]{};
-      std::snprintf(buffer, sizeof(buffer), "%.6g", value);
+      const std::string display =
+          plainroot::ui::widgets::format_number_internal(
+              context, value, 1, 0, 6, true);
       widget->range_display_metrics.struct_size =
           sizeof(widget->range_display_metrics);
       const auto result = plainroot::ui::widgets::make_text_layout(
-          context, buffer, context->text_context, &widget->range_display_layout,
-          &widget->range_display_metrics);
+          context, display.c_str(), context->text_context,
+          &widget->range_display_layout, &widget->range_display_metrics);
       if (result != PLAINROOT_UI_RESULT_OK) return nullptr;
     }
     widget->value_changed = changed;
@@ -62,13 +62,14 @@ plainroot_ui_result_v1 range_set(plainroot_ui_widget* widget, uint32_t role,
   }
   if (widget->range_value != value) {
     if (role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) {
-      char buffer[64]{};
-      std::snprintf(buffer, sizeof(buffer), "%.6g", value);
+      const std::string display =
+          plainroot::ui::widgets::format_number_internal(
+              widget->owner, value, 1, 0, 6, true);
       plainroot_render_text_layout* layout = nullptr;
       plainroot_render_text_metrics_v1 metrics{};
       metrics.struct_size = sizeof(metrics);
       const auto result = plainroot::ui::widgets::make_text_layout(
-          widget->owner, buffer, widget->owner->text_context, &layout,
+          widget->owner, display.c_str(), widget->owner->text_context, &layout,
           &metrics);
       if (result != PLAINROOT_UI_RESULT_OK) return result;
       plainroot_render_text_layout_destroy(widget->range_display_layout);

@@ -484,6 +484,12 @@ plainroot_ui_result_v1 ensure_table_text_direction_internal(
 float table_row_height_internal(const plainroot_ui_widget* table);
 std::vector<float> table_column_widths_internal(
     const plainroot_ui_widget* table, float available_width);
+std::string format_number_internal(const plainroot_ui_context* context,
+                                   double value,
+                                   uint32_t minimum_integer_digits,
+                                   uint32_t minimum_fraction_digits,
+                                   uint32_t maximum_fraction_digits,
+                                   bool use_grouping);
 bool emit_table_widget_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* table,
                                 plainroot_render_command_list_v2* commands);

@@ -1,5 +1,7 @@
 #include "widgets_internal.hpp"
 
+#include <plainroot/render/commands.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -99,29 +101,26 @@ bool emit_status_arc(plainroot_ui_context *context,
                      float sweep_turn, float stroke_width,
                      uint32_t color_role, float wave_amplitude = 0.0F,
                      float wave_length = 0.0F, float wave_phase = 0.0F) {
-  plainroot_render_command_v2 command{};
-  command.struct_size = sizeof(command);
-  command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_ARC;
+  plainroot_render_command_v1 common{};
+  common.struct_size = sizeof(common);
   const auto &color = context->semantic_colors[color_role];
-  std::copy(color.begin(), color.end(), command.base.color);
-  command.base.x = bounds.x;
-  command.base.y = bounds.y;
-  command.base.width = bounds.width;
-  command.base.height = bounds.height;
-  command.base.corner_radius = stroke_width;
-  command.base.bar_gap = wave_length;
-  command.uv[0] = start_turn;
-  command.uv[1] = sweep_turn;
-  command.uv[2] = wave_amplitude;
-  command.uv[3] = wave_phase;
+  std::copy(color.begin(), color.end(), common.color);
+  common.x = bounds.x;
+  common.y = bounds.y;
+  common.width = bounds.width;
+  common.height = bounds.height;
   if (context->has_active_clip) {
-    command.base.has_clip = 1;
-    command.base.clip_x = context->active_clip.x;
-    command.base.clip_y = context->active_clip.y;
-    command.base.clip_width = context->active_clip.width;
-    command.base.clip_height = context->active_clip.height;
+    common.has_clip = 1;
+    common.clip_x = context->active_clip.x;
+    common.clip_y = context->active_clip.y;
+    common.clip_width = context->active_clip.width;
+    common.clip_height = context->active_clip.height;
   }
+  const auto command = plainroot::render::make_arc(
+      common, {.start_turn = start_turn, .sweep_turn = sweep_turn,
+               .stroke_width = stroke_width,
+               .wave_amplitude = wave_amplitude, .wave_length = wave_length,
+               .wave_phase = wave_phase});
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
@@ -132,29 +131,27 @@ bool emit_status_wavy_line(plainroot_ui_context *context,
                            float wave_length, float wave_phase,
                            float start_fraction, float extent_fraction,
                            uint32_t color_role) {
-  plainroot_render_command_v2 command{};
-  command.struct_size = sizeof(command);
-  command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_WAVY_LINE;
+  plainroot_render_command_v1 common{};
+  common.struct_size = sizeof(common);
   const auto &color = context->semantic_colors[color_role];
-  std::copy(color.begin(), color.end(), command.base.color);
-  command.base.x = bounds.x;
-  command.base.y = bounds.y;
-  command.base.width = bounds.width;
-  command.base.height = bounds.height;
-  command.base.corner_radius = stroke_width;
-  command.base.bar_gap = wave_length;
-  command.uv[0] = wave_amplitude;
-  command.uv[1] = wave_phase;
-  command.uv[2] = start_fraction;
-  command.uv[3] = extent_fraction;
+  std::copy(color.begin(), color.end(), common.color);
+  common.x = bounds.x;
+  common.y = bounds.y;
+  common.width = bounds.width;
+  common.height = bounds.height;
   if (context->has_active_clip) {
-    command.base.has_clip = 1;
-    command.base.clip_x = context->active_clip.x;
-    command.base.clip_y = context->active_clip.y;
-    command.base.clip_width = context->active_clip.width;
-    command.base.clip_height = context->active_clip.height;
+    common.has_clip = 1;
+    common.clip_x = context->active_clip.x;
+    common.clip_y = context->active_clip.y;
+    common.clip_width = context->active_clip.width;
+    common.clip_height = context->active_clip.height;
   }
+  const auto command = plainroot::render::make_wavy_line(
+      common, {.stroke_width = stroke_width,
+               .wave_amplitude = wave_amplitude,
+               .wave_length = wave_length, .wave_phase = wave_phase,
+               .start_fraction = start_fraction,
+               .extent_fraction = extent_fraction});
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 

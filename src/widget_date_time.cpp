@@ -1,4 +1,6 @@
 #include "widgets_internal.hpp"
+
+#include <plainroot/render/commands.hpp>
 #include "calendar_internal.hpp"
 
 #include <algorithm>
@@ -312,38 +314,39 @@ bool emit_hand(plainroot_ui_context* context,
   if (length < 1.0F) return true;
   const float nx = -dy / length * width * 0.5F;
   const float ny = dx / length * width * 0.5F;
-  double points[] = {cx + nx, cy + ny, cx - nx, cy - ny,
-                     x - nx, y - ny, x + nx, y + ny};
-  plainroot_render_command_v2 command{};
-  command.struct_size = sizeof(command);
-  command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_CONVEX_POLYGON;
+  const std::array<plainroot::render::Point, 4> points{{
+      {cx + nx, cy + ny}, {cx - nx, cy - ny},
+      {x - nx, y - ny}, {x + nx, y + ny}}};
+  plainroot_render_command_v1 common{};
+  common.struct_size = sizeof(common);
   std::copy(context->semantic_colors[color_role].begin(),
-            context->semantic_colors[color_role].end(), command.base.color);
-  double bounds_min_x = points[0];
-  double bounds_max_x = points[0];
-  double bounds_min_y = points[1];
-  double bounds_max_y = points[1];
+            context->semantic_colors[color_role].end(), common.color);
+  double bounds_min_x = points[0].x;
+  double bounds_max_x = points[0].x;
+  double bounds_min_y = points[0].y;
+  double bounds_max_y = points[0].y;
   for (uint32_t index = 1; index < 4; ++index) {
-    bounds_min_x = std::min(bounds_min_x, points[index * 2]);
-    bounds_max_x = std::max(bounds_max_x, points[index * 2]);
-    bounds_min_y = std::min(bounds_min_y, points[index * 2 + 1]);
-    bounds_max_y = std::max(bounds_max_y, points[index * 2 + 1]);
+    bounds_min_x = std::min(bounds_min_x, points[index].x);
+    bounds_max_x = std::max(bounds_max_x, points[index].x);
+    bounds_min_y = std::min(bounds_min_y, points[index].y);
+    bounds_max_y = std::max(bounds_max_y, points[index].y);
   }
-  command.base.x = static_cast<float>(bounds_min_x);
-  command.base.y = static_cast<float>(bounds_min_y);
-  command.base.width = std::max(1.0F, static_cast<float>(bounds_max_x - bounds_min_x));
-  command.base.height = std::max(1.0F, static_cast<float>(bounds_max_y - bounds_min_y));
-  command.base.bar_count = 4;
-  command.base.spectrum = points;
-  command.base.spectrum_count = 8;
+  common.x = static_cast<float>(bounds_min_x);
+  common.y = static_cast<float>(bounds_min_y);
+  common.width = std::max(1.0F, static_cast<float>(bounds_max_x - bounds_min_x));
+  common.height = std::max(1.0F, static_cast<float>(bounds_max_y - bounds_min_y));
   if (context->has_active_clip) {
-    command.base.has_clip = 1;
-    command.base.clip_x = context->active_clip.x;
-    command.base.clip_y = context->active_clip.y;
-    command.base.clip_width = context->active_clip.width;
-    command.base.clip_height = context->active_clip.height;
+    common.has_clip = 1;
+    common.clip_x = context->active_clip.x;
+    common.clip_y = context->active_clip.y;
+    common.clip_width = context->active_clip.width;
+    common.clip_height = context->active_clip.height;
   }
+  std::vector<double> packed_points;
+  plainroot_render_command_v2 command{};
+  if (!plainroot::render::make_convex_polygon(
+          common, points, &command, packed_points))
+    return false;
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 

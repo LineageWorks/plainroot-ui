@@ -1,6 +1,8 @@
 #include "widgets_internal.hpp"
 #include "material_metrics.hpp"
 
+#include <plainroot/render/commands.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -62,25 +64,31 @@ bool emit_menu_chevron(plainroot_ui_context* context,
       : item->bounds.x + item->bounds.width - 12.0F;
   const float center_y = item->bounds.y + item->bounds.height * 0.5F;
   const float direction = rtl ? -1.0F : 1.0F;
-  const double points[] = {
-      center_x - direction * 2.5F, center_y - 4.0F,
-      center_x + direction * 2.5F, center_y,
-      center_x - direction * 2.5F, center_y + 4.0F};
-  plainroot_render_command_v2 command{};
-  command.struct_size = sizeof(command);
-  command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_CONVEX_POLYGON;
+  const std::array<plainroot::render::Point, 3> points{{
+      {center_x - direction * 2.5F, center_y - 4.0F},
+      {center_x + direction * 2.5F, center_y},
+      {center_x - direction * 2.5F, center_y + 4.0F}}};
+  plainroot_render_command_v1 common{};
+  common.struct_size = sizeof(common);
   std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3].begin(),
             context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3].end(),
-            command.base.color);
-  command.base.x = center_x - 3.0F;
-  command.base.y = center_y - 4.5F;
-  command.base.width = 6.0F;
-  command.base.height = 9.0F;
-  command.base.bar_count = 3;
-  command.base.spectrum = points;
-  command.base.spectrum_count = 6;
-  apply_active_clip(context, command);
+            common.color);
+  common.x = center_x - 3.0F;
+  common.y = center_y - 4.5F;
+  common.width = 6.0F;
+  common.height = 9.0F;
+  if (context->has_active_clip) {
+    common.has_clip = 1;
+    common.clip_x = context->active_clip.x;
+    common.clip_y = context->active_clip.y;
+    common.clip_width = context->active_clip.width;
+    common.clip_height = context->active_clip.height;
+  }
+  std::vector<double> packed_points;
+  plainroot_render_command_v2 command{};
+  if (!plainroot::render::make_convex_polygon(
+          common, points, &command, packed_points))
+    return false;
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 

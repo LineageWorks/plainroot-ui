@@ -1169,6 +1169,15 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     information->value_length = static_cast<uint32_t>(
         widget->accessibility_value.size());
   }
+  if (struct_size >=
+      offsetof(plainroot_ui_accessibility_info_v1, description_length) +
+          sizeof(information->description_length)) {
+    information->description_utf8 =
+        widget->badge_accessible_description.empty()
+            ? nullptr : widget->badge_accessible_description.c_str();
+    information->description_length = static_cast<uint32_t>(
+        widget->badge_accessible_description.size());
+  }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;
 }

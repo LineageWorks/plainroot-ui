@@ -683,12 +683,16 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     return false;
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
     return plainroot::ui::widgets::emit_progress_indicator_internal(
-        context, widget, commands);
+               context, widget, commands) &&
+           plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                       commands);
   if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
       widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER)
     return plainroot::ui::widgets::emit_date_time_picker_internal(
                context, widget, commands) &&
-           emit_style_border(context, commands, widget, style);
+           emit_style_border(context, commands, widget, style) &&
+           plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                       commands);
   if (widget->role == PLAINROOT_UI_WIDGET_SNACKBAR) {
     if (!emit_fill(PLAINROOT_UI_COLOR_INVERSE_SURFACE_V3, widget->bounds,
                    widget_corner_radius(widget)) ||
@@ -697,12 +701,16 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     for (auto *child : widget->children)
       if (!emit_widget(context, child, commands))
         return false;
-    return emit_style_border(context, commands, widget, style);
+    return emit_style_border(context, commands, widget, style) &&
+           plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                       commands);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_TABLE)
     return plainroot::ui::widgets::emit_table_widget_internal(
                context, widget, commands) &&
-           emit_style_border(context, commands, widget, style);
+           emit_style_border(context, commands, widget, style) &&
+           plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                       commands);
   if (widget->role == PLAINROOT_UI_WIDGET_LIST) {
     for (size_t index = 0; index + 1 < widget->children.size(); ++index) {
       const auto& item = widget->children[index]->bounds;
@@ -791,7 +799,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
     context->active_clip = previous_clip;
     context->has_active_clip = had_previous_clip;
-    return result && emit_style_border(context, commands, widget, style);
+    return result && emit_style_border(context, commands, widget, style) &&
+           plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                       commands);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_CARD) {
     const float radius = widget_corner_radius(widget);
@@ -1900,7 +1910,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                         widget->form_error_metrics.ascent -
                         widget->form_error_metrics.descent))
     return false;
-  return emit_style_border(context, commands, widget, style);
+  return emit_style_border(context, commands, widget, style) &&
+         plainroot::ui::widgets::emit_badge_internal(context, widget,
+                                                     commands);
 }
 
 bool emit_open_dropdown_popup(plainroot_ui_context* context,

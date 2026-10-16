@@ -89,6 +89,11 @@ typedef enum plainroot_ui_chip_type_v1 {
   PLAINROOT_UI_CHIP_SUGGESTION = 3,
 } plainroot_ui_chip_type_v1;
 
+typedef enum plainroot_ui_badge_variant_v1 {
+  PLAINROOT_UI_BADGE_DOT = 1,
+  PLAINROOT_UI_BADGE_LABEL = 2,
+} plainroot_ui_badge_variant_v1;
+
 /* Stable semantic identifiers from the bundled Material Symbols Outlined
  * subset. Keep upstream glyph codepoints private to plainroot-ui. */
 typedef enum plainroot_ui_icon_v1 {
@@ -293,6 +298,10 @@ typedef struct plainroot_ui_accessibility_info_v1 {
    * widget value changes; has_value is true when either value form is set. */
   const char *value_utf8;
   uint32_t value_length;
+  /* V4 exposes an optional accessible description, for example a badge's
+   * localized status text. Borrowed until that description changes. */
+  const char *description_utf8;
+  uint32_t description_length;
 } plainroot_ui_accessibility_info_v1;
 
 typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
@@ -918,6 +927,18 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+/* A badge is a non-interactive top-end adornment. It mirrors to the logical
+ * end in RTL, uses tertiary/on-tertiary theme roles, and does not change the
+ * widget's layout or hit target. DOT has no visible label; LABEL requires a
+ * visible UTF-8 label. Both require a localized accessible description such
+ * as "3 unread messages". Use clear_badge to hide it. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_badge_v1(
+    plainroot_ui_widget *widget, uint32_t variant,
+    const char *label_utf8, uint32_t label_length,
+    const char *accessible_description_utf8,
+    uint32_t accessible_description_length);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_clear_badge_v1(plainroot_ui_widget *widget);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_render_callback_v1(
     plainroot_ui_widget *widget, plainroot_ui_widget_render_fn callback,
     void *user_data);

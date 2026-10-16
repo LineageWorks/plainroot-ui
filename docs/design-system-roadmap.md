@@ -71,7 +71,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; they supplement accessible names | Add rich tooltips only when a consumer needs longer supporting content. |
 | Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
 | Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
-| Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
+| Badge / loading | Dot and labeled badges adorn existing widgets at the logical top-end, use tertiary theme roles, expose a localized accessibility description, and do not affect layout or hit targets | Use badges for concise counts or status; prefer progress indicators for ongoing work rather than a generic spinner API. |
 | Dialogs | Generic modal foundation exists; toolkit showcase includes alert and confirmation examples | Keep dialog content as compositions over the modal foundation; add reusable UI-level compositions when a consumer establishes a stable shared contract. |
 | Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
 | Date/time pickers | Gregorian calendar and minute-precision time views with localized month, weekday, period, and mode labels; inclusive date bounds; dial/text entry; and keyboard navigation | Consumers provide locale labels, first weekday, and date limits. Compose the focusable picker views inside the generic modal foundation when modal presentation is appropriate. Use `plainroot-core` for local date/time conversion and timezone policy; the picker itself selects a civil date or wall-clock time without timezone ownership. |
@@ -88,10 +88,32 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 4. Add the general action menu and tooltip, then progress indicators and
    snackbar. All four are implemented in `plainroot-ui` and shown in the
    toolkit showcase; toolkit owns snackbar deadlines per window.
-5. Add badges when a consumer needs them. Date/time picker views now use the
-   consumer-supplied locale contract and are demonstrated in modal form by the
-   toolkit showcase. The showcase uses `plainroot-core` for its local initial
-   date and time; the shared picker remains independent of timezone policy.
+5. Add badges as a small composition primitive. Dot and labeled badges now
+   have API and showcase coverage. Continue with input chips, richer tooltips,
+   nested or scrolling menus, reusable dialog compositions, and shared sheet
+   APIs as consumer needs establish stable behavior. Date/time picker views
+   use the consumer-supplied locale contract and are demonstrated in modal
+   form by the toolkit showcase. The showcase uses `plainroot-core` for its
+   local initial date and time; the shared picker remains independent of
+   timezone policy.
+
+## Remaining component sequence
+
+The remaining components are ordered by how much existing UI behavior they
+need to extend:
+
+1. Badges (implemented): a visual adornment over an existing widget, with no
+   new layout or input behavior.
+2. Input chips: add removable-token semantics to the existing chip and button
+   contracts, including keyboard removal and accessible labels.
+3. Rich tooltips: extend the current delayed tooltip with structured content
+   only when a consumer needs it.
+4. Nested and scrolling menus: extend popup focus management, placement, and
+   scrolling while preserving the current simple action-menu behavior.
+5. Reusable alert and confirmation compositions: build on the modal foundation
+   after consumer flows establish shared content and action conventions.
+6. Shared bottom and side sheets: define presentation and dismissal behavior
+   after the existing consumer compositions have been exercised.
 
 Before each component is implemented, review its current Material 3 guidance
 and document the desktop adaptation, state behavior, keyboard operation,

@@ -123,6 +123,14 @@ struct plainroot_ui_widget {
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t card_variant = PLAINROOT_UI_CARD_ELEVATED;
   uint32_t chip_type = PLAINROOT_UI_CHIP_ASSIST;
+  uint32_t badge_variant = 0;
+  std::string badge_label;
+  std::string badge_accessible_description;
+  std::string badge_layout_language;
+  float badge_layout_font_size = 0.0F;
+  uint32_t badge_layout_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  plainroot_render_text_layout* badge_layout = nullptr;
+  plainroot_render_text_metrics_v1 badge_metrics{};
   plainroot_core_civil_date_v1 picker_selected_date{};
   plainroot_core_civil_date_v1 picker_today{};
   plainroot_core_civil_date_v1 picker_minimum_date{};
@@ -251,6 +259,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(chip_check_layout);
     plainroot_render_text_layout_destroy(fab_icon_layout);
     plainroot_render_text_layout_destroy(tooltip_layout);
+    plainroot_render_text_layout_destroy(badge_layout);
     for (const auto& entry : paragraph_layout_cache)
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)
@@ -437,6 +446,9 @@ bool snackbar_contains_point_internal(const plainroot_ui_context* context,
 bool emit_progress_indicator_internal(
     plainroot_ui_context* context, const plainroot_ui_widget* widget,
     plainroot_render_command_list_v2* commands);
+bool emit_badge_internal(plainroot_ui_context* context,
+                         plainroot_ui_widget* widget,
+                         plainroot_render_command_list_v2* commands);
 void menu_close_internal(plainroot_ui_context* context, bool restore_anchor);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
 plainroot_ui_natural_size table_natural_size_internal(

@@ -13,6 +13,11 @@ bool valid_progress(const plainroot_ui_widget *widget) {
          plainroot::ui::widgets::owns_widget(widget->owner, widget);
 }
 
+bool valid_badge_target(const plainroot_ui_widget *widget) {
+  return widget != nullptr &&
+         plainroot::ui::widgets::owns_widget(widget->owner, widget);
+}
+
 bool belongs_to_snackbar(const plainroot_ui_widget *widget,
                          const plainroot_ui_widget *snackbar) {
   for (auto *current = widget; current != nullptr; current = current->parent)
@@ -253,6 +258,117 @@ bool emit_progress_indicator_internal(
                          wave_amplitude, wavy ? 20.0F : 0.0F, phase);
 }
 
+bool emit_badge_internal(plainroot_ui_context *context,
+                         plainroot_ui_widget *widget,
+                         plainroot_render_command_list_v2 *commands) {
+  if (widget->badge_variant == 0U) return true;
+
+  constexpr float badge_height = 16.0F;
+  constexpr float badge_minimum_width = 16.0F;
+  constexpr float badge_maximum_width = 40.0F;
+  constexpr float badge_horizontal_padding = 4.0F;
+  const bool has_label = widget->badge_variant == PLAINROOT_UI_BADGE_LABEL;
+  float badge_width = 6.0F;
+
+  if (has_label) {
+    const float font_size = std::clamp(context->theme.font_size * 0.75F,
+                                       9.0F, 12.0F);
+    const uint32_t direction = text_direction_internal(widget);
+    const std::string& language = context->language;
+    if (widget->badge_layout == nullptr ||
+        widget->badge_layout_font_size != font_size ||
+        widget->badge_layout_direction != direction ||
+        widget->badge_layout_language != language) {
+      plainroot_render_text_layout_options_v1 options{};
+      options.struct_size = sizeof(options);
+      options.utf8 = widget->badge_label.data();
+      options.utf8_length = static_cast<uint32_t>(widget->badge_label.size());
+      options.font_size = font_size;
+      options.direction = direction == PLAINROOT_UI_TEXT_RTL
+          ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
+      options.language = language.empty() ? nullptr : language.c_str();
+      auto *layout = plainroot_render_text_layout_create_v1(
+          context->text_context, &options);
+      if (layout == nullptr) return false;
+      plainroot_render_text_metrics_v1 metrics{};
+      metrics.struct_size = sizeof(metrics);
+      if (!plainroot_render_text_layout_metrics_v1(layout, &metrics)) {
+        plainroot_render_text_layout_destroy(layout);
+        return false;
+      }
+      try {
+        widget->badge_layout_language = language;
+      } catch (...) {
+        plainroot_render_text_layout_destroy(layout);
+        return false;
+      }
+      metrics.advance_x = std::abs(metrics.advance_x);
+      plainroot_render_text_layout_destroy(widget->badge_layout);
+      widget->badge_layout = layout;
+      widget->badge_metrics = metrics;
+      widget->badge_layout_font_size = font_size;
+      widget->badge_layout_direction = direction;
+      widget->badge_layout_language = language;
+    }
+    badge_width = std::clamp(
+        widget->badge_metrics.advance_x + badge_horizontal_padding * 2.0F,
+        badge_minimum_width, badge_maximum_width);
+  }
+
+  const bool rtl = text_direction_internal(widget) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  const float visual_height = has_label ? badge_height : 6.0F;
+  const float attached_edge = rtl ? widget->bounds.x
+                                  : widget->bounds.x + widget->bounds.width;
+  const float badge_x = attached_edge - badge_width * 0.5F;
+  const float badge_y = widget->bounds.y - visual_height * 0.5F;
+  const plainroot_ui_rect_v1 badge_bounds{
+      sizeof(plainroot_ui_rect_v1), badge_x, badge_y, badge_width,
+      visual_height};
+  const float corner_radius = badge_bounds.height * 0.5F;
+  if (!emit_status_rectangle(context, commands, PLAINROOT_UI_COLOR_TERTIARY_V3,
+                              badge_bounds, corner_radius))
+    return false;
+  if (!has_label || widget->badge_layout == nullptr) return true;
+
+  const float text_top = badge_bounds.y +
+      (badge_bounds.height - widget->badge_metrics.ascent -
+       widget->badge_metrics.descent) * 0.5F;
+  const float text_x = badge_bounds.x +
+      (badge_bounds.width - widget->badge_metrics.advance_x) * 0.5F;
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT;
+  const auto& color = context->semantic_colors[PLAINROOT_UI_COLOR_ON_TERTIARY_V3];
+  std::copy(color.begin(), color.end(), command.base.color);
+  command.base.x = text_x;
+  command.base.y = text_top + widget->badge_metrics.ascent;
+  command.layout = widget->badge_layout;
+
+  plainroot_ui_rect_v1 clip{
+      sizeof(plainroot_ui_rect_v1), badge_bounds.x + 2.0F, badge_bounds.y,
+      std::max(0.0F, badge_bounds.width - 4.0F), badge_bounds.height};
+  if (context->has_active_clip) {
+    const float right = std::min(clip.x + clip.width,
+                                 context->active_clip.x +
+                                     context->active_clip.width);
+    const float bottom = std::min(clip.y + clip.height,
+                                  context->active_clip.y +
+                                      context->active_clip.height);
+    clip.x = std::max(clip.x, context->active_clip.x);
+    clip.y = std::max(clip.y, context->active_clip.y);
+    clip.width = std::max(0.0F, right - clip.x);
+    clip.height = std::max(0.0F, bottom - clip.y);
+  }
+  command.base.has_clip = 1;
+  command.base.clip_x = clip.x;
+  command.base.clip_y = clip.y;
+  command.base.clip_width = clip.width;
+  command.base.clip_height = clip.height;
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 } // namespace plainroot::ui::widgets
 
 extern "C" plainroot_ui_widget *plainroot_ui_progress_indicator_create_v1(
@@ -368,6 +484,56 @@ plainroot_ui_progress_indicator_get_value_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *value = indicator->progress_value;
   *determinate = indicator->progress_determinate ? 1U : 0U;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_badge_v1(
+    plainroot_ui_widget *widget, uint32_t variant,
+    const char *label_utf8, uint32_t label_length,
+    const char *accessible_description_utf8,
+    uint32_t accessible_description_length) {
+  if (!valid_badge_target(widget) ||
+      (variant != PLAINROOT_UI_BADGE_DOT &&
+       variant != PLAINROOT_UI_BADGE_LABEL) ||
+      (variant == PLAINROOT_UI_BADGE_DOT && label_length != 0U) ||
+      (variant == PLAINROOT_UI_BADGE_LABEL &&
+       (label_utf8 == nullptr || label_length == 0U)) ||
+      accessible_description_utf8 == nullptr ||
+      accessible_description_length == 0U ||
+      (label_length != 0U && label_utf8 == nullptr))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::string label(label_utf8 == nullptr ? "" : label_utf8, label_length);
+    std::string description(accessible_description_utf8,
+                            accessible_description_length);
+    widget->badge_variant = variant;
+    widget->badge_label = std::move(label);
+    widget->badge_accessible_description = std::move(description);
+    plainroot_render_text_layout_destroy(widget->badge_layout);
+    widget->badge_layout = nullptr;
+    widget->badge_layout_language.clear();
+    widget->badge_layout_font_size = 0.0F;
+    widget->badge_layout_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc &) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_clear_badge_v1(plainroot_ui_widget *widget) {
+  if (!valid_badge_target(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->badge_variant != 0U) {
+    widget->badge_variant = 0U;
+    widget->badge_label.clear();
+    widget->badge_accessible_description.clear();
+    plainroot_render_text_layout_destroy(widget->badge_layout);
+    widget->badge_layout = nullptr;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+  }
   return PLAINROOT_UI_RESULT_OK;
 }
 

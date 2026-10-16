@@ -1814,19 +1814,27 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           radius)) {
       return false;
     }
-    if (!emit_text(context, widget, commands,
+    const uint32_t foreground = widget->navigation_drawer_item
+        ? (selected ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+                    : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3)
+        : (selected || focused ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                               : PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+    const float drawer_padding = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, 16.0F);
+    const float label_offset = widget->navigation_drawer_icon_layout != nullptr
+        ? drawer_padding + 36.0F : drawer_padding;
+    if (widget->navigation_drawer_icon_layout != nullptr &&
+        !emit_text_layout(context, widget, commands, foreground,
+                          widget->navigation_drawer_icon_layout,
+                          widget->navigation_drawer_icon_metrics,
+                          drawer_padding, true))
+      return false;
+    if (!emit_text(context, widget, commands, foreground,
                    widget->navigation_drawer_item
-                       ? (selected
-                              ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
-                              : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3)
-                       : (selected || focused
-                              ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                              : PLAINROOT_UI_COLOR_ON_SURFACE_V3),
-                   plainroot::ui::widgets::styled_padding_internal(
-                       widget, 0,
-                       widget->navigation_drawer_item
-                           ? 16.0F
-                           : plainroot::ui::widgets::spacing_token_internal(
+                       ? label_offset
+                       : plainroot::ui::widgets::styled_padding_internal(
+                             widget, 0,
+                             plainroot::ui::widgets::spacing_token_internal(
                                  context, PLAINROOT_UI_SPACE_4)), true))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||

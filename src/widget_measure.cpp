@@ -420,7 +420,9 @@ plainroot_ui_natural_size natural_content_size_internal(
           widget, 0, horizontal_padding);
       const float pad_right = plainroot::ui::widgets::styled_padding_internal(
           widget, 2, horizontal_padding);
-      return {widget->text_metrics.advance_x + pad_left + pad_right,
+      const float icon_width = widget->navigation_drawer_icon_layout == nullptr
+          ? 0.0F : 24.0F + 12.0F;
+      return {widget->text_metrics.advance_x + pad_left + pad_right + icon_width,
               std::max(56.0F, text_height + 16.0F)};
     }
     const float horizontal_padding = plainroot::ui::widgets::spacing_token_internal(

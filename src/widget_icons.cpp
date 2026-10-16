@@ -194,6 +194,22 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v1(
   }
 }
 
+extern "C" plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v2(
+    plainroot_ui_context* context, const char* label_utf8,
+    uint32_t label_length, int32_t value, uint32_t icon,
+    float flex_weight) {
+  if (context == nullptr || (icon != 0 && icon_codepoint(icon) == 0))
+    return nullptr;
+  auto* widget = plainroot_ui_navigation_drawer_item_create_v1(
+      context, label_utf8, label_length, value, flex_weight);
+  if (widget == nullptr || icon == 0) return widget;
+  widget->navigation_drawer_icon = icon;
+  widget->navigation_drawer_icon_layout = create_icon_layout(
+      context, icon, 24.0F, &widget->navigation_drawer_icon_metrics);
+  if (widget->navigation_drawer_icon_layout == nullptr) return nullptr;
+  return widget;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
     plainroot_ui_context* context, uint32_t icon, const char* name,
     uint32_t name_length, float flex_weight,

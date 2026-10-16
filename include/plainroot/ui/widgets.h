@@ -752,6 +752,13 @@ PLAINROOT_UI_API plainroot_ui_widget *
 plainroot_ui_navigation_drawer_item_create_v1(
     plainroot_ui_context *context, const char *label_utf8,
     uint32_t label_length, int32_t value, float flex_weight);
+/* V2 adds an optional semantic Material Symbols icon while preserving the
+ * destination label as its accessible name. Pass zero to omit the icon. */
+PLAINROOT_UI_API plainroot_ui_widget *
+plainroot_ui_navigation_drawer_item_create_v2(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, int32_t value, uint32_t icon,
+    float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_navigation_drawer_get_value_v1(
     const plainroot_ui_widget *drawer, int32_t *value, uint32_t *has_value);

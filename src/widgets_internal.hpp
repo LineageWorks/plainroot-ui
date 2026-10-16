@@ -177,6 +177,9 @@ struct plainroot_ui_widget {
   bool icon_button = false;
   bool navigation_drawer = false;
   bool navigation_drawer_item = false;
+  uint32_t navigation_drawer_icon = 0;
+  plainroot_render_text_layout* navigation_drawer_icon_layout = nullptr;
+  plainroot_render_text_metrics_v1 navigation_drawer_icon_metrics{};
   bool toggle_icon_button = false;
   bool fab_button = false;
   bool extended_fab = false;
@@ -273,6 +276,7 @@ struct plainroot_ui_widget {
 
   ~plainroot_ui_widget() {
     plainroot_render_text_layout_destroy(text_layout);
+    plainroot_render_text_layout_destroy(navigation_drawer_icon_layout);
     plainroot_render_text_layout_destroy(ellipsis_layout);
     plainroot_render_text_layout_destroy(placeholder_layout);
     plainroot_render_text_layout_destroy(display_layout);

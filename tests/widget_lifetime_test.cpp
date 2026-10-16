@@ -1,0 +1,113 @@
+#include "test_support.hpp"
+
+using namespace ui_test;
+
+namespace {
+
+struct RenderDestruction {
+  plainroot_ui_widget* target = nullptr;
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  uint32_t calls = 0;
+};
+
+struct DismissDestruction {
+  plainroot_ui_widget* target = nullptr;
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  uint32_t calls = 0;
+};
+
+int destroy_during_render(void* data, const plainroot_ui_rect_v1*,
+                          const plainroot_ui_theme_v1*,
+                          plainroot_render_command_list_v2*) {
+  auto* state = static_cast<RenderDestruction*>(data);
+  ++state->calls;
+  state->result = plainroot_ui_widget_destroy_subtree_v1(state->target);
+  return 1;
+}
+
+void destroy_during_dismiss(void* data, uint32_t) {
+  auto* state = static_cast<DismissDestruction*>(data);
+  ++state->calls;
+  state->result = plainroot_ui_widget_destroy_subtree_v1(state->target);
+}
+
+}  // namespace
+
+int main() {
+  Context context;
+  if (!require(static_cast<bool>(context), "UI context creation")) return 1;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 8.0F, 1.0F);
+  auto* card = plainroot_ui_card_create_v1(
+      ui, PLAINROOT_UI_CARD_FILLED, 1.0F);
+  auto* label = plainroot_ui_label_create_v1(
+      ui, "Temporary", 9, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+  RenderDestruction destruction{card};
+
+  if (!require(root != nullptr && card != nullptr && label != nullptr,
+               "creates a tree for destruction checks") ||
+      !add(card, label) || !add(root, card) ||
+      plainroot_ui_widget_set_render_callback_v1(
+          card, destroy_during_render, &destruction) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 320.0F, 180.0F))
+    return 1;
+
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates render commands") ||
+      !require(plainroot_ui_widget_destroy_subtree_v1(root) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "protects the context root from destruction") ||
+      !require(plainroot_ui_context_emit_v1(ui, commands) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   destruction.calls == 1 &&
+                   destruction.result == PLAINROOT_UI_RESULT_OK,
+               "defers subtree destruction until command emission completes")) {
+    plainroot_render_command_list_v2_destroy(commands);
+    return 1;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+
+  auto* replacement = plainroot_ui_label_create_v1(
+      ui, "Replacement", 11, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+  if (!require(replacement != nullptr && add(root, replacement),
+               "the parent remains usable after deferred destruction") ||
+      !layout(ui, 0.0F, 0.0F, 320.0F, 180.0F))
+    return 1;
+
+  auto* modal = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  auto* modal_label = plainroot_ui_label_create_v1(
+      ui, "Modal", 5, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+  DismissDestruction modal_destruction{modal};
+  plainroot_ui_modal_options_v1 modal_options{};
+  modal_options.struct_size = sizeof(modal_options);
+  modal_options.dismiss_on_escape = 1;
+  if (!require(modal != nullptr && modal_label != nullptr && add(modal, modal_label),
+               "creates modal content") ||
+      plainroot_ui_context_show_modal_v1(
+          ui, modal, &modal_options, destroy_during_dismiss,
+          &modal_destruction) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_widget_destroy_subtree_v1(modal) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "protects active modal content from destruction"))
+    return 1;
+
+  auto escape = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0,
+                      PLAINROOT_UI_KEY_ESCAPE);
+  uint8_t has_modal = 0;
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &escape) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   modal_destruction.calls == 1 &&
+                   modal_destruction.result == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_has_modal_v1(ui, &has_modal) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   has_modal == 0,
+               "defers modal subtree destruction through event dismissal") ||
+      !layout(ui, 0.0F, 0.0F, 320.0F, 180.0F))
+    return 1;
+
+  std::cout << "UI widget lifetime tests passed\n";
+  return 0;
+}

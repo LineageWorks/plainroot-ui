@@ -20,6 +20,13 @@ bool contains_widget(const plainroot_ui_widget* root,
   return false;
 }
 
+bool contains_pending_widget(const plainroot_ui_widget* root) {
+  if (root->pending_destroy) return true;
+  for (const auto* child : root->children)
+    if (contains_pending_widget(child)) return true;
+  return false;
+}
+
 bool sheet_motion_enabled(const plainroot_ui_context* context) {
   return context != nullptr && context->theme.reduced_motion == 0U &&
          context->theme.motion_scale > 0.0F;
@@ -38,7 +45,8 @@ plainroot_ui_result_v1 show_modal_internal(
       options->height < 0.0F || context->root == nullptr ||
       !plainroot::ui::widgets::owns_widget(context, content) ||
       !plainroot::ui::widgets::is_container(content) || content->parent != nullptr ||
-      content == context->root || context->modal_root != nullptr)
+      content == context->root || context->modal_root != nullptr ||
+      contains_pending_widget(content))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   if (context->open_dropdown != nullptr)

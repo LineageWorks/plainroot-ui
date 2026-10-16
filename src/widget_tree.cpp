@@ -11,7 +11,151 @@
 #include <new>
 #include <utility>
 
+namespace {
+
+bool subtree_contains_widget(const plainroot_ui_widget* root,
+                            const plainroot_ui_widget* candidate) noexcept {
+  if (root == candidate) return true;
+  if (root == nullptr) return false;
+  for (const auto* child : root->children)
+    if (subtree_contains_widget(child, candidate)) return true;
+  return false;
+}
+
+bool modal_intersects_subtree(const plainroot_ui_context* context,
+                              const plainroot_ui_widget* root) noexcept {
+  return context->modal_root != nullptr &&
+      (subtree_contains_widget(root, context->modal_root) ||
+       subtree_contains_widget(context->modal_root, root));
+}
+
+void mark_destroy_subtree(plainroot_ui_widget* root) noexcept {
+  if (root == nullptr) return;
+  root->pending_destroy = true;
+  for (auto* child : root->children) mark_destroy_subtree(child);
+}
+
+void clear_if_destroyed(plainroot_ui_widget*& widget) noexcept {
+  if (widget != nullptr && widget->pending_destroy) widget = nullptr;
+}
+
+void destroy_subtree_now(plainroot_ui_context* context,
+                         plainroot_ui_widget* root) noexcept {
+  if (context == nullptr || root == nullptr ||
+      modal_intersects_subtree(context, root))
+    return;
+
+  mark_destroy_subtree(root);
+  const auto destroyed = [](const plainroot_ui_widget* widget) {
+    return widget != nullptr && widget->pending_destroy;
+  };
+
+  bool close_open_menu = false;
+  for (auto* menu = context->open_menu; menu != nullptr;
+       menu = menu->menu_parent) {
+    if (destroyed(menu) || destroyed(menu->menu_anchor) ||
+        destroyed(menu->menu_parent_item)) {
+      close_open_menu = true;
+      break;
+    }
+  }
+  if (close_open_menu)
+    plainroot::ui::widgets::menu_close_internal(context, false);
+
+  if (context->open_dropdown != nullptr &&
+      destroyed(context->open_dropdown)) {
+    context->open_dropdown->dropdown_open = false;
+    context->open_dropdown = nullptr;
+  }
+
+  clear_if_destroyed(context->hovered);
+  clear_if_destroyed(context->root);
+  clear_if_destroyed(context->modal_root);
+  clear_if_destroyed(context->open_dropdown);
+  clear_if_destroyed(context->open_menu);
+  clear_if_destroyed(context->snackbar_widget);
+  clear_if_destroyed(context->focus_before_snackbar);
+  clear_if_destroyed(context->menu_focus_before);
+  clear_if_destroyed(context->tooltip_target);
+  clear_if_destroyed(context->tooltip_visible);
+  const bool focused_destroyed = destroyed(context->focused);
+  clear_if_destroyed(context->focused);
+  clear_if_destroyed(context->focus_before_modal);
+  clear_if_destroyed(context->pressed);
+  clear_if_destroyed(context->keyboard_pressed);
+  clear_if_destroyed(context->scroll_drag_widget);
+  clear_if_destroyed(context->last_text_click_widget);
+  if (context->focused == nullptr)
+    context->focused_link_run = static_cast<size_t>(-1);
+  if (context->pressed == nullptr)
+    context->pressed_link_run = static_cast<size_t>(-1);
+  if (context->keyboard_pressed == nullptr)
+    context->keyboard_pressed_key = 0;
+  if (context->scroll_drag_widget == nullptr)
+    context->scroll_drag_horizontal = false;
+  if (focused_destroyed || context->last_text_click_widget == nullptr) {
+    context->text_selection_dragging = false;
+    context->text_drag_mode = 0;
+    context->text_click_count = 0;
+  }
+  if (context->tooltip_target == nullptr || context->tooltip_visible == nullptr)
+    context->tooltip_refresh_pending = false;
+  context->dropdown_dismissed_on_pointer_down = false;
+  context->menu_dismissed_on_pointer_down = false;
+
+  for (auto& owned : context->widgets) {
+    auto* widget = owned.get();
+    if (destroyed(widget)) continue;
+    clear_if_destroyed(widget->pagination_previous_button);
+    clear_if_destroyed(widget->pagination_page_label);
+    clear_if_destroyed(widget->pagination_next_button);
+    if (widget->menu_anchor != nullptr && destroyed(widget->menu_anchor)) {
+      widget->menu_anchor = nullptr;
+      widget->menu_has_pointer_position = false;
+    }
+    clear_if_destroyed(widget->menu_parent);
+    clear_if_destroyed(widget->menu_parent_item);
+    clear_if_destroyed(widget->menu_submenu);
+    if (widget->menu_parent == nullptr) widget->menu_open = false;
+  }
+
+  if (root->parent != nullptr) {
+    auto* parent = root->parent;
+    const auto found = std::find(parent->children.begin(), parent->children.end(),
+                                 root);
+    if (found != parent->children.end()) parent->children.erase(found);
+    root->parent = nullptr;
+  }
+  std::erase_if(context->widgets, [&](const auto& owned) {
+    return destroyed(owned.get());
+  });
+  plainroot::ui::widgets::mark_dirty(context);
+}
+
+}  // namespace
+
 namespace plainroot::ui::widgets {
+
+void flush_deferred_widget_destruction_internal(
+    plainroot_ui_context* context) noexcept {
+  if (context == nullptr || context->operation_depth != 0) return;
+  if (context->clear_pending) {
+    (void)plainroot_ui_context_clear(context);
+    return;
+  }
+  for (;;) {
+    plainroot_ui_widget* candidate = nullptr;
+    for (auto it = context->widgets.rbegin(); it != context->widgets.rend(); ++it) {
+      if ((*it)->pending_destroy &&
+          !modal_intersects_subtree(context, it->get())) {
+        candidate = it->get();
+        break;
+      }
+    }
+    if (candidate == nullptr) return;
+    destroy_subtree_now(context, candidate);
+  }
+}
 
 uint32_t text_direction_internal(const plainroot_ui_widget* widget) {
   for (auto* current = widget; current != nullptr; current = current->parent)
@@ -62,7 +206,8 @@ bool is_container(const plainroot_ui_widget* widget) {
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
                                           uint32_t role,
                                           float flex_weight) {
-  if (context == nullptr || !std::isfinite(flex_weight) || flex_weight < 0.0F)
+  if (context == nullptr || context->clear_pending ||
+      !std::isfinite(flex_weight) || flex_weight < 0.0F)
     return nullptr;
   try {
     auto widget = std::make_unique<plainroot_ui_widget>();
@@ -438,6 +583,11 @@ void plainroot_ui_context_destroy(plainroot_ui_context* context) { delete contex
 
 plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context) {
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (context->operation_depth != 0) {
+    context->clear_pending = true;
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  context->clear_pending = false;
   context->widgets.clear();
   context->has_active_animations = false;
   context->root = nullptr;
@@ -797,7 +947,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
       parent->owner != child->owner ||
       !plainroot::ui::widgets::owns_widget(parent->owner, parent) ||
       !plainroot::ui::widgets::owns_widget(parent->owner, child) ||
-      child->parent != nullptr || parent->owner->root == child)
+      child->parent != nullptr || parent->owner->root == child ||
+      parent->pending_destroy || child->pending_destroy)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
     if (ancestor == child) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -925,10 +1076,33 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_widget_destroy_subtree_v1(
+    plainroot_ui_widget* widget) {
+  if (widget == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto* const context = widget->owner;
+  if (widget->pending_destroy || context->clear_pending)
+    return PLAINROOT_UI_RESULT_OK;
+  if (context->root == widget || modal_intersects_subtree(context, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  for (auto* ancestor = widget->parent; ancestor != nullptr;
+       ancestor = ancestor->parent)
+    if (ancestor->pending_destroy) return PLAINROOT_UI_RESULT_OK;
+
+  if (context->operation_depth != 0) {
+    widget->pending_destroy = true;
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  destroy_subtree_now(context, widget);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
     plainroot_ui_context* context, plainroot_ui_widget* root) {
   if (!plainroot::ui::widgets::owns_widget(context, root) ||
-      !plainroot::ui::widgets::is_container(root) || root->parent != nullptr)
+      !plainroot::ui::widgets::is_container(root) || root->parent != nullptr ||
+      root->pending_destroy)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->open_dropdown != nullptr && context->open_dropdown != root) {
     const auto contains = [](const auto& self, const plainroot_ui_widget* node,

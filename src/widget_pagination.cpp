@@ -9,6 +9,10 @@ plainroot_ui_result_v1 update_pagination(plainroot_ui_widget* pagination,
                                          uint32_t page_count,
                                          uint32_t page_index,
                                          bool notify) {
+  if (pagination == nullptr || pagination->pagination_previous_button == nullptr ||
+      pagination->pagination_page_label == nullptr ||
+      pagination->pagination_next_button == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t previous_index = pagination->pagination_page_index;
   if (page_count == 0) {
     page_index = 0;

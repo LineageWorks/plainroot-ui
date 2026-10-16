@@ -859,6 +859,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type < PLAINROOT_UI_EVENT_POINTER_DOWN ||
       event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::context_operation_scope operation(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);

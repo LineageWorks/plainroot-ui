@@ -171,6 +171,15 @@ input_handling_test = executable(
 )
 test('UI input handled reporting', input_handling_test)
 
+widget_lifetime_test = executable(
+  'plainroot-ui-widget-lifetime-tests',
+  'tests/widget_lifetime_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI widget lifetime', widget_lifetime_test)
+
 rich_text_rtl_test = executable(
   'plainroot-ui-rich-text-rtl-tests',
   'tests/rich_text_rtl_test.cpp',

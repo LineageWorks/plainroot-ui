@@ -110,6 +110,7 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
       has_active_animations == nullptr || !finite(delta_seconds) ||
       delta_seconds < 0.0F || delta_seconds > 1.0F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::context_operation_scope operation(context);
 
   if (!context->has_active_animations) {
     *needs_redraw = 0U;

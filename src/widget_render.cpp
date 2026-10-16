@@ -2136,6 +2136,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
     plainroot_ui_context* context, plainroot_render_command_list_v2* commands) {
   if (context == nullptr || commands == nullptr || context->root == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::context_operation_scope operation(context);
   if (!context->laid_out) return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
   context->has_active_clip = false;
   try {

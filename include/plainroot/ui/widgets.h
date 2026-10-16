@@ -434,6 +434,8 @@ PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v5(
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v6(
     const plainroot_ui_context_options_v6 *options);
 PLAINROOT_UI_API void plainroot_ui_context_destroy(plainroot_ui_context *context);
+/* Clears all widgets. When called from a UI callback during dispatch,
+ * animation advancement, or emission, the clear runs after that operation. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_clear(
     plainroot_ui_context *context);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
@@ -941,6 +943,15 @@ plainroot_ui_widget_set_text_direction_v1(
 /* Detaches a child while keeping the widget owned by its context. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     plainroot_ui_widget *parent, plainroot_ui_widget *child);
+/* Destroys a widget and all of its descendants. An attached widget is first
+ * detached from its parent. The context root and any subtree containing or
+ * contained by the active modal cannot be destroyed. Destruction requested
+ * during event dispatch, animation advancement, or command emission is
+ * deferred until that operation completes. Handles become invalid immediately
+ * outside those operations, and at the end of the enclosing operation when
+ * destruction is deferred. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_destroy_subtree_v1(plainroot_ui_widget *widget);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
     plainroot_ui_context *context, plainroot_ui_widget *root);
 /* A modal is a detached container in the same context. It is drawn above the

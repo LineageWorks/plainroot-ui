@@ -188,6 +188,7 @@ struct plainroot_ui_widget {
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;
+  bool pending_destroy = false;
   std::string text;
   std::string tooltip_text;
   std::string tooltip_supporting_text;
@@ -317,6 +318,8 @@ struct plainroot_ui_context {
   std::string selected_text;
   uint32_t text_direction = PLAINROOT_UI_TEXT_LTR;
   std::vector<std::unique_ptr<plainroot_ui_widget>> widgets;
+  std::size_t operation_depth = 0;
+  bool clear_pending = false;
   std::vector<plainroot_ui_style_rule_data> style_rules;
   std::string stylesheet_source;
   bool stylesheet_active = false;
@@ -380,6 +383,29 @@ struct plainroot_ui_context {
 };
 
 namespace plainroot::ui::widgets {
+
+void flush_deferred_widget_destruction_internal(
+    plainroot_ui_context* context) noexcept;
+
+struct context_operation_scope {
+  explicit context_operation_scope(plainroot_ui_context* value) noexcept
+      : context(value) {
+    if (context != nullptr) ++context->operation_depth;
+  }
+
+  ~context_operation_scope() {
+    if (context == nullptr || context->operation_depth == 0) return;
+    --context->operation_depth;
+    if (context->operation_depth == 0)
+      flush_deferred_widget_destruction_internal(context);
+  }
+
+  context_operation_scope(const context_operation_scope&) = delete;
+  context_operation_scope& operator=(const context_operation_scope&) = delete;
+
+ private:
+  plainroot_ui_context* context;
+};
 
 const unsigned char* bundled_icon_font_data(size_t* size) noexcept;
 

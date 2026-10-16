@@ -674,6 +674,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       widget->role != PLAINROOT_UI_WIDGET_CHIP &&
       widget->role != PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
       widget->role != PLAINROOT_UI_WIDGET_SNACKBAR &&
+      widget->role != PLAINROOT_UI_WIDGET_DATE_PICKER &&
+      widget->role != PLAINROOT_UI_WIDGET_TIME_PICKER &&
       !widget->fab_button &&
       (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
       !emit_rectangle(context, commands, style.surface_color_role,
@@ -682,6 +684,11 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
     return plainroot::ui::widgets::emit_progress_indicator_internal(
         context, widget, commands);
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+      widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER)
+    return plainroot::ui::widgets::emit_date_time_picker_internal(
+               context, widget, commands) &&
+           emit_style_border(context, commands, widget, style);
   if (widget->role == PLAINROOT_UI_WIDGET_SNACKBAR) {
     if (!emit_fill(PLAINROOT_UI_COLOR_INVERSE_SURFACE_V3, widget->bounds,
                    widget_corner_radius(widget)) ||

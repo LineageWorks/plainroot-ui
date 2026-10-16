@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.15.0',
+  version: '0.16.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -30,6 +30,7 @@ if render_source_dir != '' or render_build_dir != ''
 else
   render_dep = dependency('plainroot-render', version: '>= 0.6.0')
 endif
+core_dep = dependency('plainroot-core', version: '>= 0.2.0')
 json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
 python = import('python').find_installation(required: true)
 icon_font_source = custom_target(
@@ -69,6 +70,7 @@ ui_library = library(
     'src/widget_dropdown.cpp',
     'src/widget_menu.cpp',
     'src/widget_status.cpp',
+    'src/widget_date_time.cpp',
     'src/widget_disclosure.cpp',
     'src/widget_content_blocks.cpp',
     'src/widget_chips.cpp',
@@ -85,7 +87,7 @@ ui_library = library(
     'src/widget_pagination.cpp',
     icon_font_source,
   ],
-  dependencies: [render_dep, json_glib_dep],
+  dependencies: [render_dep, core_dep, json_glib_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -112,7 +114,7 @@ pkg.generate(
   description: 'Retained widgets, themed layout, and scene emission for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['plainroot-render >= 0.6.0'],
+  requires: ['plainroot-render >= 0.6.0', 'plainroot-core >= 0.2.0'],
   requires_private: ['json-glib-1.0 >= 1.6.0'],
 )
 
@@ -121,7 +123,7 @@ layout_test = executable(
   'plainroot-ui-layout-tests',
   'tests/layout_containers_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI layout containers', layout_test)
@@ -130,7 +132,7 @@ widgets_test = executable(
   'plainroot-ui-widgets-tests',
   'tests/widgets_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI widgets and controls', widgets_test)
@@ -139,7 +141,7 @@ dropdown_test = executable(
   'plainroot-ui-dropdown-tests',
   'tests/dropdown_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI dropdown menu', dropdown_test)
@@ -148,7 +150,7 @@ views_test = executable(
   'plainroot-ui-views-tests',
   'tests/views_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI view switcher and tabs', views_test)
@@ -157,7 +159,7 @@ input_handling_test = executable(
   'plainroot-ui-input-handling-tests',
   'tests/input_handling_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI input handled reporting', input_handling_test)
@@ -166,7 +168,7 @@ rich_text_rtl_test = executable(
   'plainroot-ui-rich-text-rtl-tests',
   'tests/rich_text_rtl_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI RTL rich text input', rich_text_rtl_test)
@@ -175,7 +177,7 @@ motion_theme_test = executable(
   'plainroot-ui-motion-theme-tests',
   'tests/motion_theme_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI motion theme contract', motion_theme_test)
@@ -184,7 +186,7 @@ motion_test = executable(
   'plainroot-ui-motion-tests',
   'tests/motion_test.cpp',
   link_with: ui_library,
-  dependencies: render_dep,
+  dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
 test('UI motion evaluation', motion_test)

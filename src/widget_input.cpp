@@ -32,7 +32,9 @@ bool focusable(const plainroot_ui_widget* widget) {
          widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
          widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM ||
          widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
-         widget->role == PLAINROOT_UI_WIDGET_TABS;
+         widget->role == PLAINROOT_UI_WIDGET_TABS ||
+         widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+         widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER;
 }
 
 struct FocusTarget {
@@ -1139,6 +1141,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           if (link != static_cast<size_t>(-1) && link == pressed_link_run)
             (void)plainroot::ui::widgets::rich_text_activate_link_internal(
                 activated, link);
+        } else if (activated != nullptr &&
+                   (activated->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+                    activated->role == PLAINROOT_UI_WIDGET_TIME_PICKER)) {
+          (void)plainroot::ui::widgets::date_time_picker_pointer_internal(
+              context, activated, event->type, event->x, event->y);
         } else {
           activate(activated, activate_secondary);
         }
@@ -1148,6 +1155,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (context->hovered != nullptr &&
+            (context->hovered->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+             context->hovered->role == PLAINROOT_UI_WIDGET_TIME_PICKER))
+          (void)plainroot::ui::widgets::date_time_picker_pointer_internal(
+              context, context->hovered, event->type, event->x, event->y);
         plainroot::ui::widgets::mark_dirty(context);
         if (context->pressed != nullptr &&
             context->pressed->role == PLAINROOT_UI_WIDGET_SLIDER)
@@ -1228,6 +1240,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         if (plainroot::ui::widgets::dropdown_handle_key_internal(
                 context, event->key))
+          return PLAINROOT_UI_RESULT_OK;
+        if (focused != nullptr &&
+            (focused->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+             focused->role == PLAINROOT_UI_WIDGET_TIME_PICKER) &&
+            plainroot::ui::widgets::date_time_picker_key_internal(
+                context, focused, event))
           return PLAINROOT_UI_RESULT_OK;
         if (focused != nullptr &&
             focused->role == PLAINROOT_UI_WIDGET_RICH_TEXT &&

@@ -204,6 +204,9 @@ namespace plainroot::ui::widgets {
 plainroot_ui_natural_size natural_content_size_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return {};
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+      widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER)
+    return date_time_picker_natural_size_internal(widget);
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR)
     return measure_layout(widget);
   if (widget->fab_button) {

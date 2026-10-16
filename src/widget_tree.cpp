@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <new>
 #include <utility>
 
@@ -1059,6 +1060,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
        widget->parent != nullptr && widget->parent->has_selected_value &&
        widget->parent->selected_value == widget->radio_value)
     information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER &&
+      widget->picker_has_selected_date)
+    information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
   if (widget->role == PLAINROOT_UI_WIDGET_TAB &&
       widget->parent != nullptr &&
       widget->parent->role == PLAINROOT_UI_WIDGET_TABS) {
@@ -1096,6 +1100,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string menu_separator_name = "Menu separator";
   static const std::string progress_name = "Progress indicator";
   static const std::string snackbar_name = "Snackbar";
+  static const std::string date_picker_name = "Date picker";
+  static const std::string time_picker_name = "Time picker";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -1132,19 +1138,36 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? progress_name
                             : widget->role == PLAINROOT_UI_WIDGET_SNACKBAR
                                 ? snackbar_name
+                            : widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER
+                                ? date_picker_name
+                            : widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER
+                                ? time_picker_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());
-  if (struct_size >= sizeof(*information)) {
+  if (struct_size >= offsetof(plainroot_ui_accessibility_info_v1,
+                              value_utf8)) {
     information->value = widget->role ==
                                  PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR
                              ? widget->progress_value
-                             : 0.0F;
+                             : widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER
+                                 ? static_cast<float>(widget->picker_hour * 60U +
+                                                      widget->picker_minute)
+                                 : 0.0F;
     information->has_value =
-        widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
-                widget->progress_determinate
-            ? 1U
-            : 0U;
+        (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+         widget->progress_determinate) ||
+                widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
+                (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER &&
+                 !widget->accessibility_value.empty())
+            ? 1U : 0U;
+  }
+  if (struct_size >= offsetof(plainroot_ui_accessibility_info_v1, value_length) +
+                         sizeof(information->value_length)) {
+    information->value_utf8 = widget->accessibility_value.empty()
+        ? nullptr : widget->accessibility_value.c_str();
+    information->value_length = static_cast<uint32_t>(
+        widget->accessibility_value.size());
   }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;

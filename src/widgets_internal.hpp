@@ -64,6 +64,14 @@ struct plainroot_ui_table_row_data {
   std::vector<plainroot_ui_table_text_data> cells;
 };
 
+struct plainroot_ui_cached_text {
+  std::string text;
+  plainroot_render_text_layout* layout = nullptr;
+  plainroot_render_text_metrics_v1 metrics{};
+  float font_size = 0.0F;
+  uint32_t direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+};
+
 struct plainroot_ui_widget {
   plainroot_ui_context* owner = nullptr;
   uint32_t role = PLAINROOT_UI_WIDGET_CONTAINER;
@@ -115,6 +123,37 @@ struct plainroot_ui_widget {
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t card_variant = PLAINROOT_UI_CARD_ELEVATED;
   uint32_t chip_type = PLAINROOT_UI_CHIP_ASSIST;
+  plainroot_core_civil_date_v1 picker_selected_date{};
+  plainroot_core_civil_date_v1 picker_today{};
+  plainroot_core_civil_date_v1 picker_minimum_date{};
+  plainroot_core_civil_date_v1 picker_maximum_date{};
+  plainroot_core_civil_date_v1 picker_focused_date{};
+  bool picker_has_selected_date = false;
+  bool picker_has_today = false;
+  bool picker_has_minimum_date = false;
+  bool picker_has_maximum_date = false;
+  uint32_t picker_display_year = 1970;
+  uint32_t picker_display_month = 1;
+  uint32_t picker_first_day_of_week = 0;
+  std::array<std::string, 12> picker_month_names{};
+  std::array<std::string, 7> picker_weekday_names{};
+  uint32_t picker_hover_date = 0;
+  uint32_t picker_hour = 0;
+  uint32_t picker_minute = 0;
+  uint32_t picker_second = 0;
+  uint32_t picker_nanosecond = 0;
+  uint32_t picker_time_mode = PLAINROOT_UI_TIME_PICKER_DIAL;
+  uint32_t picker_time_segment = 0;
+  bool picker_use_24_hour_time = false;
+  std::string picker_am_label;
+  std::string picker_pm_label;
+  std::string picker_dial_mode_name;
+  std::string picker_input_mode_name;
+  std::string picker_time_digit_buffer;
+  uint32_t picker_time_digit_segment = 0;
+  std::chrono::steady_clock::time_point picker_time_digit_at{};
+  uint32_t picker_time_hover_index = static_cast<uint32_t>(-1);
+  std::vector<plainroot_ui_cached_text> picker_text_cache;
   uint32_t image_source_width = 0;
   uint32_t image_source_height = 0;
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
@@ -140,6 +179,7 @@ struct plainroot_ui_widget {
   std::vector<std::string> style_classes;
   bool enabled = true;
   std::string accessible_name;
+  std::string accessibility_value;
   std::string form_label;
   std::string form_description;
   std::string form_error;
@@ -220,6 +260,8 @@ struct plainroot_ui_widget {
     for (const auto& row : table_rows)
       for (const auto& cell : row.cells)
         plainroot_render_text_layout_destroy(cell.layout);
+    for (const auto& cached : picker_text_cache)
+      plainroot_render_text_layout_destroy(cached.layout);
   }
 };
 
@@ -407,6 +449,19 @@ std::vector<float> table_column_widths_internal(
 bool emit_table_widget_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* table,
                                 plainroot_render_command_list_v2* commands);
+plainroot_ui_natural_size date_time_picker_natural_size_internal(
+    const plainroot_ui_widget* widget);
+bool emit_date_time_picker_internal(
+    plainroot_ui_context* context, plainroot_ui_widget* widget,
+    plainroot_render_command_list_v2* commands);
+bool date_time_picker_pointer_internal(plainroot_ui_context* context,
+                                       plainroot_ui_widget* widget,
+                                       uint32_t event_type, float x, float y);
+bool date_time_picker_key_internal(plainroot_ui_context* context,
+                                   plainroot_ui_widget* widget,
+                                   const plainroot_ui_event_v1* event);
+plainroot_ui_result_v1 date_time_picker_ensure_accessible_name_internal(
+    plainroot_ui_widget* widget);
 bool tabs_header_contains_internal(const plainroot_ui_widget* tabs,
                                    float x, float y);
 void tabs_select_pointer_internal(plainroot_ui_widget* tabs, float x);

@@ -74,7 +74,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Badge / loading | No shared badge or loading indicator | Add badge as a small composition primitive; prefer progress indicators for ongoing work rather than a generic spinner API. |
 | Dialogs | Generic modal foundation exists; toolkit showcase includes alert and confirmation examples | Keep dialog content as compositions over the modal foundation; add reusable UI-level compositions when a consumer establishes a stable shared contract. |
 | Sheets | Generic modal and side-panel compositions exist in consumers | Defer a shared bottom/side sheet API until a desktop consumer establishes presentation and dismissal needs. |
-| Date/time pickers | No shared picker | Defer until a consumer requires date or time input and the locale/calendar contract is defined. |
+| Date/time pickers | Gregorian calendar and minute-precision time views with localized month, weekday, period, and mode labels; inclusive date bounds; dial/text entry; and keyboard navigation | Consumers provide locale labels, first weekday, and date limits. Compose the focusable picker views inside the generic modal foundation when modal presentation is appropriate. Use `plainroot-core` for local date/time conversion and timezone policy; the picker itself selects a civil date or wall-clock time without timezone ownership. |
 
 ## Delivery order
 
@@ -88,9 +88,10 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 4. Add the general action menu and tooltip, then progress indicators and
    snackbar. All four are implemented in `plainroot-ui` and shown in the
    toolkit showcase; toolkit owns snackbar deadlines per window.
-5. Add badges or sheets when consumers need them. Keep date/time pickers lower
-   priority until locale-aware behavior is specified. The toolkit showcase
-   demonstrates alert and confirmation dialogs over the existing modal.
+5. Add badges when a consumer needs them. Date/time picker views now use the
+   consumer-supplied locale contract and are demonstrated in modal form by the
+   toolkit showcase. The showcase uses `plainroot-core` for its local initial
+   date and time; the shared picker remains independent of timezone policy.
 
 Before each component is implemented, review its current Material 3 guidance
 and document the desktop adaptation, state behavior, keyboard operation,
@@ -129,6 +130,22 @@ message. Persistent snackbars use a zero timeout and require an action or
 explicit dismissal. The toolkit expires each window's snackbar on its event
 loop, so the UI library does not own an application timer.
 
+Date pickers use the Gregorian calendar and accept localized month and weekday
+labels, a locale-selected first weekday, optional today highlighting, and
+inclusive minimum/maximum dates. Left/Right and Up/Down move the focused day,
+Home/End move to the week's first/last day, Page Up/Down changes month, and
+Shift+Page Up/Down changes year. Enter or Space selects the focused date. In
+RTL layouts the calendar columns and previous/next month affordances follow the
+logical direction. Time pickers select wall-clock times to minute precision;
+they offer a dial and text-entry mode, 12/24-hour display, localized period and
+mode labels, arrow-key adjustment, and numeric-key entry. Both picker views are
+single Tab stops, expose their selected value to accessibility snapshots, and
+can be composed into the generic modal foundation. They do not choose a
+timezone or convert local times to instants; consumers use `plainroot-core`
+when their feature needs that policy. See the [Material 3 date picker](https://m3.material.io/components/date-pickers/overview)
+and [Material 3 time picker](https://m3.material.io/components/time-pickers/overview)
+guidance.
+
 ## Material 3 references
 
 - [Typography roles and readability](https://m3.material.io/styles/typography/applying-type)
@@ -140,3 +157,5 @@ loop, so the UI library does not own an application timer.
 - [Tooltips](https://m3.material.io/components/tooltips)
 - [Progress indicators](https://m3.material.io/components/progress-indicators/overview)
 - [Snackbar](https://m3.material.io/components/snackbar/overview)
+- [Date picker](https://m3.material.io/components/date-pickers/overview)
+- [Time picker](https://m3.material.io/components/time-pickers/overview)

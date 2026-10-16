@@ -3,6 +3,7 @@
 
 #include <plainroot/ui/ui.h>
 #include <plainroot/ui/theme.h>
+#include <plainroot/core/datetime.h>
 #include <plainroot/render/text.h>
 
 #ifdef __cplusplus
@@ -72,6 +73,8 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_MENU_SEPARATOR = 44,
   PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR = 45,
   PLAINROOT_UI_WIDGET_SNACKBAR = 46,
+  PLAINROOT_UI_WIDGET_DATE_PICKER = 47,
+  PLAINROOT_UI_WIDGET_TIME_PICKER = 48,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -280,11 +283,16 @@ typedef struct plainroot_ui_accessibility_info_v1 {
   uint32_t struct_size;
   uint32_t role;
   uint32_t state;
-  const char *name_utf8; /* Borrowed until the widget text changes. */
+  const char *name_utf8; /* Borrowed until the accessible name changes. */
   uint32_t name_length;
   /* Available when struct_size includes these appended V2 fields. */
   float value;
   uint32_t has_value;
+  /* V3 exposes a localized or machine-readable textual value for controls
+   * whose value is not adequately described by a scalar. Borrowed until the
+   * widget value changes; has_value is true when either value form is set. */
+  const char *value_utf8;
+  uint32_t value_length;
 } plainroot_ui_accessibility_info_v1;
 
 typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
@@ -329,6 +337,60 @@ typedef struct plainroot_ui_modal_options_v1 {
   float width;
   float height;
 } plainroot_ui_modal_options_v1;
+
+typedef struct plainroot_ui_string_v1 {
+  const char *utf8;
+  uint32_t utf8_length;
+} plainroot_ui_string_v1;
+
+/* Month labels are ordered January through December; weekday labels are
+ * ordered Sunday through Saturday. The caller supplies localized labels and
+ * the locale's first weekday. A selected date, today, and inclusive date
+ * limits are optional. Without a selected date, displayed_year/month chooses
+ * the initial calendar page. */
+typedef struct plainroot_ui_date_picker_options_v1 {
+  uint32_t struct_size;
+  uint32_t has_selected_date;
+  plainroot_core_civil_date_v1 selected_date;
+  uint32_t has_today;
+  plainroot_core_civil_date_v1 today;
+  uint32_t has_minimum_date;
+  plainroot_core_civil_date_v1 minimum_date;
+  uint32_t has_maximum_date;
+  plainroot_core_civil_date_v1 maximum_date;
+  uint32_t displayed_year;
+  uint32_t displayed_month;
+  uint32_t first_day_of_week; /* Sunday = 0 through Saturday = 6. */
+  const plainroot_ui_string_v1 *month_names;
+  size_t month_name_count;
+  const plainroot_ui_string_v1 *weekday_names;
+  size_t weekday_name_count;
+  plainroot_ui_string_v1 accessible_name;
+  plainroot_ui_value_changed_fn changed;
+  void *user_data;
+} plainroot_ui_date_picker_options_v1;
+
+typedef enum plainroot_ui_time_picker_mode_v1 {
+  PLAINROOT_UI_TIME_PICKER_DIAL = 1,
+  PLAINROOT_UI_TIME_PICKER_INPUT = 2,
+} plainroot_ui_time_picker_mode_v1;
+
+/* A time picker selects a wall-clock time to minute precision, without a date
+ * or time zone. The caller owns localized period and visible dial/input toggle
+ * labels. 24-hour mode omits periods. */
+typedef struct plainroot_ui_time_picker_options_v1 {
+  uint32_t struct_size;
+  plainroot_core_time_of_day_v1 initial_time;
+  uint32_t use_24_hour_time;
+  uint32_t mode;
+  plainroot_ui_string_v1 am_label;
+  plainroot_ui_string_v1 pm_label;
+  plainroot_ui_string_v1 dial_mode_label;
+  plainroot_ui_string_v1 input_mode_label;
+  plainroot_ui_string_v1 accessible_name;
+  plainroot_ui_value_changed_fn changed;
+  void *user_data;
+} plainroot_ui_time_picker_options_v1;
 
 typedef void (*plainroot_ui_modal_dismissed_fn)(
     void *user_data, uint32_t reason);
@@ -694,6 +756,37 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_progress_indicator_get_value_v1(
     const plainroot_ui_widget *indicator, float *value,
     uint32_t *determinate);
+/* Picker views are focusable, single-tab-stop controls. Put them inside the
+ * generic modal foundation when modal presentation is appropriate. Their
+ * value-changed callbacks run for user interaction; programmatic setters do
+ * not invoke callbacks. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
+    plainroot_ui_context *context,
+    const plainroot_ui_date_picker_options_v1 *options, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_date_picker_get_date_v1(
+    const plainroot_ui_widget *picker,
+    plainroot_core_civil_date_v1 *date, uint32_t *has_date);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_date_picker_set_date_v1(
+    plainroot_ui_widget *picker, const plainroot_core_civil_date_v1 *date);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_date_picker_get_displayed_month_v1(
+    const plainroot_ui_widget *picker, uint32_t *year, uint32_t *month);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_date_picker_set_displayed_month_v1(
+    plainroot_ui_widget *picker, uint32_t year, uint32_t month);
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_time_picker_create_v1(
+    plainroot_ui_context *context,
+    const plainroot_ui_time_picker_options_v1 *options, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_get_time_v1(
+    const plainroot_ui_widget *picker,
+    plainroot_core_time_of_day_v1 *time);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_time_v1(
+    plainroot_ui_widget *picker,
+    const plainroot_core_time_of_day_v1 *time);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_get_mode_v1(
+    const plainroot_ui_widget *picker, uint32_t *mode);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_mode_v1(
+    plainroot_ui_widget *picker, uint32_t mode);
 /* Snackbars are reusable, detached status surfaces. Show them through the UI
  * context or toolkit window API. A nonempty action label requires a callback. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_snackbar_create_v1(

@@ -1051,6 +1051,22 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     const plainroot_ui_widget *widget,
     plainroot_ui_accessibility_info_v1 *information);
+/* Accessibility traversal exposes the current root and its direct children.
+ * Node identifiers are unique and never reused during one context lifetime;
+ * widget pointers and IDs remain valid until that widget is destroyed. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_get_accessibility_root_v1(
+    const plainroot_ui_context *context, const plainroot_ui_widget **root);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_get_accessibility_id_v1(
+    const plainroot_ui_widget *widget, uint64_t *node_id);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_accessibility_child_count_v1(
+    const plainroot_ui_widget *widget, size_t *child_count);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_accessibility_child_at_v1(
+    const plainroot_ui_widget *widget, size_t index,
+    const plainroot_ui_widget **child);
 
 /* Layout assigns the root the supplied bounds and arranges all descendants.
  * Emit appends commands to the supplied list; callers clear it between frames. */

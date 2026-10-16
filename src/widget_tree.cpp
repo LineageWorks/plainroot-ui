@@ -207,11 +207,14 @@ plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
                                           uint32_t role,
                                           float flex_weight) {
   if (context == nullptr || context->clear_pending ||
-      !std::isfinite(flex_weight) || flex_weight < 0.0F)
+      !std::isfinite(flex_weight) || flex_weight < 0.0F ||
+      context->next_accessibility_id == 0 ||
+      context->next_accessibility_id == UINT64_MAX)
     return nullptr;
   try {
     auto widget = std::make_unique<plainroot_ui_widget>();
     widget->owner = context;
+    widget->accessibility_id = context->next_accessibility_id++;
     widget->role = role;
     widget->flex_weight = flex_weight;
     widget->bounds.struct_size = sizeof(widget->bounds);
@@ -1237,6 +1240,44 @@ plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
   const uint32_t output_size = bounds->struct_size;
   *bounds = widget->bounds;
   bounds->struct_size = output_size;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_get_accessibility_root_v1(
+    const plainroot_ui_context* context, const plainroot_ui_widget** root) {
+  if (context == nullptr || root == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *root = context->root;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_widget_get_accessibility_id_v1(
+    const plainroot_ui_widget* widget, uint64_t* node_id) {
+  if (widget == nullptr || node_id == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *node_id = widget->accessibility_id;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
+    const plainroot_ui_widget* widget, size_t* child_count) {
+  if (widget == nullptr || child_count == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *child_count = widget->children.size();
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
+    const plainroot_ui_widget* widget, size_t index,
+    const plainroot_ui_widget** child) {
+  if (widget == nullptr || child == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (index >= widget->children.size())
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *child = widget->children[index];
   return PLAINROOT_UI_RESULT_OK;
 }
 

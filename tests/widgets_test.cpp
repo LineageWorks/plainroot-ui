@@ -109,6 +109,31 @@ int main() {
       plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
       !layout(ui, 0, 0, 420, 1800)) return 1;
 
+  const plainroot_ui_widget* accessibility_root = nullptr;
+  const plainroot_ui_widget* first_accessible_child = nullptr;
+  size_t accessible_child_count = 0;
+  uint64_t root_node_id = 0;
+  uint64_t button_node_id = 0;
+  if (!require(plainroot_ui_context_get_accessibility_root_v1(
+                   ui, &accessibility_root) == PLAINROOT_UI_RESULT_OK &&
+                   accessibility_root == root,
+               "accessibility exposes the context root") ||
+      !require(plainroot_ui_widget_get_accessibility_id_v1(
+                   root, &root_node_id) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_get_accessibility_id_v1(
+                       button, &button_node_id) == PLAINROOT_UI_RESULT_OK &&
+                   root_node_id != 0 && button_node_id != 0 &&
+                   root_node_id != button_node_id,
+               "accessibility node IDs are nonzero and distinct") ||
+      !require(plainroot_ui_widget_accessibility_child_count_v1(
+                   root, &accessible_child_count) == PLAINROOT_UI_RESULT_OK &&
+                   accessible_child_count != 0 &&
+                   plainroot_ui_widget_accessibility_child_at_v1(
+                       root, 0, &first_accessible_child) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   first_accessible_child == button,
+               "accessibility traverses ordered direct children")) return 1;
+
   if (!check_role(button, PLAINROOT_UI_WIDGET_BUTTON, "Apply") ||
       !check_role(text_field, PLAINROOT_UI_WIDGET_TEXT_FIELD, "seed") ||
       !check_role(text_area, PLAINROOT_UI_WIDGET_TEXT_AREA) ||

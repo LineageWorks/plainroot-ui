@@ -74,6 +74,7 @@ struct plainroot_ui_cached_text {
 
 struct plainroot_ui_widget {
   plainroot_ui_context* owner = nullptr;
+  uint64_t accessibility_id = 0;
   uint32_t role = PLAINROOT_UI_WIDGET_CONTAINER;
   uint32_t axis = PLAINROOT_UI_AXIS_VERTICAL;
   uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
@@ -318,6 +319,7 @@ struct plainroot_ui_context {
   std::string selected_text;
   uint32_t text_direction = PLAINROOT_UI_TEXT_LTR;
   std::vector<std::unique_ptr<plainroot_ui_widget>> widgets;
+  uint64_t next_accessibility_id = 1;
   std::size_t operation_depth = 0;
   bool clear_pending = false;
   std::vector<plainroot_ui_style_rule_data> style_rules;

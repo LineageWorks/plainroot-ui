@@ -274,6 +274,90 @@ plainroot_ui_widget_set_tooltip_v1(plainroot_ui_widget *widget,
     widget->tooltip_layout = layout;
     widget->tooltip_metrics = metrics;
     widget->tooltip_text = std::move(next);
+    plainroot_render_text_paragraph_layout_destroy(
+        widget->tooltip_supporting_layout);
+    widget->tooltip_supporting_layout = nullptr;
+    widget->tooltip_supporting_metrics = {};
+    widget->tooltip_supporting_metrics.struct_size =
+        sizeof(widget->tooltip_supporting_metrics);
+    widget->tooltip_supporting_text.clear();
+    if (widget->owner->hovered == widget || widget->owner->focused == widget) {
+      widget->owner->has_active_animations = true;
+      widget->owner->tooltip_refresh_pending = true;
+    }
+    if (widget->owner->tooltip_visible == widget)
+      widget->owner->tooltip_visible = nullptr;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc &) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_set_rich_tooltip_v1(
+    plainroot_ui_widget *widget, const char *title_utf8,
+    uint32_t title_length, const char *supporting_utf8,
+    uint32_t supporting_length) {
+  if (widget == nullptr || title_utf8 == nullptr || supporting_utf8 == nullptr ||
+      title_length == 0 || supporting_length == 0 ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::string title(title_utf8, title_length);
+    std::string supporting(supporting_utf8, supporting_length);
+    plainroot_render_text_layout *title_layout = nullptr;
+    plainroot_render_text_metrics_v1 title_metrics{};
+    title_metrics.struct_size = sizeof(title_metrics);
+    const auto title_result = plainroot::ui::widgets::make_text_layout(
+        widget->owner, title, widget->owner->text_context, &title_layout,
+        &title_metrics,
+        plainroot::ui::widgets::text_direction_internal(widget));
+    if (title_result != PLAINROOT_UI_RESULT_OK)
+      return title_result;
+
+    plainroot_render_text_run_v1 run{};
+    run.struct_size = sizeof(run);
+    run.utf8 = supporting.data();
+    run.utf8_length = supporting_length;
+    plainroot_render_text_paragraph_options_v1 options{};
+    options.struct_size = sizeof(options);
+    options.max_width = 280.0F;
+    options.font_size = widget->owner->theme.font_size * 0.875F;
+    options.line_spacing = 2.0F;
+    options.direction =
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL
+            ? PLAINROOT_RENDER_TEXT_RTL
+            : PLAINROOT_RENDER_TEXT_LTR;
+    options.language = widget->owner->language.empty()
+        ? nullptr : widget->owner->language.c_str();
+    auto *supporting_layout = plainroot_render_text_paragraph_layout_create_v1(
+        widget->owner->text_context, &options, &run, 1);
+    if (supporting_layout == nullptr) {
+      plainroot_render_text_layout_destroy(title_layout);
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    }
+    plainroot_render_text_paragraph_metrics_v1 supporting_metrics{};
+    supporting_metrics.struct_size = sizeof(supporting_metrics);
+    if (!plainroot_render_text_paragraph_layout_metrics_v1(
+            supporting_layout, &supporting_metrics)) {
+      plainroot_render_text_layout_destroy(title_layout);
+      plainroot_render_text_paragraph_layout_destroy(supporting_layout);
+      return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    }
+
+    plainroot_render_text_layout_destroy(widget->tooltip_layout);
+    plainroot_render_text_paragraph_layout_destroy(
+        widget->tooltip_supporting_layout);
+    widget->tooltip_layout = title_layout;
+    widget->tooltip_metrics = title_metrics;
+    widget->tooltip_text = std::move(title);
+    widget->tooltip_supporting_layout = supporting_layout;
+    widget->tooltip_supporting_metrics = supporting_metrics;
+    widget->tooltip_supporting_text = std::move(supporting);
     if (widget->owner->hovered == widget || widget->owner->focused == widget) {
       widget->owner->has_active_animations = true;
       widget->owner->tooltip_refresh_pending = true;

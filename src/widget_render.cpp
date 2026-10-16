@@ -1987,10 +1987,20 @@ bool emit_context_tooltip(plainroot_ui_context* context,
   const auto& root = context->root->bounds;
   constexpr float pad_x = 8.0F;
   constexpr float pad_y = 6.0F;
-  const float width = std::min(root.width, widget->tooltip_metrics.advance_x +
-                                            2.0F * pad_x);
-  const float height = widget->tooltip_metrics.ascent +
-                       widget->tooltip_metrics.descent + 2.0F * pad_y;
+  constexpr float supporting_gap = 4.0F;
+  const bool rich = widget->tooltip_supporting_layout != nullptr &&
+                    !widget->tooltip_supporting_text.empty();
+  const float title_height = widget->tooltip_metrics.ascent +
+                             widget->tooltip_metrics.descent;
+  const float supporting_width =
+      rich ? widget->tooltip_supporting_metrics.width : 0.0F;
+  const float supporting_height =
+      rich ? widget->tooltip_supporting_metrics.height : 0.0F;
+  const float natural_width = std::max(widget->tooltip_metrics.advance_x,
+                                       supporting_width) + 2.0F * pad_x;
+  const float width = std::min(root.width, natural_width);
+  const float height = title_height + (rich ? supporting_gap + supporting_height
+                                             : 0.0F) + 2.0F * pad_y;
   float x = widget->bounds.x + (widget->bounds.width - width) * 0.5F;
   float y = widget->bounds.y - height - 8.0F;
   if (y < root.y && widget->bounds.y + widget->bounds.height + height <=
@@ -2006,9 +2016,44 @@ bool emit_context_tooltip(plainroot_ui_context* context,
   const auto previous_clip = context->active_clip;
   context->active_clip = bounds;
   context->has_active_clip = true;
-  const bool emitted = emit_text_at(context, widget, commands, widget->tooltip_layout,
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  const float title_x = rtl
+      ? x + width - pad_x - widget->tooltip_metrics.advance_x
+      : x + pad_x;
+  bool emitted = emit_text_at(
+      context, widget, commands, widget->tooltip_layout,
       widget->tooltip_metrics, PLAINROOT_UI_COLOR_INVERSE_ON_SURFACE_V3,
-      x + pad_x, y + pad_y, false);
+      title_x, y + pad_y, false);
+  if (emitted && rich) {
+    const float supporting_x = rtl
+        ? x + width - pad_x - supporting_width
+        : x + pad_x;
+    const float supporting_top = y + pad_y + title_height + supporting_gap;
+    for (size_t index = 0;
+         emitted && index < widget->tooltip_supporting_metrics.fragment_count;
+         ++index) {
+      plainroot_render_text_paragraph_fragment_v1 fragment{};
+      fragment.struct_size = sizeof(fragment);
+      if (!plainroot_render_text_paragraph_layout_fragment_v1(
+              widget->tooltip_supporting_layout, index, &fragment) ||
+          fragment.layout == nullptr) {
+        emitted = false;
+        break;
+      }
+      plainroot_render_text_metrics_v1 metrics{};
+      metrics.struct_size = sizeof(metrics);
+      if (!plainroot_render_text_layout_metrics_v1(fragment.layout, &metrics)) {
+        emitted = false;
+        break;
+      }
+      emitted = emit_text_at(
+          context, widget, commands, fragment.layout, metrics,
+          PLAINROOT_UI_COLOR_INVERSE_ON_SURFACE_V3,
+          supporting_x + fragment.x,
+          supporting_top + fragment.baseline - metrics.ascent, false);
+    }
+  }
   context->active_clip = previous_clip;
   context->has_active_clip = previous_has_clip;
   return emitted;

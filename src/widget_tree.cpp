@@ -1189,13 +1189,16 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   if (struct_size >=
       offsetof(plainroot_ui_accessibility_info_v1, description_length) +
           sizeof(information->description_length)) {
-    const auto& description = widget->accessible_description.empty()
-        ? widget->badge_accessible_description
-        : widget->accessible_description;
+    const std::string *description = &widget->accessible_description;
+    if (description->empty())
+      description = &widget->badge_accessible_description;
+    if (description->empty())
+      description = widget->tooltip_supporting_text.empty()
+          ? &widget->tooltip_text : &widget->tooltip_supporting_text;
     information->description_utf8 =
-        description.empty() ? nullptr : description.c_str();
+        description->empty() ? nullptr : description->c_str();
     information->description_length = static_cast<uint32_t>(
-        description.size());
+        description->size());
   }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;

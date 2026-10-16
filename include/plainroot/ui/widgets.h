@@ -742,10 +742,21 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_get_open_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_open_v1(
     plainroot_ui_widget *menu, uint32_t is_open);
 /* Tooltip text is optional and supplements the widget's accessible name. It
- * appears after a short pause while the widget is hovered or keyboard focused. */
+ * appears after a short pause while the widget is hovered or keyboard focused.
+ * Tooltip text is also used as the accessible description when no explicit or
+ * badge description has been set. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_tooltip_v1(plainroot_ui_widget *widget,
                                    const char *utf8, uint32_t utf8_length);
+/* A rich tooltip presents a title and wrapped supporting text on the same
+ * delayed, non-interactive surface. Both strings must be non-empty. Supporting
+ * text is used as the accessible description unless another description is
+ * set. Clear it with set_tooltip_v1(widget, nullptr, 0). */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_rich_tooltip_v1(
+    plainroot_ui_widget *widget, const char *title_utf8,
+    uint32_t title_length, const char *supporting_utf8,
+    uint32_t supporting_length);
 /* Progress values are normalized to 0..1. Indeterminate indicators animate
  * through the context animation API and become static when reduced motion is
  * enabled. Their accessibility snapshot reports determinate values. The

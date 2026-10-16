@@ -66,9 +66,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | --- | --- | --- |
 | Cards | Named elevated, filled, and outlined content container with theme spacing and shape; shown in the toolkit showcase | Keep cards non-interactive and compose their content from existing widgets. |
 | Chips | Assist, filter, suggestion, and input chips with action callbacks, filter selection state, removable-token behavior, accessibility state, keyboard/pointer activation, and RTL-aware wrapping | Keep chip groups compact and use input chips for committed values that can be removed. |
-| Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips remain separate follow-up work. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
+| Icon buttons / FAB | Bundled semantic icon catalog, standard and checked toggle icon buttons, plus standard, large, and extended FABs are implemented with accessible names, keyboard/pointer activation, state layers, primary-container colors, and RTL-aware icon placement. Tooltips supplement their accessible names. | Use FABs for a screen's primary action. Standard and large forms are square 56/96-unit targets with 24/36-unit icons; extended is 56 units high with a 24-unit icon, 8-unit icon-label gap, and 16-unit horizontal insets. |
 | Menus | Dropdown provides value selection; general action menus support anchored and pointer-positioned popups, separators, dismissal, keyboard navigation, and RTL-aware anchoring | Add nested submenu chains and scrolling for long menus when a consumer needs them. Keep dropdown for choosing a value. |
-| Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; they supplement accessible names | Add rich tooltips only when a consumer needs longer supporting content. |
+| Tooltips | Delayed, inverse-surface tooltips appear on pointer hover or keyboard focus; simple and rich forms supplement accessible names | Use the rich form for a concise title and wrapped supporting text; keep tooltip content non-interactive. |
 | Progress indicators | Linear and circular determinate/indeterminate indicators with determinate accessibility values and reduced-motion behavior | Keep progress tied to real task state; use determinate values when the amount of work is known. |
 | Snackbar | Inverse-surface message overlay, optional action, Escape/manual dismissal, and toolkit-owned 1–60 second deadlines or persistent display | Keep messages brief and non-blocking; show one per window and replace the current message when another is shown. |
 | Badge / loading | Dot and labeled badges adorn existing widgets at the logical top-end, use tertiary theme roles, expose a localized accessibility description, and do not affect layout or hit targets | Use badges for concise counts or status; prefer progress indicators for ongoing work rather than a generic spinner API. |
@@ -89,9 +89,10 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
    snackbar. All four are implemented in `plainroot-ui` and shown in the
    toolkit showcase; toolkit owns snackbar deadlines per window.
 5. Add badges as a small composition primitive. Dot and labeled badges now
-   have API and showcase coverage. Continue with richer tooltips, nested or
-   scrolling menus, reusable dialog compositions, and shared sheet APIs as
-   consumer needs establish stable behavior. Date/time picker views
+   have API and showcase coverage. Rich tooltips now support a title and
+   wrapped supporting text. Continue with nested or scrolling menus, reusable
+   dialog compositions, and shared sheet APIs as consumer needs establish
+   stable behavior. Date/time picker views
    use the consumer-supplied locale contract and are demonstrated in modal
    form by the toolkit showcase. The showcase uses `plainroot-core` for its
    local initial date and time; the shared picker remains independent of
@@ -104,8 +105,9 @@ need to extend:
 
 1. Badges (implemented): a visual adornment over an existing widget, with no
    new layout or input behavior.
-2. Rich tooltips: extend the current delayed tooltip with structured content
-   only when a consumer needs it.
+2. Rich tooltips (implemented): extend the current delayed surface with a
+   concise title and wrapped supporting text. Tooltip content stays
+   non-interactive.
 3. Nested and scrolling menus: extend popup focus management, placement, and
    scrolling while preserving the current simple action-menu behavior.
 4. Reusable alert and confirmation compositions: build on the modal foundation
@@ -137,8 +139,11 @@ release, Escape closes, and Tab closes before moving focus onward. Clicking
 outside dismisses the popup. Anchored menus align to the logical start edge in
 RTL and flip above the anchor when the lower edge has insufficient room.
 Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
-the inverse surface color roles. Tooltip text supplements the accessible name.
-Nested submenus and scrolling for long menus remain follow-up work.
+the inverse surface color roles. Simple tooltip text supplements the
+accessible name. Rich tooltips add a concise title and wrapped supporting text;
+both forms align content to the logical start edge, remain non-interactive, and
+supplement rather than replace the accessible name. Nested submenus and
+scrolling for long menus remain follow-up work.
 
 Progress indicators support normalized determinate values, standard and wavy
 visual styles, and indeterminate motion for both linear and circular shapes.

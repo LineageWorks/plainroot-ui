@@ -184,6 +184,7 @@ struct plainroot_ui_widget {
   std::vector<plainroot_ui_widget*> children;
   std::string text;
   std::string tooltip_text;
+  std::string tooltip_supporting_text;
   std::vector<std::string> style_classes;
   bool enabled = true;
   std::string accessible_name;
@@ -213,6 +214,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* chip_remove_layout = nullptr;
   plainroot_render_text_layout* fab_icon_layout = nullptr;
   plainroot_render_text_layout* tooltip_layout = nullptr;
+  plainroot_render_text_paragraph_layout* tooltip_supporting_layout = nullptr;
   plainroot_render_text_metrics_v1 text_metrics{};
   plainroot_render_text_metrics_v1 ellipsis_metrics{};
   plainroot_render_text_metrics_v1 display_metrics{};
@@ -222,6 +224,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_metrics_v1 chip_remove_metrics{};
   plainroot_render_text_metrics_v1 fab_icon_metrics{};
   plainroot_render_text_metrics_v1 tooltip_metrics{};
+  plainroot_render_text_paragraph_metrics_v1 tooltip_supporting_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
   uint32_t visible_lines = 1;
@@ -263,6 +266,7 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(chip_remove_layout);
     plainroot_render_text_layout_destroy(fab_icon_layout);
     plainroot_render_text_layout_destroy(tooltip_layout);
+    plainroot_render_text_paragraph_layout_destroy(tooltip_supporting_layout);
     plainroot_render_text_layout_destroy(badge_layout);
     for (const auto& entry : paragraph_layout_cache)
       plainroot_render_text_paragraph_layout_destroy(entry.layout);

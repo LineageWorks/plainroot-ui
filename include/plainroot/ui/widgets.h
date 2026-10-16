@@ -145,6 +145,8 @@ typedef enum plainroot_ui_button_style_v1 {
 } plainroot_ui_button_style_v1;
 
 typedef enum plainroot_ui_alignment_v1 {
+  /* Horizontal START/END follow the widget's effective text direction.
+   * Vertical START/END remain the top and bottom edges, respectively. */
   PLAINROOT_UI_ALIGN_START = 1,
   PLAINROOT_UI_ALIGN_CENTER = 2,
   PLAINROOT_UI_ALIGN_END = 3,

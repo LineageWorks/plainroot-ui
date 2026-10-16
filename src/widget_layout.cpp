@@ -477,9 +477,17 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         : size.height;
     const float height = widget->vertical_alignment == PLAINROOT_UI_ALIGN_STRETCH
         ? bounds.height : std::min(preferred_height, bounds.height);
+    uint32_t horizontal_alignment = widget->horizontal_alignment;
+    if (plainroot::ui::widgets::text_direction_internal(widget) ==
+        PLAINROOT_UI_TEXT_RTL) {
+      if (horizontal_alignment == PLAINROOT_UI_ALIGN_START)
+        horizontal_alignment = PLAINROOT_UI_ALIGN_END;
+      else if (horizontal_alignment == PLAINROOT_UI_ALIGN_END)
+        horizontal_alignment = PLAINROOT_UI_ALIGN_START;
+    }
     stage_layout_internal(child,
         child_rect(aligned_origin(bounds.x, bounds.width, width,
-                                  widget->horizontal_alignment),
+                                  horizontal_alignment),
                    aligned_origin(bounds.y, bounds.height, height,
                                   widget->vertical_alignment), width, height),
         staged);

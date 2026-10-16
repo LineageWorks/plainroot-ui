@@ -76,8 +76,8 @@ expanded state is available through the accessibility query.
 
 Layout composition includes boxes, padding, alignment, equal-column grids,
 overlays, wrapping rows, split panes, and scroll areas. Grid children fill
-equal-width columns and are placed in insertion order; wrap children flow
-left-to-right and form additional rows within the available width. Overlay
+equal-width columns and are placed in insertion order; wrap children follow the
+inline direction and form additional rows within the available width. Overlay
 children share the container bounds and later children paint above earlier
 ones. Padding and alignment each contain one child. Split panes contain two
 children and keep their requested ratio subject to the configured minimum
@@ -85,6 +85,16 @@ sizes when space permits. View switchers host alternate view trees, and tabs
 provide a first tabbed view container for settings pages and wizards. A tabs
 widget owns labeled page containers; Left/Right changes the active page and
 Tab moves between the tab strip and controls in that page.
+
+Alignment containers interpret horizontal START and END logically, following
+the effective text direction of the container. Vertical START and END remain
+top and bottom. Prefer this shared behavior over manually swapping alignment
+values in RTL consumers.
+
+Accessibility queries expose widget roles, names, states, and supported
+values to the owning application. They are metadata queries on known widget
+handles; `plainroot-ui` and `plainroot-toolkit` do not yet expose a traversable
+accessibility tree or a platform screen-reader bridge.
 
 ### Spacing and theme contract
 

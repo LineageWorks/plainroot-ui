@@ -129,9 +129,8 @@ bool digit_from_key(uint32_t key, uint32_t* digit) {
 bool picker_string_layout(plainroot_ui_context* context,
                           plainroot_ui_widget* widget,
                           const std::string& text,
+                          uint32_t direction,
                           plainroot_ui_cached_text** output) {
-  const uint32_t direction =
-      plainroot::ui::widgets::text_direction_internal(widget);
   const float font_size = context->theme.font_size;
   auto found = std::find_if(widget->picker_text_cache.begin(),
       widget->picker_text_cache.end(), [&](const auto& cached) {
@@ -165,9 +164,16 @@ bool emit_picker_text(plainroot_ui_context* context,
                       plainroot_ui_widget* widget,
                       plainroot_render_command_list_v2* commands,
                       const std::string& text, uint32_t color_role,
-                      float center_x, float center_y) {
+                      float center_x, float center_y,
+                      uint32_t text_direction =
+                          PLAINROOT_UI_TEXT_DIRECTION_INHERIT) {
+  const uint32_t direction = text_direction ==
+          PLAINROOT_UI_TEXT_DIRECTION_INHERIT
+      ? plainroot::ui::widgets::text_direction_internal(widget)
+      : text_direction;
   plainroot_ui_cached_text* cached = nullptr;
-  if (!picker_string_layout(context, widget, text, &cached)) return false;
+  if (!picker_string_layout(context, widget, text, direction, &cached))
+    return false;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
@@ -436,9 +442,11 @@ bool emit_calendar(plainroot_ui_context* context, plainroot_ui_widget* widget,
   const float prev_x = rtl ? bounds.x + bounds.width - 36.0F : bounds.x + 36.0F;
   const float next_x = rtl ? bounds.x + 36.0F : bounds.x + bounds.width - 36.0F;
   if (!emit_picker_text(context, widget, commands, rtl ? "›" : "‹",
-          PLAINROOT_UI_COLOR_ON_SURFACE_V3, prev_x, bounds.y + 28.0F) ||
+          PLAINROOT_UI_COLOR_ON_SURFACE_V3, prev_x, bounds.y + 28.0F,
+          PLAINROOT_UI_TEXT_LTR) ||
       !emit_picker_text(context, widget, commands, rtl ? "‹" : "›",
-          PLAINROOT_UI_COLOR_ON_SURFACE_V3, next_x, bounds.y + 28.0F)) return false;
+          PLAINROOT_UI_COLOR_ON_SURFACE_V3, next_x, bounds.y + 28.0F,
+          PLAINROOT_UI_TEXT_LTR)) return false;
 
   for (uint32_t logical_col = 0; logical_col < 7; ++logical_col) {
     const uint32_t weekday = (widget->picker_first_day_of_week + logical_col) % 7U;
@@ -521,8 +529,8 @@ TimeHeaderLayout time_header_layout(const plainroot_ui_widget* widget) {
                    PLAINROOT_UI_TEXT_RTL;
   const float block_left = group_left + (rtl ? period_width : 0.0F);
   return {block_left, block_width,
-          block_left + (rtl ? block_width * 0.56F : 0.0F),
-          block_left + (rtl ? 0.0F : block_width * 0.56F),
+          block_left,
+          block_left + block_width * 0.56F,
           block_width * 0.42F,
           rtl ? group_left : group_left + block_width,
           period_width};
@@ -572,12 +580,15 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
       ? PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3
       : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
   if (!emit_picker_text(context, widget, commands, hour, hour_color,
-          header.hour_left + header.segment_width * 0.5F, header_y) ||
+          header.hour_left + header.segment_width * 0.5F, header_y,
+          PLAINROOT_UI_TEXT_LTR) ||
       !emit_picker_text(context, widget, commands, ":",
           PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-          header.block_left + header.block_width * 0.51F, header_y) ||
+          header.block_left + header.block_width * 0.51F, header_y,
+          PLAINROOT_UI_TEXT_LTR) ||
       !emit_picker_text(context, widget, commands, minute, minute_color,
-          header.minute_left + header.segment_width * 0.5F, header_y))
+          header.minute_left + header.segment_width * 0.5F, header_y,
+          PLAINROOT_UI_TEXT_LTR))
     return false;
   if (!widget->picker_use_24_hour_time) {
     const std::string& period = widget->picker_hour < 12
@@ -644,7 +655,7 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
                     number_text(hour_value, 2),
                     selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                              : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-                    px, py);
+                    px, py, PLAINROOT_UI_TEXT_LTR);
           };
           if (!draw_hour(outer_value, outer_text_radius) ||
               !draw_hour(inner_value, inner_text_radius)) return false;
@@ -669,7 +680,7 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
                   ? number_text(value, 2) : number_text(value, 2),
               selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
                        : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-              px, py)) return false;
+              px, py, PLAINROOT_UI_TEXT_LTR)) return false;
     }
     const float hand_value = widget->picker_time_segment == 0
         ? static_cast<float>(widget->picker_use_24_hour_time
@@ -698,7 +709,8 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
         : number_text(hour_display, 2) + " : " + minute;
     if (!emit_picker_text(context, widget, commands, hint,
             PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, center_x,
-            bounds.y + bounds.height * 0.64F)) return false;
+            bounds.y + bounds.height * 0.64F,
+            PLAINROOT_UI_TEXT_LTR)) return false;
   }
   if (context->focused == widget && !context->pointer_modality) {
     const plainroot_ui_rect_v1 focus{sizeof(focus), bounds.x + 1.0F,
@@ -817,9 +829,7 @@ bool date_time_picker_pointer_internal(plainroot_ui_context* context,
       widget->picker_time_segment = 1;
     } else {
       const bool left_half = x < header.block_left + header.block_width * 0.51F;
-      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
-                       PLAINROOT_UI_TEXT_RTL;
-      widget->picker_time_segment = left_half == rtl ? 1U : 0U;
+      widget->picker_time_segment = left_half ? 0U : 1U;
     }
     plainroot::ui::widgets::mark_dirty(context);
     return true;
@@ -840,7 +850,7 @@ bool date_time_picker_pointer_internal(plainroot_ui_context* context,
     if (widget->picker_use_24_hour_time) {
       const uint32_t value = radius < diameter * 0.33F
           ? (index == 0 ? 0U : index + 12U)
-          : index;
+          : (index == 0 ? 12U : index);
       set_time(widget, value, widget->picker_minute, true);
     } else {
       const uint32_t hour = index == 0 ? 12U : index;

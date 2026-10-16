@@ -60,7 +60,6 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_disclosure_set_expanded_v1(
   if (disclosure->expanded == next) return PLAINROOT_UI_RESULT_OK;
   disclosure->expanded = next;
   plainroot::ui::widgets::mark_dirty(disclosure->owner);
-  if (disclosure->value_changed != nullptr)
-    disclosure->value_changed(disclosure->callback_data, disclosure);
+  plainroot::ui::widgets::notify_value_changed_internal(disclosure);
   return PLAINROOT_UI_RESULT_OK;
 }

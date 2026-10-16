@@ -269,8 +269,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_icon_button_set_checked_v1(
   if (button->checked != next) {
     button->checked = next;
     plainroot::ui::widgets::mark_dirty(button->owner);
-    if (button->value_changed != nullptr)
-      button->value_changed(button->callback_data, button);
+    plainroot::ui::widgets::notify_value_changed_internal(button);
   }
   return PLAINROOT_UI_RESULT_OK;
 }

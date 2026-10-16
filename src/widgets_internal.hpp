@@ -8,6 +8,7 @@
 #include <chrono>
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <utility>
 #include <string>
@@ -307,6 +308,13 @@ struct plainroot_ui_style_rule_data {
   bool is_v3 = false;
 };
 
+struct plainroot_ui_accessibility_event_data {
+  uint64_t node_id = 0;
+  uint32_t changes = 0;
+  uint32_t priority = 0;
+  std::string message;
+};
+
 struct plainroot_ui_context {
   plainroot_ui_theme_v1 theme{};
   uint32_t motion_scheme = PLAINROOT_UI_MOTION_SCHEME_STANDARD;
@@ -320,6 +328,9 @@ struct plainroot_ui_context {
   uint32_t text_direction = PLAINROOT_UI_TEXT_LTR;
   std::vector<std::unique_ptr<plainroot_ui_widget>> widgets;
   uint64_t next_accessibility_id = 1;
+  std::deque<plainroot_ui_accessibility_event_data> accessibility_events;
+  std::string last_accessibility_message;
+  bool accessibility_tree_changed = false;
   std::size_t operation_depth = 0;
   bool clear_pending = false;
   std::vector<plainroot_ui_style_rule_data> style_rules;
@@ -554,6 +565,9 @@ bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
 float text_area_thumb_top_internal(const plainroot_ui_widget* widget);
 float text_area_thumb_height_internal(const plainroot_ui_widget* widget);
 void mark_dirty(plainroot_ui_context* context);
+void queue_accessibility_change_internal(
+    plainroot_ui_context* context, uint64_t node_id, uint32_t changes) noexcept;
+void notify_value_changed_internal(plainroot_ui_widget* widget);
 plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
                                    uint32_t reason);
 plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,

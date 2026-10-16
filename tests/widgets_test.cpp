@@ -48,6 +48,17 @@ bool check_role(plainroot_ui_widget* widget, uint32_t expected_role,
                  "widget exposes its accessible name");
 }
 
+bool drain_accessibility_events(plainroot_ui_context* context) {
+  plainroot_ui_accessibility_event_v1 pending{};
+  pending.struct_size = sizeof(pending);
+  for (;;) {
+    if (plainroot_ui_context_next_accessibility_event_v1(context, &pending) !=
+        PLAINROOT_UI_RESULT_OK)
+      return false;
+    if (pending.changes == 0) return true;
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -114,6 +125,7 @@ int main() {
   size_t accessible_child_count = 0;
   uint64_t root_node_id = 0;
   uint64_t button_node_id = 0;
+  uint64_t checkbox_node_id = 0;
   if (!require(plainroot_ui_context_get_accessibility_root_v1(
                    ui, &accessibility_root) == PLAINROOT_UI_RESULT_OK &&
                    accessibility_root == root,
@@ -122,8 +134,10 @@ int main() {
                    root, &root_node_id) == PLAINROOT_UI_RESULT_OK &&
                    plainroot_ui_widget_get_accessibility_id_v1(
                        button, &button_node_id) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_get_accessibility_id_v1(
+                       checkbox, &checkbox_node_id) == PLAINROOT_UI_RESULT_OK &&
                    root_node_id != 0 && button_node_id != 0 &&
-                   root_node_id != button_node_id,
+                   checkbox_node_id != 0 && root_node_id != button_node_id,
                "accessibility node IDs are nonzero and distinct") ||
       !require(plainroot_ui_widget_accessibility_child_count_v1(
                    root, &accessible_child_count) == PLAINROOT_UI_RESULT_OK &&
@@ -133,6 +147,7 @@ int main() {
                        PLAINROOT_UI_RESULT_OK &&
                    first_accessible_child == button,
                "accessibility traverses ordered direct children")) return 1;
+  if (!drain_accessibility_events(ui)) return 1;
 
   if (!check_role(button, PLAINROOT_UI_WIDGET_BUTTON, "Apply") ||
       !check_role(text_field, PLAINROOT_UI_WIDGET_TEXT_FIELD, "seed") ||
@@ -252,6 +267,48 @@ int main() {
                    PLAINROOT_UI_RESULT_OK &&
                    (focused_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
                "accessible focus is reflected in the widget state")) return 1;
+
+  bool got_checkbox_value_event = false;
+  bool got_focus_event = false;
+  plainroot_ui_accessibility_event_v1 accessibility_event{};
+  accessibility_event.struct_size = sizeof(accessibility_event);
+  while (plainroot_ui_context_next_accessibility_event_v1(
+             ui, &accessibility_event) == PLAINROOT_UI_RESULT_OK &&
+         accessibility_event.changes != 0) {
+    got_checkbox_value_event = got_checkbox_value_event ||
+        (accessibility_event.node_id == checkbox_node_id &&
+         (accessibility_event.changes &
+          (PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE |
+           PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE)) != 0);
+    got_focus_event = got_focus_event ||
+        (accessibility_event.node_id == button_node_id &&
+         (accessibility_event.changes &
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS) != 0);
+  }
+  if (!require(got_checkbox_value_event,
+               "accessible value actions queue state and value changes") ||
+      !require(got_focus_event,
+               "focus changes are queued for the focused node") ||
+      !require(plainroot_ui_context_announce_accessibility_v1(
+                   ui, button, "Saved", 5,
+                   PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "applications can queue an accessibility announcement"))
+    return 1;
+  accessibility_event = {};
+  accessibility_event.struct_size = sizeof(accessibility_event);
+  if (!require(plainroot_ui_context_next_accessibility_event_v1(
+                   ui, &accessibility_event) == PLAINROOT_UI_RESULT_OK &&
+                   accessibility_event.node_id == button_node_id &&
+                   accessibility_event.changes ==
+                       PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT &&
+                   accessibility_event.priority ==
+                       PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE &&
+                   accessibility_event.message_utf8 != nullptr &&
+                   std::string(accessibility_event.message_utf8,
+                               accessibility_event.message_length) == "Saved",
+               "queued announcements preserve source, priority, and text"))
+    return 1;
 
   if (!layout(ui, 0, 0, 420, 1800)) return 1;
   const auto field_bounds = bounds(text_field);

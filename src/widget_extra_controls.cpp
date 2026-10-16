@@ -78,8 +78,7 @@ plainroot_ui_result_v1 range_set(plainroot_ui_widget* widget, uint32_t role,
     }
     widget->range_value = value;
     plainroot::ui::widgets::mark_dirty(widget->owner);
-    if (widget->value_changed != nullptr)
-      widget->value_changed(widget->callback_data, widget);
+    plainroot::ui::widgets::notify_value_changed_internal(widget);
   }
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -244,8 +243,7 @@ plainroot_ui_result_v1 plainroot_ui_switch_set_checked_v1(
   if (widget->checked != (checked != 0)) {
     widget->checked = checked != 0;
     plainroot::ui::widgets::mark_dirty(widget->owner);
-    if (widget->value_changed != nullptr)
-      widget->value_changed(widget->callback_data, widget);
+    plainroot::ui::widgets::notify_value_changed_internal(widget);
   }
   return PLAINROOT_UI_RESULT_OK;
 }

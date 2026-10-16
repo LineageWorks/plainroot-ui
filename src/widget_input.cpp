@@ -49,6 +49,28 @@ struct FocusTarget {
   size_t link_run = static_cast<size_t>(-1);
 };
 
+class accessibility_focus_change_scope {
+ public:
+  explicit accessibility_focus_change_scope(plainroot_ui_context* context)
+      : context_(context), previous_(context == nullptr ? nullptr
+                                                       : context->focused) {}
+  ~accessibility_focus_change_scope() {
+    if (context_ == nullptr || context_->focused == previous_) return;
+    if (previous_ != nullptr)
+      plainroot::ui::widgets::queue_accessibility_change_internal(
+          context_, previous_->accessibility_id,
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+    if (context_->focused != nullptr)
+      plainroot::ui::widgets::queue_accessibility_change_internal(
+          context_, context_->focused->accessibility_id,
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+  }
+
+ private:
+  plainroot_ui_context* context_;
+  plainroot_ui_widget* previous_;
+};
+
 bool on_split_divider(const plainroot_ui_widget* widget, float x, float y) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SPLIT_PANE ||
       widget->children.size() != 2)
@@ -617,8 +639,7 @@ void erase_selection(plainroot_ui_widget* field) {
   if (result != PLAINROOT_UI_RESULT_OK) return result;
   if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
     plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(field);
-  if (field->value_changed != nullptr)
-    field->value_changed(field->callback_data, field);
+  plainroot::ui::widgets::notify_value_changed_internal(field);
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -662,8 +683,7 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
       widget->role == PLAINROOT_UI_WIDGET_SWITCH) {
     widget->checked = !widget->checked;
     plainroot::ui::widgets::mark_dirty(widget->owner);
-    if (widget->value_changed != nullptr)
-      widget->value_changed(widget->callback_data, widget);
+    plainroot::ui::widgets::notify_value_changed_internal(widget);
   } else if ((widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
               widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
               widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
@@ -678,8 +698,7 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
       group->selected_value = widget->radio_value;
       group->has_selected_value = true;
       plainroot::ui::widgets::mark_dirty(group->owner);
-      if (group->value_changed != nullptr)
-        group->value_changed(group->callback_data, group);
+      plainroot::ui::widgets::notify_value_changed_internal(group);
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
     if (!widget->enabled) return;
@@ -860,6 +879,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   plainroot::ui::widgets::context_operation_scope operation(context);
+  accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);
@@ -1633,6 +1653,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   plainroot::ui::widgets::context_operation_scope operation(context);
+  accessibility_focus_change_scope focus_changes(context);
   if (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) {
     if (!focusable(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     context->focused = widget;

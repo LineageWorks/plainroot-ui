@@ -521,8 +521,8 @@ plainroot_ui_result_v1 set_date_selected(plainroot_ui_widget* widget,
   }
   widget->accessibility_value = std::move(accessibility_value);
   plainroot::ui::widgets::mark_dirty(widget->owner);
-  if (notify && changed && widget->value_changed != nullptr)
-    widget->value_changed(widget->callback_data, widget);
+  if (notify && changed)
+    plainroot::ui::widgets::notify_value_changed_internal(widget);
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -553,8 +553,8 @@ plainroot_ui_result_v1 set_time(plainroot_ui_widget* widget, uint32_t hour,
   widget->picker_time_digit_buffer.clear();
   widget->accessibility_value = std::move(accessibility_value);
   plainroot::ui::widgets::mark_dirty(widget->owner);
-  if (notify && changed && widget->value_changed != nullptr)
-    widget->value_changed(widget->callback_data, widget);
+  if (notify && changed)
+    plainroot::ui::widgets::notify_value_changed_internal(widget);
   return PLAINROOT_UI_RESULT_OK;
 }
 

@@ -86,8 +86,7 @@ plainroot_ui_result_v1 plainroot_ui_button_group_set_value_v1(
     group->selected_value = value;
     group->has_selected_value = true;
     plainroot::ui::widgets::mark_dirty(group->owner);
-    if (group->value_changed != nullptr)
-      group->value_changed(group->callback_data, group);
+    plainroot::ui::widgets::notify_value_changed_internal(group);
   }
   return PLAINROOT_UI_RESULT_OK;
 }

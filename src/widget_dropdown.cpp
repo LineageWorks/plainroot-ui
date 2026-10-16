@@ -32,8 +32,8 @@ plainroot_ui_result_v1 set_dropdown_value(plainroot_ui_widget* dropdown,
   if (result != PLAINROOT_UI_RESULT_OK) return result;
   dropdown->selected_value = value;
   dropdown->has_selected_value = true;
-  if (notify && changed && dropdown->value_changed != nullptr)
-    dropdown->value_changed(dropdown->callback_data, dropdown);
+  if (notify && changed)
+    plainroot::ui::widgets::notify_value_changed_internal(dropdown);
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -227,8 +227,8 @@ void dropdown_select_option_internal(plainroot_ui_widget* option) {
       PLAINROOT_UI_RESULT_OK)
     return;
   (void)plainroot_ui_dropdown_set_open_v1(dropdown, 0);
-  if (changed && dropdown->value_changed != nullptr)
-    dropdown->value_changed(dropdown->callback_data, dropdown);
+  if (changed)
+    plainroot::ui::widgets::notify_value_changed_internal(dropdown);
 }
 
 }  // namespace plainroot::ui::widgets

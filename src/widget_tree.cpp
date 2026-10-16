@@ -45,6 +45,7 @@ void destroy_subtree_now(plainroot_ui_context* context,
       modal_intersects_subtree(context, root))
     return;
 
+  const uint64_t removed_node_id = root->accessibility_id;
   mark_destroy_subtree(root);
   const auto destroyed = [](const plainroot_ui_widget* widget) {
     return widget != nullptr && widget->pending_destroy;
@@ -79,6 +80,10 @@ void destroy_subtree_now(plainroot_ui_context* context,
   clear_if_destroyed(context->tooltip_target);
   clear_if_destroyed(context->tooltip_visible);
   const bool focused_destroyed = destroyed(context->focused);
+  if (focused_destroyed)
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        context, context->focused->accessibility_id,
+        PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
   clear_if_destroyed(context->focused);
   clear_if_destroyed(context->focus_before_modal);
   clear_if_destroyed(context->pressed);
@@ -129,6 +134,8 @@ void destroy_subtree_now(plainroot_ui_context* context,
   std::erase_if(context->widgets, [&](const auto& owned) {
     return destroyed(owned.get());
   });
+  plainroot::ui::widgets::queue_accessibility_change_internal(
+      context, removed_node_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
   plainroot::ui::widgets::mark_dirty(context);
 }
 
@@ -272,6 +279,39 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
 
 void mark_dirty(plainroot_ui_context* context) {
   context->laid_out = false;
+}
+
+void queue_accessibility_change_internal(plainroot_ui_context* context,
+                                         uint64_t node_id,
+                                         uint32_t changes) noexcept {
+  if (context == nullptr || changes == 0) return;
+  for (auto& event : context->accessibility_events) {
+    if (event.node_id == node_id && event.message.empty()) {
+      event.changes |= changes;
+      return;
+    }
+  }
+  constexpr size_t kMaximumQueuedAccessibilityEvents = 256;
+  if (context->accessibility_events.size() >=
+      kMaximumQueuedAccessibilityEvents) {
+    context->accessibility_tree_changed = true;
+    return;
+  }
+  try {
+    context->accessibility_events.push_back({node_id, changes, 0, {}});
+  } catch (...) {
+    context->accessibility_tree_changed = true;
+  }
+}
+
+void notify_value_changed_internal(plainroot_ui_widget* widget) {
+  if (widget == nullptr) return;
+  queue_accessibility_change_internal(
+      widget->owner, widget->accessibility_id,
+      PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE |
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE);
+  if (widget->value_changed != nullptr)
+    widget->value_changed(widget->callback_data, widget);
 }
 
 }  // namespace plainroot::ui::widgets
@@ -591,7 +631,11 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
     return PLAINROOT_UI_RESULT_OK;
   }
   context->clear_pending = false;
+  const bool had_accessibility_tree = context->root != nullptr;
   context->widgets.clear();
+  context->accessibility_events.clear();
+  context->last_accessibility_message.clear();
+  context->accessibility_tree_changed = had_accessibility_tree;
   context->has_active_animations = false;
   context->root = nullptr;
   context->modal_root = nullptr;
@@ -970,6 +1014,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
         child->role != PLAINROOT_UI_WIDGET_LABEL) {
       child->accessible_name = parent->form_label;
     }
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        parent->owner, parent->accessibility_id,
+        PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
     plainroot::ui::widgets::mark_dirty(parent->owner);
     return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -1009,6 +1056,11 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     return false;
   };
   auto* context = parent->owner;
+  const uint64_t detached_node_id = child->accessibility_id;
+  const uint64_t focused_node_id = context->focused != nullptr &&
+          contains(contains, child, context->focused)
+      ? context->focused->accessibility_id
+      : 0;
   const auto reset_if_detached = [&](plainroot_ui_widget*& state) {
     if (state != nullptr && contains(contains, child, state)) state = nullptr;
   };
@@ -1075,6 +1127,11 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   parent->children.erase(found);
   child->parent = nullptr;
+  if (focused_node_id != 0)
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        context, focused_node_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+  plainroot::ui::widgets::queue_accessibility_change_internal(
+      context, detached_node_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -1092,6 +1149,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_destroy_subtree_v1(
   for (auto* ancestor = widget->parent; ancestor != nullptr;
        ancestor = ancestor->parent)
     if (ancestor->pending_destroy) return PLAINROOT_UI_RESULT_OK;
+
+  plainroot::ui::widgets::queue_accessibility_change_internal(
+      context, widget->accessibility_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
 
   if (context->operation_depth != 0) {
     widget->pending_destroy = true;
@@ -1120,7 +1180,13 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
   }
   if (context->open_menu != nullptr)
     plainroot::ui::widgets::menu_close_internal(context, false);
+  const uint64_t old_root_id = context->root == nullptr
+      ? 0
+      : context->root->accessibility_id;
   context->root = root;
+  if (old_root_id != root->accessibility_id)
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        context, 0, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
   context->has_layout = false;
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
@@ -1279,6 +1345,69 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *child = widget->children[index];
   return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_next_accessibility_event_v1(
+    plainroot_ui_context* context,
+    plainroot_ui_accessibility_event_v1* event) {
+  if (context == nullptr || event == nullptr ||
+      event->struct_size < sizeof(*event))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t output_size = event->struct_size;
+  *event = {};
+  event->struct_size = output_size;
+  if (context->accessibility_events.empty()) {
+    if (context->accessibility_tree_changed) {
+      context->accessibility_tree_changed = false;
+      event->changes = PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE;
+    }
+    context->last_accessibility_message.clear();
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  auto pending = std::move(context->accessibility_events.front());
+  context->accessibility_events.pop_front();
+  event->node_id = pending.node_id;
+  event->changes = pending.changes;
+  event->priority = pending.priority;
+  if (!pending.message.empty()) {
+    context->last_accessibility_message = std::move(pending.message);
+    event->message_utf8 = context->last_accessibility_message.data();
+    event->message_length = static_cast<uint32_t>(
+        context->last_accessibility_message.size());
+  } else {
+    context->last_accessibility_message.clear();
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_announce_accessibility_v1(
+    plainroot_ui_context* context, const plainroot_ui_widget* source,
+    const char* message_utf8, uint32_t message_length, uint32_t priority) {
+  if (context == nullptr || message_utf8 == nullptr || message_length == 0 ||
+      message_length > 4096 ||
+      (priority != PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE &&
+       priority != PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_ASSERTIVE) ||
+      (source != nullptr &&
+       (source->owner != context ||
+        !plainroot::ui::widgets::owns_widget(context, source))))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  constexpr size_t kMaximumQueuedAccessibilityEvents = 256;
+  if (context->accessibility_events.size() >=
+      kMaximumQueuedAccessibilityEvents)
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  try {
+    plainroot_ui_accessibility_event_data event;
+    event.node_id = source == nullptr ? 0 : source->accessibility_id;
+    event.changes = PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT;
+    event.priority = priority;
+    event.message.assign(message_utf8, message_length);
+    context->accessibility_events.push_back(std::move(event));
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
 }
 
 plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(

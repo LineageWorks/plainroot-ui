@@ -27,8 +27,7 @@ void notify(plainroot_ui_widget* widget) {
                  widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION)
                     ? widget->parent
                     : widget;
-  if (group != nullptr && group->value_changed != nullptr)
-    group->value_changed(group->callback_data, group);
+  plainroot::ui::widgets::notify_value_changed_internal(group);
 }
 
 void destroy_lines(std::vector<plainroot_ui_text_line>& lines) {
@@ -360,8 +359,7 @@ plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     if (result != PLAINROOT_UI_RESULT_OK) return result;
     field->cursor = field->selection_anchor = begin + utf8_length;
     plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(field);
-    if (field->value_changed != nullptr)
-      field->value_changed(field->callback_data, field);
+    plainroot::ui::widgets::notify_value_changed_internal(field);
     return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;

@@ -314,6 +314,28 @@ typedef enum plainroot_ui_accessibility_action_v1 {
   PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT = 4,
 } plainroot_ui_accessibility_action_v1;
 
+typedef enum plainroot_ui_accessibility_change_v1 {
+  PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE = 1u << 0,
+  PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE = 1u << 1,
+  PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS = 1u << 2,
+  PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE = 1u << 3,
+  PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT = 1u << 4,
+} plainroot_ui_accessibility_change_v1;
+
+typedef enum plainroot_ui_accessibility_announcement_priority_v1 {
+  PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE = 1,
+  PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_ASSERTIVE = 2,
+} plainroot_ui_accessibility_announcement_priority_v1;
+
+typedef struct plainroot_ui_accessibility_event_v1 {
+  uint32_t struct_size;
+  uint64_t node_id; /* Zero for a context-wide tree change or announcement. */
+  uint32_t changes; /* One or more plainroot_ui_accessibility_change_v1 flags. */
+  uint32_t priority; /* Set for announcements; otherwise zero. */
+  const char *message_utf8; /* Borrowed until the next queue read. */
+  uint32_t message_length;
+} plainroot_ui_accessibility_event_v1;
+
 typedef void (*plainroot_ui_button_activated_fn)(void *user_data,
                                                plainroot_ui_widget *button);
 typedef void (*plainroot_ui_value_changed_fn)(void *user_data,
@@ -1081,6 +1103,18 @@ plainroot_ui_widget_accessibility_child_at_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_accessibility_perform_action_v1(
     plainroot_ui_widget *widget, uint32_t action);
+/* Reads one queued accessibility event. An empty queue returns OK with
+ * changes set to zero. Announcements are copied into the context and returned
+ * as borrowed UTF-8 valid until the next call to this function. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_next_accessibility_event_v1(
+    plainroot_ui_context *context,
+    plainroot_ui_accessibility_event_v1 *event);
+/* Queues a live announcement for a screen-reader bridge. Text is copied. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_announce_accessibility_v1(
+    plainroot_ui_context *context, const plainroot_ui_widget *source,
+    const char *message_utf8, uint32_t message_length, uint32_t priority);
 
 /* Layout assigns the root the supplied bounds and arranges all descendants.
  * Emit appends commands to the supplied list; callers clear it between frames. */

@@ -143,6 +143,12 @@ struct plainroot_ui_widget {
   uint32_t picker_display_year = 1970;
   uint32_t picker_display_month = 1;
   uint32_t picker_first_day_of_week = 0;
+  uint32_t picker_calendar_system = PLAINROOT_UI_CALENDAR_GREGORIAN;
+  std::string picker_calendar_locale;
+  std::string picker_calendar_title;
+  std::array<plainroot_core_civil_date_v1, 42> picker_calendar_cells{};
+  std::array<uint32_t, 42> picker_calendar_cell_days{};
+  std::array<bool, 42> picker_calendar_cell_in_month{};
   std::array<std::string, 12> picker_month_names{};
   std::array<std::string, 7> picker_weekday_names{};
   uint32_t picker_hover_date = 0;

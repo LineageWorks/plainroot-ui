@@ -167,9 +167,12 @@ message. Persistent snackbars use a zero timeout and require an action or
 explicit dismissal. The toolkit expires each window's snackbar on its event
 loop, so the UI library does not own an application timer.
 
-Date pickers use the Gregorian calendar and accept localized month and weekday
-labels, a locale-selected first weekday, optional today highlighting, and
-inclusive minimum/maximum dates. Left/Right and Up/Down move the focused day,
+Date pickers can display Gregorian, Islamic Civil, or Hebrew calendar months.
+The selected value remains a Gregorian civil date; ICU supplies alternate
+calendar conversion, month arithmetic, and localized month/year headings.
+Consumers continue to supply localized weekday labels and the locale's first
+weekday. Pickers support optional today highlighting and inclusive
+minimum/maximum Gregorian dates. Left/Right and Up/Down move the focused day,
 Home/End move to the week's first/last day, Page Up/Down changes month, and
 Shift+Page Up/Down changes year. Enter or Space selects the focused date. In
 RTL layouts the calendar columns and previous/next month affordances follow the

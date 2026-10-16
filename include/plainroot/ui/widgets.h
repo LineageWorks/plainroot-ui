@@ -382,6 +382,12 @@ typedef struct plainroot_ui_date_picker_options_v1 {
   void *user_data;
 } plainroot_ui_date_picker_options_v1;
 
+typedef enum plainroot_ui_calendar_system_v1 {
+  PLAINROOT_UI_CALENDAR_GREGORIAN = 0,
+  PLAINROOT_UI_CALENDAR_ISLAMIC_CIVIL = 1,
+  PLAINROOT_UI_CALENDAR_HEBREW = 2,
+} plainroot_ui_calendar_system_v1;
+
 typedef enum plainroot_ui_time_picker_mode_v1 {
   PLAINROOT_UI_TIME_PICKER_DIAL = 1,
   PLAINROOT_UI_TIME_PICKER_INPUT = 2,
@@ -813,6 +819,17 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_date_picker_get_date_v1(
     plainroot_core_civil_date_v1 *date, uint32_t *has_date);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_date_picker_set_date_v1(
     plainroot_ui_widget *picker, const plainroot_core_civil_date_v1 *date);
+/* The selected value remains a Gregorian civil date. The calendar system
+ * controls the displayed month/year and grid. Islamic Civil is the supported
+ * Hijri variant; Hebrew uses ICU calendar rules and locale month labels. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_date_picker_set_calendar_system_v1(
+    plainroot_ui_widget *picker, uint32_t calendar_system);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_date_picker_get_calendar_system_v1(
+    const plainroot_ui_widget *picker, uint32_t *calendar_system);
+/* Displayed year and month use the selected calendar system. Month numbering
+ * starts at 1; Hebrew leap years can have month 13. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_date_picker_get_displayed_month_v1(
     const plainroot_ui_widget *picker, uint32_t *year, uint32_t *month);

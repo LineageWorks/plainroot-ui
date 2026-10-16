@@ -983,7 +983,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
         child->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
         child->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION)) ||
       (parent->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
-       (!parent->children.empty() || child->role == PLAINROOT_UI_WIDGET_LIST_BOX ||
+       (!parent->children.empty() ||
+        (child->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
+         !child->navigation_drawer) ||
         child->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
         child->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON)) ||
       ((parent->role == PLAINROOT_UI_WIDGET_PADDING ||

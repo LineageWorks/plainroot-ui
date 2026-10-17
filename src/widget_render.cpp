@@ -2056,8 +2056,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       widget->has_outgoing_view && widget->view_transition_animating &&
       widget->outgoing_view_index < widget->children.size() &&
       widget->active_index < widget->children.size()) {
-    const float progress = std::clamp(widget->view_transition.progress,
-                                      0.0F, 1.0F);
+    const float raw_progress = widget->view_transition.progress;
+    const float progress = std::clamp(raw_progress, 0.0F, 1.0F);
     float outgoing_opacity = 1.0F - progress;
     float incoming_opacity = progress;
     if (widget->view_transition.pattern ==
@@ -2080,13 +2080,15 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           plainroot::ui::widgets::text_direction_internal(widget) ==
               PLAINROOT_UI_TEXT_RTL)
         sign = -sign;
+      const float motion_progress = widget->view_transition_uses_spring
+          ? raw_progress : progress;
       const float distance = std::max(1.0F, context->theme.spacing * 4.0F);
       if (widget->view_transition.axis == PLAINROOT_UI_TRANSITION_AXIS_BLOCK) {
-        outgoing_y = -sign * distance * progress;
-        incoming_y = sign * distance * (1.0F - progress);
+        outgoing_y = -sign * distance * motion_progress;
+        incoming_y = sign * distance * (1.0F - motion_progress);
       } else {
-        outgoing_x = -sign * distance * progress;
-        incoming_x = sign * distance * (1.0F - progress);
+        outgoing_x = -sign * distance * motion_progress;
+        incoming_x = sign * distance * (1.0F - motion_progress);
       }
     }
     plainroot_ui_rect_v1 page_clip = widget->bounds;

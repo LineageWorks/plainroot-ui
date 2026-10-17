@@ -312,17 +312,46 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
     auto* widget = owned.get();
     if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
         widget->view_transition_animating) {
-      auto next = widget->view_transition;
-      uint32_t finished = 0;
-      const auto result = plainroot_ui_transition_advance_v1(
-          &policy, delta_seconds, &next, &finished);
-      if (result != PLAINROOT_UI_RESULT_OK) return result;
-      redraw = redraw || next.progress != widget->view_transition.progress;
-      widget->view_transition = next;
-      widget->view_transition_animating =
-          next.status == PLAINROOT_UI_TRANSITION_RUNNING;
+      uint32_t finished = 0U;
+      if (widget->view_transition_uses_spring) {
+        const uint32_t token =
+            widget->view_transition.pattern ==
+                    PLAINROOT_UI_TRANSITION_SHARED_AXIS
+                ? PLAINROOT_UI_MOTION_DEFAULT_SPATIAL
+                : PLAINROOT_UI_MOTION_DEFAULT_EFFECTS;
+        plainroot_ui_motion_spring_v1 transition_spring{};
+        transition_spring.struct_size = sizeof(transition_spring);
+        if (plainroot_ui_theme_motion_token_v1(
+                context->motion_scheme, token, &transition_spring) !=
+            PLAINROOT_UI_RESULT_OK)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        auto next_motion = widget->view_transition_motion;
+        const auto result = plainroot_ui_motion_spring_step_v1(
+            &transition_spring, &policy,
+            widget->view_transition.to_progress, delta_seconds,
+            &next_motion, &finished);
+        if (result != PLAINROOT_UI_RESULT_OK) return result;
+        redraw = redraw || next_motion.value !=
+                               widget->view_transition_motion.value;
+        widget->view_transition_motion = next_motion;
+        widget->view_transition.progress = next_motion.value;
+        if (finished != 0U) {
+          widget->view_transition.progress =
+              widget->view_transition.to_progress;
+          widget->view_transition.status = PLAINROOT_UI_TRANSITION_COMPLETED;
+        }
+      } else {
+        auto next = widget->view_transition;
+        const auto result = plainroot_ui_transition_advance_v1(
+            &policy, delta_seconds, &next, &finished);
+        if (result != PLAINROOT_UI_RESULT_OK) return result;
+        redraw = redraw || next.progress != widget->view_transition.progress;
+        widget->view_transition = next;
+      }
+      widget->view_transition_animating = finished == 0U;
       if (finished != 0U) {
         widget->has_outgoing_view = false;
+        widget->view_transition_uses_spring = false;
         redraw = true;
       }
       active = active || widget->view_transition_animating;
@@ -331,11 +360,17 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
         !widget->tab_indicator_animating)
       continue;
 
+    plainroot_ui_motion_spring_v1 tab_spring{};
+    tab_spring.struct_size = sizeof(tab_spring);
+    if (plainroot_ui_theme_motion_token_v1(
+            context->motion_scheme, PLAINROOT_UI_MOTION_FAST_SPATIAL,
+            &tab_spring) != PLAINROOT_UI_RESULT_OK)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     auto next = widget->tab_indicator_motion;
     uint32_t settled = 0;
     const auto result = plainroot_ui_motion_spring_step_v1(
-        &spring, &policy, widget->tab_indicator_target, delta_seconds, &next,
-        &settled);
+        &tab_spring, &policy, widget->tab_indicator_target, delta_seconds,
+        &next, &settled);
     if (result != PLAINROOT_UI_RESULT_OK) return result;
     redraw = redraw || next.value != widget->tab_indicator_motion.value;
     widget->tab_indicator_motion = next;

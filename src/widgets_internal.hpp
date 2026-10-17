@@ -124,8 +124,10 @@ struct plainroot_ui_widget {
   uint32_t active_index = 0;
   uint32_t outgoing_view_index = 0;
   plainroot_ui_transition_state_v1 view_transition{};
+  plainroot_ui_motion_state_v1 view_transition_motion{};
   bool has_outgoing_view = false;
   bool view_transition_animating = false;
+  bool view_transition_uses_spring = false;
   plainroot_ui_motion_state_v1 tab_indicator_motion{};
   float tab_indicator_target = 0.0F;
   bool tab_indicator_initialized = false;

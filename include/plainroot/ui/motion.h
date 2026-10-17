@@ -82,6 +82,9 @@ typedef struct plainroot_ui_transition_options_v1 {
 
 /* Select a view with a visual transition. The old and new pages are retained
  * for rendering until completion; only the selected page is interactive.
+ * With zero duration, transitions use the theme's default spring token:
+ * spatial for shared-axis movement and effects for fades. A positive duration
+ * uses the deterministic timeline described by transition_begin_v1().
  * Repeated requests settle the previous visual pair before starting the
  * latest selection. */
 PLAINROOT_UI_API plainroot_ui_result_v1

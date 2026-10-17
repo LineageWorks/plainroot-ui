@@ -131,6 +131,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_view_switcher_set_active_v1(
                                    switcher->view_transition_animating;
   switcher->has_outgoing_view = false;
   switcher->view_transition_animating = false;
+  switcher->view_transition_uses_spring = false;
   plainroot::ui::widgets::view_switch_set_active_internal(switcher, index);
   if (cancelled_transition)
     plainroot::ui::widgets::mark_dirty(switcher->owner);
@@ -162,6 +163,14 @@ plainroot_ui_view_switcher_set_active_transition_v1(
   plainroot::ui::widgets::view_switch_set_active_internal(switcher, index);
   switcher->outgoing_view_index = previous_index;
   switcher->view_transition = state;
+  switcher->view_transition_uses_spring =
+      options->duration_seconds == 0.0F &&
+      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
+  switcher->view_transition_motion = {};
+  switcher->view_transition_motion.struct_size =
+      sizeof(switcher->view_transition_motion);
+  switcher->view_transition_motion.value = state.progress;
+  switcher->view_transition_motion.velocity = 0.0F;
   switcher->view_transition_animating =
       state.status == PLAINROOT_UI_TRANSITION_RUNNING;
   switcher->has_outgoing_view = switcher->view_transition_animating;

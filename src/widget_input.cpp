@@ -342,6 +342,94 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
       context, context->focused);
 }
 
+bool arrow_key(uint32_t key) {
+  return key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT ||
+         key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN;
+}
+
+void focus_directional(plainroot_ui_context* context, uint32_t key) {
+  std::vector<FocusTarget> focusables;
+  collect_focusable(context->modal_root == nullptr ? context->root
+                                                    : context->modal_root,
+                    focusables);
+  if (context->modal_root == nullptr)
+    collect_focusable(context->snackbar_widget, focusables);
+  focusables.erase(std::remove_if(focusables.begin(), focusables.end(),
+      [](const FocusTarget& target) {
+        return target.widget == nullptr || target.widget->bounds.width <= 0.0F ||
+               target.widget->bounds.height <= 0.0F;
+      }), focusables.end());
+  if (focusables.empty()) return;
+
+  const float dx = key == PLAINROOT_UI_KEY_LEFT ? -1.0F
+      : key == PLAINROOT_UI_KEY_RIGHT ? 1.0F : 0.0F;
+  const float dy = key == PLAINROOT_UI_KEY_UP ? -1.0F
+      : key == PLAINROOT_UI_KEY_DOWN ? 1.0F : 0.0F;
+  const auto center = [](const plainroot_ui_widget* widget) {
+    return std::pair<float, float>{
+        widget->bounds.x + widget->bounds.width * 0.5F,
+        widget->bounds.y + widget->bounds.height * 0.5F};
+  };
+  const auto current = std::find_if(focusables.begin(), focusables.end(),
+      [context](const FocusTarget& target) {
+        return target.widget == context->focused &&
+               target.link_run == context->focused_link_run;
+      });
+  if (current == focusables.end()) {
+    const auto first = std::min_element(focusables.begin(), focusables.end(),
+        [&](const FocusTarget& a, const FocusTarget& b) {
+          const auto [ax, ay] = center(a.widget);
+          const auto [bx, by] = center(b.widget);
+          return ax * dx + ay * dy < bx * dx + by * dy;
+        });
+    context->focused = first->widget;
+    context->focused_link_run = first->link_run;
+  } else {
+    const auto [source_x, source_y] = center(current->widget);
+    const FocusTarget* best = nullptr;
+    float best_score = std::numeric_limits<float>::infinity();
+    for (const auto& candidate : focusables) {
+      if (candidate.widget == current->widget) continue;
+      const auto [x, y] = center(candidate.widget);
+      const float delta_x = x - source_x;
+      const float delta_y = y - source_y;
+      const float primary = delta_x * dx + delta_y * dy;
+      if (primary <= 0.5F) continue;
+      const float cross = std::abs(delta_x * dy - delta_y * dx);
+      const float score = primary + cross * 1.5F;
+      if (score < best_score) {
+        best = &candidate;
+        best_score = score;
+      }
+    }
+    if (best == nullptr) {
+      // Wrap within the nearest visual row or column when no control lies
+      // farther in the requested direction.
+      for (const auto& candidate : focusables) {
+        if (candidate.widget == current->widget) continue;
+        const auto [x, y] = center(candidate.widget);
+        const float delta_x = x - source_x;
+        const float delta_y = y - source_y;
+        const float primary = delta_x * dx + delta_y * dy;
+        if (primary >= -0.5F) continue;
+        const float cross = std::abs(delta_x * dy - delta_y * dx);
+        const float score = cross * 2.0F - primary * 0.01F;
+        if (score < best_score) {
+          best = &candidate;
+          best_score = score;
+        }
+      }
+    }
+    if (best == nullptr) return;
+    context->focused = best->widget;
+    context->focused_link_run = best->link_run;
+  }
+  if (context->focused_link_run != static_cast<size_t>(-1))
+    context->focused->active_link_run = context->focused_link_run;
+  plainroot::ui::widgets::scroll_area_keep_visible_internal(
+      context, context->focused);
+}
+
 size_t previous_character(const std::string& text, size_t position) {
   if (position == 0) return 0;
   --position;
@@ -891,6 +979,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    context->tab_navigation_held = false;
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);
     context->pressed = nullptr;
@@ -923,6 +1012,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
 
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
+      if (event->key == PLAINROOT_UI_KEY_TAB) {
+        context->tab_navigation_held = false;
+        return PLAINROOT_UI_RESULT_OK;
+      }
       auto* keyboard_pressed = context->keyboard_pressed;
       if (keyboard_pressed == nullptr ||
           context->keyboard_pressed_key != event->key)
@@ -1268,6 +1361,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
+        if (context->tab_navigation_held && arrow_key(event->key)) {
+          focus_directional(context, event->key);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (input_chip_removal_key(focused, event->key)) {
           if (focused->enabled) activate(focused);
           return PLAINROOT_UI_RESULT_OK;
@@ -1290,13 +1387,24 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (event->key == PLAINROOT_UI_KEY_TAB) {
-          if (focused != nullptr && focused->parent != nullptr &&
-              focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
-              context->open_dropdown == focused->parent)
-            (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
-          if (context->open_menu != nullptr)
-            plainroot::ui::widgets::menu_close_internal(context, true);
-          focus_next(context, (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
+          if (!context->tab_navigation_held) {
+            if (focused != nullptr &&
+                focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+              const auto result = plainroot_ui_context_insert_text_v1(
+                  context, "\t", 1);
+              if (result != PLAINROOT_UI_RESULT_OK) return result;
+            } else {
+              if (focused != nullptr && focused->parent != nullptr &&
+                  focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+                  context->open_dropdown == focused->parent)
+                (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
+              if (context->open_menu != nullptr)
+                plainroot::ui::widgets::menu_close_internal(context, true);
+              focus_next(context,
+                  (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
+            }
+            context->tab_navigation_held = true;
+          }
           return PLAINROOT_UI_RESULT_OK;
         }
         if (plainroot::ui::widgets::menu_handle_key_internal(

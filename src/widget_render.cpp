@@ -2561,6 +2561,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
          !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
                          context->modal_panel_bounds,
                          widget_corner_radius(context->modal_root)) ||
+         (context->modal_sheet_drag_enabled &&
+          !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3,
+              context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
+                  ? plainroot_ui_rect_v1{sizeof(plainroot_ui_rect_v1),
+                      context->modal_panel_bounds.x +
+                          (context->modal_panel_bounds.width - 40.0F) * 0.5F,
+                      context->modal_panel_bounds.y + 12.0F, 40.0F, 4.0F}
+                  : plainroot_ui_rect_v1{sizeof(plainroot_ui_rect_v1),
+                      context->modal_sheet_handle_bounds.x + 10.0F,
+                      context->modal_panel_bounds.y +
+                          (context->modal_panel_bounds.height - 40.0F) * 0.5F,
+                      4.0F, 40.0F},
+              2.0F)) ||
          !emit_widget(context, context->modal_root, commands)))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (!emit_open_dropdown_popup(context, commands))

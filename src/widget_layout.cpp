@@ -763,12 +763,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
                      modal_panel.width - 2.0F * inset_x,
                      modal_panel.height - 2.0F * inset_y), staged);
       if (context->modal_sheet_edge != 0 &&
-          context->modal_sheet_animating) {
+          (context->modal_sheet_animating || context->modal_sheet_dragging)) {
         const float progress = std::clamp(
             context->modal_sheet_motion.value, 0.0F, 1.0F);
-        const float travel = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
-            ? modal_panel.height + margin
-            : modal_panel.width + margin;
+        const float extent = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
+            ? modal_panel.height : modal_panel.width;
+        const float travel = extent + (context->modal_sheet_dragging ? 0.0F : margin);
         const float offset = (1.0F - progress) * travel;
         const float offset_x = end_sheet || start_sheet
             ? ((end_sheet ? rtl : !rtl) ? -offset : offset)
@@ -781,6 +781,27 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         for (size_t index = modal_stage_start; index < staged.size(); ++index) {
           staged[index].second.x += offset_x;
           staged[index].second.y += offset_y;
+        }
+      }
+      context->modal_sheet_handle_bounds = {};
+      if (context->modal_sheet_edge != 0 &&
+          context->modal_sheet_drag_enabled) {
+        constexpr float handle_length = 40.0F;
+        if (bottom_sheet) {
+          /* Keep the grab handle's hit region above the content inset. */
+          context->modal_sheet_handle_bounds = {
+              sizeof(plainroot_ui_rect_v1),
+              modal_panel.x + (modal_panel.width - handle_length) * 0.5F,
+              modal_panel.y + 4.0F, handle_length, 16.0F};
+        } else {
+          const bool at_left = end_sheet ? rtl : !rtl;
+          const float x = at_left
+              ? modal_panel.x + modal_panel.width - 24.0F
+              : modal_panel.x;
+          context->modal_sheet_handle_bounds = {
+              sizeof(plainroot_ui_rect_v1), x,
+              modal_panel.y + (modal_panel.height - handle_length) * 0.5F,
+              24.0F, handle_length};
         }
       }
     }

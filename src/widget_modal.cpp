@@ -59,6 +59,9 @@ plainroot_ui_result_v1 show_modal_internal(
   context->modal_root = content;
   context->modal_options = *options;
   context->modal_sheet_edge = 0;
+  context->modal_sheet_drag_enabled = false;
+  context->modal_sheet_dragging = false;
+  context->modal_sheet_handle_bounds = {};
   context->modal_sheet_motion = {};
   context->modal_sheet_target = 1.0F;
   context->modal_sheet_pending_dismiss_reason = 0;
@@ -96,6 +99,9 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   context->modal_user_data = nullptr;
   context->modal_panel_bounds = {};
   context->modal_sheet_edge = 0;
+  context->modal_sheet_drag_enabled = false;
+  context->modal_sheet_dragging = false;
+  context->modal_sheet_handle_bounds = {};
   context->modal_sheet_motion = {};
   context->modal_sheet_target = 1.0F;
   context->modal_sheet_pending_dismiss_reason = 0;
@@ -156,6 +162,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
                                   context->modal_sheet_animating;
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v2(
+    plainroot_ui_context* context, plainroot_ui_widget* content, uint32_t edge,
+    const plainroot_ui_modal_options_v1* options, uint32_t dismiss_on_drag,
+    plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
+  if (dismiss_on_drag > 1U) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto result = plainroot_ui_context_show_sheet_v1(
+      context, content, edge, options, dismissed, user_data);
+  if (result == PLAINROOT_UI_RESULT_OK)
+    context->modal_sheet_drag_enabled = dismiss_on_drag != 0U;
+  return result;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_dismiss_modal_v1(

@@ -89,8 +89,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 - Shared sheet sizing now adapts to compact, medium, and expanded window
   widths. Compact sheets use edge-to-edge placement with 24-unit content
   insets; wider windows use 24- or 32-unit outer margins and cap bottom/side
-  sheet widths at 640/420 units. Optional handle-based drag dismissal remains
-  open for a follow-up API and interaction review.
+  sheet widths at 640/420 units. V2 sheet presentation also offers opt-in
+  handle-based drag dismissal. Gestures that begin in content remain owned by
+  its widgets, so scrollable content keeps its normal pointer behavior.
 - Keep validating focus contrast and disabled/invalid states against custom
   appearance palettes, including high-contrast mode.
 

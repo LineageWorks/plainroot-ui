@@ -11,6 +11,11 @@ namespace {
 
 constexpr auto kTabHoldNavigationDelay = std::chrono::milliseconds(300);
 
+bool sheet_motion_enabled(const plainroot_ui_context* context) {
+  return context != nullptr && context->theme.reduced_motion == 0U &&
+         context->theme.motion_scale > 0.0F;
+}
+
 bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
   return x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width &&
          y < bounds.y + bounds.height;
@@ -1069,6 +1074,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    if (context->modal_sheet_dragging) {
+      context->modal_sheet_dragging = false;
+      context->modal_sheet_motion.value = 1.0F;
+      context->modal_sheet_target = 1.0F;
+      context->modal_sheet_animating = false;
+    }
     context->tab_navigation_pending = false;
     context->tab_navigation_held = false;
     context->focused = nullptr;
@@ -1133,6 +1144,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (context->modal_sheet_drag_enabled &&
+            !context->modal_sheet_dragging &&
+            context->modal_root != nullptr &&
+            contains(context->modal_sheet_handle_bounds, event->x, event->y)) {
+          context->modal_sheet_dragging = true;
+          context->modal_sheet_drag_start_x = event->x;
+          context->modal_sheet_drag_start_y = event->y;
+          context->modal_sheet_motion.value = 1.0F;
+          context->modal_sheet_motion.velocity = 0.0F;
+          context->modal_sheet_animating = false;
+          context->pressed = nullptr;
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->modal_root != nullptr &&
             !contains(context->modal_panel_bounds, event->x, event->y)) {
           context->focused = nullptr;
@@ -1331,6 +1355,47 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (context->modal_sheet_dragging) {
+          const auto edge = context->modal_sheet_edge;
+          const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+          const bool at_left = edge == PLAINROOT_UI_SHEET_END
+              ? rtl : !rtl;
+          float distance = edge == PLAINROOT_UI_SHEET_BOTTOM
+              ? event->y - context->modal_sheet_drag_start_y
+              : (event->x - context->modal_sheet_drag_start_x) *
+                    (at_left ? -1.0F : 1.0F);
+          const float extent = edge == PLAINROOT_UI_SHEET_BOTTOM
+              ? context->modal_panel_bounds.height
+              : context->modal_panel_bounds.width;
+          context->modal_sheet_dragging = false;
+          if (distance >= std::max(48.0F, extent * 0.25F)) {
+            context->modal_sheet_target = 0.0F;
+            context->modal_sheet_pending_dismiss_reason =
+                PLAINROOT_UI_MODAL_DISMISS_DRAG;
+            context->modal_sheet_dismissing = true;
+            context->modal_sheet_animating =
+                sheet_motion_enabled(context);
+            context->modal_sheet_motion.velocity = 0.0F;
+            if (context->modal_sheet_animating) {
+              context->has_active_animations = true;
+              plainroot::ui::widgets::mark_dirty(context);
+            } else {
+              return plainroot::ui::widgets::finish_modal_dismiss(
+                  context, PLAINROOT_UI_MODAL_DISMISS_DRAG);
+            }
+          } else {
+            context->modal_sheet_target = 1.0F;
+            context->modal_sheet_dismissing = false;
+            context->modal_sheet_animating = sheet_motion_enabled(context);
+            if (context->modal_sheet_animating)
+              context->has_active_animations = true;
+            else
+              context->modal_sheet_motion.value = 1.0F;
+          }
+          context->pressed = nullptr;
+          plainroot::ui::widgets::mark_dirty(context);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->menu_dismissed_on_pointer_down) {
           context->menu_dismissed_on_pointer_down = false;
           return PLAINROOT_UI_RESULT_OK;
@@ -1415,6 +1480,25 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (context->modal_sheet_dragging) {
+          const auto edge = context->modal_sheet_edge;
+          const bool rtl = context->text_direction == PLAINROOT_UI_TEXT_RTL;
+          const bool at_left = edge == PLAINROOT_UI_SHEET_END
+              ? rtl : !rtl;
+          const float distance = edge == PLAINROOT_UI_SHEET_BOTTOM
+              ? event->y - context->modal_sheet_drag_start_y
+              : (event->x - context->modal_sheet_drag_start_x) *
+                    (at_left ? -1.0F : 1.0F);
+          const float extent = edge == PLAINROOT_UI_SHEET_BOTTOM
+              ? context->modal_panel_bounds.height
+              : context->modal_panel_bounds.width;
+          const float progress = 1.0F - std::clamp(
+              std::max(0.0F, distance) / std::max(1.0F, extent), 0.0F, 1.0F);
+          context->modal_sheet_motion.value = progress;
+          context->modal_sheet_animating = false;
+          plainroot::ui::widgets::mark_dirty(context);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->hovered != nullptr &&
             (context->hovered->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
              context->hovered->role == PLAINROOT_UI_WIDGET_TIME_PICKER))

@@ -392,8 +392,13 @@ struct plainroot_ui_context {
   float scroll_drag_grab_offset = 0.0F;
   bool scroll_drag_horizontal = false;
   plainroot_ui_rect_v1 modal_panel_bounds{};
+  plainroot_ui_rect_v1 modal_sheet_handle_bounds{};
   plainroot_ui_modal_options_v1 modal_options{};
   uint32_t modal_sheet_edge = 0;
+  bool modal_sheet_drag_enabled = false;
+  bool modal_sheet_dragging = false;
+  float modal_sheet_drag_start_x = 0.0F;
+  float modal_sheet_drag_start_y = 0.0F;
   plainroot_ui_motion_state_v1 modal_sheet_motion{};
   float modal_sheet_target = 1.0F;
   uint32_t modal_sheet_pending_dismiss_reason = 0;

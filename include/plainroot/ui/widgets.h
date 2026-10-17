@@ -366,6 +366,7 @@ typedef enum plainroot_ui_modal_dismiss_reason_v1 {
   PLAINROOT_UI_MODAL_DISMISS_PROGRAMMATIC = 1,
   PLAINROOT_UI_MODAL_DISMISS_ESCAPE = 2,
   PLAINROOT_UI_MODAL_DISMISS_BACKDROP = 3,
+  PLAINROOT_UI_MODAL_DISMISS_DRAG = 4,
 } plainroot_ui_modal_dismiss_reason_v1;
 
 typedef enum plainroot_ui_sheet_edge_v1 {
@@ -1080,6 +1081,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
     plainroot_ui_context *context, plainroot_ui_widget *content,
     uint32_t edge, const plainroot_ui_modal_options_v1 *options,
     plainroot_ui_modal_dismissed_fn dismissed, void *user_data);
+/* V2 adds an opt-in drag gesture on the sheet's visible grab handle. The
+ * gesture follows the sheet's dismissal direction and does not capture drags
+ * that begin in the content area. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v2(
+    plainroot_ui_context *context, plainroot_ui_widget *content,
+    uint32_t edge, const plainroot_ui_modal_options_v1 *options,
+    uint32_t dismiss_on_drag, plainroot_ui_modal_dismissed_fn dismissed,
+    void *user_data);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_dismiss_modal_v1(
     plainroot_ui_context *context);
 /* Dismisses an active modal synchronously and invokes its callback before

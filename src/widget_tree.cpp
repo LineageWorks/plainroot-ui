@@ -1134,6 +1134,20 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   auto found = std::find(parent->children.begin(), parent->children.end(), child);
   if (found == parent->children.end())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
+    const auto removed_index = static_cast<uint32_t>(
+        std::distance(parent->children.begin(), found));
+    parent->has_outgoing_view = false;
+    parent->view_transition_animating = false;
+    if (removed_index < parent->active_index) {
+      --parent->active_index;
+    } else if (removed_index == parent->active_index &&
+               parent->children.size() > 1) {
+      parent->active_index = std::min<uint32_t>(
+          parent->active_index,
+          static_cast<uint32_t>(parent->children.size() - 2));
+    }
+  }
   parent->children.erase(found);
   child->parent = nullptr;
   if (focused_node_id != 0)

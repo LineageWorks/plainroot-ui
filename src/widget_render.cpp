@@ -57,6 +57,26 @@ bool emit_rectangle(plainroot_ui_context* context,
                              bounds, radius);
 }
 
+bool emit_layer_scope(plainroot_render_command_list_v2* commands,
+                      uint32_t type, float x, float y, float opacity,
+                      const plainroot_ui_rect_v1* clip) {
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = type;
+  command.base.x = x;
+  command.base.y = y;
+  command.base.color[3] = opacity;
+  if (clip != nullptr) {
+    command.base.has_clip = 1;
+    command.base.clip_x = clip->x;
+    command.base.clip_y = clip->y;
+    command.base.clip_width = clip->width;
+    command.base.clip_height = clip->height;
+  }
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_menu_chevron(plainroot_ui_context* context,
                        plainroot_render_command_list_v2* commands,
                        const plainroot_ui_widget* item, bool rtl) {
@@ -2032,6 +2052,75 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   }
   if (!emit_custom_render()) return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+      widget->has_outgoing_view && widget->view_transition_animating &&
+      widget->outgoing_view_index < widget->children.size() &&
+      widget->active_index < widget->children.size()) {
+    const float progress = std::clamp(widget->view_transition.progress,
+                                      0.0F, 1.0F);
+    float outgoing_opacity = 1.0F - progress;
+    float incoming_opacity = progress;
+    if (widget->view_transition.pattern ==
+        PLAINROOT_UI_TRANSITION_FADE_THROUGH) {
+      outgoing_opacity = progress < 0.5F ? 1.0F - progress * 2.0F : 0.0F;
+      incoming_opacity = progress < 0.5F ? 0.0F : (progress - 0.5F) * 2.0F;
+    }
+    float outgoing_x = 0.0F;
+    float outgoing_y = 0.0F;
+    float incoming_x = 0.0F;
+    float incoming_y = 0.0F;
+    if (widget->view_transition.pattern ==
+            PLAINROOT_UI_TRANSITION_SHARED_AXIS &&
+        widget->view_transition.axis != PLAINROOT_UI_TRANSITION_AXIS_NONE) {
+      const float direction =
+          widget->view_transition.direction == PLAINROOT_UI_TRANSITION_BACKWARD
+              ? -1.0F : 1.0F;
+      float sign = direction;
+      if (widget->view_transition.axis == PLAINROOT_UI_TRANSITION_AXIS_INLINE &&
+          plainroot::ui::widgets::text_direction_internal(widget) ==
+              PLAINROOT_UI_TEXT_RTL)
+        sign = -sign;
+      const float distance = std::max(1.0F, context->theme.spacing * 4.0F);
+      if (widget->view_transition.axis == PLAINROOT_UI_TRANSITION_AXIS_BLOCK) {
+        outgoing_y = -sign * distance * progress;
+        incoming_y = sign * distance * (1.0F - progress);
+      } else {
+        outgoing_x = -sign * distance * progress;
+        incoming_x = sign * distance * (1.0F - progress);
+      }
+    }
+    plainroot_ui_rect_v1 page_clip = widget->bounds;
+    const plainroot_ui_rect_v1* clip = &page_clip;
+    if (context->has_active_clip) {
+      const auto& parent = context->active_clip;
+      const float left = std::max(page_clip.x, parent.x);
+      const float top = std::max(page_clip.y, parent.y);
+      const float right = std::min(page_clip.x + page_clip.width,
+                                   parent.x + parent.width);
+      const float bottom = std::min(page_clip.y + page_clip.height,
+                                    parent.y + parent.height);
+      page_clip.x = left;
+      page_clip.y = top;
+      page_clip.width = right - left;
+      page_clip.height = bottom - top;
+    }
+    const auto emit_page = [&](uint32_t index, float opacity, float x, float y) {
+      if (opacity <= 0.0F) return true;
+      const bool needs_scope = opacity < 0.9999F || x != 0.0F || y != 0.0F;
+      if (needs_scope && !emit_layer_scope(commands,
+              PLAINROOT_RENDER_COMMAND_PUSH_LAYER, x, y, opacity, clip))
+        return false;
+      const bool emitted = emit_widget(context, widget->children[index], commands);
+      if (!emitted) return false;
+      return !needs_scope || emit_layer_scope(commands,
+          PLAINROOT_RENDER_COMMAND_POP_LAYER, 0.0F, 0.0F, 0.0F, nullptr);
+    };
+    if (!emit_page(widget->outgoing_view_index, outgoing_opacity,
+                   outgoing_x, outgoing_y) ||
+        !emit_page(widget->active_index, incoming_opacity,
+                   incoming_x, incoming_y))
+      return false;
+  } else {
   for (auto* child : widget->children) {
     if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) continue;
     if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
@@ -2039,6 +2128,7 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         child != widget->children[widget->active_index])
       continue;
     if (!emit_widget(context, child, commands)) return false;
+  }
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE &&
       widget->children.size() == 2) {

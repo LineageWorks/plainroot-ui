@@ -310,6 +310,23 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
   }
   for (const auto& owned : context->widgets) {
     auto* widget = owned.get();
+    if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+        widget->view_transition_animating) {
+      auto next = widget->view_transition;
+      uint32_t finished = 0;
+      const auto result = plainroot_ui_transition_advance_v1(
+          &policy, delta_seconds, &next, &finished);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      redraw = redraw || next.progress != widget->view_transition.progress;
+      widget->view_transition = next;
+      widget->view_transition_animating =
+          next.status == PLAINROOT_UI_TRANSITION_RUNNING;
+      if (finished != 0U) {
+        widget->has_outgoing_view = false;
+        redraw = true;
+      }
+      active = active || widget->view_transition_animating;
+    }
     if (widget->role != PLAINROOT_UI_WIDGET_TABS ||
         !widget->tab_indicator_animating)
       continue;

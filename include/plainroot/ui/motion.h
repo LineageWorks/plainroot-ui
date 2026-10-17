@@ -80,6 +80,15 @@ typedef struct plainroot_ui_transition_options_v1 {
   float duration_seconds;
 } plainroot_ui_transition_options_v1;
 
+/* Select a view with a visual transition. The old and new pages are retained
+ * for rendering until completion; only the selected page is interactive.
+ * Repeated requests settle the previous visual pair before starting the
+ * latest selection. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_view_switcher_set_active_transition_v1(
+    plainroot_ui_widget *switcher, uint32_t index,
+    const plainroot_ui_transition_options_v1 *options);
+
 typedef struct plainroot_ui_transition_state_v1 {
   uint32_t struct_size;
   float progress;

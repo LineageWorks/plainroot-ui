@@ -416,7 +416,9 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   }
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     for (size_t index = 0; index < widget->children.size(); ++index) {
-      const bool active = index == widget->active_index;
+      const bool active = index == widget->active_index ||
+          (widget->has_outgoing_view &&
+           index == widget->outgoing_view_index);
       const auto child_bounds = child_rect(
           bounds.x, bounds.y, active ? bounds.width : 0.0F,
           active ? bounds.height : 0.0F);

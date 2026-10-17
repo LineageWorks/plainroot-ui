@@ -704,16 +704,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     }
     plainroot_ui_rect_v1 modal_panel{};
     if (context->modal_root != nullptr) {
-      const float margin = context->modal_sheet_edge != 0
-          ? plainroot::ui::widgets::spacing_token_internal(
-                context, PLAINROOT_UI_SPACE_4)
+      const bool is_sheet = context->modal_sheet_edge != 0;
+      const bool compact_sheet = is_sheet && bounds->width < 600.0F;
+      const float margin = is_sheet
+          ? (compact_sheet ? 0.0F
+             : bounds->width < 840.0F ? 24.0F : 32.0F)
           : std::min(
                 plainroot::ui::widgets::spacing_token_internal(
                     context, PLAINROOT_UI_SPACE_2),
                 plainroot::ui::widgets::spacing_token_internal(
                     context, PLAINROOT_UI_SPACE_4));
-      const float padding = plainroot::ui::widgets::spacing_token_internal(
-          context, PLAINROOT_UI_SPACE_4);
+      const float padding = is_sheet
+          ? (compact_sheet ? 24.0F : 32.0F)
+          : plainroot::ui::widgets::spacing_token_internal(
+                context, PLAINROOT_UI_SPACE_4);
       const float available_width = std::max(0.0F, bounds->width - 2.0F * margin);
       const float available_height = std::max(0.0F, bounds->height - 2.0F * margin);
       const Size preferred = plainroot::ui::widgets::natural_size_internal(
@@ -725,7 +729,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       const float preferred_sheet_width = bottom_sheet ? 640.0F : 420.0F;
       const float wanted_width = context->modal_options.width > 0.0F
           ? context->modal_options.width
-          : (context->modal_sheet_edge != 0
+          : (is_sheet
                  ? std::min(preferred_sheet_width, available_width)
                  : preferred.width + 2.0F * padding);
       modal_panel.struct_size = sizeof(modal_panel);

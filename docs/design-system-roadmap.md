@@ -86,8 +86,11 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 - Done: decorative icon support through the versioned icon API. V2 lets a
   decorative icon remain visible while omitting it from accessibility
   traversal; named icons retain their existing accessible name requirement.
-- Refine shared sheets from consumer use, especially responsive sizing and
-  optional interactive dismissal.
+- Shared sheet sizing now adapts to compact, medium, and expanded window
+  widths. Compact sheets use edge-to-edge placement with 24-unit content
+  insets; wider windows use 24- or 32-unit outer margins and cap bottom/side
+  sheet widths at 640/420 units. Optional handle-based drag dismissal remains
+  open for a follow-up API and interaction review.
 - Keep validating focus contrast and disabled/invalid states against custom
   appearance palettes, including high-contrast mode.
 

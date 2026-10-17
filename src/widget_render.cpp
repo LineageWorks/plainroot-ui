@@ -1658,14 +1658,16 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
         plainroot::ui::widgets::styled_padding_internal(widget, 1, 0.0F) +
         label_height +
         (plainroot::ui::material::kSliderTargetHeight - track_height) * 0.5F;
-    const float ratio = static_cast<float>((widget->range_value -
-        widget->range_minimum) / (widget->range_maximum -
-        widget->range_minimum));
+    const float ratio = static_cast<float>(std::clamp(
+        (widget->range_value - widget->range_minimum) /
+            (widget->range_maximum - widget->range_minimum),
+        0.0, 1.0));
     plainroot_ui_rect_v1 track{sizeof(track), left, y, width, 4.0F};
     if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, track, 2.0F))
       return false;
     track.width *= ratio;
-    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+    if (track.width > 0.0F &&
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
                         track, 2.0F))
       return false;
     constexpr float thumb_size = 20.0F;

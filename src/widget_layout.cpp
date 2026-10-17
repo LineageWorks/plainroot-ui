@@ -28,7 +28,8 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
     if (widget->active_index < widget->children.size() &&
         needs_width_aware_height(widget->children[widget->active_index]))
       return true;
-    return widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+    return (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+            widget->role == PLAINROOT_UI_WIDGET_TABS) &&
         widget->has_outgoing_view &&
         widget->outgoing_view_index < widget->children.size() &&
         needs_width_aware_height(widget->children[widget->outgoing_view_index]);
@@ -444,7 +445,9 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     const auto page_bounds = child_rect(bounds.x, bounds.y + header,
                                         bounds.width, bounds.height - header);
     for (size_t index = 0; index < widget->children.size(); ++index) {
-      const bool active = index == widget->active_index;
+      const bool active = index == widget->active_index ||
+          (widget->has_outgoing_view &&
+           index == widget->outgoing_view_index);
       if (active) {
         stage_layout_internal(widget->children[index], page_bounds, staged);
       } else {

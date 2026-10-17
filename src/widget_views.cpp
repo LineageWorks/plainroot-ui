@@ -31,6 +31,46 @@ bool contains_indeterminate_progress(const plainroot_ui_widget* root) {
   return false;
 }
 
+plainroot_ui_result_v1 set_active_transition(
+    plainroot_ui_widget* switcher, uint32_t index,
+    const plainroot_ui_transition_options_v1* options) {
+  if (index >= switcher->children.size() || options == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (switcher->active_index == index) return PLAINROOT_UI_RESULT_OK;
+
+  auto state = plainroot_ui_transition_state_v1{};
+  state.struct_size = sizeof(state);
+  state.progress = 0.0F;
+  plainroot_ui_motion_policy_v1 policy{};
+  policy.struct_size = sizeof(policy);
+  policy.motion_scale = switcher->owner->theme.motion_scale;
+  policy.reduced_motion = switcher->owner->theme.reduced_motion;
+  const auto transition_result = plainroot_ui_transition_begin_v1(
+      options, &policy, &state);
+  if (transition_result != PLAINROOT_UI_RESULT_OK) return transition_result;
+
+  const uint32_t previous_index = switcher->active_index;
+  plainroot::ui::widgets::view_switch_set_active_internal(switcher, index);
+  switcher->outgoing_view_index = previous_index;
+  switcher->view_transition = state;
+  switcher->view_transition_uses_spring =
+      options->duration_seconds == 0.0F &&
+      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
+  switcher->view_transition_motion = {};
+  switcher->view_transition_motion.struct_size =
+      sizeof(switcher->view_transition_motion);
+  switcher->view_transition_motion.value = state.progress;
+  switcher->view_transition_motion.velocity = 0.0F;
+  switcher->view_transition_animating =
+      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
+  switcher->has_outgoing_view = switcher->view_transition_animating;
+  switcher->owner->has_active_animations =
+      switcher->owner->has_active_animations ||
+      switcher->view_transition_animating;
+  plainroot::ui::widgets::mark_dirty(switcher->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 }  // namespace
 
 namespace plainroot::ui::widgets {
@@ -146,39 +186,17 @@ plainroot_ui_view_switcher_set_active_transition_v1(
       !plainroot::ui::widgets::owns_widget(switcher->owner, switcher) ||
       index >= switcher->children.size() || options == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (switcher->active_index == index) return PLAINROOT_UI_RESULT_OK;
+  return set_active_transition(switcher, index, options);
+}
 
-  auto state = plainroot_ui_transition_state_v1{};
-  state.struct_size = sizeof(state);
-  state.progress = 0.0F;
-  plainroot_ui_motion_policy_v1 policy{};
-  policy.struct_size = sizeof(policy);
-  policy.motion_scale = switcher->owner->theme.motion_scale;
-  policy.reduced_motion = switcher->owner->theme.reduced_motion;
-  const auto transition_result = plainroot_ui_transition_begin_v1(
-      options, &policy, &state);
-  if (transition_result != PLAINROOT_UI_RESULT_OK) return transition_result;
-
-  const uint32_t previous_index = switcher->active_index;
-  plainroot::ui::widgets::view_switch_set_active_internal(switcher, index);
-  switcher->outgoing_view_index = previous_index;
-  switcher->view_transition = state;
-  switcher->view_transition_uses_spring =
-      options->duration_seconds == 0.0F &&
-      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
-  switcher->view_transition_motion = {};
-  switcher->view_transition_motion.struct_size =
-      sizeof(switcher->view_transition_motion);
-  switcher->view_transition_motion.value = state.progress;
-  switcher->view_transition_motion.velocity = 0.0F;
-  switcher->view_transition_animating =
-      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
-  switcher->has_outgoing_view = switcher->view_transition_animating;
-  switcher->owner->has_active_animations =
-      switcher->owner->has_active_animations ||
-      switcher->view_transition_animating;
-  plainroot::ui::widgets::mark_dirty(switcher->owner);
-  return PLAINROOT_UI_RESULT_OK;
+extern "C" plainroot_ui_result_v1 plainroot_ui_tabs_set_active_transition_v1(
+    plainroot_ui_widget* tabs, uint32_t index,
+    const plainroot_ui_transition_options_v1* options) {
+  if (tabs == nullptr || tabs->role != PLAINROOT_UI_WIDGET_TABS ||
+      !plainroot::ui::widgets::owns_widget(tabs->owner, tabs) ||
+      index >= tabs->children.size() || options == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  return set_active_transition(tabs, index, options);
 }
 
 extern "C" plainroot_ui_widget* plainroot_ui_tabs_create_v1(

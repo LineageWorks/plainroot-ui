@@ -1134,7 +1134,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   auto found = std::find(parent->children.begin(), parent->children.end(), child);
   if (found == parent->children.end())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
+  if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      parent->role == PLAINROOT_UI_WIDGET_TABS) {
     const auto removed_index = static_cast<uint32_t>(
         std::distance(parent->children.begin(), found));
     parent->has_outgoing_view = false;
@@ -1146,6 +1147,16 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
       parent->active_index = std::min<uint32_t>(
           parent->active_index,
           static_cast<uint32_t>(parent->children.size() - 2));
+    }
+    if (parent->children.empty()) parent->active_index = 0;
+    if (parent->role == PLAINROOT_UI_WIDGET_TABS) {
+      parent->tab_indicator_target =
+          static_cast<float>(parent->active_index);
+      if (parent->tab_indicator_initialized) {
+        parent->tab_indicator_motion.value = parent->tab_indicator_target;
+        parent->tab_indicator_motion.velocity = 0.0F;
+      }
+      parent->tab_indicator_animating = false;
     }
   }
   parent->children.erase(found);

@@ -2095,7 +2095,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     }
   }
   if (!emit_custom_render()) return false;
-  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+  if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+       widget->role == PLAINROOT_UI_WIDGET_TABS) &&
       widget->has_outgoing_view && widget->view_transition_animating &&
       widget->outgoing_view_index < widget->children.size() &&
       widget->active_index < widget->children.size()) {
@@ -2135,6 +2136,12 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       }
     }
     plainroot_ui_rect_v1 page_clip = widget->bounds;
+    if (widget->role == PLAINROOT_UI_WIDGET_TABS) {
+      const float header = std::min(page_clip.height,
+          plainroot::ui::widgets::tabs_header_height_internal(widget));
+      page_clip.y += header;
+      page_clip.height = std::max(0.0F, page_clip.height - header);
+    }
     const plainroot_ui_rect_v1* clip = &page_clip;
     if (context->has_active_clip) {
       const auto& parent = context->active_clip;

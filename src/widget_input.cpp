@@ -51,6 +51,9 @@ struct FocusTarget {
   size_t link_run = static_cast<size_t>(-1);
 };
 
+size_t previous_character(const std::string& text, size_t position);
+size_t next_character(const std::string& text, size_t position);
+
 class accessibility_focus_change_scope {
  public:
   explicit accessibility_focus_change_scope(plainroot_ui_context* context)
@@ -237,17 +240,27 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
 
 void collect_focusable(plainroot_ui_widget* widget,
                        std::vector<FocusTarget>& output) {
-  if (widget == nullptr || !widget->enabled || !widget->presence_visible) return;
+  if (widget == nullptr || !widget->enabled || !widget->presence_visible ||
+      widget->pending_destroy || widget->bounds.width <= 0.0F ||
+      widget->bounds.height <= 0.0F)
+    return;
   if (widget->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
       widget->role == PLAINROOT_UI_WIDGET_LIST_BOX) {
     auto selected = std::find_if(widget->children.begin(), widget->children.end(),
         [widget](const plainroot_ui_widget* option) {
-          return widget->has_selected_value &&
+          return option->enabled && !option->pending_destroy &&
+                 option->presence_visible && option->bounds.width > 0.0F &&
+                 option->bounds.height > 0.0F && widget->has_selected_value &&
                  option->radio_value == widget->selected_value;
         });
-    if (selected == widget->children.end() && !widget->children.empty())
-      selected = widget->children.begin();
+    if (selected == widget->children.end())
+      selected = std::find_if(widget->children.begin(), widget->children.end(),
+          [](const plainroot_ui_widget* option) {
+            return option->enabled && !option->pending_destroy &&
+                   option->presence_visible && option->bounds.width > 0.0F &&
+                   option->bounds.height > 0.0F;
+          });
     if (selected != widget->children.end()) output.push_back({*selected});
     return;
   }
@@ -880,6 +893,68 @@ void move_radio(plainroot_ui_context* context, bool backwards) {
     if (!focused->parent->navigation_drawer) activate(next);
     return;
   }
+}
+
+void move_group_to_edge(plainroot_ui_context* context, bool last) {
+  auto* focused = context->focused;
+  if (focused == nullptr || focused->parent == nullptr ||
+      (focused->role != PLAINROOT_UI_WIDGET_RADIO_BUTTON &&
+       focused->role != PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION &&
+       focused->role != PLAINROOT_UI_WIDGET_LIST_BOX_OPTION))
+    return;
+  const auto& options = focused->parent->children;
+  if (last) {
+    for (auto option = options.rbegin(); option != options.rend(); ++option) {
+      auto* candidate = *option;
+      if (!candidate->enabled || candidate->pending_destroy ||
+          !candidate->presence_visible || candidate->bounds.width <= 0.0F ||
+          candidate->bounds.height <= 0.0F)
+        continue;
+      context->focused = candidate;
+      if (!focused->parent->navigation_drawer) activate(candidate);
+      break;
+    }
+  } else {
+    for (auto* candidate : options) {
+      if (!candidate->enabled || candidate->pending_destroy ||
+          !candidate->presence_visible || candidate->bounds.width <= 0.0F ||
+          candidate->bounds.height <= 0.0F)
+        continue;
+      context->focused = candidate;
+      if (!focused->parent->navigation_drawer) activate(candidate);
+      break;
+    }
+  }
+}
+
+bool word_character(unsigned char value) {
+  return value >= 0x80U || std::isalnum(value) != 0 || value == '_';
+}
+
+size_t previous_word(const std::string& text, size_t position) {
+  position = std::min(position, text.size());
+  while (position > 0) {
+    const size_t previous = previous_character(text, position);
+    if (word_character(static_cast<unsigned char>(text[previous]))) break;
+    position = previous;
+  }
+  while (position > 0) {
+    const size_t previous = previous_character(text, position);
+    if (!word_character(static_cast<unsigned char>(text[previous]))) break;
+    position = previous;
+  }
+  return position;
+}
+
+size_t next_word(const std::string& text, size_t position) {
+  position = std::min(position, text.size());
+  while (position < text.size() &&
+         word_character(static_cast<unsigned char>(text[position])))
+    position = next_character(text, position);
+  while (position < text.size() &&
+         !word_character(static_cast<unsigned char>(text[position])))
+    position = next_character(text, position);
+  return position;
 }
 
 bool key_consumed_by_ui(const plainroot_ui_context* context,
@@ -1588,6 +1663,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    (focused->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
                     focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
                     focused->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
+                   (event->key == PLAINROOT_UI_KEY_HOME ||
+                    event->key == PLAINROOT_UI_KEY_END)) {
+          move_group_to_edge(context, event->key == PLAINROOT_UI_KEY_END);
+        } else if (focused != nullptr &&
+                   (focused->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+                    focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+                    focused->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
                    (event->key == PLAINROOT_UI_KEY_UP ||
                     event->key == PLAINROOT_UI_KEY_LEFT)) {
           move_radio(context,
@@ -1622,98 +1704,134 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    (focused->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
                     focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)) {
           const bool shift = (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0;
-          switch (event->key) {
-            case PLAINROOT_UI_KEY_ENTER:
-              if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
-                  (event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
-                                       PLAINROOT_UI_MODIFIER_ALT |
-                                       PLAINROOT_UI_MODIFIER_SUPER)) == 0)
-                (void)plainroot_ui_context_insert_text_v1(context, "\n", 1);
-              break;
-            case PLAINROOT_UI_KEY_SPACE:
-              if ((event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
-                                       PLAINROOT_UI_MODIFIER_ALT |
-                                       PLAINROOT_UI_MODIFIER_SUPER)) == 0)
-                (void)plainroot_ui_context_insert_text_v1(context, " ", 1);
-              break;
-            case PLAINROOT_UI_KEY_BACKSPACE:
-              if (focused->cursor != focused->selection_anchor) {
-                erase_selection(focused);
-                if (const auto result = update_field(focused);
-                    result != PLAINROOT_UI_RESULT_OK)
-                  return result;
-              } else if (focused->cursor > 0) {
-                const auto previous = previous_character(focused->text,
-                                                         focused->cursor);
-                focused->text.erase(previous, focused->cursor - previous);
-                focused->cursor = focused->selection_anchor = previous;
-                if (const auto result = update_field(focused);
-                    result != PLAINROOT_UI_RESULT_OK)
-                  return result;
-              }
-              break;
-            case PLAINROOT_UI_KEY_DELETE:
-              if (focused->cursor != focused->selection_anchor) {
-                erase_selection(focused);
-                if (const auto result = update_field(focused);
-                    result != PLAINROOT_UI_RESULT_OK)
-                  return result;
-              } else if (focused->cursor < focused->text.size()) {
-                const auto next = next_character(focused->text, focused->cursor);
-                focused->text.erase(focused->cursor, next - focused->cursor);
-                focused->selection_anchor = focused->cursor;
-                if (const auto result = update_field(focused);
-                    result != PLAINROOT_UI_RESULT_OK)
-                  return result;
-              }
-              break;
-            case PLAINROOT_UI_KEY_LEFT:
-              focused->cursor = previous_character(focused->text,
-                                                   focused->cursor);
-              if (!shift) focused->selection_anchor = focused->cursor;
-              break;
-            case PLAINROOT_UI_KEY_RIGHT:
-              focused->cursor = next_character(focused->text, focused->cursor);
-              if (!shift) focused->selection_anchor = focused->cursor;
-              break;
-            case PLAINROOT_UI_KEY_HOME:
-              if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-                const size_t index =
-                    line_index_for_cursor(focused, focused->cursor);
-                focused->cursor = focused->text_lines[index].start;
-              } else {
-                focused->cursor = 0;
-              }
-              if (!shift) focused->selection_anchor = focused->cursor;
-              if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
-                plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
-                    focused);
-              break;
-            case PLAINROOT_UI_KEY_END:
-              if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-                const size_t index =
-                    line_index_for_cursor(focused, focused->cursor);
-                const auto& line = focused->text_lines[index];
-                focused->cursor = line.start + line.length;
-              } else {
+          const bool control =
+              (event->modifiers & PLAINROOT_UI_MODIFIER_CONTROL) != 0;
+          const bool alt_or_super =
+              (event->modifiers & (PLAINROOT_UI_MODIFIER_ALT |
+                                   PLAINROOT_UI_MODIFIER_SUPER)) != 0;
+          if (!alt_or_super && control &&
+              (event->key == PLAINROOT_UI_KEY_LEFT ||
+               event->key == PLAINROOT_UI_KEY_RIGHT)) {
+            focused->cursor = event->key == PLAINROOT_UI_KEY_LEFT
+                ? previous_word(focused->text, focused->cursor)
+                : next_word(focused->text, focused->cursor);
+            if (!shift) focused->selection_anchor = focused->cursor;
+            if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+              plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                  focused);
+          } else if (!alt_or_super && control &&
+                     (event->key == PLAINROOT_UI_KEY_HOME ||
+                      event->key == PLAINROOT_UI_KEY_END)) {
+            focused->cursor = event->key == PLAINROOT_UI_KEY_HOME
+                ? 0 : focused->text.size();
+            if (!shift) focused->selection_anchor = focused->cursor;
+            if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+              plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                  focused);
+          } else {
+            switch (event->key) {
+              case PLAINROOT_UI_KEY_ENTER:
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
+                    (event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
+                                         PLAINROOT_UI_MODIFIER_ALT |
+                                         PLAINROOT_UI_MODIFIER_SUPER)) == 0)
+                  (void)plainroot_ui_context_insert_text_v1(context, "\n", 1);
+                break;
+              case PLAINROOT_UI_KEY_SPACE:
+                if ((event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
+                                         PLAINROOT_UI_MODIFIER_ALT |
+                                         PLAINROOT_UI_MODIFIER_SUPER)) == 0)
+                  (void)plainroot_ui_context_insert_text_v1(context, " ", 1);
+                break;
+              case PLAINROOT_UI_KEY_BACKSPACE:
+                if (focused->cursor != focused->selection_anchor) {
+                  erase_selection(focused);
+                  if (const auto result = update_field(focused);
+                      result != PLAINROOT_UI_RESULT_OK)
+                    return result;
+                } else if (focused->cursor > 0) {
+                  const auto previous = control && !alt_or_super
+                      ? previous_word(focused->text, focused->cursor)
+                      : previous_character(focused->text, focused->cursor);
+                  focused->text.erase(previous, focused->cursor - previous);
+                  focused->cursor = focused->selection_anchor = previous;
+                  if (const auto result = update_field(focused);
+                      result != PLAINROOT_UI_RESULT_OK)
+                    return result;
+                }
+                break;
+              case PLAINROOT_UI_KEY_DELETE:
+                if (focused->cursor != focused->selection_anchor) {
+                  erase_selection(focused);
+                  if (const auto result = update_field(focused);
+                      result != PLAINROOT_UI_RESULT_OK)
+                    return result;
+                } else if (focused->cursor < focused->text.size()) {
+                  const auto next = control && !alt_or_super
+                      ? next_word(focused->text, focused->cursor)
+                      : next_character(focused->text, focused->cursor);
+                  focused->text.erase(focused->cursor, next - focused->cursor);
+                  focused->selection_anchor = focused->cursor;
+                  if (const auto result = update_field(focused);
+                      result != PLAINROOT_UI_RESULT_OK)
+                    return result;
+                }
+                break;
+              case PLAINROOT_UI_KEY_LEFT:
+                focused->cursor = control && !alt_or_super
+                    ? previous_word(focused->text, focused->cursor)
+                    : previous_character(focused->text, focused->cursor);
+                if (!shift) focused->selection_anchor = focused->cursor;
+                break;
+              case PLAINROOT_UI_KEY_RIGHT:
+                focused->cursor = control && !alt_or_super
+                    ? next_word(focused->text, focused->cursor)
+                    : next_character(focused->text, focused->cursor);
+                if (!shift) focused->selection_anchor = focused->cursor;
+                break;
+              case PLAINROOT_UI_KEY_HOME:
+                if (control && !alt_or_super) {
+                  focused->cursor = 0;
+                } else if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  const size_t index =
+                      line_index_for_cursor(focused, focused->cursor);
+                  focused->cursor = focused->text_lines[index].start;
+                } else {
+                  focused->cursor = 0;
+                }
+                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+                  plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                      focused);
+                break;
+              case PLAINROOT_UI_KEY_END:
+                if (control && !alt_or_super) {
+                  focused->cursor = focused->text.size();
+                } else if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  const size_t index =
+                      line_index_for_cursor(focused, focused->cursor);
+                  const auto& line = focused->text_lines[index];
+                  focused->cursor = line.start + line.length;
+                } else {
+                  focused->cursor = focused->text.size();
+                }
+                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+                  plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                      focused);
+                break;
+              case PLAINROOT_UI_KEY_SELECT_ALL:
+                focused->selection_anchor = 0;
                 focused->cursor = focused->text.size();
-              }
-              if (!shift) focused->selection_anchor = focused->cursor;
-              if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
-                plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
-                    focused);
-              break;
-            case PLAINROOT_UI_KEY_SELECT_ALL:
-              focused->selection_anchor = 0;
-              focused->cursor = focused->text.size();
-              break;
-            case PLAINROOT_UI_KEY_PASTE:
-            case PLAINROOT_UI_KEY_COPY:
-            case PLAINROOT_UI_KEY_CUT:
-              /* The toolkit performs clipboard I/O after the focused editor
-               * claims the shortcut. */
-              break;
-            default: break;
+                break;
+              case PLAINROOT_UI_KEY_PASTE:
+              case PLAINROOT_UI_KEY_COPY:
+              case PLAINROOT_UI_KEY_CUT:
+                /* The toolkit performs clipboard I/O after the focused editor
+                 * claims the shortcut. */
+                break;
+              default: break;
+            }
           }
         } else if (event->key != PLAINROOT_UI_KEY_ENTER &&
                    event->key != PLAINROOT_UI_KEY_ESCAPE &&

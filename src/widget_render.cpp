@@ -291,7 +291,7 @@ bool emit_button_focus_ring(plainroot_ui_context* context,
                             plainroot_render_command_list_v2* commands,
                             const plainroot_ui_rect_v1& bounds, float radius,
                             float requested_width) {
-  const float width = std::min(requested_width,
+  const float width = std::min(std::max(2.0F, requested_width),
       std::min(bounds.width, bounds.height) * 0.5F);
   if (width <= 0.0F) return true;
   const plainroot_ui_rect_v1 edges[] = {
@@ -307,7 +307,7 @@ bool emit_button_focus_ring(plainroot_ui_context* context,
   for (size_t index = 0; index < std::size(edges); ++index) {
     const float edge_radius = index < 2
         ? std::min(radius, width * 0.5F) : 0.0F;
-    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         edges[index], edge_radius))
       return false;
   }
@@ -958,8 +958,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_LINK) {
     if (context->focused == widget &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
-                        widget->bounds, widget_corner_radius(widget)))
+        !emit_button_focus_ring(context, commands, widget->bounds,
+                                widget_corner_radius(widget),
+                                std::max(2.0F, context->theme.focus_width)))
       return false;
     if (!emit_text(context, widget, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
                    0.0F, true))
@@ -1024,9 +1025,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   }
   if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
     const float outline = context->focused == widget
-                              ? context->theme.focus_width : 0.0F;
+        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
     if (outline > 0.0F &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
     plainroot_ui_rect_v1 control = widget->bounds;
@@ -1441,9 +1442,10 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else if (widget->role == PLAINROOT_UI_WIDGET_IMAGE) {
     if (!emit_image(context, commands, widget)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD) {
-    const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
+    const float outline = context->focused == widget
+        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
     if (outline > 0.0F &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
     plainroot_ui_rect_v1 field = widget->bounds;
@@ -1529,9 +1531,10 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                      PLAINROOT_UI_TEXT_RTL;
     const bool has_scrollbar =
         plainroot::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F;
-    const float outline = context->focused == widget ? context->theme.focus_width : 0.0F;
+    const float outline = context->focused == widget
+        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
     if (outline > 0.0F &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
     plainroot_ui_rect_v1 area = widget->bounds;
@@ -1655,7 +1658,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         std::max(0.0F, (content_height - track_height) * 0.5F);
     plainroot_ui_rect_v1 track{sizeof(track), x, y, track_width, track_height};
     if (context->focused == widget &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
     if (!emit_fill(
@@ -1738,7 +1741,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         left + width * ratio - thumb_size * 0.5F,
         y - (thumb_size - track_height) * 0.5F, thumb_size, thumb_size};
     if (context->focused == widget &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         thumb, thumb_size * 0.5F))
       return false;
     if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
@@ -1908,7 +1911,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       }
       if (focused &&
           !emit_card_outline(context, commands, widget->bounds, radius,
-                             PLAINROOT_UI_COLOR_PRIMARY_V3))
+                             PLAINROOT_UI_COLOR_FOCUS))
         return false;
     } else if ((selected || focused) &&
                !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,

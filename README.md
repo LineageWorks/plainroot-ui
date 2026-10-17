@@ -104,10 +104,22 @@ the effective text direction of the container. Vertical START and END remain
 top and bottom. Prefer this shared behavior over manually swapping alignment
 values in RTL consumers.
 
-Accessibility queries expose widget roles, names, states, and supported
-values to the owning application. They are metadata queries on known widget
-handles; `plainroot-ui` and `plainroot-toolkit` do not yet expose a traversable
-accessibility tree or a platform screen-reader bridge.
+Accessibility queries expose widget roles, names, states, supported values,
+bounds, and ordered tree traversal to the owning application. Contexts provide
+stable node IDs and a pollable queue for tree, focus, state, value, and
+announcement changes. Actions can focus, activate, or adjust a supported range
+through the same widget behavior used by normal input. This is an application
+semantic interface; the UI and toolkit do not yet provide a platform
+screen-reader bridge. See the
+[PlainrootDE accessibility roadmap](../plainroot-docs/plainroot-accessibility-roadmap.md).
+
+Keyboard focus indicators use the theme's semantic focus color and retain at
+least a two-logical-unit stroke. Focus order skips disabled, hidden, destroyed,
+and zero-size controls. Shift+Tab moves backward. Composite radio, list, and
+button groups use one Tab stop, with arrow keys for choices and Home/End for
+the first or last enabled choice. Ctrl+Left/Right move by word in text fields
+and text areas; Ctrl+Home/End move to document boundaries. Shift extends the
+selection. Tab always advances focus and is not inserted into a text area.
 
 ### Spacing and theme contract
 

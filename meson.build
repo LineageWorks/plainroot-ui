@@ -62,6 +62,7 @@ ui_library = library(
     'src/widget_layout.cpp',
     'src/widget_modal.cpp',
     'src/widget_render.cpp',
+    'src/widget_custom_render.cpp',
     'src/widget_text.cpp',
     'src/widget_text_edit.cpp',
     'src/widget_text_selection.cpp',

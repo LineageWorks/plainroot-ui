@@ -521,6 +521,9 @@ bool input_chip_remove_hit_internal(const plainroot_ui_widget* chip,
                                     float x, float y);
 bool snackbar_contains_point_internal(const plainroot_ui_context* context,
                                       float x, float y);
+bool emit_custom_widget_internal(plainroot_ui_context* context,
+                                 plainroot_ui_widget* widget,
+                                 plainroot_render_command_list_v2* commands);
 bool emit_progress_indicator_internal(
     plainroot_ui_context* context, const plainroot_ui_widget* widget,
     plainroot_render_command_list_v2* commands);

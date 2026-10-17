@@ -87,6 +87,16 @@ provide a first tabbed view container for settings pages and wizards. A tabs
 widget owns labeled page containers; Left/Right changes the active page and
 Tab moves between the tab strip and controls in that page.
 
+Custom render callbacks append commands to a temporary UI-owned list. UI
+re-emits those commands in painter's order with their clips intersected with
+the widget bounds and the active parent viewport. Fractional clip coordinates
+remain logical floats for the renderer's scale/scissor conversion; drawing
+cannot spill into scrollbar gutters or outside a partially visible scroll
+child. Command strings and arrays are copied and text layouts retained through
+the public render command API. Return zero to reject the callback's drawing;
+use a rectangle for a local background because target-wide clear commands are
+not supported in a widget callback. Do not retain the temporary list.
+
 Alignment containers interpret horizontal START and END logically, following
 the effective text direction of the container. Vertical START and END remain
 top and bottom. Prefer this shared behavior over manually swapping alignment

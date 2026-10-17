@@ -703,9 +703,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           radius);
   };
   const auto emit_custom_render = [&]() {
-    return widget->render_callback == nullptr ||
-        widget->render_callback(widget->callback_data, &widget->bounds,
-                                &context->theme, commands) != 0;
+    return plainroot::ui::widgets::emit_custom_widget_internal(
+        context, widget, commands);
   };
   if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
       widget->role != PLAINROOT_UI_WIDGET_CHIP &&

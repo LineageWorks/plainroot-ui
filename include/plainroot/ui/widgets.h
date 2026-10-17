@@ -14,7 +14,11 @@ typedef struct plainroot_ui_context plainroot_ui_context;
 typedef struct plainroot_ui_widget plainroot_ui_widget;
 
 /* Custom retained drawing hook. The callback runs during UI emission on the
- * UI thread and may append commands within the widget's assigned bounds. */
+ * UI thread and appends commands to a temporary list owned by UI. Do not retain
+ * the list. UI intersects each command's clip with the assigned widget bounds
+ * and enclosing scroll/container clips, preserving fractional coordinates.
+ * Target-wide CLEAR_COLOR commands are rejected; draw a rectangle for a local
+ * background. A zero return rejects the callback's drawing. */
 typedef int (*plainroot_ui_widget_render_fn)(
     void *user_data, const plainroot_ui_rect_v1 *bounds,
     const plainroot_ui_theme_v1 *theme,

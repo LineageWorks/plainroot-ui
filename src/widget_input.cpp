@@ -693,7 +693,7 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
       return;
     }
     auto* group = widget->parent;
-    if (!group->has_selected_value ||
+    if (group->navigation_drawer || !group->has_selected_value ||
         group->selected_value != widget->radio_value) {
       group->selected_value = widget->radio_value;
       group->has_selected_value = true;
@@ -767,9 +767,16 @@ void move_radio(plainroot_ui_context* context, bool backwards) {
   const auto current = std::find(options.begin(), options.end(), focused);
   if (current == options.end() || options.empty()) return;
   const size_t index = static_cast<size_t>(current - options.begin());
-  context->focused = options[backwards ? (index + options.size() - 1) % options.size()
-                                       : (index + 1) % options.size()];
-  activate(context->focused);
+  for (size_t step = 1; step <= options.size(); ++step) {
+    auto* next = options[backwards ? (index + options.size() - step) % options.size()
+                                   : (index + step) % options.size()];
+    if (!next->enabled || next->pending_destroy) continue;
+    context->focused = next;
+    // Navigation uses explicit activation, so browsing a modal drawer does not
+    // select a destination or close the drawer on the first arrow press.
+    if (!focused->parent->navigation_drawer) activate(next);
+    return;
+  }
 }
 
 bool key_consumed_by_ui(const plainroot_ui_context* context,
@@ -782,6 +789,9 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (event->type != PLAINROOT_UI_EVENT_KEY_DOWN) return false;
   const auto key = event->key;
   const auto* focused = context->focused;
+  if (focused != nullptr && focused->navigation_drawer_item &&
+      (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
+    return true;
   if (key == PLAINROOT_UI_KEY_TAB) return true;
   if (context->open_dropdown != nullptr &&
       (key == PLAINROOT_UI_KEY_ESCAPE || key == PLAINROOT_UI_KEY_ENTER ||
@@ -1428,6 +1438,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
           plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
               focused);
+        } else if (focused != nullptr && focused->navigation_drawer_item &&
+                   focused->parent != nullptr &&
+                   (event->key == PLAINROOT_UI_KEY_HOME || event->key == PLAINROOT_UI_KEY_END)) {
+          const auto& options = focused->parent->children;
+          for (size_t offset = 0; offset < options.size(); ++offset) {
+            auto* option = options[event->key == PLAINROOT_UI_KEY_HOME
+                ? offset : options.size() - offset - 1];
+            if (!option->enabled || option->pending_destroy) continue;
+            context->focused = option;
+            break;
+          }
         } else if (focused != nullptr &&
                    (focused->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
                     focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
@@ -1646,7 +1667,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
   bool in_tree = false;
   bool inside_modal = context->modal_root == nullptr;
   for (auto* current = widget; current != nullptr; current = current->parent) {
-    in_tree = in_tree || current == context->root;
+    in_tree = in_tree || current == context->root || current == context->modal_root;
     inside_modal = inside_modal || current == context->modal_root;
   }
   if (!enabled || !in_tree || !inside_modal)

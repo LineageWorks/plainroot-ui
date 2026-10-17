@@ -49,7 +49,8 @@ plainroot_ui_result_v1 make_text_layout(
     const plainroot_ui_context* context, const std::string& text,
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
-    plainroot_render_text_metrics_v1* metrics, uint32_t text_direction) {
+    plainroot_render_text_metrics_v1* metrics, uint32_t text_direction,
+    float text_scale) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -58,7 +59,7 @@ plainroot_ui_result_v1 make_text_layout(
   options.struct_size = sizeof(options);
   options.utf8 = text.data();
   options.utf8_length = static_cast<uint32_t>(text.size());
-  options.font_size = context->theme.font_size;
+  options.font_size = context->theme.font_size * text_scale;
   const uint32_t direction =
       text_direction == PLAINROOT_UI_TEXT_DIRECTION_INHERIT
           ? context->text_direction : text_direction;

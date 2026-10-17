@@ -506,7 +506,8 @@ plainroot_ui_natural_size natural_size_internal(const plainroot_ui_widget* widge
   const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
   const float right = plainroot::ui::widgets::styled_margin_internal(widget, 2, 0);
   const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
-  return {content.width + left + right, content.height + top + bottom};
+  return {std::max(content.width, widget->minimum_width) + left + right,
+          std::max(content.height, widget->minimum_height) + top + bottom};
 }
 
 float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
@@ -677,8 +678,9 @@ float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
   const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
   const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
   return rounded_up_height(
-      static_cast<double>(wrap_content_height_for_width_internal(
-          widget, std::max(0.0F, width - left - right))) +
+      static_cast<double>(std::max(widget->minimum_height,
+          wrap_content_height_for_width_internal(
+              widget, std::max(0.0F, width - left - right)))) +
       top + bottom);
 }
 

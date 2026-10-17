@@ -138,7 +138,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
     plainroot_ui_context* context, plainroot_ui_widget* content, uint32_t edge,
     const plainroot_ui_modal_options_v1* options,
     plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
-  if (edge != PLAINROOT_UI_SHEET_BOTTOM && edge != PLAINROOT_UI_SHEET_END)
+  if (edge != PLAINROOT_UI_SHEET_BOTTOM && edge != PLAINROOT_UI_SHEET_END &&
+      edge != PLAINROOT_UI_SHEET_START)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const auto result =
       show_modal_internal(context, content, options, dismissed, user_data);

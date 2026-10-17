@@ -710,6 +710,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       const bool bottom_sheet =
           context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM;
       const bool end_sheet = context->modal_sheet_edge == PLAINROOT_UI_SHEET_END;
+      const bool start_sheet = context->modal_sheet_edge == PLAINROOT_UI_SHEET_START;
       const float preferred_sheet_width = bottom_sheet ? 640.0F : 420.0F;
       const float wanted_width = context->modal_options.width > 0.0F
           ? context->modal_options.width
@@ -729,8 +730,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       if (bottom_sheet) {
         modal_panel.x = bounds->x + (bounds->width - modal_panel.width) * 0.5F;
         modal_panel.y = bounds->y + bounds->height - margin - modal_panel.height;
-      } else if (end_sheet) {
-        modal_panel.x = rtl ? bounds->x + margin
+      } else if (end_sheet || start_sheet) {
+        const bool at_left = end_sheet ? rtl : !rtl;
+        modal_panel.x = at_left ? bounds->x + margin
                             : bounds->x + bounds->width - margin - modal_panel.width;
         modal_panel.y = bounds->y + margin;
         if (context->modal_options.height == 0.0F)
@@ -753,8 +755,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
             ? modal_panel.height + margin
             : modal_panel.width + margin;
         const float offset = (1.0F - progress) * travel;
-        const float offset_x = context->modal_sheet_edge == PLAINROOT_UI_SHEET_END
-            ? (rtl ? -offset : offset)
+        const float offset_x = end_sheet || start_sheet
+            ? ((end_sheet ? rtl : !rtl) ? -offset : offset)
             : 0.0F;
         const float offset_y = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
             ? offset

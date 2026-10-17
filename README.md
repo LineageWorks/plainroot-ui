@@ -37,9 +37,11 @@ The current foundation provides:
   clip glyph drawing to their assigned logical bounds;
 - raised, flat, and outlined button styles; split buttons with separate primary
   and secondary actions; and horizontal, single-selection button groups;
-- in-window modal overlays, bottom sheets, and logical-end side sheets with a
+- in-window modal overlays, bottom sheets, and logical-start/end side sheets with a
   dimmed backdrop, modal input routing, Escape handling, animated sheet
   dismissal, and focus restoration when dismissed;
+- theme-scaled title-large labels, container minimum sizes, and semantic surface
+  defaults for composed components such as the Toolkit app bar;
 - context v2 font options that pass OpenType variation axes through to
   `plainroot-render` and the rendering backend.
 
@@ -127,6 +129,13 @@ children to a `List`, then compose ordinary widgets inside each row; in RTL
 layouts their child order mirrors so trailing actions remain at the logical end.
 Control padding uses the named spacing tokens and follows the active theme
 scale.
+
+The Toolkit small app bar composes a label using
+`PLAINROOT_UI_LABEL_TITLE_LARGE`, sets a 64-unit minimum height, and applies the
+theme's `SURFACE` role. These are UI-level primitives: labels can use body or
+title-large typography, containers can specify a minimum natural size, and a
+container's default surface role can be overridden by a stylesheet. Logical
+START sheets mirror to the right in RTL; logical END sheets mirror to the left.
 
 V1 contexts continue to derive the scale from `theme.spacing`. V3 context
 options accept a V2 theme directly, and `plainroot_ui_context_set_theme_v2`

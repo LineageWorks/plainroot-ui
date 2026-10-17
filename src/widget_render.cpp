@@ -694,8 +694,10 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   }
   const auto style = plainroot::ui::widgets::resolve_style_internal_v2(widget);
   const auto fill_role = [&](uint32_t fallback) {
-    return (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0
-        ? style.surface_color_role : fallback;
+    if ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0)
+      return style.surface_color_role;
+    return widget->surface_color_role != UINT32_MAX
+        ? widget->surface_color_role : fallback;
   };
   const auto emit_fill = [&](uint32_t fallback,
                              const plainroot_ui_rect_v1& bounds, float radius) {
@@ -713,8 +715,9 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       widget->role != PLAINROOT_UI_WIDGET_DATE_PICKER &&
       widget->role != PLAINROOT_UI_WIDGET_TIME_PICKER &&
       !widget->fab_button &&
-      (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
-      !emit_rectangle(context, commands, style.surface_color_role,
+      ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 ||
+       widget->surface_color_role != UINT32_MAX) &&
+      !emit_rectangle(context, commands, fill_role(widget->surface_color_role),
                       widget->bounds, widget_corner_radius(widget)))
     return false;
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX &&

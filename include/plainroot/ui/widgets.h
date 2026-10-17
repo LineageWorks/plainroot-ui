@@ -372,6 +372,8 @@ typedef enum plainroot_ui_sheet_edge_v1 {
   PLAINROOT_UI_SHEET_BOTTOM = 1,
   /* Logical inline-end: right in LTR and left in RTL. */
   PLAINROOT_UI_SHEET_END = 2,
+  /* Logical inline-start: left in LTR and right in RTL. */
+  PLAINROOT_UI_SHEET_START = 3,
 } plainroot_ui_sheet_edge_v1;
 
 typedef struct plainroot_ui_modal_options_v1 {
@@ -589,6 +591,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);
+typedef enum plainroot_ui_label_typography_v1 {
+  PLAINROOT_UI_LABEL_BODY = 1,
+  /* MD3 title-large: 22 logical units at the default 16-unit body size.
+   * Scales with the theme's text size, including ellipsis and live theme changes. */
+  PLAINROOT_UI_LABEL_TITLE_LARGE = 2,
+} plainroot_ui_label_typography_v1;
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_label_set_typography_v1(
+    plainroot_ui_widget *label, uint32_t typography);
 /* Cards are non-interactive content containers. Add vertically arranged
  * content as children; the card applies Material 3 padding, spacing, shape,
  * and one of the elevated, filled, or outlined surface treatments. */
@@ -751,7 +761,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_list_box_set_value_v1(
     plainroot_ui_widget *list_box, int32_t value);
 /* A single-selection navigation drawer. Destinations use the same stable
  * integer value contract as list-box options, with MD3 drawer styling and
- * selected semantics. */
+ * selected semantics. Arrow keys move focus without changing selection;
+ * Enter/Space activate the focused destination. Home/End move focus to the
+ * first/last enabled destination. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_navigation_drawer_create_v1(
     plainroot_ui_context *context, float flex_weight,
     plainroot_ui_value_changed_fn changed, void *user_data);
@@ -1031,7 +1043,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_show_modal_v1(
     plainroot_ui_modal_dismissed_fn dismissed, void *user_data);
 /* Opens a modal sheet with the same focus, backdrop, and dismissal behavior as
  * a modal. Bottom sheets sit at the bottom edge; END sheets follow logical
- * inline-end and therefore move to the left in RTL. Zero width/height selects
+ * inline-end and therefore move to the left in RTL. START sheets mirror this
+ * at inline-start, for navigation drawers. Zero width/height selects
  * a desktop-friendly preferred size constrained to the window. The dismissed
  * callback runs after the exit motion completes, or immediately when motion
  * is disabled by the theme. */
@@ -1050,6 +1063,14 @@ plainroot_ui_context_dismiss_modal_immediately_v1(
     plainroot_ui_context *context);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_flex_v1(
     plainroot_ui_widget *widget, float flex_weight);
+/* Lower bounds for natural measurement, before margins. Zero clears an axis.
+ * Parent constraints can still shrink the assigned bounds in a small window. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_minimum_size_v1(
+    plainroot_ui_widget *widget, float width, float height);
+/* Default semantic surface for a container, below stylesheet declarations.
+ * UINT32_MAX clears it. Does not change layout or rounded-corner policy. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_surface_color_role_v1(
+    plainroot_ui_widget *widget, uint32_t color_role);
 /* Rounded widget surfaces inherit the context theme radius by default. Set an
  * override from 0 through 256 logical units, or reset to follow future theme
  * changes. The getter returns the effective radius and whether it still

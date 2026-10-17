@@ -246,7 +246,7 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
   const auto result = make_text_layout(widget->owner, text,
                                       widget->owner->text_context, &layout,
                                       &metrics,
-                                      text_direction_internal(widget));
+                                      text_direction_internal(widget), widget->label_text_scale);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
   plainroot_render_text_layout* display_layout = nullptr;
   if (widget->field_mode == 2) {
@@ -748,7 +748,8 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
       plainroot_render_text_metrics_v1 metrics{};
       metrics.struct_size = sizeof(metrics);
       const auto result = plainroot::ui::widgets::make_text_layout(
-          context, owned->text, context->text_context, &next, &metrics);
+          context, owned->text, context->text_context, &next, &metrics,
+          plainroot::ui::widgets::text_direction_internal(owned.get()), owned->label_text_scale);
       if (result != PLAINROOT_UI_RESULT_OK) {
         context->theme = original_theme;
         return result;

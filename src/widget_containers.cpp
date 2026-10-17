@@ -22,6 +22,28 @@ plainroot_ui_widget* create_layout(plainroot_ui_context* context, uint32_t role,
 
 }  // namespace
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_minimum_size_v1(
+    plainroot_ui_widget* widget, float width, float height) {
+  if (widget == nullptr || !valid_extent(width) || !valid_extent(height) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->minimum_width = width;
+  widget->minimum_height = height;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_surface_color_role_v1(
+    plainroot_ui_widget* widget, uint32_t color_role) {
+  if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      !plainroot::ui::widgets::is_container(widget) ||
+      (color_role != UINT32_MAX && color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->surface_color_role = color_role;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_padding_create_v1(
     plainroot_ui_context* context, float left, float top, float right,
     float bottom, float flex_weight) {

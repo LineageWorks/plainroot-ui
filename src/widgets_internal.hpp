@@ -371,7 +371,10 @@ struct plainroot_ui_context {
   plainroot_ui_widget* tooltip_visible = nullptr;
   std::chrono::steady_clock::time_point tooltip_show_at{};
   bool pointer_modality = false;
+  bool tab_navigation_pending = false;
   bool tab_navigation_held = false;
+  bool tab_navigation_backwards = false;
+  std::chrono::steady_clock::time_point tab_navigation_started_at{};
   bool tooltip_refresh_pending = false;
   plainroot_ui_widget* focused = nullptr;
   size_t focused_link_run = static_cast<size_t>(-1);

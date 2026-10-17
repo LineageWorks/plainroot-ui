@@ -9,6 +9,8 @@
 
 namespace {
 
+constexpr auto kTabHoldNavigationDelay = std::chrono::milliseconds(300);
+
 bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
   return x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width &&
          y < bounds.y + bounds.height;
@@ -340,6 +342,19 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
     target.widget->active_link_run = target.link_run;
   plainroot::ui::widgets::scroll_area_keep_visible_internal(
       context, context->focused);
+}
+
+void advance_tab_focus(plainroot_ui_context* context, bool backwards) {
+  auto* focused = context->focused;
+  if (focused != nullptr && focused->parent != nullptr &&
+      focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+      context->open_dropdown == focused->parent)
+    (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
+  if (context->open_menu != nullptr)
+    plainroot::ui::widgets::menu_close_internal(context, true);
+  context->pointer_modality = false;
+  context->tooltip_refresh_pending = true;
+  focus_next(context, backwards);
 }
 
 bool arrow_key(uint32_t key) {
@@ -979,6 +994,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    context->tab_navigation_pending = false;
     context->tab_navigation_held = false;
     context->focused = nullptr;
     context->focused_link_run = static_cast<size_t>(-1);
@@ -1013,6 +1029,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
       if (event->key == PLAINROOT_UI_KEY_TAB) {
+        const auto elapsed = std::chrono::steady_clock::now() -
+                             context->tab_navigation_started_at;
+        if (context->tab_navigation_pending &&
+            !context->tab_navigation_held &&
+            elapsed < kTabHoldNavigationDelay)
+          advance_tab_focus(context, context->tab_navigation_backwards);
+        context->tab_navigation_pending = false;
         context->tab_navigation_held = false;
         return PLAINROOT_UI_RESULT_OK;
       }
@@ -1361,6 +1384,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
+        if (context->tab_navigation_pending &&
+            !context->tab_navigation_held &&
+            std::chrono::steady_clock::now() -
+                    context->tab_navigation_started_at >=
+                kTabHoldNavigationDelay)
+          context->tab_navigation_held = true;
         if (context->tab_navigation_held && arrow_key(event->key)) {
           focus_directional(context, event->key);
           return PLAINROOT_UI_RESULT_OK;
@@ -1387,15 +1416,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (event->key == PLAINROOT_UI_KEY_TAB) {
-          if (!context->tab_navigation_held) {
-            if (focused != nullptr && focused->parent != nullptr &&
-                focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
-                context->open_dropdown == focused->parent)
-              (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
-            if (context->open_menu != nullptr)
-              plainroot::ui::widgets::menu_close_internal(context, true);
-            focus_next(context,
-                (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
+          if (!context->tab_navigation_pending &&
+              !context->tab_navigation_held) {
+            context->tab_navigation_pending = true;
+            context->tab_navigation_backwards =
+                (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0;
+            context->tab_navigation_started_at =
+                std::chrono::steady_clock::now();
+          } else if (context->tab_navigation_pending &&
+                     std::chrono::steady_clock::now() -
+                             context->tab_navigation_started_at >=
+                         kTabHoldNavigationDelay) {
             context->tab_navigation_held = true;
           }
           return PLAINROOT_UI_RESULT_OK;

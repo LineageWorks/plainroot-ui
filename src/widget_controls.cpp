@@ -99,7 +99,27 @@ void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
       break;
     }
   }
-  const size_t visible = std::max<size_t>(1, widget->visible_lines);
+  size_t visible = std::max<size_t>(1, widget->visible_lines);
+  if (widget->bounds.height > 0.0F) {
+    const auto* context = widget->owner;
+    const float inset_top = styled_padding_internal(
+        widget, 1, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
+    const float inset_bottom = styled_padding_internal(
+        widget, 3, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
+    const float outline = context != nullptr && context->focused == widget
+        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
+    const auto& first = widget->text_lines.front();
+    const float line_height = std::max(
+        1.0F, first.metrics.ascent + first.metrics.descent +
+                  first.metrics.line_gap);
+    const float content_height = std::max(
+        0.0F, widget->bounds.height - 2.0F * outline - inset_top -
+                  inset_bottom);
+    const size_t physically_visible = std::max<size_t>(
+        1, static_cast<size_t>(std::floor(content_height / line_height)));
+    visible = std::min(visible, physically_visible);
+  }
+  const size_t previous_first = widget->first_visible_line;
   if (cursor_line < widget->first_visible_line)
     widget->first_visible_line = cursor_line;
   else if (cursor_line >= widget->first_visible_line + visible)
@@ -108,6 +128,8 @@ void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
                                ? widget->text_lines.size() - visible
                                : 0;
   widget->first_visible_line = std::min(widget->first_visible_line, max_first);
+  if (widget->first_visible_line != previous_first && widget->owner != nullptr)
+    mark_dirty(widget->owner);
 }
 
 }  // namespace plainroot::ui::widgets

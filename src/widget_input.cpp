@@ -1852,6 +1852,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    event->key != PLAINROOT_UI_KEY_CUT) {
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         }
+        if (context->focused != nullptr &&
+            context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+          plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+              context->focused);
         return PLAINROOT_UI_RESULT_OK;
       }
       default: return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

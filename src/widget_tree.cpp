@@ -876,8 +876,9 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
           projected.base.colors[PLAINROOT_UI_COLOR_ACCENT]);
   project(PLAINROOT_UI_COLOR_ON_PRIMARY_V3,
           projected.base.colors[PLAINROOT_UI_COLOR_ON_ACCENT]);
-  project(PLAINROOT_UI_COLOR_PRIMARY_V3,
-          projected.base.colors[PLAINROOT_UI_COLOR_FOCUS]);
+  std::copy(theme->colors[PLAINROOT_UI_COLOR_FOCUS],
+            theme->colors[PLAINROOT_UI_COLOR_FOCUS] + 4,
+            projected.base.colors[PLAINROOT_UI_COLOR_FOCUS]);
   project(PLAINROOT_UI_COLOR_ERROR_V3,
           projected.base.colors[PLAINROOT_UI_COLOR_DANGER]);
   const auto result = plainroot_ui_context_set_theme_v2(context, &projected);

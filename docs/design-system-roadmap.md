@@ -92,8 +92,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
   sheet widths at 640/420 units. V2 sheet presentation also offers opt-in
   handle-based drag dismissal. Gestures that begin in content remain owned by
   its widgets, so scrollable content keeps its normal pointer behavior.
-- Keep validating focus contrast and disabled/invalid states against custom
-  appearance palettes, including high-contrast mode.
+- High-contrast theme application now preserves its dedicated focus color;
+  regression coverage checks the emitted focus ring. Continue validating
+  disabled and invalid states against custom appearance palettes.
 
 ## Delivered component work
 

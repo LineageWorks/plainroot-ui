@@ -54,13 +54,44 @@ bool has_button_full_fill_or_focus_ring(plainroot_ui_context* context,
     const bool full_fill = near(command.base.x, rect.x) &&
         near(command.base.y, rect.y) && near(command.base.width, rect.width) &&
         near(command.base.height, rect.height);
-    const bool top_focus_ring = near(command.base.x, rect.x) &&
-        near(command.base.y, rect.y) && near(command.base.width, rect.width) &&
-        command.base.height > 1.0F && command.base.height < rect.height * 0.5F;
+    const bool top_focus_ring = command.base.x >= rect.x &&
+        near(command.base.y, rect.y) &&
+        command.base.x + command.base.width <= rect.x + rect.width &&
+        command.base.width > 1.0F && command.base.width < rect.width &&
+        command.base.height > 0.5F && command.base.height < rect.height * 0.5F;
     if ((focus_ring && top_focus_ring) || (!focus_ring && full_fill)) {
       found = true;
       break;
     }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return found;
+}
+
+bool has_button_focus_color(plainroot_ui_context* context,
+                            plainroot_ui_widget* button,
+                            const float expected[4]) {
+  const auto rect = bounds(button);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted = plainroot_ui_context_emit_v1(context, commands) ==
+      PLAINROOT_UI_RESULT_OK;
+  bool found = false;
+  for (size_t index = 0; emitted &&
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_RECTANGLE ||
+        command.base.x < rect.x || !near(command.base.y, rect.y) ||
+        command.base.x + command.base.width > rect.x + rect.width ||
+        command.base.width <= 1.0F || command.base.width >= rect.width ||
+        command.base.height <= 0.5F || command.base.height >= rect.height * 0.5F)
+      continue;
+    found = true;
+    for (size_t channel = 0; channel < 4; ++channel)
+      found = found && near(command.base.color[channel], expected[channel]);
+    if (found) break;
   }
   plainroot_render_command_list_v2_destroy(commands);
   return found;
@@ -193,15 +224,31 @@ int main() {
                        PLAINROOT_UI_RESULT_OK &&
                        layout(ui, 0, 0, 240, 120) &&
                        !has_button_state_layer(ui, button, 0.10F) &&
-                       !has_button_state_layer(ui, button, 0.08F) &&
-                       !has_button_full_fill_or_focus_ring(ui, button, false) &&
-                       has_button_full_fill_or_focus_ring(ui, button, true),
-                   "focus remains a ring without filling the button face");
+                       !has_button_state_layer(ui, button, 0.08F),
+                   "pointer exit clears button state layers") &&
+           require(!has_button_full_fill_or_focus_ring(ui, button, false),
+                   "text and outlined focus do not fill the button face") &&
+           require(has_button_full_fill_or_focus_ring(ui, button, true),
+                   "focused button emits a ring");
   };
   if (!check_button_style_layer(PLAINROOT_UI_BUTTON_STYLE_OUTLINED,
                                 "outlined button draws a pressed state layer") ||
       !check_button_style_layer(PLAINROOT_UI_BUTTON_STYLE_TEXT,
                                 "text button draws a pressed state layer"))
+    return 1;
+
+  plainroot_ui_theme_v3 high_contrast{};
+  high_contrast.struct_size = sizeof(high_contrast);
+  if (!require(plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_HIGH_CONTRAST,
+                                            &high_contrast) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_theme_v3(ui, &high_contrast) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   layout(ui, 0, 0, 240, 120) &&
+                   has_button_focus_color(
+                       ui, button,
+                       high_contrast.colors[PLAINROOT_UI_COLOR_FOCUS]),
+               "high-contrast theme keeps its distinct focus indicator"))
     return 1;
 
   const auto rect = bounds(field);

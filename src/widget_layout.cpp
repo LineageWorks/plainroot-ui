@@ -28,11 +28,13 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
     if (widget->active_index < widget->children.size() &&
         needs_width_aware_height(widget->children[widget->active_index]))
       return true;
+    // Retained pages affect the switcher's measured height even when they
+    // contain only fixed-size widgets. Otherwise a taller outgoing page can
+    // be laid out in too little space while hosted by a scroll area.
     return (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
             widget->role == PLAINROOT_UI_WIDGET_TABS) &&
         widget->has_outgoing_view &&
-        widget->outgoing_view_index < widget->children.size() &&
-        needs_width_aware_height(widget->children[widget->outgoing_view_index]);
+        widget->outgoing_view_index < widget->children.size();
   }
   if (widget->role == PLAINROOT_UI_WIDGET_OVERLAY)
     return std::any_of(widget->children.begin(), widget->children.end(),

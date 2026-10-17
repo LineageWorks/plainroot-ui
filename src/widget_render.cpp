@@ -546,7 +546,7 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
   if (rtl && align_end)
     command.base.x = widget->bounds.x + widget->bounds.width - x_offset -
                      std::abs(metrics.advance_x);
-  const float text_height = metrics.ascent + metrics.descent;
+  const float text_height = metrics.ascent + metrics.descent + metrics.line_gap;
   command.base.y = widget->bounds.y +
                    (widget->bounds.height - text_height) * 0.5F +
                    metrics.ascent + y_offset;
@@ -625,7 +625,7 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const size_t source_end = source_begin + fragment.source_length;
     const float x = widget->bounds.x + fragment.x;
     const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
-    const float text_height = metrics.ascent + metrics.descent;
+    const float text_height = metrics.ascent + metrics.descent + metrics.line_gap;
     const bool selected = has_selection && selection_begin < source_end &&
                           selection_end > source_begin;
     if (selected) {

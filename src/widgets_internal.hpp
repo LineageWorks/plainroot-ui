@@ -97,6 +97,9 @@ struct plainroot_ui_widget {
   float minimum_width = 0.0F;
   float minimum_height = 0.0F;
   float label_text_scale = 1.0F;
+  float label_font_weight = 400.0F;
+  float label_letter_spacing = 0.0F;
+  float label_line_height = 0.0F;
   uint32_t surface_color_role = UINT32_MAX;
   float icon_size = 0.0F;
   float padding_left = 0.0F;
@@ -474,7 +477,8 @@ plainroot_ui_result_v1 make_text_layout(
     plainroot_render_text_layout** layout,
     plainroot_render_text_metrics_v1* metrics,
     uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT,
-    float text_scale = 1.0F);
+    float text_scale = 1.0F, float font_weight = 400.0F,
+    float letter_spacing = 0.0F, float line_height = 0.0F);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 

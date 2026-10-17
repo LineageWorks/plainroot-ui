@@ -5,12 +5,18 @@
 
 namespace {
 
-float typography_scale(uint32_t typography) {
-  // Material 3's default type scale, relative to the UI's 16-unit body size.
-  constexpr std::array<float, 16> sizes{
-      0.0F, 16.0F, 22.0F, 57.0F, 45.0F, 36.0F, 32.0F, 28.0F,
-      24.0F, 16.0F, 14.0F, 14.0F, 12.0F, 14.0F, 12.0F, 11.0F};
-  return typography < sizes.size() ? sizes[typography] / 16.0F : 0.0F;
+struct TypeMetrics { float size, line_height, weight, tracking; };
+
+TypeMetrics typography_metrics(uint32_t typography) {
+  // Material 3 type scale; sizes are relative to the 16-unit body baseline.
+  constexpr std::array<TypeMetrics, 16> values{{
+      {}, {16, 24, 400, 0.5F}, {22, 28, 400, 0.0F},
+      {57, 64, 400, -0.25F}, {45, 52, 400, 0.0F}, {36, 44, 400, 0.0F},
+      {32, 40, 400, 0.0F}, {28, 36, 400, 0.0F}, {24, 32, 400, 0.0F},
+      {16, 24, 500, 0.15F}, {14, 20, 500, 0.1F}, {14, 20, 400, 0.25F},
+      {12, 16, 400, 0.4F}, {14, 20, 500, 0.1F}, {12, 16, 500, 0.5F},
+      {11, 16, 500, 0.5F}}};
+  return typography < values.size() ? values[typography] : TypeMetrics{};
 }
 
 }  // namespace
@@ -19,20 +25,38 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_label_set_typography_v1(
     plainroot_ui_widget* label, uint32_t typography) {
   if (label == nullptr || label->role != PLAINROOT_UI_WIDGET_LABEL ||
       !plainroot::ui::widgets::owns_widget(label->owner, label) ||
-      typography_scale(typography) <= 0.0F)
+      typography_metrics(typography).size <= 0.0F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  const float scale = typography_scale(typography);
+  const auto metrics = typography_metrics(typography);
+  const float scale = metrics.size / 16.0F;
   const float old = label->label_text_scale;
+  const float old_weight = label->label_font_weight;
+  const float old_tracking = label->label_letter_spacing;
+  const float old_line_height = label->label_line_height;
   try {
     label->label_text_scale = scale;
+    label->label_font_weight = metrics.weight;
+    label->label_letter_spacing = metrics.tracking;
+    label->label_line_height = metrics.line_height;
     const auto result = plainroot::ui::widgets::set_widget_text_internal(label, label->text);
-    if (result != PLAINROOT_UI_RESULT_OK) label->label_text_scale = old;
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      label->label_text_scale = old;
+      label->label_font_weight = old_weight;
+      label->label_letter_spacing = old_tracking;
+      label->label_line_height = old_line_height;
+    }
     return result;
   } catch (const std::bad_alloc&) {
     label->label_text_scale = old;
+    label->label_font_weight = old_weight;
+    label->label_letter_spacing = old_tracking;
+    label->label_line_height = old_line_height;
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
     label->label_text_scale = old;
+    label->label_font_weight = old_weight;
+    label->label_letter_spacing = old_tracking;
+    label->label_line_height = old_line_height;
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   }
 }

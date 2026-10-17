@@ -50,30 +50,36 @@ plainroot_ui_result_v1 make_text_layout(
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
     plainroot_render_text_metrics_v1* metrics, uint32_t text_direction,
-    float text_scale) {
+    float text_scale, float font_weight, float letter_spacing,
+    float line_height) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
-  plainroot_render_text_layout_options_v1 options{};
+  plainroot_render_text_layout_options_v2 options{};
   options.struct_size = sizeof(options);
-  options.utf8 = text.data();
-  options.utf8_length = static_cast<uint32_t>(text.size());
-  options.font_size = context->theme.font_size * text_scale;
+  options.base.struct_size = sizeof(options.base);
+  options.base.utf8 = text.data();
+  options.base.utf8_length = static_cast<uint32_t>(text.size());
+  options.base.font_size = context->theme.font_size * text_scale;
+  options.font_weight = font_weight;
+  const float ui_scale = context->theme.font_size / 16.0F;
+  options.letter_spacing = letter_spacing * ui_scale;
+  options.line_height = line_height * ui_scale;
   const uint32_t direction =
       text_direction == PLAINROOT_UI_TEXT_DIRECTION_INHERIT
           ? context->text_direction : text_direction;
-  options.direction = direction == PLAINROOT_UI_TEXT_RTL
+  options.base.direction = direction == PLAINROOT_UI_TEXT_RTL
                           ? PLAINROOT_RENDER_TEXT_RTL
                           : PLAINROOT_RENDER_TEXT_LTR;
   // A single run can contain both a Latin product name and Arabic prose.
   // HarfBuzz's segment-property guess would otherwise treat the Arabic as
   // Latin when the run starts with that product name, preventing joining.
   if (contains_arabic_script(text))
-    options.script_tag = PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
-  options.language = context->language.empty() ? nullptr : context->language.c_str();
+    options.base.script_tag = PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
+  options.base.language = context->language.empty() ? nullptr : context->language.c_str();
   plainroot_render_text_layout* value =
-      plainroot_render_text_layout_create_v1(text_context, &options);
+      plainroot_render_text_layout_create_v2(text_context, &options);
   if (value == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   plainroot_render_text_metrics_v1 measured{};

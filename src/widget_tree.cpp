@@ -246,7 +246,10 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
   const auto result = make_text_layout(widget->owner, text,
                                       widget->owner->text_context, &layout,
                                       &metrics,
-                                      text_direction_internal(widget), widget->label_text_scale);
+                                      text_direction_internal(widget), widget->label_text_scale,
+                                      widget->label_font_weight,
+                                      widget->label_letter_spacing,
+                                      widget->label_line_height);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
   plainroot_render_text_layout* display_layout = nullptr;
   if (widget->field_mode == 2) {

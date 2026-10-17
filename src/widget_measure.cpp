@@ -271,6 +271,7 @@ plainroot_ui_natural_size natural_content_size_internal(
     return {std::max(180.0F, text_width + pad_left + pad_right + indicator),
             std::max(plainroot::ui::material::kDropdownHeight,
                 widget->text_metrics.ascent + widget->text_metrics.descent +
+                    widget->text_metrics.line_gap +
                     pad_top + pad_bottom)};
   }
   if (widget->role == PLAINROOT_UI_WIDGET_MENU) {
@@ -286,6 +287,7 @@ plainroot_ui_natural_size natural_content_size_internal(
   if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
     const float height = std::max(48.0F,
         widget->text_metrics.ascent + widget->text_metrics.descent +
+            widget->text_metrics.line_gap +
             widget->padding_top + widget->padding_bottom);
     return {widget->text_metrics.advance_x + widget->padding_left +
                 widget->padding_right +
@@ -338,7 +340,8 @@ plainroot_ui_natural_size natural_content_size_internal(
   if (is_container(widget)) return measure_layout(widget);
 
   const float text_height =
-      widget->text_metrics.ascent + widget->text_metrics.descent;
+      widget->text_metrics.ascent + widget->text_metrics.descent +
+      widget->text_metrics.line_gap;
   if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
       widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
       widget->role == PLAINROOT_UI_WIDGET_CHIP ||

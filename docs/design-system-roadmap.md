@@ -11,18 +11,18 @@ keyboard-first interaction, and the Plainroot project boundaries.
 - `plainroot-render` shapes one font per run and supports OpenType variation
   axes. The caller currently owns fallback and font selection.
 - `plainroot-ui` accepts an ordered, copied font set and exposes the Material 3
-  display, headline, title, body, and label size roles. Buttons and menu items
-  use label-large sizing. Full line-height, tracking, and weight control still
-  needs support from the render text-run API.
+  display, headline, title, body, and label roles. Buttons and menu items use
+  label-large sizing. The render text-run V2 API now supports variable-font
+  weight, grapheme-cluster letter spacing, and line height, and the named UI
+  roles apply their size, weight, tracking, and line-height metrics.
 - `plainroot-toolkit` resolves system fonts through Fontconfig and selects
   language/script-aware faces for UI contexts. Fontconfig stays private to
   toolkit; no Fontconfig objects or host paths enter public APIs.
 
 ### Direction
 
-1. Improve render text-run metrics for line-height, tracking, and weight so
-   named typography roles can express their full metrics without distorting
-   layout measurements.
+1. Done: add versioned text-run and paragraph typography options and wire them
+   to the named Material 3 typography roles.
 2. Let `plainroot-ui` split mixed-script text into fallback-safe shaped runs;
    `plainroot-render` remains renderer-neutral and keeps its
    single-font-per-run contract.

@@ -270,6 +270,7 @@ struct plainroot_ui_widget {
   double range_value = 0.0;
   uint32_t field_mode = 0;
   bool checked = false;
+  bool form_supporting_text = false;
   bool dropdown_open = false;
   bool menu_open = false;
   bool menu_has_pointer_position = false;

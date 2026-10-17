@@ -16,8 +16,13 @@ float widget_corner_radius(const plainroot_ui_widget* widget) {
   if (widget->corner_radius_override >= 0.0F)
     return widget->corner_radius_override;
   const auto style = plainroot::ui::widgets::resolve_style_internal(widget);
-  return (style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) != 0
-             ? style.corner_radius : widget->owner->theme.control_radius;
+  if ((style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) != 0)
+    return style.corner_radius;
+  if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
+      widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON)
+    return std::min(20.0F, widget->bounds.height * 0.5F);
+  if (widget->role == PLAINROOT_UI_WIDGET_CARD) return 12.0F;
+  return widget->owner->theme.control_radius;
 }
 
 float interaction_state_opacity(const plainroot_ui_widget* widget,
@@ -152,17 +157,30 @@ bool emit_style_border(plainroot_ui_context* context,
   return true;
 }
 
+enum class ElevationLevel { level1, level2, level3 };
+
 bool emit_card_shadow(plainroot_ui_context* context,
                       plainroot_render_command_list_v2* commands,
-                      const plainroot_ui_rect_v1& bounds, float radius) {
-  float shadow[4];
-  std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].begin(),
-            context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].end(),
-            shadow);
-  shadow[3] *= 0.14F;
-  auto shadow_bounds = bounds;
-  shadow_bounds.y += 2.0F;
-  return emit_rectangle_rgba(context, commands, shadow, shadow_bounds, radius);
+                      const plainroot_ui_rect_v1& bounds, float radius,
+                      ElevationLevel level = ElevationLevel::level1) {
+  const float offsets[3] = {1.0F, 2.0F, 4.0F};
+  const float opacities[3] = {0.10F, 0.07F, 0.035F};
+  const float level_scale = level == ElevationLevel::level3 ? 1.5F
+      : level == ElevationLevel::level2 ? 1.2F : 1.0F;
+  for (size_t index = 0; index < std::size(offsets); ++index) {
+    float shadow[4];
+    std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].begin(),
+              context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].end(),
+              shadow);
+    shadow[3] *= opacities[index] * level_scale;
+    auto shadow_bounds = bounds;
+    shadow_bounds.y += offsets[index] * level_scale;
+    shadow_bounds.x -= offsets[index] * 0.15F * level_scale;
+    shadow_bounds.width += offsets[index] * 0.30F * level_scale;
+    if (!emit_rectangle_rgba(context, commands, shadow, shadow_bounds, radius))
+      return false;
+  }
+  return true;
 }
 
 bool emit_card_outline(plainroot_ui_context* context,
@@ -287,40 +305,92 @@ bool emit_chip_outline(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_rounded_outline_rgba(
+    plainroot_ui_context* context,
+    plainroot_render_command_list_v2* commands,
+    const plainroot_ui_rect_v1& bounds, float radius, float requested_width,
+    const float color[4]) {
+  const float width = std::min(std::max(2.0F, requested_width),
+      std::min(bounds.width, bounds.height) * 0.5F);
+  if (width <= 0.0F) return true;
+  radius = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
+  const float inner_width = std::max(0.0F, bounds.width - 2.0F * width);
+  const float inner_height = std::max(0.0F, bounds.height - 2.0F * width);
+  const float inner_radius = std::max(0.0F, radius - width);
+  for (float row = 0.0F; row < bounds.height; row += 1.0F) {
+    const float row_height = std::min(1.0F, bounds.height - row);
+    const float sample_y = row + row_height * 0.5F;
+    float outer_inset = 0.0F;
+    const float outer_corner_y = sample_y < radius
+        ? radius - sample_y
+        : sample_y > bounds.height - radius
+            ? sample_y - (bounds.height - radius) : 0.0F;
+    if (outer_corner_y > 0.0F)
+      outer_inset = radius - std::sqrt(std::max(
+          0.0F, radius * radius - outer_corner_y * outer_corner_y));
+    const float outer_width = std::max(0.0F,
+        bounds.width - 2.0F * outer_inset);
+    const float inner_y = sample_y - width;
+    const bool has_inner_row = inner_width > 0.0F && inner_height > 0.0F &&
+                               inner_y >= 0.0F && inner_y <= inner_height;
+    if (!has_inner_row) {
+      if (outer_width > 0.0F) {
+        const plainroot_ui_rect_v1 edge{sizeof(edge),
+            bounds.x + outer_inset, bounds.y + row, outer_width, row_height};
+        if (!emit_rectangle_rgba(context, commands, color, edge, 0.0F))
+          return false;
+      }
+      continue;
+    }
+    float inner_left = bounds.x + bounds.width - outer_inset;
+    float inner_right = bounds.x + outer_inset;
+    {
+      float inner_inset = 0.0F;
+      const float inner_corner_y = inner_y < inner_radius
+          ? inner_radius - inner_y
+          : inner_y > inner_height - inner_radius
+              ? inner_y - (inner_height - inner_radius) : 0.0F;
+      if (inner_corner_y > 0.0F)
+        inner_inset = inner_radius - std::sqrt(std::max(
+            0.0F, inner_radius * inner_radius -
+                      inner_corner_y * inner_corner_y));
+      inner_left = bounds.x + width + inner_inset;
+      inner_right = bounds.x + width + inner_width - inner_inset;
+    }
+    const float left_width = std::max(0.0F, inner_left -
+        (bounds.x + outer_inset));
+    const float right_width = std::max(0.0F,
+        bounds.x + bounds.width - outer_inset - inner_right);
+    if (left_width > 0.0F) {
+      const plainroot_ui_rect_v1 left{sizeof(left), bounds.x + outer_inset,
+          bounds.y + row, left_width, row_height};
+      if (!emit_rectangle_rgba(context, commands, color, left, 0.0F))
+        return false;
+    }
+    if (right_width > 0.0F) {
+      const plainroot_ui_rect_v1 right{sizeof(right), inner_right,
+          bounds.y + row, right_width, row_height};
+      if (!emit_rectangle_rgba(context, commands, color, right, 0.0F))
+        return false;
+    }
+  }
+  return true;
+}
+
 bool emit_button_focus_ring(plainroot_ui_context* context,
                             plainroot_render_command_list_v2* commands,
                             const plainroot_ui_rect_v1& bounds, float radius,
                             float requested_width) {
-  const float width = std::min(std::max(2.0F, requested_width),
-      std::min(bounds.width, bounds.height) * 0.5F);
-  if (width <= 0.0F) return true;
-  const plainroot_ui_rect_v1 edges[] = {
-      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y, bounds.width, width},
-      {sizeof(plainroot_ui_rect_v1), bounds.x,
-       bounds.y + bounds.height - width, bounds.width, width},
-      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + width, width,
-       std::max(0.0F, bounds.height - 2.0F * width)},
-      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - width,
-       bounds.y + width, width,
-       std::max(0.0F, bounds.height - 2.0F * width)},
-  };
-  for (size_t index = 0; index < std::size(edges); ++index) {
-    const float edge_radius = index < 2
-        ? std::min(radius, width * 0.5F) : 0.0F;
-    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
-                        edges[index], edge_radius))
-      return false;
-  }
-  return true;
+  return emit_rounded_outline_rgba(
+      context, commands, bounds, radius, requested_width,
+      context->semantic_colors[PLAINROOT_UI_COLOR_FOCUS].data());
 }
 
 bool emit_raised_button_shadow(
     plainroot_ui_context* context, plainroot_render_command_list_v2* commands,
     const plainroot_ui_rect_v1& bounds, float radius) {
-  constexpr float drop_shadow[4]{0.0F, 0.0F, 0.0F, 0.28F};
-  plainroot_ui_rect_v1 drop = bounds;
-  drop.y += 3.0F;
-  return emit_rectangle_rgba(context, commands, drop_shadow, drop, radius);
+  return emit_card_shadow(context, commands, bounds, radius,
+                          ElevationLevel::level1);
 }
 
 bool emit_scrim(plainroot_ui_context* context,
@@ -1202,13 +1272,14 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       if ((fab_style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) != 0)
         radius = fab_style.corner_radius;
       if (widget->enabled && !emit_card_shadow(context, commands,
-                                                widget->bounds, radius))
+                                                widget->bounds, radius,
+                                                ElevationLevel::level3))
         return false;
 
       plainroot_ui_rect_v1 face = widget->bounds;
       float face_radius = radius;
       if (focused) {
-        const float outer = context->theme.focus_width;
+        const float outer = std::max(2.0F, context->theme.focus_width);
         if (!emit_button_focus_ring(context, commands, widget->bounds,
                                     radius, outer))
           return false;
@@ -1290,7 +1361,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       const float radius = widget->bounds.height * 0.5F;
       plainroot_ui_rect_v1 face = widget->bounds;
       if (focused) {
-        const float outer = context->theme.focus_width;
+        const float outer = std::max(2.0F, context->theme.focus_width);
         if (!emit_button_focus_ring(context, commands, widget->bounds,
                                     radius, outer))
           return false;
@@ -1332,22 +1403,25 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL;
     const bool snackbar_action = widget->parent != nullptr &&
         widget->parent->role == PLAINROOT_UI_WIDGET_SNACKBAR;
-    const uint32_t foreground = snackbar_action
+    const uint32_t active_foreground = snackbar_action
         ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
         : tonal
         ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
         : (text_button || outlined || elevated
                ? PLAINROOT_UI_COLOR_PRIMARY_V3
                : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
-    const bool focused = context->focused == widget;
+    const uint32_t foreground = widget->enabled
+        ? active_foreground
+        : static_cast<uint32_t>(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+    const bool focused = widget->enabled && context->focused == widget;
     plainroot_ui_rect_v1 face = widget->bounds;
     float face_radius = widget_corner_radius(widget);
-    if (elevated && !focused &&
+    if (widget->enabled && elevated && !focused &&
         !emit_raised_button_shadow(context, commands, widget->bounds,
                                    widget_corner_radius(widget)))
       return false;
     if (focused) {
-      const float outer = context->theme.focus_width;
+      const float outer = std::max(2.0F, context->theme.focus_width);
       if (!emit_button_focus_ring(context, commands, widget->bounds,
                                   widget_corner_radius(widget), outer))
         return false;
@@ -1357,19 +1431,28 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       face.height = std::max(0.0F, face.height - 2.0F * outer);
       face_radius = std::max(0.0F, face_radius - outer);
     }
-    if (!outlined && !text_button) {
+    if (widget->enabled && !outlined && !text_button) {
       const uint32_t fill = tonal
           ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
           : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
                      : PLAINROOT_UI_COLOR_PRIMARY_V3;
       if (!emit_fill(fill, face, face_radius))
         return false;
+    } else if (!widget->enabled && !outlined && !text_button) {
+      auto disabled_container =
+          context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+      disabled_container[3] = 0.12F;
+      if (!emit_rectangle_rgba(context, commands, disabled_container.data(),
+                               face, face_radius))
+        return false;
     }
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
     const bool hovered = context->hovered == widget;
-    const float state_opacity = interaction_state_opacity(
-        widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
+    const float state_opacity = widget->enabled
+        ? interaction_state_opacity(widget,
+              pressed ? 0.10F : hovered ? 0.08F : 0.0F)
+        : 0.0F;
     if (state_opacity > 0.0F) {
       const uint32_t state_color = snackbar_action
           ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
@@ -1395,8 +1478,19 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                layer_radius))
         return false;
     }
-    if (outlined && !emit_button_outline(context, commands, face, face_radius))
-      return false;
+    if (outlined) {
+      if (widget->enabled) {
+        if (!emit_button_outline(context, commands, face, face_radius))
+          return false;
+      } else {
+        auto disabled_outline =
+            context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+        disabled_outline[3] = 0.12F;
+        if (!emit_rounded_outline_rgba(context, commands, face, face_radius,
+                                       1.0F, disabled_outline.data()))
+          return false;
+      }
+    }
     const float split_reserve = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON
         ? plainroot::ui::widgets::spacing_token_internal(
               context, PLAINROOT_UI_SPACE_6)
@@ -1407,20 +1501,36 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     const float pad_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, plainroot::ui::widgets::spacing_token_internal(
             context, PLAINROOT_UI_SPACE_6));
-    const float text_x = pad_left + std::max(0.0F,
-        (widget->bounds.width - pad_left - pad_right - split_reserve -
+    const bool split_rtl = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON &&
+        plainroot::ui::widgets::text_direction_internal(widget) ==
+            PLAINROOT_UI_TEXT_RTL;
+    const float content_left = pad_left + (split_rtl ? split_reserve : 0.0F);
+    const float content_right = pad_right + (!split_rtl ? split_reserve : 0.0F);
+    const float text_x = content_left + std::max(0.0F,
+        (widget->bounds.width - content_left - content_right -
          widget->text_metrics.advance_x) * 0.5F);
-    if (!emit_text(context, widget, commands, foreground, text_x))
+    const float content_opacity = widget->enabled ? 1.0F : 0.38F;
+    if (!emit_text_layout(context, widget, commands, foreground,
+                          widget->field_mode == 2 ? widget->display_layout
+                                                  : widget->text_layout,
+                          widget->field_mode == 2 ? widget->display_metrics
+                                                  : widget->text_metrics,
+                          text_x, false, content_opacity))
       return false;
     if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
-      const float divider_x = widget->bounds.x + widget->bounds.width - 25.0F;
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                       PLAINROOT_UI_TEXT_RTL;
+      const float divider_x = rtl ? widget->bounds.x + 24.0F
+          : widget->bounds.x + widget->bounds.width - 25.0F;
       plainroot_ui_rect_v1 divider{sizeof(divider), divider_x,
           widget->bounds.y + widget->bounds.height * 0.22F, 1.0F,
           widget->bounds.height * 0.56F};
       const float cy = widget->bounds.y + widget->bounds.height * 0.5F;
-      plainroot_ui_rect_v1 chevron_left{sizeof(chevron_left), divider_x + 9.0F,
+      plainroot_ui_rect_v1 chevron_left{sizeof(chevron_left),
+          rtl ? divider_x - 17.0F : divider_x + 9.0F,
           cy - 1.5F, 5.0F, 1.5F};
-      plainroot_ui_rect_v1 chevron_right{sizeof(chevron_right), divider_x + 12.0F,
+      plainroot_ui_rect_v1 chevron_right{sizeof(chevron_right),
+          rtl ? divider_x - 14.0F : divider_x + 12.0F,
           cy, 5.0F, 1.5F};
       if (!emit_rectangle(context, commands, foreground, divider, 0.0F) ||
           !emit_rectangle(context, commands, foreground, chevron_left, 0.75F) ||
@@ -1442,12 +1552,12 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else if (widget->role == PLAINROOT_UI_WIDGET_IMAGE) {
     if (!emit_image(context, commands, widget)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD) {
-    const float outline = context->focused == widget
-        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
-    if (outline > 0.0F &&
-        !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
-                        widget->bounds, widget_corner_radius(widget)))
-      return false;
+    const bool invalid = widget->parent != nullptr &&
+        widget->parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
+        !widget->parent->form_error.empty();
+    const bool focused = context->focused == widget;
+    const float outline = focused ? std::max(2.0F, context->theme.focus_width)
+                                  : 0.0F;
     plainroot_ui_rect_v1 field = widget->bounds;
     field.x += outline;
     field.y += outline;
@@ -1456,6 +1566,16 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, field,
                    std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
+    if (invalid || focused) {
+      const uint32_t outline_role = invalid
+          ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_ERROR_V3)
+          : static_cast<uint32_t>(PLAINROOT_UI_COLOR_FOCUS);
+      if (!emit_rounded_outline_rgba(
+              context, commands, field, widget_corner_radius(widget),
+              invalid && !focused ? 1.0F : outline,
+              context->semantic_colors[outline_role].data()))
+        return false;
+    }
     const float inset = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, plainroot::ui::widgets::spacing_token_internal(
             context, PLAINROOT_UI_SPACE_4));
@@ -1901,17 +2021,21 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                        indicator, indicator_radius))
           return false;
       }
-      if ((hovered || pressed) && !selected) {
-        auto state_layer = context->semantic_colors[
-            PLAINROOT_UI_COLOR_ON_SURFACE_V3];
-        state_layer[3] = pressed ? 0.12F : 0.08F;
+      if ((hovered || pressed) && widget->enabled) {
+        const uint32_t state_role = selected
+            ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+            : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+        auto state_layer = context->semantic_colors[state_role];
+        state_layer[3] = interaction_state_opacity(
+            widget, pressed ? 0.10F : 0.08F);
         if (!emit_rectangle_rgba(context, commands, state_layer.data(),
                                  widget->bounds, radius))
           return false;
       }
       if (focused &&
-          !emit_card_outline(context, commands, widget->bounds, radius,
-                             PLAINROOT_UI_COLOR_FOCUS))
+          !emit_button_focus_ring(context, commands, widget->bounds, radius,
+                                  std::max(2.0F,
+                                      context->theme.focus_width)))
         return false;
     } else if ((selected || focused) &&
                !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,
@@ -2237,7 +2361,11 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       widget->form_error_layout != nullptr &&
       !emit_text_at(context, widget, commands, widget->form_error_layout,
                     widget->form_error_metrics, PLAINROOT_UI_COLOR_ERROR_V3,
-                    widget->bounds.x,
+                    plainroot::ui::widgets::text_direction_internal(widget) ==
+                            PLAINROOT_UI_TEXT_RTL
+                        ? widget->bounds.x + widget->bounds.width -
+                              widget->form_error_metrics.advance_x
+                        : widget->bounds.x,
                     widget->bounds.y + widget->bounds.height -
                         widget->form_error_metrics.ascent -
                         widget->form_error_metrics.descent))
@@ -2279,7 +2407,8 @@ bool emit_open_menu_popup(plainroot_ui_context* context,
             ? style.surface_color_role
             : static_cast<uint32_t>(PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3);
     if (!emit_card_shadow(context, commands, menu->bounds,
-                          widget_corner_radius(menu)) ||
+                          widget_corner_radius(menu),
+                          ElevationLevel::level2) ||
         !emit_rectangle(context, commands, surface, menu->bounds,
                         widget_corner_radius(menu)))
       return false;

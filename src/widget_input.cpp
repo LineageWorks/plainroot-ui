@@ -1356,12 +1356,21 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           hit = hit_test(context->snackbar_widget, event->x, event->y);
         else hit = hit_test(hit, event->x, event->y);
         auto* activated = context->pressed == hit ? hit : nullptr;
+        const bool split_button_rtl = activated != nullptr &&
+            activated->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON &&
+            plainroot::ui::widgets::text_direction_internal(activated) ==
+                PLAINROOT_UI_TEXT_RTL;
+        const float split_button_secondary_width = activated == nullptr
+            ? 0.0F
+            : std::max(24.0F,
+                plainroot::ui::widgets::spacing_token_internal(
+                    activated->owner, PLAINROOT_UI_SPACE_6));
         const bool activate_secondary = activated != nullptr &&
             activated->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON &&
-            event->x >= activated->bounds.x + activated->bounds.width -
-                            std::max(24.0F,
-                                plainroot::ui::widgets::spacing_token_internal(
-                                    activated->owner, PLAINROOT_UI_SPACE_6));
+            (split_button_rtl
+                 ? event->x <= activated->bounds.x + split_button_secondary_width
+                 : event->x >= activated->bounds.x + activated->bounds.width -
+                                   split_button_secondary_width);
         const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);

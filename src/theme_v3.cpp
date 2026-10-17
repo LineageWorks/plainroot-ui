@@ -168,27 +168,31 @@ plainroot_ui_result_v1 plainroot_ui_theme_default_v3(
   set_color(&value, PLAINROOT_UI_COLOR_SCRIM_V3, 0.0F, 0.0F, 0.0F);
   set_color(&value, PLAINROOT_UI_COLOR_SURFACE_TINT_V3,
             value.colors[PLAINROOT_UI_COLOR_PRIMARY_V3]);
-  set_color(&value, PLAINROOT_UI_COLOR_PRIMARY_FIXED_V3, primary_container);
+  // Fixed accent roles intentionally stay the same in light and dark themes.
+  set_color(&value, PLAINROOT_UI_COLOR_PRIMARY_FIXED_V3,
+            0.918F, 0.867F, 1.0F);
   set_color(&value, PLAINROOT_UI_COLOR_PRIMARY_FIXED_DIM_V3,
-            value.colors[PLAINROOT_UI_COLOR_PRIMARY_V3]);
+            0.816F, 0.737F, 1.0F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_PRIMARY_FIXED_V3,
-            on_primary_container);
+            0.129F, 0.0F, 0.365F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_PRIMARY_FIXED_VARIANT_V3,
-            value.colors[PLAINROOT_UI_COLOR_ON_PRIMARY_V3]);
+            0.310F, 0.216F, 0.545F);
   set_color(&value, PLAINROOT_UI_COLOR_SECONDARY_FIXED_V3,
-            secondary_container);
-  set_color(&value, PLAINROOT_UI_COLOR_SECONDARY_FIXED_DIM_V3, secondary);
+            0.910F, 0.871F, 0.973F);
+  set_color(&value, PLAINROOT_UI_COLOR_SECONDARY_FIXED_DIM_V3,
+            0.800F, 0.761F, 0.863F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_SECONDARY_FIXED_V3,
-            on_secondary_container);
+            0.114F, 0.098F, 0.169F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_SECONDARY_FIXED_VARIANT_V3,
-            value.colors[PLAINROOT_UI_COLOR_ON_SECONDARY_V3]);
+            0.286F, 0.270F, 0.310F);
   set_color(&value, PLAINROOT_UI_COLOR_TERTIARY_FIXED_V3,
-            tertiary_container);
-  set_color(&value, PLAINROOT_UI_COLOR_TERTIARY_FIXED_DIM_V3, tertiary);
+            1.0F, 0.847F, 0.894F);
+  set_color(&value, PLAINROOT_UI_COLOR_TERTIARY_FIXED_DIM_V3,
+            0.937F, 0.722F, 0.784F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_TERTIARY_FIXED_V3,
-            on_tertiary_container);
+            0.192F, 0.067F, 0.114F);
   set_color(&value, PLAINROOT_UI_COLOR_ON_TERTIARY_FIXED_VARIANT_V3,
-            value.colors[PLAINROOT_UI_COLOR_ON_TERTIARY_V3]);
+            0.388F, 0.231F, 0.282F);
 
   const auto project = [&value](uint32_t legacy, uint32_t semantic) {
     std::copy(value.colors[semantic], value.colors[semantic] + 4,
@@ -206,7 +210,8 @@ plainroot_ui_result_v1 plainroot_ui_theme_default_v3(
           PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3);
   project(PLAINROOT_UI_COLOR_ACCENT, PLAINROOT_UI_COLOR_PRIMARY_V3);
   project(PLAINROOT_UI_COLOR_ON_ACCENT, PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
-  project(PLAINROOT_UI_COLOR_FOCUS, PLAINROOT_UI_COLOR_PRIMARY_V3);
+  if (!high_contrast)
+    project(PLAINROOT_UI_COLOR_FOCUS, PLAINROOT_UI_COLOR_PRIMARY_V3);
   project(PLAINROOT_UI_COLOR_DANGER, PLAINROOT_UI_COLOR_ERROR_V3);
 
   *theme = value;

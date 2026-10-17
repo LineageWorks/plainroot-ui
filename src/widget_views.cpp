@@ -213,6 +213,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_tab_create_v1(
   auto* page = plainroot::ui::widgets::create_widget_internal(
       context, PLAINROOT_UI_WIDGET_TAB, 0.0F);
   if (page == nullptr) return nullptr;
+  page->label_text_scale = 14.0F / 16.0F;
   if (plainroot::ui::widgets::set_widget_text_internal(
           page, std::string(label_utf8, label_length)) !=
       PLAINROOT_UI_RESULT_OK)

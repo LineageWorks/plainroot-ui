@@ -14,6 +14,10 @@ plainroot_ui_widget* create_labeled_control(plainroot_ui_context* context,
     auto* widget = plainroot::ui::widgets::create_widget_internal(context, role,
                                                                   flex);
     if (widget == nullptr) return nullptr;
+    if (role == PLAINROOT_UI_WIDGET_BUTTON ||
+        role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+        role == PLAINROOT_UI_WIDGET_MENU_ITEM)
+      widget->label_text_scale = 14.0F / 16.0F;
     const auto result = plainroot::ui::widgets::set_widget_text_internal(
         widget, std::string(text == nullptr ? "" : text, length));
     return result == PLAINROOT_UI_RESULT_OK ? widget : nullptr;
@@ -279,6 +283,7 @@ plainroot_ui_widget* plainroot_ui_form_field_create_v1(
         description_length, 0.0F);
     if (description == nullptr) return nullptr;
     description->color_role = PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
+    description->form_supporting_text = true;
     if (plainroot_ui_widget_add_child_v1(field, description) !=
         PLAINROOT_UI_RESULT_OK)
       return nullptr;

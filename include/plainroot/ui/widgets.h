@@ -593,9 +593,21 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     uint32_t text_color_role, float flex_weight);
 typedef enum plainroot_ui_label_typography_v1 {
   PLAINROOT_UI_LABEL_BODY = 1,
-  /* MD3 title-large: 22 logical units at the default 16-unit body size.
-   * Scales with the theme's text size, including ellipsis and live theme changes. */
+  /* Kept at value 2 for source and binary compatibility. */
   PLAINROOT_UI_LABEL_TITLE_LARGE = 2,
+  PLAINROOT_UI_LABEL_DISPLAY_LARGE = 3,
+  PLAINROOT_UI_LABEL_DISPLAY_MEDIUM = 4,
+  PLAINROOT_UI_LABEL_DISPLAY_SMALL = 5,
+  PLAINROOT_UI_LABEL_HEADLINE_LARGE = 6,
+  PLAINROOT_UI_LABEL_HEADLINE_MEDIUM = 7,
+  PLAINROOT_UI_LABEL_HEADLINE_SMALL = 8,
+  PLAINROOT_UI_LABEL_TITLE_MEDIUM = 9,
+  PLAINROOT_UI_LABEL_TITLE_SMALL = 10,
+  PLAINROOT_UI_LABEL_BODY_MEDIUM = 11,
+  PLAINROOT_UI_LABEL_BODY_SMALL = 12,
+  PLAINROOT_UI_LABEL_LABEL_LARGE = 13,
+  PLAINROOT_UI_LABEL_LABEL_MEDIUM = 14,
+  PLAINROOT_UI_LABEL_LABEL_SMALL = 15,
 } plainroot_ui_label_typography_v1;
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_label_set_typography_v1(
     plainroot_ui_widget *label, uint32_t typography);

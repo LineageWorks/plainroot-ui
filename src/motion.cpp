@@ -423,7 +423,8 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
         widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
         widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
         widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
-        widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION;
+        widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+        widget->navigation_drawer_item;
     if (interaction_widget) {
       if (!widget->interaction_state_initialized) {
         widget->interaction_state_motion.struct_size =
@@ -435,9 +436,9 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
       const bool pressed = context->pressed == widget ||
                            context->keyboard_pressed == widget;
       const bool hovered = context->hovered == widget;
-      const bool focused = widget->role ==
-                               PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION &&
-                           context->focused == widget;
+      const bool focused =
+          (widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+           widget->navigation_drawer_item) && context->focused == widget;
       const float target = !widget->enabled ? 0.0F
           : pressed ? 0.10F : (hovered || focused) ? 0.08F : 0.0F;
       auto next = widget->interaction_state_motion;

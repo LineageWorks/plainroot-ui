@@ -1017,7 +1017,17 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   }
   try {
-    parent->children.push_back(child);
+    if (parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
+        !child->form_supporting_text) {
+      const auto supporting = std::find_if(
+          parent->children.begin(), parent->children.end(),
+          [](const plainroot_ui_widget* existing) {
+            return existing->form_supporting_text;
+          });
+      parent->children.insert(supporting, child);
+    } else {
+      parent->children.push_back(child);
+    }
     child->parent = parent;
     if (parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
         child->role != PLAINROOT_UI_WIDGET_LABEL) {

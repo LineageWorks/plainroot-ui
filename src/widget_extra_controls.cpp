@@ -178,7 +178,13 @@ plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v1(
     uint32_t label_length, int32_t value, float flex_weight) {
   auto* widget = plainroot_ui_list_box_option_create_v1(
       context, label_utf8, label_length, value, flex_weight);
-  if (widget != nullptr) widget->navigation_drawer_item = true;
+  if (widget != nullptr) {
+    widget->navigation_drawer_item = true;
+    widget->label_text_scale = 14.0F / 16.0F;
+    if (plainroot::ui::widgets::set_widget_text_internal(
+            widget, widget->text) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+  }
   return widget;
 }
 

@@ -53,6 +53,7 @@ plainroot_ui_widget* plainroot_ui_button_group_option_create_v1(
   auto* option = plainroot::ui::widgets::create_widget_internal(
       context, PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION, flex_weight);
   if (option == nullptr) return nullptr;
+  option->label_text_scale = 14.0F / 16.0F;
   option->radio_value = value;
   if (plainroot::ui::widgets::set_widget_text_internal(
           option, std::string(utf8 == nullptr ? "" : utf8, utf8_length)) !=

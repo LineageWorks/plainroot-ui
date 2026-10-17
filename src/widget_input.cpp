@@ -1388,21 +1388,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         if (event->key == PLAINROOT_UI_KEY_TAB) {
           if (!context->tab_navigation_held) {
-            if (focused != nullptr &&
-                focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-              const auto result = plainroot_ui_context_insert_text_v1(
-                  context, "\t", 1);
-              if (result != PLAINROOT_UI_RESULT_OK) return result;
-            } else {
-              if (focused != nullptr && focused->parent != nullptr &&
-                  focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
-                  context->open_dropdown == focused->parent)
-                (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
-              if (context->open_menu != nullptr)
-                plainroot::ui::widgets::menu_close_internal(context, true);
-              focus_next(context,
-                  (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
-            }
+            if (focused != nullptr && focused->parent != nullptr &&
+                focused->parent->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+                context->open_dropdown == focused->parent)
+              (void)plainroot_ui_dropdown_set_open_v1(focused->parent, 0);
+            if (context->open_menu != nullptr)
+              plainroot::ui::widgets::menu_close_internal(context, true);
+            focus_next(context,
+                (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
             context->tab_navigation_held = true;
           }
           return PLAINROOT_UI_RESULT_OK;

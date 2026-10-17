@@ -583,16 +583,22 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
        widget->role == PLAINROOT_UI_WIDGET_TABS) &&
       widget->active_index < widget->children.size()) {
-    const auto* active = widget->children[widget->active_index];
     const float header = widget->role == PLAINROOT_UI_WIDGET_TABS
         ? tabs_header_height_internal(widget) : 0.0F;
-    const auto* page = widget->role == PLAINROOT_UI_WIDGET_TABS &&
-                               active->role == PLAINROOT_UI_WIDGET_TAB
-        ? (active->children.empty() ? nullptr : active->children.front())
-        : active;
-    return rounded_up_height(
-        header + (page == nullptr ? 0.0F
-                                  : wrap_height_for_width_internal(page, width)));
+    const auto page_height = [width, widget](uint32_t index) {
+      const auto* page = widget->children[index];
+      if (widget->role == PLAINROOT_UI_WIDGET_TABS &&
+          page->role == PLAINROOT_UI_WIDGET_TAB)
+        page = page->children.empty() ? nullptr : page->children.front();
+      return page == nullptr
+          ? 0.0F : wrap_height_for_width_internal(page, width);
+    };
+    float height = page_height(widget->active_index);
+    if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+        widget->has_outgoing_view &&
+        widget->outgoing_view_index < widget->children.size())
+      height = std::max(height, page_height(widget->outgoing_view_index));
+    return rounded_up_height(header + height);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_TAB && !widget->children.empty())
     return wrap_height_for_width_internal(widget->children.front(), width);

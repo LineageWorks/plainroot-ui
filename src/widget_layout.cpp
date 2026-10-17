@@ -25,9 +25,13 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == PLAINROOT_UI_WIDGET_TAB ||
       widget->role == PLAINROOT_UI_WIDGET_TABS) {
-    if (widget->active_index < widget->children.size())
-      return needs_width_aware_height(widget->children[widget->active_index]);
-    return false;
+    if (widget->active_index < widget->children.size() &&
+        needs_width_aware_height(widget->children[widget->active_index]))
+      return true;
+    return widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+        widget->has_outgoing_view &&
+        widget->outgoing_view_index < widget->children.size() &&
+        needs_width_aware_height(widget->children[widget->outgoing_view_index]);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_OVERLAY)
     return std::any_of(widget->children.begin(), widget->children.end(),

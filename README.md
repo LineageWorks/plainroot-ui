@@ -182,10 +182,17 @@ widgets by themselves.
 
 `<plainroot/ui/motion.h>` provides a deterministic scalar spring evaluator and
 the context animation advance API. Tabs use it to glide the Material selection
-indicator between pages. The toolkit advances context animations from its
-compositor paced loop, requests redraws while they move, and stops when they
-settle. Other widgets can adopt the same primitive as their motion behavior is
-implemented.
+indicator between pages. It also provides a deterministic transition timeline
+for fade, fade-through, crossfade, and shared-axis patterns. Callers select
+enter/exit, axis, direction, easing, and an optional duration; `begin` can
+retarget or reverse from the current progress, and `cancel` preserves that
+progress. Defaults are 150 ms for fade and 300 ms for other patterns, with the
+theme motion scale applied to the duration. Reduced motion and zero scale
+complete immediately, including when reduced motion is enabled mid-transition.
+This evaluator is independent of widgets and rendering; it does not yet draw
+subtree opacity or translation. The toolkit advances context animations from
+its compositor paced loop, requests redraws while they move, and stops when
+they settle.
 
 ### Declarative style rules
 

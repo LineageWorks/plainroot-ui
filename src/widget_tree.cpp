@@ -1365,7 +1365,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
   if (widget == nullptr || child_count == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  *child_count = widget->children.size();
+  *child_count = static_cast<size_t>(std::count_if(
+      widget->children.begin(), widget->children.end(),
+      [](const plainroot_ui_widget* child) { return child->presence_visible; }));
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -1375,10 +1377,14 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   if (widget == nullptr || child == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (index >= widget->children.size())
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  *child = widget->children[index];
-  return PLAINROOT_UI_RESULT_OK;
+  for (auto* candidate : widget->children) {
+    if (!candidate->presence_visible) continue;
+    if (index-- == 0U) {
+      *child = candidate;
+      return PLAINROOT_UI_RESULT_OK;
+    }
+  }
+  return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 }
 
 plainroot_ui_result_v1 plainroot_ui_context_next_accessibility_event_v1(

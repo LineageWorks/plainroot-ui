@@ -1015,6 +1015,12 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_form_field_create_v1(
     uint32_t description_length, float spacing, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
     plainroot_ui_widget *parent, plainroot_ui_widget *child);
+/* Widgets are visible by default. Immediate visibility changes take effect on
+ * the next layout/render pass. A hidden widget remains owned by its context. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_visible_v1(
+    plainroot_ui_widget *widget, uint8_t visible);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_get_visible_v1(
+    const plainroot_ui_widget *widget, uint8_t *visible);
 /* Overrides text direction for this widget and its descendants. INHERIT
  * clears the override and follows the nearest ancestor or UI context. */
 PLAINROOT_UI_API plainroot_ui_result_v1

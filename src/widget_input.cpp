@@ -100,7 +100,7 @@ void set_split_from_pointer(plainroot_ui_widget* widget, float x, float y) {
 }
 
 plainroot_ui_widget* hit_test(plainroot_ui_widget* widget, float x, float y) {
-  if (widget == nullptr || !widget->enabled ||
+  if (widget == nullptr || !widget->enabled || !widget->presence_visible ||
       !contains(widget->bounds, x, y)) return nullptr;
   if (plainroot::ui::widgets::tabs_header_contains_internal(widget, x, y))
     return widget;
@@ -151,7 +151,7 @@ plainroot_ui_widget* hit_test(plainroot_ui_widget* widget, float x, float y) {
 }
 
 plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
-  if (widget == nullptr || !widget->enabled ||
+  if (widget == nullptr || !widget->enabled || !widget->presence_visible ||
       !contains(widget->bounds, x, y))
     return nullptr;
   if (plainroot::ui::widgets::tabs_header_contains_internal(widget, x, y) ||
@@ -235,7 +235,7 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
 
 void collect_focusable(plainroot_ui_widget* widget,
                        std::vector<FocusTarget>& output) {
-  if (widget == nullptr || !widget->enabled) return;
+  if (widget == nullptr || !widget->enabled || !widget->presence_visible) return;
   if (widget->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
       widget->role == PLAINROOT_UI_WIDGET_LIST_BOX) {

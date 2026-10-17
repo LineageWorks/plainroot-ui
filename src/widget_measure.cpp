@@ -19,6 +19,8 @@ float rounded_up_height(double height) {
 }
 
 Size measure_layout(const plainroot_ui_widget* widget) {
+  if (!widget->presence_visible && !widget->presence_transition_animating)
+    return {};
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR) {
     if (widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY)
       return widget->progress_type == PLAINROOT_UI_PROGRESS_CIRCULAR
@@ -500,7 +502,9 @@ plainroot_ui_natural_size natural_content_size_internal(
 }
 
 plainroot_ui_natural_size natural_size_internal(const plainroot_ui_widget* widget) {
-  if (widget == nullptr) return {};
+  if (widget == nullptr ||
+      (!widget->presence_visible && !widget->presence_transition_animating))
+    return {};
   const Size content = natural_content_size_internal(widget);
   const float left = plainroot::ui::widgets::styled_margin_internal(widget, 0, 0);
   const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);

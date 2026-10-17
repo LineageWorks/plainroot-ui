@@ -128,6 +128,9 @@ struct plainroot_ui_widget {
   bool has_outgoing_view = false;
   bool view_transition_animating = false;
   bool view_transition_uses_spring = false;
+  plainroot_ui_transition_state_v1 presence_transition{};
+  bool presence_visible = true;
+  bool presence_transition_animating = false;
   plainroot_ui_motion_state_v1 tab_indicator_motion{};
   float tab_indicator_target = 0.0F;
   bool tab_indicator_initialized = false;

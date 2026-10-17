@@ -96,6 +96,12 @@ plainroot_ui_view_switcher_set_active_transition_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tabs_set_active_transition_v1(
     plainroot_ui_widget *tabs, uint32_t index,
     const plainroot_ui_transition_options_v1 *options);
+/* Opts a widget subtree into a presence transition. Hidden subtrees stop
+ * receiving input immediately and are removed from rendering when exit ends. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_visible_transition_v1(
+    plainroot_ui_widget *widget, uint8_t visible,
+    const plainroot_ui_transition_options_v1 *options);
 
 typedef struct plainroot_ui_transition_state_v1 {
   uint32_t struct_size;

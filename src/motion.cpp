@@ -52,6 +52,13 @@ bool valid_transition_state(const plainroot_ui_transition_state_v1* state) {
          state->status <= PLAINROOT_UI_TRANSITION_CANCELLED;
 }
 
+bool is_within(const plainroot_ui_widget* widget,
+               const plainroot_ui_widget* ancestor) {
+  for (auto* current = widget; current != nullptr; current = current->parent)
+    if (current == ancestor) return true;
+  return false;
+}
+
 }  // namespace
 
 plainroot_ui_result_v1 plainroot_ui_transition_begin_v1(
@@ -147,6 +154,86 @@ plainroot_ui_result_v1 plainroot_ui_transition_cancel_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (state->status == PLAINROOT_UI_TRANSITION_RUNNING)
     state->status = PLAINROOT_UI_TRANSITION_CANCELLED;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_visible_v1(
+    plainroot_ui_widget* widget, uint8_t visible) {
+  if (widget == nullptr || widget->owner == nullptr || visible > 1U)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->presence_visible = visible != 0U;
+  widget->presence_transition_animating = false;
+  widget->presence_transition = {};
+  widget->presence_transition.struct_size = sizeof(widget->presence_transition);
+  widget->presence_transition.progress = visible != 0U ? 1.0F : 0.0F;
+  widget->presence_transition.status = PLAINROOT_UI_TRANSITION_COMPLETED;
+  auto* context = widget->owner;
+  if (visible == 0U) {
+    if (is_within(context->focused, widget)) context->focused = nullptr;
+    if (is_within(context->hovered, widget)) context->hovered = nullptr;
+    if (is_within(context->pressed, widget)) context->pressed = nullptr;
+    if (is_within(context->keyboard_pressed, widget))
+      context->keyboard_pressed = nullptr;
+    if (is_within(context->scroll_drag_widget, widget))
+      context->scroll_drag_widget = nullptr;
+    context->accessibility_tree_changed = true;
+  }
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_get_visible_v1(
+    const plainroot_ui_widget* widget, uint8_t* visible) {
+  if (widget == nullptr || visible == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *visible = widget->presence_visible ? 1U : 0U;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_set_visible_transition_v1(
+    plainroot_ui_widget* widget, uint8_t visible,
+    const plainroot_ui_transition_options_v1* options) {
+  if (widget == nullptr || widget->owner == nullptr || visible > 1U ||
+      options == nullptr || options->struct_size < sizeof(*options))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if ((widget->presence_visible == (visible != 0U)) &&
+      !widget->presence_transition_animating)
+    return PLAINROOT_UI_RESULT_OK;
+
+  plainroot_ui_motion_policy_v1 policy{};
+  policy.struct_size = sizeof(policy);
+  policy.motion_scale = widget->owner->theme.motion_scale;
+  policy.reduced_motion = widget->owner->theme.reduced_motion;
+  auto state = widget->presence_transition;
+  if (state.struct_size < sizeof(state)) {
+    state = {};
+    state.struct_size = sizeof(state);
+    state.progress = widget->presence_visible ? 1.0F : 0.0F;
+  }
+  auto request = *options;
+  request.entering = visible;
+  const auto result = plainroot_ui_transition_begin_v1(&request, &policy, &state);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  widget->presence_visible = visible != 0U;
+  if (visible == 0U) {
+    auto* context = widget->owner;
+    if (is_within(context->focused, widget)) context->focused = nullptr;
+    if (is_within(context->hovered, widget)) context->hovered = nullptr;
+    if (is_within(context->pressed, widget)) context->pressed = nullptr;
+    if (is_within(context->keyboard_pressed, widget))
+      context->keyboard_pressed = nullptr;
+    if (is_within(context->scroll_drag_widget, widget))
+      context->scroll_drag_widget = nullptr;
+    context->accessibility_tree_changed = true;
+  }
+  widget->presence_transition = state;
+  widget->presence_transition_animating =
+      state.status == PLAINROOT_UI_TRANSITION_RUNNING;
+  widget->owner->has_active_animations =
+      widget->owner->has_active_animations ||
+      widget->presence_transition_animating;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -317,6 +404,18 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
   }
   for (const auto& owned : context->widgets) {
     auto* widget = owned.get();
+    if (widget->presence_transition_animating) {
+      uint32_t finished = 0U;
+      auto next = widget->presence_transition;
+      const auto result = plainroot_ui_transition_advance_v1(
+          &policy, delta_seconds, &next, &finished);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      redraw = redraw || next.progress != widget->presence_transition.progress;
+      widget->presence_transition = next;
+      widget->presence_transition_animating = finished == 0U;
+      if (finished != 0U) redraw = true;
+      active = active || widget->presence_transition_animating;
+    }
     const bool interaction_widget =
         widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
         widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||

@@ -84,6 +84,54 @@ plainroot_render_text_layout* create_icon_layout(
   return layout;
 }
 
+plainroot_ui_widget* create_icon_widget(
+    plainroot_ui_context* context, uint32_t icon, float size,
+    uint32_t text_color_role, const char* accessible_name,
+    uint32_t accessible_name_length, bool decorative, float flex_weight) {
+  const uint32_t codepoint = icon_codepoint(icon);
+  if (context == nullptr || codepoint == 0 || !std::isfinite(size) ||
+      size <= 0.0F || size > 4096.0F ||
+      text_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
+      (!decorative && (accessible_name == nullptr ||
+                       accessible_name_length == 0)) ||
+      (decorative && (accessible_name != nullptr ||
+                      accessible_name_length != 0)) ||
+      !std::isfinite(flex_weight) || flex_weight < 0.0F)
+    return nullptr;
+  try {
+    auto* widget = plainroot::ui::widgets::create_widget_internal(
+        context, PLAINROOT_UI_WIDGET_ICON, flex_weight);
+    if (widget == nullptr) return nullptr;
+    widget->text = encode_utf8(rendered_icon_codepoint(context, icon));
+    widget->icon_size = size;
+    widget->color_role = text_color_role;
+    widget->decorative_icon = decorative;
+    if (!decorative)
+      widget->accessible_name.assign(accessible_name, accessible_name_length);
+
+    plainroot_render_text_layout_options_v1 options{};
+    options.struct_size = sizeof(options);
+    options.utf8 = widget->text.data();
+    options.utf8_length = static_cast<uint32_t>(widget->text.size());
+    options.font_size = size;
+    options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
+        ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
+    options.language = context->language.empty()
+        ? nullptr : context->language.c_str();
+    widget->text_layout = plainroot_render_text_layout_create_v1(
+        context->text_context, &options);
+    if (widget->text_layout == nullptr) return nullptr;
+    widget->text_metrics.struct_size = sizeof(widget->text_metrics);
+    if (!plainroot_render_text_layout_metrics_v1(
+            widget->text_layout, &widget->text_metrics))
+      return nullptr;
+    widget->text_metrics.advance_x = std::abs(widget->text_metrics.advance_x);
+    return widget;
+  } catch (...) {
+    return nullptr;
+  }
+}
+
 plainroot_ui_widget* create_icon_button(
     plainroot_ui_context* context, uint32_t icon, const char* name,
     uint32_t name_length, uint32_t checked, bool toggle, float flex_weight,
@@ -154,44 +202,25 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v1(
     plainroot_ui_context* context, uint32_t icon, float size,
     uint32_t text_color_role, const char* accessible_name_utf8,
     uint32_t accessible_name_length, float flex_weight) {
-  const uint32_t codepoint = icon_codepoint(icon);
-  if (context == nullptr || codepoint == 0 || !std::isfinite(size) ||
-      size <= 0.0F || size > 4096.0F ||
-      text_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
-      accessible_name_utf8 == nullptr || accessible_name_length == 0 ||
-      !std::isfinite(flex_weight) || flex_weight < 0.0F)
-    return nullptr;
-  try {
-    auto* widget = plainroot::ui::widgets::create_widget_internal(
-        context, PLAINROOT_UI_WIDGET_ICON, flex_weight);
-    if (widget == nullptr) return nullptr;
-    widget->text = encode_utf8(rendered_icon_codepoint(context, icon));
-    widget->icon_size = size;
-    widget->color_role = text_color_role;
-    widget->accessible_name.assign(accessible_name_utf8,
-                                   accessible_name_length);
+  return create_icon_widget(context, icon, size, text_color_role,
+                            accessible_name_utf8, accessible_name_length,
+                            false, flex_weight);
+}
 
-    plainroot_render_text_layout_options_v1 options{};
-    options.struct_size = sizeof(options);
-    options.utf8 = widget->text.data();
-    options.utf8_length = static_cast<uint32_t>(widget->text.size());
-    options.font_size = size;
-    options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
-        ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
-    options.language = context->language.empty()
-        ? nullptr : context->language.c_str();
-    widget->text_layout = plainroot_render_text_layout_create_v1(
-        context->text_context, &options);
-    if (widget->text_layout == nullptr) return nullptr;
-    widget->text_metrics.struct_size = sizeof(widget->text_metrics);
-    if (!plainroot_render_text_layout_metrics_v1(
-            widget->text_layout, &widget->text_metrics))
-      return nullptr;
-    widget->text_metrics.advance_x = std::abs(widget->text_metrics.advance_x);
-    return widget;
-  } catch (...) {
+extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v2(
+    plainroot_ui_context* context, uint32_t icon, float size,
+    uint32_t text_color_role, const char* accessible_name_utf8,
+    uint32_t accessible_name_length, uint32_t decorative,
+    float flex_weight) {
+  if (decorative > 1 ||
+      (decorative != 0 &&
+       (accessible_name_utf8 != nullptr || accessible_name_length != 0)) ||
+      (decorative == 0 &&
+       (accessible_name_utf8 == nullptr || accessible_name_length == 0)))
     return nullptr;
-  }
+  return create_icon_widget(context, icon, size, text_color_role,
+                            accessible_name_utf8, accessible_name_length,
+                            decorative != 0, flex_weight);
 }
 
 extern "C" plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v2(

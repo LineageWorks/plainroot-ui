@@ -450,13 +450,15 @@ typedef void (*plainroot_ui_modal_dismissed_fn)(
     void *user_data, uint32_t reason);
 
 /* Text uses plainroot-render's horizontal run and paragraph layout contracts.
- * V1-V5 contexts use one font; V6 accepts an ordered fallback set and picks a
- * face per script run while shaping each script run together. The context
- * copies theme/font inputs and owns all widget handles it creates. Context mutation
- * and widget access require external synchronization. Activation callbacks
- * run synchronously inside handle_event and user_data remains caller-owned.
- * Widget handles are borrowed and become invalid when context_clear/destroy is
- * called. Children may only be attached once and must share a context. */
+ * V1-V5 contexts use one font; V6 accepts an ordered fallback set. The render
+ * shaper selects the first face covering each bidi/script run and shapes that
+ * run together. A face must cover the whole run; otherwise the first face is
+ * used and may produce missing glyphs. The context copies theme/font inputs
+ * and owns all widget handles it creates. Context mutation and widget access
+ * require external synchronization. Activation callbacks run synchronously
+ * inside handle_event and user_data remains caller-owned. Widget handles are
+ * borrowed and become invalid when context_clear/destroy is called. Children
+ * may only be attached once and must share a context. */
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v1(
     const plainroot_ui_context_options_v1 *options);
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v2(
@@ -652,6 +654,14 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_create_v1(
     plainroot_ui_context *context, uint32_t icon, float size,
     uint32_t text_color_role, const char *accessible_name_utf8,
     uint32_t accessible_name_length, float flex_weight);
+/* V2 supports decorative artwork. Set decorative=1 with a NULL name and zero
+ * length to omit the icon from accessibility traversal. Otherwise a localized
+ * accessible name is required as in V1. Decorative icons remain visible. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_create_v2(
+    plainroot_ui_context *context, uint32_t icon, float size,
+    uint32_t text_color_role, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, uint32_t decorative,
+    float flex_weight);
 /* Icon buttons use the bundled icon font and have a 40 logical-unit circular
  * target. The accessible name is required; tooltips may supplement it. The
  * standard form invokes `activated`; the toggle form changes checked state

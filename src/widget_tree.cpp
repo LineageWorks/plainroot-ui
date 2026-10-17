@@ -1367,6 +1367,7 @@ plainroot_ui_result_v1 plainroot_ui_context_get_accessibility_root_v1(
 plainroot_ui_result_v1 plainroot_ui_widget_get_accessibility_id_v1(
     const plainroot_ui_widget* widget, uint64_t* node_id) {
   if (widget == nullptr || node_id == nullptr ||
+      widget->decorative_icon ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *node_id = widget->accessibility_id;
@@ -1380,7 +1381,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *child_count = static_cast<size_t>(std::count_if(
       widget->children.begin(), widget->children.end(),
-      [](const plainroot_ui_widget* child) { return child->presence_visible; }));
+      [](const plainroot_ui_widget* child) {
+        return child->presence_visible && !child->decorative_icon;
+      }));
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -1391,7 +1394,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   for (auto* candidate : widget->children) {
-    if (!candidate->presence_visible) continue;
+    if (!candidate->presence_visible || candidate->decorative_icon) continue;
     if (index-- == 0U) {
       *child = candidate;
       return PLAINROOT_UI_RESULT_OK;
@@ -1469,6 +1472,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   if (widget == nullptr || information == nullptr ||
       information->struct_size < offsetof(plainroot_ui_accessibility_info_v1,
                                            value) ||
+      widget->decorative_icon ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t struct_size = information->struct_size;

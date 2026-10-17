@@ -8,8 +8,11 @@ keyboard-first interaction, and the Plainroot project boundaries.
 
 ### Current state
 
-- `plainroot-render` shapes one font per run and supports OpenType variation
-  axes. The caller currently owns fallback and font selection.
+- `plainroot-render` accepts an ordered font set, resolves bidi and script
+  runs, and selects the first face that covers each complete run before
+  shaping. If no face covers every character in a run, it uses the primary
+  face, which can produce missing glyphs. Weight, tracking, and line-height
+  are supported by the versioned text layout API.
 - `plainroot-ui` accepts an ordered, copied font set and exposes the Material 3
   display, headline, title, body, and label roles. Buttons and menu items use
   label-large sizing. The render text-run V2 API now supports variable-font
@@ -23,9 +26,11 @@ keyboard-first interaction, and the Plainroot project boundaries.
 
 1. Done: add versioned text-run and paragraph typography options and wire them
    to the named Material 3 typography roles.
-2. Let `plainroot-ui` split mixed-script text into fallback-safe shaped runs;
-   `plainroot-render` remains renderer-neutral and keeps its
-   single-font-per-run contract.
+2. Done: the renderer shapes bidi/script runs and applies the UI's ordered font
+   fallback set. Keep this with shaping and bidi resolution in `plainroot-render`;
+   `plainroot-ui` supplies font preferences and owns widget text behavior.
+   Follow up with grapheme-safe fallback when no single face covers a whole
+   script run.
 3. The settings service may later persist a preferred UI family. It stores the
    preference, while toolkit resolves installed faces and script fallbacks.
    The UI theme snapshot stays data-only and does not load fonts itself.
@@ -43,10 +48,10 @@ curated Material Symbols Outlined subset is bundled into `plainroot-ui` and
 identified by the upstream font and subset SHA-256 hashes in
 `data/icons/README.md`. Expose semantic icon identifiers (for example `home`,
 `search`, `settings`, `close`, `more`), not raw Unicode private-use codepoints,
-so applications do not depend on font internals. The icon widget requires a
-caller-supplied accessible name. Icon buttons are implemented; decorative
-icons inside named controls remain a follow-up because the accessibility
-contract has no decorative-child state.
+so applications do not depend on font internals. Named icons and icon buttons
+require a caller-supplied accessible name. The V2 icon API also supports
+decorative artwork that remains visible while omitted from accessibility
+traversal.
 
 Keep the registry small and stable at first. Add Filled or Rounded styles only
 when a consumer needs them. Treat icon rendering and icon buttons as separate
@@ -78,11 +83,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 
 ## Remaining design-system work
 
-- Extend the render text-run contract with weight, tracking, and line-height,
-  then apply those values to the existing semantic type roles.
-- Split mixed-script text into fallback-safe shaped runs in `plainroot-ui`.
-- Add a decorative-icon accessibility state so named controls can contain
-  icons without announcing the icon twice.
+- Done: decorative icon support through the versioned icon API. V2 lets a
+  decorative icon remain visible while omitting it from accessibility
+  traversal; named icons retain their existing accessible name requirement.
 - Refine shared sheets from consumer use, especially responsive sizing and
   optional interactive dismissal.
 - Keep validating focus contrast and disabled/invalid states against custom

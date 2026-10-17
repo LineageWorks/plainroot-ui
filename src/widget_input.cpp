@@ -912,7 +912,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     context->tooltip_target = nullptr;
     context->tooltip_visible = nullptr;
     context->tooltip_refresh_pending = false;
-    context->has_active_animations = context->modal_sheet_animating;
+    context->has_active_animations = true;
     plainroot::ui::widgets::mark_dirty(context);
     return PLAINROOT_UI_RESULT_OK;
   }
@@ -932,6 +932,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           context->focused == keyboard_pressed && keyboard_pressed->enabled;
       context->keyboard_pressed = nullptr;
       context->keyboard_pressed_key = 0;
+      context->has_active_animations = true;
       plainroot::ui::widgets::mark_dirty(context);
       if (activate_space) activate(keyboard_pressed);
       return PLAINROOT_UI_RESULT_OK;
@@ -1079,6 +1080,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 ? plainroot::ui::widgets::rich_text_link_at_internal(
                       hit, event->x, event->y)
                 : static_cast<size_t>(-1);
+        context->has_active_animations = true;
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_SPLIT_PANE)
           set_split_from_pointer(hit, event->x, event->y);
         set_slider_from_pointer(hit, event->x);
@@ -1172,6 +1174,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);
+        context->has_active_animations = true;
         context->scroll_drag_widget = nullptr;
         context->scroll_drag_horizontal = false;
         context->text_selection_dragging = false;

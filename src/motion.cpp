@@ -269,6 +269,13 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
   policy.motion_scale = context->theme.motion_scale;
   policy.reduced_motion = context->theme.reduced_motion;
 
+  plainroot_ui_motion_spring_v1 effects_spring{};
+  effects_spring.struct_size = sizeof(effects_spring);
+  if (plainroot_ui_theme_motion_token_v1(
+          context->motion_scheme, PLAINROOT_UI_MOTION_FAST_EFFECTS,
+          &effects_spring) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
   bool redraw = false;
   bool active = false;
   bool has_indeterminate_progress = false;
@@ -310,6 +317,40 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
   }
   for (const auto& owned : context->widgets) {
     auto* widget = owned.get();
+    const bool interaction_widget =
+        widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
+        widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+        widget->role == PLAINROOT_UI_WIDGET_CHIP ||
+        widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
+        widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
+        widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+        widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION;
+    if (interaction_widget) {
+      if (!widget->interaction_state_initialized) {
+        widget->interaction_state_motion.struct_size =
+            sizeof(widget->interaction_state_motion);
+        widget->interaction_state_motion.value = 0.0F;
+        widget->interaction_state_motion.velocity = 0.0F;
+        widget->interaction_state_initialized = true;
+      }
+      const bool pressed = context->pressed == widget ||
+                           context->keyboard_pressed == widget;
+      const bool hovered = context->hovered == widget;
+      const bool focused = widget->role ==
+                               PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION &&
+                           context->focused == widget;
+      const float target = !widget->enabled ? 0.0F
+          : pressed ? 0.10F : (hovered || focused) ? 0.08F : 0.0F;
+      auto next = widget->interaction_state_motion;
+      uint32_t settled = 0U;
+      const auto result = plainroot_ui_motion_spring_step_v1(
+          &effects_spring, &policy, target, delta_seconds, &next, &settled);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      redraw = redraw || next.value !=
+                             widget->interaction_state_motion.value;
+      widget->interaction_state_motion = next;
+      active = active || settled == 0U;
+    }
     if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
         widget->view_transition_animating) {
       uint32_t finished = 0U;

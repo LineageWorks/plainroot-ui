@@ -132,6 +132,8 @@ struct plainroot_ui_widget {
   float tab_indicator_target = 0.0F;
   bool tab_indicator_initialized = false;
   bool tab_indicator_animating = false;
+  plainroot_ui_motion_state_v1 interaction_state_motion{};
+  bool interaction_state_initialized = false;
   uint32_t divider_color_role = PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3;
   uint32_t card_variant = PLAINROOT_UI_CARD_ELEVATED;
   uint32_t chip_type = PLAINROOT_UI_CHIP_ASSIST;

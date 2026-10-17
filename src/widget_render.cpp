@@ -20,6 +20,13 @@ float widget_corner_radius(const plainroot_ui_widget* widget) {
              ? style.corner_radius : widget->owner->theme.control_radius;
 }
 
+float interaction_state_opacity(const plainroot_ui_widget* widget,
+                                float fallback) {
+  if (widget == nullptr || !widget->interaction_state_initialized)
+    return fallback;
+  return std::clamp(widget->interaction_state_motion.value, 0.0F, 0.10F);
+}
+
 void apply_active_clip(const plainroot_ui_context* context,
                        plainroot_render_command_v2& command) {
   if (!context->has_active_clip) return;
@@ -1062,7 +1069,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
             ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
             : PLAINROOT_UI_COLOR_SURFACE_V3;
     if (!unselected_filter && !emit_fill(background, face, radius)) return false;
-    const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+    const float state_opacity = interaction_state_opacity(
+        widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
     if (state_opacity > 0.0F) {
       auto layer = context->semantic_colors[foreground];
       layer[3] = state_opacity;
@@ -1184,7 +1192,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           return false;
       }
 
-      const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+      const float state_opacity = interaction_state_opacity(
+          widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
       if (widget->enabled && state_opacity > 0.0F) {
         auto layer =
             context->semantic_colors[PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3];
@@ -1258,7 +1267,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
       if (selected && !emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
                                  face, face_radius))
         return false;
-      const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+      const float state_opacity = interaction_state_opacity(
+          widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
       if (state_opacity > 0.0F) {
         auto layer = context->semantic_colors[foreground];
         layer[3] = state_opacity;
@@ -1319,7 +1329,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
     const bool hovered = context->hovered == widget;
-    const float state_opacity = pressed ? 0.10F : hovered ? 0.08F : 0.0F;
+    const float state_opacity = interaction_state_opacity(
+        widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
     if (state_opacity > 0.0F) {
       const uint32_t state_color = snackbar_action
           ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
@@ -1614,6 +1625,20 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                             : PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
             track, track_height * 0.5F))
       return false;
+    const float state_opacity = interaction_state_opacity(
+        widget, context->pressed == widget ||
+                        context->keyboard_pressed == widget
+                    ? 0.10F
+                    : context->hovered == widget ? 0.08F : 0.0F);
+    if (state_opacity > 0.0F) {
+      auto layer = context->semantic_colors[
+          widget->checked ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                          : PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+      layer[3] = state_opacity;
+      if (!emit_rectangle_rgba(context, commands, layer.data(), track,
+                               track_height * 0.5F))
+        return false;
+    }
     const float knob_size = 24.0F;
     const float knob_inset = (track_height - knob_size) * 0.5F;
     plainroot_ui_rect_v1 knob{sizeof(knob),
@@ -1779,7 +1804,8 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const bool focused = context->focused == widget;
     const bool pressed = context->pressed == widget ||
                          context->keyboard_pressed == widget;
-    const float opacity = pressed ? 0.10F : (hovered || focused) ? 0.08F : 0.0F;
+    const float opacity = interaction_state_opacity(
+        widget, pressed ? 0.10F : (hovered || focused) ? 0.08F : 0.0F);
     if (opacity > 0.0F) {
       auto layer = context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
       layer[3] = opacity;
@@ -1954,6 +1980,21 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
     if (!emit_rectangle(context, commands, role, indicator,
                         radio ? side * 0.5F : widget_corner_radius(widget)))
       return false;
+    const float state_opacity = interaction_state_opacity(
+        widget, context->pressed == widget ||
+                        context->keyboard_pressed == widget
+                    ? 0.10F
+                    : context->hovered == widget ? 0.08F : 0.0F);
+    if (state_opacity > 0.0F) {
+      auto layer = context->semantic_colors[
+          selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                   : PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+      layer[3] = state_opacity;
+      if (!emit_rectangle_rgba(context, commands, layer.data(), indicator,
+                               radio ? side * 0.5F
+                                     : widget_corner_radius(widget)))
+        return false;
+    }
     if (selected) {
       indicator.x += side * 0.28F;
       indicator.y += side * 0.28F;

@@ -117,6 +117,8 @@ bool tabs_container(plainroot_ui_context* ui) {
 
   if (!send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F, PLAINROOT_UI_KEY_TAB))
     return false;
+  if (!send(ui, PLAINROOT_UI_EVENT_KEY_UP, 0.0F, 0.0F, PLAINROOT_UI_KEY_TAB))
+    return false;
 
   info = {};
   info.struct_size = sizeof(info);

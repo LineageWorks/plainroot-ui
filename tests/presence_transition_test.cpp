@@ -128,6 +128,14 @@ int main() {
                "exit remains rendered at its intermediate opacity"))
     return 1;
 
+  if (!require(layout(context.get(), 20.0F, 30.0F, 600.0F, 300.0F),
+               "resizes during the exit transition"))
+    return 1;
+  const auto resized_bounds = bounds(outgoing);
+  if (!require(has_layer_opacity(context.get(), resized_bounds, 0.75F),
+               "resize updates the transition clip without resetting progress"))
+    return 1;
+
   if (!require(plainroot_ui_widget_set_visible_transition_v1(
                    outgoing, 1, &transition) == PLAINROOT_UI_RESULT_OK &&
                    plainroot_ui_widget_accessibility_child_count_v1(
@@ -156,6 +164,25 @@ int main() {
                    layout(context.get(), 0.0F, 0.0F, 400.0F, 240.0F) &&
                    bounds(outgoing).height == 0.0F,
                "completed exit stops animation and removes layout space"))
+    return 1;
+
+  if (!require(plainroot_ui_widget_set_visible_transition_v1(
+                   remaining, 0, &transition) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       context.get(), 0.2F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active == 1U &&
+                   plainroot_ui_widget_destroy_subtree_v1(remaining) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       context.get(), 0.2F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active == 0U &&
+                   layout(context.get(), 0.0F, 0.0F, 400.0F, 240.0F) &&
+                   plainroot_ui_widget_accessibility_child_count_v1(
+                       root, &visible_children) == PLAINROOT_UI_RESULT_OK &&
+                   visible_children == 0U,
+               "destroying an exiting subtree cancels its pending animation"))
     return 1;
 
   return 0;

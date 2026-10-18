@@ -217,3 +217,12 @@ motion_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI motion evaluation', motion_test)
+
+presence_transition_test = executable(
+  'plainroot-ui-presence-transition-tests',
+  'tests/presence_transition_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI presence transitions', presence_transition_test)

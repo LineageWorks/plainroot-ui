@@ -451,7 +451,8 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
       widget->interaction_state_motion = next;
       active = active || settled == 0U;
     }
-    if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER &&
+    if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+         widget->role == PLAINROOT_UI_WIDGET_TABS) &&
         widget->view_transition_animating) {
       uint32_t finished = 0U;
       if (widget->view_transition_uses_spring) {

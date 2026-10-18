@@ -173,5 +173,122 @@ int main() {
                "reduced motion snaps the built-in tab animation"))
     return 1;
 
+  ui_test::Context transition_context;
+  auto* transition_tabs =
+      plainroot_ui_tabs_create_v1(transition_context.get(), 0.0F);
+  auto* first_page = plainroot_ui_tab_create_v1(
+      transition_context.get(), "First", 5);
+  auto* second_page = plainroot_ui_tab_create_v1(
+      transition_context.get(), "Second", 6);
+  auto* first_action = plainroot_ui_button_create_v1(
+      transition_context.get(), "First action", 12, 0.0F, nullptr, nullptr);
+  auto* second_action = plainroot_ui_button_create_v1(
+      transition_context.get(), "Second action", 13, 0.0F, nullptr, nullptr);
+  if (!require(transition_context && transition_tabs != nullptr &&
+                   first_page != nullptr && second_page != nullptr &&
+                   first_action != nullptr && second_action != nullptr,
+               "creates tabs with focusable page content") ||
+      !ui_test::add(first_page, first_action) ||
+      !ui_test::add(second_page, second_action) ||
+      !ui_test::add(transition_tabs, first_page) ||
+      !ui_test::add(transition_tabs, second_page) ||
+      !require(plainroot_ui_context_set_root_v1(transition_context.get(),
+                                                transition_tabs) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets transition tabs as the UI root") ||
+      !ui_test::layout(transition_context.get(), 0.0F, 0.0F, 400.0F, 240.0F))
+    return 1;
+
+  const auto send_tab = [ui = transition_context.get()] (uint32_t type) {
+    const auto key = ui_test::event(type, 0.0F, 0.0F, PLAINROOT_UI_KEY_TAB);
+    return plainroot_ui_context_handle_event_v1(ui, &key) ==
+           PLAINROOT_UI_RESULT_OK;
+  };
+  plainroot_ui_accessibility_info_v1 focus_info{};
+  focus_info.struct_size = sizeof(focus_info);
+  if (!require(send_tab(PLAINROOT_UI_EVENT_KEY_DOWN) &&
+                   send_tab(PLAINROOT_UI_EVENT_KEY_UP) &&
+                   send_tab(PLAINROOT_UI_EVENT_KEY_DOWN) &&
+                   send_tab(PLAINROOT_UI_EVENT_KEY_UP) &&
+                   plainroot_ui_widget_accessibility_v1(first_action,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "focus starts in the active tab page"))
+    return 1;
+
+  const plainroot_ui_transition_options_v1 tab_transition{
+      sizeof(plainroot_ui_transition_options_v1),
+      PLAINROOT_UI_TRANSITION_FADE,
+      PLAINROOT_UI_TRANSITION_AXIS_NONE,
+      PLAINROOT_UI_TRANSITION_FORWARD,
+      1U,
+      PLAINROOT_UI_TRANSITION_EASING_LINEAR,
+      2.0F};
+  if (!require(plainroot_ui_tabs_set_active_transition_v1(
+                   transition_tabs, 1, &tab_transition) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   ui_test::layout(transition_context.get(), 0.0F, 0.0F,
+                                   400.0F, 240.0F) &&
+                   plainroot_ui_widget_accessibility_v1(transition_tabs,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "tab change moves focus out of the outgoing page"))
+    return 1;
+
+  if (!require(send_tab(PLAINROOT_UI_EVENT_KEY_DOWN) &&
+                   send_tab(PLAINROOT_UI_EVENT_KEY_UP) &&
+                   plainroot_ui_widget_accessibility_v1(second_action,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0 &&
+                   plainroot_ui_widget_accessibility_v1(first_action,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) == 0,
+               "Tab enters the incoming page while its transition runs"))
+    return 1;
+
+  uint32_t transition_redraw = 0;
+  uint32_t transition_active = 0;
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   transition_context.get(), 1.0F, &transition_redraw,
+                   &transition_active) == PLAINROOT_UI_RESULT_OK &&
+                   transition_redraw == 1U && transition_active == 1U,
+               "tab page transition keeps requesting frames"))
+    return 1;
+  if (!require(plainroot_ui_tabs_set_active_transition_v1(
+                   transition_tabs, 0, &tab_transition) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   ui_test::layout(transition_context.get(), 0.0F, 0.0F,
+                                   400.0F, 240.0F) &&
+                   plainroot_ui_widget_accessibility_v1(transition_tabs,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "interrupted tab change restores focus to the tab strip"))
+    return 1;
+  if (!require(send_tab(PLAINROOT_UI_EVENT_KEY_DOWN) &&
+                   send_tab(PLAINROOT_UI_EVENT_KEY_UP) &&
+                   plainroot_ui_widget_accessibility_v1(first_action,
+                                                        &focus_info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (focus_info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "keyboard focus follows the latest tab selection"))
+    return 1;
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   transition_context.get(), 1.0F, &transition_redraw,
+                   &transition_active) == PLAINROOT_UI_RESULT_OK &&
+                   transition_active == 1U,
+               "replacement transition remains active through its timeline"))
+    return 1;
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   transition_context.get(), 1.0F, &transition_redraw,
+                   &transition_active) == PLAINROOT_UI_RESULT_OK &&
+                   transition_active == 0U,
+               "tab page transition settles and stops requesting frames"))
+    return 1;
+
   return 0;
 }

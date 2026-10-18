@@ -185,5 +185,29 @@ int main() {
                "destroying an exiting subtree cancels its pending animation"))
     return 1;
 
+  if (!require(plainroot_ui_widget_set_visible_transition_v1(
+                   outgoing, 1, &transition) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       context.get(), 0.1F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active == 1U &&
+                   plainroot_ui_context_clear(context.get()) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       context.get(), 0.1F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   redraw == 0U && active == 0U,
+               "clearing the UI context cancels all scheduled transitions"))
+    return 1;
+
+  auto* fresh_root = plainroot_ui_box_create_v1(
+      context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  if (!require(fresh_root != nullptr &&
+                   plainroot_ui_context_set_root_v1(context.get(), fresh_root) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   layout(context.get(), 0.0F, 0.0F, 400.0F, 240.0F),
+               "UI context remains reusable after clear"))
+    return 1;
+
   return 0;
 }

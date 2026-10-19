@@ -1242,9 +1242,10 @@ plainroot_ui_context_announce_accessibility_v1(
 
 /* Layout assigns the root the supplied bounds and arranges all descendants.
  * Below 600 logical units, the default 16-unit theme uses compact typography:
- * labels and rich text at 16 units or larger reduce by one eighth, with a
- * 14-unit minimum. Smaller styles, larger custom theme fonts, component labels,
- * and control hit areas keep their scale.
+ * display labels reduce by one fifth, headlines by fifteen percent, and title,
+ * body, and rich text by one eighth, with a 14-unit minimum. Smaller styles,
+ * larger custom theme fonts, component labels, and control hit areas keep their
+ * scale.
  * Emit appends commands to the supplied list; callers clear it between frames. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     plainroot_ui_context *context, const plainroot_ui_rect_v1 *bounds);

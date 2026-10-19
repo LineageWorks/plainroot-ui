@@ -16,7 +16,22 @@ float effective_label_text_scale_internal(
   const float base_size =
       widget->owner->theme.font_size * widget->label_text_scale;
   if (base_size < 16.0F) return widget->label_text_scale;
-  const float compact_size = std::max(base_size * (14.0F / 16.0F), 14.0F);
+  float compact_scale = 14.0F / 16.0F;
+  switch (widget->label_typography) {
+    case PLAINROOT_UI_LABEL_DISPLAY_LARGE:
+    case PLAINROOT_UI_LABEL_DISPLAY_MEDIUM:
+    case PLAINROOT_UI_LABEL_DISPLAY_SMALL:
+      compact_scale = 0.8F;
+      break;
+    case PLAINROOT_UI_LABEL_HEADLINE_LARGE:
+    case PLAINROOT_UI_LABEL_HEADLINE_MEDIUM:
+    case PLAINROOT_UI_LABEL_HEADLINE_SMALL:
+      compact_scale = 0.85F;
+      break;
+    default:
+      break;
+  }
+  const float compact_size = std::max(base_size * compact_scale, 14.0F);
   return compact_size / widget->owner->theme.font_size;
 }
 

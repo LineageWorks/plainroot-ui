@@ -103,6 +103,7 @@ struct plainroot_ui_widget {
   float label_font_weight = 400.0F;
   float label_letter_spacing = 0.0F;
   float label_line_height = 0.0F;
+  uint32_t label_typography = 0;
   uint32_t surface_color_role = UINT32_MAX;
   float icon_size = 0.0F;
   float padding_left = 0.0F;

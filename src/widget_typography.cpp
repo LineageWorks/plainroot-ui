@@ -33,13 +33,16 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_label_set_typography_v1(
   const float old_weight = label->label_font_weight;
   const float old_tracking = label->label_letter_spacing;
   const float old_line_height = label->label_line_height;
+  const uint32_t old_typography = label->label_typography;
   try {
+    label->label_typography = typography;
     label->label_text_scale = scale;
     label->label_font_weight = metrics.weight;
     label->label_letter_spacing = metrics.tracking;
     label->label_line_height = metrics.line_height;
     const auto result = plainroot::ui::widgets::set_widget_text_internal(label, label->text);
     if (result != PLAINROOT_UI_RESULT_OK) {
+      label->label_typography = old_typography;
       label->label_text_scale = old;
       label->label_font_weight = old_weight;
       label->label_letter_spacing = old_tracking;
@@ -47,12 +50,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_label_set_typography_v1(
     }
     return result;
   } catch (const std::bad_alloc&) {
+    label->label_typography = old_typography;
     label->label_text_scale = old;
     label->label_font_weight = old_weight;
     label->label_letter_spacing = old_tracking;
     label->label_line_height = old_line_height;
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {
+    label->label_typography = old_typography;
     label->label_text_scale = old;
     label->label_font_weight = old_weight;
     label->label_letter_spacing = old_tracking;

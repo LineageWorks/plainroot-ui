@@ -2370,9 +2370,11 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                     parent.y + parent.height);
       page_clip.x = left;
       page_clip.y = top;
-      page_clip.width = right - left;
-      page_clip.height = bottom - top;
+      page_clip.width = std::max(0.0F, right - left);
+      page_clip.height = std::max(0.0F, bottom - top);
     }
+    if (page_clip.width <= 0.0F || page_clip.height <= 0.0F)
+      return true;
     const auto emit_page = [&](uint32_t index, float opacity, float x, float y) {
       if (opacity <= 0.0F) return true;
       const bool needs_scope = opacity < 0.9999F || x != 0.0F || y != 0.0F;

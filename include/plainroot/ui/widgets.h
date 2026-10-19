@@ -495,6 +495,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_box_create_v1(
     plainroot_ui_context *context, uint32_t axis, float spacing,
     float flex_weight);
+/* Adaptive boxes use compact_axis when their allocated logical width is less
+ * than compact_max_width, and expanded_axis at or above that width. Children
+ * remain attached to one box as it changes layout, preserving their state. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_adaptive_box_create_v1(
+    plainroot_ui_context *context, uint32_t compact_axis,
+    uint32_t expanded_axis, float compact_max_width, float spacing,
+    float flex_weight);
 /* Lists are vertical collections of ListItem containers. A ListItem arranges
  * its children horizontally, with Material 3 one-line row sizing, direction-
  * aware leading/trailing placement, and an inset divider between list items.

@@ -617,7 +617,8 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
       if (is_container(widget) && !widget->children.empty()) {
         const float gap = plainroot::ui::widgets::styled_gap_internal(
             widget, widget->spacing);
-        if (widget->axis == PLAINROOT_UI_AXIS_VERTICAL) {
+        if (widget->adaptive_axis_enabled ||
+            widget->axis == PLAINROOT_UI_AXIS_VERTICAL) {
           content_width = std::max(content_width, maximum_child_width());
         } else {
           float row_width = gap *
@@ -639,6 +640,14 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
   return content_width +
       plainroot::ui::widgets::styled_margin_internal(widget, 0, 0.0F) +
       plainroot::ui::widgets::styled_margin_internal(widget, 2, 0.0F);
+}
+
+uint32_t layout_axis_for_width_internal(const plainroot_ui_widget* widget,
+                                        float width) {
+  if (widget == nullptr) return PLAINROOT_UI_AXIS_VERTICAL;
+  return widget->adaptive_axis_enabled && width < widget->compact_max_width
+      ? widget->compact_axis
+      : widget->axis;
 }
 
 float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
@@ -768,7 +777,9 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   }
   if (widget->role == PLAINROOT_UI_WIDGET_CONTAINER &&
       !widget->children.empty()) {
-    const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
+    const uint32_t axis =
+        plainroot::ui::widgets::layout_axis_for_width_internal(widget, width);
+    const bool horizontal = axis == PLAINROOT_UI_AXIS_HORIZONTAL;
     const float gap = plainroot::ui::widgets::styled_gap_internal(
         widget, widget->spacing);
     if (!horizontal) {

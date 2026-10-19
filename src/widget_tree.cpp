@@ -938,6 +938,32 @@ plainroot_ui_widget* plainroot_ui_box_create_v1(plainroot_ui_context* context,
   return widget;
 }
 
+plainroot_ui_widget* plainroot_ui_adaptive_box_create_v1(
+    plainroot_ui_context* context, uint32_t compact_axis,
+    uint32_t expanded_axis, float compact_max_width, float spacing,
+    float flex_weight) {
+  const auto valid_axis = [](uint32_t axis) {
+    return axis == PLAINROOT_UI_AXIS_HORIZONTAL ||
+           axis == PLAINROOT_UI_AXIS_VERTICAL;
+  };
+  if (!valid_axis(compact_axis) || !valid_axis(expanded_axis) ||
+      !std::isfinite(compact_max_width) || compact_max_width <= 0.0F ||
+      !std::isfinite(spacing) || spacing < 0.0F ||
+      !std::isfinite(flex_weight) || flex_weight < 0.0F)
+    return nullptr;
+
+  auto* widget = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_CONTAINER, flex_weight);
+  if (widget != nullptr) {
+    widget->axis = expanded_axis;
+    widget->compact_axis = compact_axis;
+    widget->compact_max_width = compact_max_width;
+    widget->spacing = spacing;
+    widget->adaptive_axis_enabled = true;
+  }
+  return widget;
+}
+
 plainroot_ui_widget* plainroot_ui_label_create_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight) {

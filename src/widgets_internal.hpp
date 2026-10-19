@@ -78,11 +78,14 @@ struct plainroot_ui_widget {
   uint64_t accessibility_id = 0;
   uint32_t role = PLAINROOT_UI_WIDGET_CONTAINER;
   uint32_t axis = PLAINROOT_UI_AXIS_VERTICAL;
+  uint32_t compact_axis = PLAINROOT_UI_AXIS_VERTICAL;
   uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
   uint32_t text_layout_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
   uint32_t color_role = PLAINROOT_UI_COLOR_ON_SURFACE_V3;
   float spacing = 0.0F;
+  float compact_max_width = 0.0F;
   float flex_weight = 0.0F;
+  bool adaptive_axis_enabled = false;
   float corner_radius_override = -1.0F;
   plainroot_ui_rect_v1 bounds{};
   plainroot_ui_rect_v1 viewport_bounds{};
@@ -498,6 +501,8 @@ bool is_container(const plainroot_ui_widget* widget);
 plainroot_ui_natural_size natural_size_internal(
     const plainroot_ui_widget* widget);
 float minimum_reflow_width_internal(const plainroot_ui_widget* widget);
+uint32_t layout_axis_for_width_internal(const plainroot_ui_widget* widget,
+                                        float width);
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
                                     float width);
 void stage_layout_internal(plainroot_ui_widget* widget,

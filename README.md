@@ -15,8 +15,8 @@ The current foundation provides:
 - horizontal and vertical linear layout in logical units, with horizontal
   widget rows following inline direction in RTL;
 - single-child padding and alignment containers;
-- equal-column grids with content-sized rows, insertion-order overlays, and
-  wrapping row layouts;
+- equal-column and width-adaptive grids with content-sized rows,
+  insertion-order overlays, and wrapping row layouts;
 - horizontal or vertical split panes with minimum sizes, a draggable divider,
   arrow-key resizing, and programmatic ratio access;
 - emission of themed surfaces and text into `plainroot-render` command lists;
@@ -77,17 +77,21 @@ support pointer selection, arrow-key navigation, Enter/Space activation, Escape,
 and outside-click dismissal. A context keeps at most one dropdown open, and the
 expanded state is available through the accessibility query.
 
-Layout composition includes boxes, padding, alignment, equal-column grids,
-overlays, wrapping rows, split panes, and scroll areas. Grid children fill
-equal-width columns and are placed in insertion order; wrap children follow the
-inline direction and form additional rows within the available width. Overlay
-children share the container bounds and later children paint above earlier
-ones. Padding and alignment each contain one child. Split panes contain two
-children and keep their requested ratio subject to the configured minimum
-sizes when space permits. View switchers host alternate view trees, and tabs
-provide a first tabbed view container for settings pages and wizards. A tabs
-widget owns labeled page containers; Left/Right changes the active page and
-Tab moves between the tab strip and controls in that page.
+Layout composition includes boxes, padding, alignment, equal-column and
+width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
+Grid children fill equal-width columns and are placed in insertion order. An
+adaptive grid chooses the largest column count that fits its minimum column
+width and configured maximum, then reflows wrapped content to those cell widths.
+Grid placement follows the active layout direction while child and keyboard
+traversal order stays in insertion order. Wrap children follow the inline
+direction and form additional rows within the available width. Overlay children
+share the container bounds and later children paint above earlier ones. Padding
+and alignment each contain one child. Split panes contain two children and keep
+their requested ratio subject to the configured minimum sizes when space
+permits. View switchers host alternate view trees, and tabs provide a first
+tabbed view container for settings pages and wizards. A tabs widget owns
+labeled page containers; Left/Right changes the active page and Tab moves
+between the tab strip and controls in that page.
 
 Custom render callbacks append commands to a temporary UI-owned list. UI
 re-emits those commands in painter's order with their clips intersected with

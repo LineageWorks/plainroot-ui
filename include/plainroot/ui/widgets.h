@@ -525,6 +525,15 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_alignment_create_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_grid_create_v1(
     plainroot_ui_context *context, uint32_t columns, float column_spacing,
     float row_spacing, float flex_weight);
+/* Adaptive grid chooses as many equal-width columns as fit while keeping each
+ * column at least min_column_width when space allows. The count is also capped
+ * by max_columns and the number of children. Column placement follows the
+ * active layout direction; child and keyboard traversal order stays in
+ * insertion order. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_adaptive_grid_create_v1(
+    plainroot_ui_context *context, float min_column_width,
+    uint32_t max_columns, float column_spacing, float row_spacing,
+    float flex_weight);
 /* Read-only data table. Column headers and row-major cell values are copied.
  * Width weights distribute space left after intrinsic cell widths. Text stays
  * on one line; put the table in a scroll area when its rows exceed the window.

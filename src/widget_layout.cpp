@@ -18,6 +18,8 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
     return false;
   if (widget->adaptive_axis_enabled) return true;
   if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+      (widget->role == PLAINROOT_UI_WIDGET_GRID &&
+       widget->adaptive_grid_enabled) ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
       widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
@@ -112,7 +114,8 @@ void stage_split_pane(plainroot_ui_widget* widget,
 void stage_grid(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
                 Stage& staged) {
   if (widget->children.empty()) return;
-  const size_t columns = widget->grid_columns;
+  const size_t columns = plainroot::ui::widgets::grid_columns_for_width_internal(
+      widget, bounds.width);
   const size_t rows = (widget->children.size() + columns - 1) / columns;
   const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                    PLAINROOT_UI_TEXT_RTL;

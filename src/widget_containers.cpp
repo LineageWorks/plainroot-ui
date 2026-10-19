@@ -88,6 +88,25 @@ extern "C" plainroot_ui_widget* plainroot_ui_grid_create_v1(
   return widget;
 }
 
+extern "C" plainroot_ui_widget* plainroot_ui_adaptive_grid_create_v1(
+    plainroot_ui_context* context, float min_column_width,
+    uint32_t max_columns, float column_spacing, float row_spacing,
+    float flex_weight) {
+  if (!valid_extent(min_column_width) || min_column_width <= 0.0F ||
+      max_columns == 0 || max_columns > 256 ||
+      !valid_extent(column_spacing) || !valid_extent(row_spacing))
+    return nullptr;
+  auto* widget = create_layout(context, PLAINROOT_UI_WIDGET_GRID, flex_weight);
+  if (widget != nullptr) {
+    widget->grid_columns = max_columns;
+    widget->grid_min_column_width = min_column_width;
+    widget->column_spacing = column_spacing;
+    widget->row_spacing = row_spacing;
+    widget->adaptive_grid_enabled = true;
+  }
+  return widget;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_overlay_create_v1(
     plainroot_ui_context* context, float flex_weight) {
   return create_layout(context, PLAINROOT_UI_WIDGET_OVERLAY, flex_weight);

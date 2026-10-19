@@ -100,7 +100,10 @@ Size measure_layout(const plainroot_ui_widget* widget) {
     return result;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_GRID) {
-    const size_t columns = widget->grid_columns;
+    const size_t columns = widget->adaptive_grid_enabled
+        ? std::min<size_t>(widget->grid_columns, widget->children.size())
+        : widget->grid_columns;
+    if (columns == 0) return {};
     const size_t rows = (widget->children.size() + columns - 1) / columns;
     std::vector<float> widths(columns, 0.0F);
     std::vector<float> heights(rows, 0.0F);
@@ -116,7 +119,9 @@ Size measure_layout(const plainroot_ui_widget* widget) {
         widget, widget->row_spacing);
     float width = column_gap * static_cast<float>(columns - 1);
     float height = row_gap * static_cast<float>(rows - 1);
-    for (float value : widths) width += value;
+    for (float value : widths)
+      width += widget->adaptive_grid_enabled
+          ? std::max(value, widget->grid_min_column_width) : value;
     for (float value : heights) height += value;
     return {width, height};
   }
@@ -202,6 +207,25 @@ Size measure_layout(const plainroot_ui_widget* widget) {
 }  // namespace
 
 namespace plainroot::ui::widgets {
+
+uint32_t grid_columns_for_width_internal(const plainroot_ui_widget* widget,
+                                         float width) {
+  if (widget == nullptr || !widget->adaptive_grid_enabled)
+    return widget == nullptr ? 1U : widget->grid_columns;
+  if (widget->children.empty()) return 1U;
+
+  const float gap = styled_gap_internal(widget, widget->column_spacing);
+  const double column_pitch =
+      static_cast<double>(widget->grid_min_column_width) + gap;
+  const double available = std::max(0.0, static_cast<double>(width)) + gap;
+  const uint32_t child_limit = static_cast<uint32_t>(std::min<size_t>(
+      widget->children.size(), widget->grid_columns));
+  if (column_pitch <= 0.0) return 1U;
+  const double fitting_columns =
+      std::max(1.0, std::floor(available / column_pitch));
+  return static_cast<uint32_t>(
+      std::min(fitting_columns, static_cast<double>(child_limit)));
+}
 
 plainroot_ui_natural_size natural_content_size_internal(
     const plainroot_ui_widget* widget) {
@@ -574,6 +598,12 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
     case PLAINROOT_UI_WIDGET_WRAP:
       content_width = std::max(content_width, maximum_child_width());
       break;
+    case PLAINROOT_UI_WIDGET_GRID:
+      if (widget->adaptive_grid_enabled)
+        content_width = std::max(
+            content_width,
+            std::max(widget->grid_min_column_width, maximum_child_width()));
+      break;
     case PLAINROOT_UI_WIDGET_TAB:
       content_width = std::max(content_width,
           widget->children.empty() ? 0.0F : child_minimum(widget->children.front()));
@@ -693,6 +723,33 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
       height += wrap_height_for_width_internal(child, content_width);
       if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->spacing);
+    }
+    return rounded_up_height(height);
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_GRID &&
+      widget->adaptive_grid_enabled) {
+    if (widget->children.empty()) return 0.0F;
+    const size_t columns = grid_columns_for_width_internal(widget, width);
+    const size_t rows = (widget->children.size() + columns - 1) / columns;
+    const float column_spacing = columns > 1
+        ? std::min(styled_gap_internal(widget, widget->column_spacing),
+                   width / static_cast<float>(columns - 1))
+        : 0.0F;
+    const float cell_width = std::max(0.0F,
+        (width - column_spacing * static_cast<float>(columns - 1)) /
+            static_cast<float>(columns));
+    const float row_spacing = styled_gap_internal(widget, widget->row_spacing);
+    double height = row_spacing * static_cast<double>(rows - 1);
+    for (size_t row = 0; row < rows; ++row) {
+      float row_height = 0.0F;
+      for (size_t column = 0; column < columns; ++column) {
+        const size_t index = row * columns + column;
+        if (index >= widget->children.size()) break;
+        row_height = std::max(
+            row_height,
+            wrap_height_for_width_internal(widget->children[index], cell_width));
+      }
+      height += row_height;
     }
     return rounded_up_height(height);
   }

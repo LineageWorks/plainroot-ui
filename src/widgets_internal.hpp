@@ -111,6 +111,7 @@ struct plainroot_ui_widget {
   float padding_bottom = 0.0F;
   float column_spacing = 0.0F;
   float row_spacing = 0.0F;
+  float grid_min_column_width = 0.0F;
   float split_ratio = 0.5F;
   float split_first_minimum = 0.0F;
   float split_second_minimum = 0.0F;
@@ -118,6 +119,7 @@ struct plainroot_ui_widget {
   uint32_t horizontal_alignment = PLAINROOT_UI_ALIGN_STRETCH;
   uint32_t vertical_alignment = PLAINROOT_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
+  bool adaptive_grid_enabled = false;
   std::vector<plainroot_ui_table_column_data> table_columns;
   std::vector<plainroot_ui_table_row_data> table_rows;
   uint32_t pagination_page_index = 0;
@@ -510,6 +512,8 @@ plainroot_ui_natural_size natural_size_internal(
 float minimum_reflow_width_internal(const plainroot_ui_widget* widget);
 uint32_t layout_axis_for_width_internal(const plainroot_ui_widget* widget,
                                         float width);
+uint32_t grid_columns_for_width_internal(const plainroot_ui_widget* widget,
+                                         float width);
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
                                     float width);
 void stage_layout_internal(plainroot_ui_widget* widget,

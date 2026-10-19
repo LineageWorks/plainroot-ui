@@ -91,6 +91,37 @@ void keep_menu_item_visible(plainroot_ui_widget *menu,
 
 } // namespace
 
+namespace plainroot::ui::widgets {
+
+void set_menu_radio_selection_internal(plainroot_ui_widget* item,
+                                       bool selected) {
+  if (item == nullptr || !item->menu_item_radio) return;
+  auto* context = item->owner;
+  const auto update = [context, item, selected](plainroot_ui_widget* candidate) {
+    if (candidate->role != PLAINROOT_UI_WIDGET_MENU_ITEM ||
+        !candidate->menu_item_radio)
+      return false;
+    const bool next = candidate == item ? selected
+        : selected ? false : candidate->menu_item_selected;
+    if (candidate->menu_item_selected == next) return false;
+    candidate->menu_item_selected = next;
+    queue_accessibility_change_internal(
+        context, candidate->accessibility_id,
+        PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE);
+    return true;
+  };
+  bool changed = false;
+  if (item->parent == nullptr) {
+    changed = update(item);
+  } else {
+    for (auto* candidate : item->parent->children)
+      changed = update(candidate) || changed;
+  }
+  if (changed) mark_dirty(context);
+}
+
+} // namespace plainroot::ui::widgets
+
 extern "C" plainroot_ui_widget *
 plainroot_ui_menu_create_v1(plainroot_ui_context *context,
                             plainroot_ui_widget *anchor, float flex_weight) {
@@ -132,6 +163,40 @@ extern "C" plainroot_ui_widget *plainroot_ui_menu_item_create_v1(
   } catch (...) {
     return nullptr;
   }
+}
+
+extern "C" plainroot_ui_widget *
+plainroot_ui_menu_radio_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t selected, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data) {
+  if (selected > 1) return nullptr;
+  auto *item = plainroot_ui_menu_item_create_v1(
+      context, label_utf8, label_length, flex_weight, activated, user_data);
+  if (item == nullptr) return nullptr;
+  item->menu_item_radio = true;
+  item->menu_item_selected = selected != 0;
+  item->padding_left = 40.0F;
+  return item;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_menu_radio_item_get_selected_v1(
+    const plainroot_ui_widget *item, uint32_t *selected) {
+  if (!is_menu_item(item) || !item->menu_item_radio || selected == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *selected = item->menu_item_selected ? 1U : 0U;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_menu_radio_item_set_selected_v1(
+    plainroot_ui_widget *item, uint32_t selected) {
+  if (!is_menu_item(item) || !item->menu_item_radio || selected > 1)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::set_menu_radio_selection_internal(
+      item, selected != 0);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 extern "C" plainroot_ui_widget *

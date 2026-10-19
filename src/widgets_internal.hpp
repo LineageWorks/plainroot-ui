@@ -278,6 +278,8 @@ struct plainroot_ui_widget {
   bool dropdown_open = false;
   bool menu_open = false;
   bool menu_has_pointer_position = false;
+  bool menu_item_radio = false;
+  bool menu_item_selected = false;
   float menu_pointer_x = 0.0F;
   float menu_pointer_y = 0.0F;
   float menu_max_height = 0.0F;
@@ -544,6 +546,8 @@ bool menu_handle_scroll_internal(plainroot_ui_context* context, float x,
                                  float y, float delta_y);
 void menu_open_submenu_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* item);
+void set_menu_radio_selection_internal(plainroot_ui_widget* item,
+                                       bool selected);
 void menu_hover_item_internal(plainroot_ui_context* context,
                               plainroot_ui_widget* item);
 void menu_close_deepest_internal(plainroot_ui_context* context);

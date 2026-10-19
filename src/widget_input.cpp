@@ -773,6 +773,8 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
       plainroot::ui::widgets::menu_open_submenu_internal(context, widget);
       return;
     }
+    if (widget->menu_item_radio)
+      plainroot::ui::widgets::set_menu_radio_selection_internal(widget, true);
     auto callback = widget->callback;
     void* user_data = widget->callback_data;
     plainroot::ui::widgets::menu_close_internal(context, true);

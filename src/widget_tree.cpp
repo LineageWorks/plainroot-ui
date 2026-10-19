@@ -1519,6 +1519,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
        widget->parent != nullptr && widget->parent->has_selected_value &&
        widget->parent->selected_value == widget->radio_value)
     information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM &&
+      widget->menu_item_radio && widget->menu_item_selected)
+    information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
   if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER &&
       widget->picker_has_selected_date)
     information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;

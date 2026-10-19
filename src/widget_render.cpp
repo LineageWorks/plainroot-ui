@@ -1974,6 +1974,34 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                widget_corner_radius(widget)))
         return false;
     }
+    if (widget->menu_item_radio) {
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                       PLAINROOT_UI_TEXT_RTL;
+      const float center_x = rtl
+          ? widget->bounds.x + widget->bounds.width - 20.0F
+          : widget->bounds.x + 20.0F;
+      const float center_y = widget->bounds.y + widget->bounds.height * 0.5F;
+      const plainroot_ui_rect_v1 outer{
+          sizeof(outer), center_x - 8.0F, center_y - 8.0F, 16.0F, 16.0F};
+      if (!emit_rectangle(context, commands,
+              widget->menu_item_selected ? PLAINROOT_UI_COLOR_PRIMARY_V3
+                                          : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3,
+              outer, 8.0F))
+        return false;
+      const plainroot_ui_rect_v1 inner{
+          sizeof(inner), center_x - 6.0F, center_y - 6.0F, 12.0F, 12.0F};
+      if (!emit_rectangle(context, commands,
+                          PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3, inner,
+                          6.0F))
+        return false;
+      if (widget->menu_item_selected) {
+        const plainroot_ui_rect_v1 dot{
+            sizeof(dot), center_x - 3.0F, center_y - 3.0F, 6.0F, 6.0F};
+        if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+                            dot, 3.0F))
+          return false;
+      }
+    }
     if (!emit_text_layout(context, widget, commands,
             PLAINROOT_UI_COLOR_ON_SURFACE_V3, widget->text_layout,
             widget->text_metrics, widget->padding_left, true,

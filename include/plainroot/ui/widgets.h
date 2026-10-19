@@ -840,6 +840,21 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_item_create_v1(
     plainroot_ui_context *context, const char *label_utf8,
     uint32_t label_length, float flex_weight,
     plainroot_ui_button_activated_fn activated, void *user_data);
+/* A radio menu item is a single-choice option within its parent menu. Opening
+ * a menu does not change selection; activating an item selects it, clears the
+ * other radio items in that menu, closes the menu, then invokes `activated`.
+ * The selected state is exposed through accessibility and may be updated by
+ * the owner when the model changes elsewhere. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_radio_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t selected, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_menu_radio_item_get_selected_v1(
+    const plainroot_ui_widget *item, uint32_t *selected);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_menu_radio_item_set_selected_v1(
+    plainroot_ui_widget *item, uint32_t selected);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_separator_create_v1(
     plainroot_ui_context *context, float flex_weight);
 /* A submenu is another detached menu. The parent item must already belong to

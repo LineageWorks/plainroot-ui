@@ -42,10 +42,17 @@ void apply_active_clip(const plainroot_ui_context* context,
   command.base.clip_height = context->active_clip.height;
 }
 
+bool active_clip_is_empty(const plainroot_ui_context* context) {
+  return context != nullptr && context->has_active_clip &&
+         (!(context->active_clip.width > 0.0F) ||
+          !(context->active_clip.height > 0.0F));
+}
+
 bool emit_rectangle_rgba(plainroot_ui_context* context,
                          plainroot_render_command_list_v2* commands,
                          const float color[4],
                          const plainroot_ui_rect_v1& bounds, float radius) {
+  if (active_clip_is_empty(context)) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
@@ -92,6 +99,7 @@ bool emit_layer_scope(plainroot_render_command_list_v2* commands,
 bool emit_menu_chevron(plainroot_ui_context* context,
                        plainroot_render_command_list_v2* commands,
                        const plainroot_ui_widget* item, bool rtl) {
+  if (active_clip_is_empty(context)) return true;
   const float center_x = rtl ? item->bounds.x + 12.0F
       : item->bounds.x + item->bounds.width - 12.0F;
   const float center_y = item->bounds.y + item->bounds.height * 0.5F;
@@ -415,7 +423,8 @@ bool emit_scrim(plainroot_ui_context* context,
 bool emit_image(plainroot_ui_context* context,
                 plainroot_render_command_list_v2* commands,
                 const plainroot_ui_widget* widget) {
-  if (widget->image_id == 0 || widget->bounds.width <= 0.0F ||
+  if (active_clip_is_empty(context) || widget->image_id == 0 ||
+      widget->bounds.width <= 0.0F ||
       widget->bounds.height <= 0.0F)
     return true;
   plainroot_ui_rect_v1 destination = widget->bounds;
@@ -471,7 +480,7 @@ bool emit_text_at(plainroot_ui_context* context, plainroot_ui_widget* widget,
                   const plainroot_render_text_metrics_v1& metrics,
                   uint32_t color_role, float x, float top,
                   bool use_style = true) {
-  if (layout == nullptr) return true;
+  if (layout == nullptr || active_clip_is_empty(context)) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
@@ -529,7 +538,7 @@ bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget
                       const plainroot_render_text_metrics_v1& metrics,
                       float x_offset = 0.0F, bool align_end = false,
                       float opacity = 1.0F, float y_offset = 0.0F) {
-  if (layout == nullptr) return true;
+  if (layout == nullptr || active_clip_is_empty(context)) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);

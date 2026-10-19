@@ -903,6 +903,13 @@ plainroot_ui_natural_size date_time_picker_natural_size_internal(
       : plainroot_ui_natural_size{352.0F, 408.0F};
 }
 
+float date_time_picker_minimum_width_internal(
+    const plainroot_ui_widget* widget) {
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER)
+    return 24.0F + 7.0F * 32.0F;
+  return 240.0F + (widget->picker_use_24_hour_time ? 24.0F : 72.0F);
+}
+
 bool emit_date_time_picker_internal(
     plainroot_ui_context* context, plainroot_ui_widget* widget,
     plainroot_render_command_list_v2* commands) {

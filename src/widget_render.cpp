@@ -2235,18 +2235,42 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
               tab_bounds, widget_corner_radius(widget)))
         return false;
       auto* page = widget->children[index];
-      const float label_width = page->text_metrics.advance_x;
-      const float label_height = page->text_metrics.ascent +
-                                 page->text_metrics.descent;
+      const bool label_overflows = page->text_metrics.advance_x >
+          std::max(0.0F, tab_bounds.width - 32.0F);
+      auto* label_layout = label_overflows ? page->ellipsis_layout
+                                           : page->text_layout;
+      const auto& label_metrics = label_overflows
+          ? page->ellipsis_metrics : page->text_metrics;
+      const float label_width = label_metrics.advance_x;
+      const float label_height = label_metrics.ascent +
+                                 label_metrics.descent;
       const float text_x = left + std::max(0.0F,
           (tab_bounds.width - label_width) * 0.5F);
       const float text_y = widget->bounds.y +
           std::max(0.0F, (header_height - label_height) * 0.5F);
-      if (!emit_text_at(context, page, commands, page->text_layout,
-              page->text_metrics,
-              selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                       : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-              text_x, text_y))
+      const bool previous_has_clip = context->has_active_clip;
+      const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+      plainroot_ui_rect_v1 label_clip = tab_bounds;
+      if (previous_has_clip) {
+        const float right = std::min(label_clip.x + label_clip.width,
+                                     previous_clip.x + previous_clip.width);
+        const float bottom = std::min(label_clip.y + label_clip.height,
+                                      previous_clip.y + previous_clip.height);
+        label_clip.x = std::max(label_clip.x, previous_clip.x);
+        label_clip.y = std::max(label_clip.y, previous_clip.y);
+        label_clip.width = std::max(0.0F, right - label_clip.x);
+        label_clip.height = std::max(0.0F, bottom - label_clip.y);
+      }
+      context->has_active_clip = true;
+      context->active_clip = label_clip;
+      const bool label_emitted = emit_text_at(
+          context, page, commands, label_layout, label_metrics,
+          selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                   : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+          text_x, text_y);
+      context->has_active_clip = previous_has_clip;
+      context->active_clip = previous_clip;
+      if (!label_emitted)
         return false;
     }
     const float indicator_position = std::clamp(

@@ -497,6 +497,7 @@ bool owns_widget(const plainroot_ui_context* context,
 bool is_container(const plainroot_ui_widget* widget);
 plainroot_ui_natural_size natural_size_internal(
     const plainroot_ui_widget* widget);
+float minimum_reflow_width_internal(const plainroot_ui_widget* widget);
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
                                     float width);
 void stage_layout_internal(plainroot_ui_widget* widget,
@@ -584,6 +585,8 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* table,
                                 plainroot_render_command_list_v2* commands);
 plainroot_ui_natural_size date_time_picker_natural_size_internal(
+    const plainroot_ui_widget* widget);
+float date_time_picker_minimum_width_internal(
     const plainroot_ui_widget* widget);
 bool emit_date_time_picker_internal(
     plainroot_ui_context* context, plainroot_ui_widget* widget,

@@ -18,13 +18,15 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
     return false;
   if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+      widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
       widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
       widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
       widget->role == PLAINROOT_UI_WIDGET_CARD)
     return true;
+  if (widget->role == PLAINROOT_UI_WIDGET_TABS) return true;
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
-      widget->role == PLAINROOT_UI_WIDGET_TAB ||
-      widget->role == PLAINROOT_UI_WIDGET_TABS) {
+      widget->role == PLAINROOT_UI_WIDGET_TAB) {
     if (widget->active_index < widget->children.size() &&
         needs_width_aware_height(widget->children[widget->active_index]))
       return true;
@@ -245,11 +247,17 @@ void stage_layout_internal(plainroot_ui_widget* widget,
           0.0F, bounds.height -
                     (horizontal_scrollbar ?
                          plainroot::ui::widgets::kScrollBarSize : 0.0F));
-      const float content_width = std::max(viewport_width, size.width);
+      const bool reflow_width =
+          needs_width_aware_height(widget->children.front());
+      const float required_width = reflow_width
+          ? plainroot::ui::widgets::minimum_reflow_width_internal(
+                widget->children.front())
+          : size.width;
+      const float content_width = std::max(viewport_width, required_width);
       if (needs_width_aware_height(widget->children.front()))
         size.height = wrap_height_for_width_internal(
             widget->children.front(), content_width);
-      const bool next_horizontal = size.width > viewport_width;
+      const bool next_horizontal = content_width > viewport_width;
       const bool next_vertical = size.height > viewport_height;
       if (next_horizontal == horizontal_scrollbar &&
           next_vertical == vertical_scrollbar)
@@ -267,8 +275,14 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         std::max(0.0F, bounds.height -
                            (horizontal_scrollbar ?
                                 plainroot::ui::widgets::kScrollBarSize : 0.0F)));
+    const bool reflow_width =
+        needs_width_aware_height(widget->children.front());
+    const float required_width = reflow_width
+        ? plainroot::ui::widgets::minimum_reflow_width_internal(
+              widget->children.front())
+        : size.width;
     const float content_width = std::max(widget->viewport_bounds.width,
-                                         size.width);
+                                         required_width);
     const float content_height = std::max(widget->viewport_bounds.height,
                                           size.height);
     widget->content_bounds = bounds;
@@ -812,6 +826,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
           plainroot::ui::widgets::update_label_ellipsis_internal(
               widget, rect.width);
       if (result != PLAINROOT_UI_RESULT_OK) return result;
+    }
+    for (const auto& [widget, rect] : staged) {
+      if (widget->role != PLAINROOT_UI_WIDGET_TABS ||
+          widget->children.empty())
+        continue;
+      const float tab_width = rect.width /
+          static_cast<float>(widget->children.size());
+      const float label_width = std::max(0.0F, tab_width - 32.0F);
+      for (auto* tab : widget->children) {
+        const auto result =
+            plainroot::ui::widgets::update_label_ellipsis_internal(
+                tab, label_width);
+        if (result != PLAINROOT_UI_RESULT_OK) return result;
+      }
     }
     for (const auto& [widget, rect] : staged) {
       if (widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT || rect.width <= 0.0F)

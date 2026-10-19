@@ -517,6 +517,130 @@ plainroot_ui_natural_size natural_size_internal(const plainroot_ui_widget* widge
           std::max(content.height, widget->minimum_height) + top + bottom};
 }
 
+float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
+  if (widget == nullptr) return 0.0F;
+
+  float content_width = widget->minimum_width;
+  const auto child_minimum = [](const plainroot_ui_widget* child) {
+    return minimum_reflow_width_internal(child);
+  };
+  const auto maximum_child_width = [&]() {
+    float width = 0.0F;
+    for (const auto* child : widget->children)
+      width = std::max(width, child_minimum(child));
+    return width;
+  };
+
+  switch (widget->role) {
+    case PLAINROOT_UI_WIDGET_LABEL:
+    case PLAINROOT_UI_WIDGET_RICH_TEXT:
+      break;
+    case PLAINROOT_UI_WIDGET_DATE_PICKER:
+    case PLAINROOT_UI_WIDGET_TIME_PICKER:
+      content_width = std::max(
+          content_width,
+          plainroot::ui::widgets::date_time_picker_minimum_width_internal(
+              widget));
+      break;
+    case PLAINROOT_UI_WIDGET_PADDING: {
+      const float horizontal_padding =
+          plainroot::ui::widgets::styled_padding_internal(
+              widget, 0, widget->padding_left) +
+          plainroot::ui::widgets::styled_padding_internal(
+              widget, 2, widget->padding_right);
+      const float child_width = widget->children.empty()
+          ? 0.0F : child_minimum(widget->children.front());
+      content_width = std::max(content_width, child_width + horizontal_padding);
+      break;
+    }
+    case PLAINROOT_UI_WIDGET_CARD:
+    case PLAINROOT_UI_WIDGET_CALLOUT: {
+      const float horizontal_padding =
+          plainroot::ui::widgets::styled_padding_internal(
+              widget, 0, widget->padding_left) +
+          plainroot::ui::widgets::styled_padding_internal(
+              widget, 2, widget->padding_right);
+      content_width = std::max(content_width,
+                               maximum_child_width() + horizontal_padding);
+      break;
+    }
+    case PLAINROOT_UI_WIDGET_DISCLOSURE: {
+      const float indent = widget->owner->theme.font_size * 1.4F;
+      const float title_width = widget->text_metrics.advance_x + indent;
+      content_width = std::max(content_width,
+          std::max(title_width, maximum_child_width() + indent));
+      break;
+    }
+    case PLAINROOT_UI_WIDGET_WRAP:
+      content_width = std::max(content_width, maximum_child_width());
+      break;
+    case PLAINROOT_UI_WIDGET_TAB:
+      content_width = std::max(content_width,
+          widget->children.empty() ? 0.0F : child_minimum(widget->children.front()));
+      break;
+    case PLAINROOT_UI_WIDGET_TABS: {
+      const float tab_targets =
+          static_cast<float>(widget->children.size()) * 48.0F;
+      const float page_width = widget->active_index < widget->children.size()
+          ? child_minimum(widget->children[widget->active_index]) : 0.0F;
+      content_width = std::max(content_width,
+                               std::max(tab_targets, page_width));
+      if (widget->has_outgoing_view &&
+          widget->outgoing_view_index < widget->children.size())
+        content_width = std::max(content_width,
+            child_minimum(widget->children[widget->outgoing_view_index]));
+      break;
+    }
+    case PLAINROOT_UI_WIDGET_VIEW_SWITCHER:
+      if (widget->active_index < widget->children.size())
+        content_width = std::max(
+            content_width,
+            child_minimum(widget->children[widget->active_index]));
+      if (widget->has_outgoing_view &&
+          widget->outgoing_view_index < widget->children.size())
+        content_width = std::max(
+            content_width,
+            child_minimum(widget->children[widget->outgoing_view_index]));
+      break;
+    case PLAINROOT_UI_WIDGET_OVERLAY:
+      content_width = std::max(content_width, maximum_child_width());
+      break;
+    case PLAINROOT_UI_WIDGET_ALIGNMENT: {
+      if (!widget->children.empty()) {
+        const auto* child = widget->children.front();
+        const float width = child_minimum(child);
+        content_width = std::max(content_width, width);
+      }
+      break;
+    }
+    default:
+      if (is_container(widget) && !widget->children.empty()) {
+        const float gap = plainroot::ui::widgets::styled_gap_internal(
+            widget, widget->spacing);
+        if (widget->axis == PLAINROOT_UI_AXIS_VERTICAL) {
+          content_width = std::max(content_width, maximum_child_width());
+        } else {
+          float row_width = gap *
+              static_cast<float>(widget->children.size() - 1);
+          for (const auto* child : widget->children) {
+            row_width += child->flex_weight > 0.0F
+                ? child_minimum(child)
+                : natural_size_internal(child).width;
+          }
+          content_width = std::max(content_width, row_width);
+        }
+      } else {
+        content_width = std::max(
+            content_width, natural_content_size_internal(widget).width);
+      }
+      break;
+  }
+
+  return content_width +
+      plainroot::ui::widgets::styled_margin_internal(widget, 0, 0.0F) +
+      plainroot::ui::widgets::styled_margin_internal(widget, 2, 0.0F);
+}
+
 float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
                                              float width) {
   if (widget == nullptr)

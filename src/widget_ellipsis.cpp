@@ -61,10 +61,11 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
     metrics.struct_size = sizeof(metrics);
     const auto result = make_text_layout(widget->owner, candidate,
                                         widget->owner->text_context, &layout,
-                                        &metrics, text_direction, widget->label_text_scale,
+                                        &metrics, text_direction,
+                                        effective_label_text_scale_internal(widget),
                                         widget->label_font_weight,
-                                        widget->label_letter_spacing,
-                                        widget->label_line_height);
+                                        effective_label_letter_spacing_internal(widget),
+                                        effective_label_line_height_internal(widget));
     if (result != PLAINROOT_UI_RESULT_OK) {
       plainroot_render_text_layout_destroy(best_layout);
       return result;

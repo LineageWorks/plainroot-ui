@@ -1,9 +1,52 @@
 #include "widgets_internal.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <new>
 
 namespace plainroot::ui::widgets {
+
+float effective_label_text_scale_internal(
+    const plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_LABEL ||
+      widget->owner == nullptr || !widget->owner->compact_typography ||
+      widget->owner->theme.font_size > 16.0F)
+    return widget == nullptr ? 1.0F : widget->label_text_scale;
+
+  const float base_size =
+      widget->owner->theme.font_size * widget->label_text_scale;
+  if (base_size < 16.0F) return widget->label_text_scale;
+  const float compact_size = std::max(base_size * (14.0F / 16.0F), 14.0F);
+  return compact_size / widget->owner->theme.font_size;
+}
+
+float effective_label_letter_spacing_internal(
+    const plainroot_ui_widget* widget) {
+  if (widget == nullptr) return 0.0F;
+  const float base = widget->label_text_scale;
+  const float effective = effective_label_text_scale_internal(widget);
+  return base > 0.0F
+      ? widget->label_letter_spacing * effective / base
+      : widget->label_letter_spacing;
+}
+
+float effective_label_line_height_internal(
+    const plainroot_ui_widget* widget) {
+  if (widget == nullptr) return 0.0F;
+  const float base = widget->label_text_scale;
+  const float effective = effective_label_text_scale_internal(widget);
+  return base > 0.0F
+      ? widget->label_line_height * effective / base
+      : widget->label_line_height;
+}
+
+float effective_rich_text_font_size_internal(
+    const plainroot_ui_context* context) {
+  if (context == nullptr || !context->compact_typography ||
+      context->theme.font_size != 16.0F)
+    return context == nullptr ? 0.0F : context->theme.font_size;
+  return std::max(context->theme.font_size * (14.0F / 16.0F), 14.0F);
+}
 
 namespace {
 

@@ -616,12 +616,90 @@ void stage_layout_internal(plainroot_ui_widget* widget,
 
 }  // namespace plainroot::ui::widgets
 
+namespace {
+
+constexpr float kCompactTypographyMaxWidth = 600.0F;
+
+plainroot_ui_result_v1 rebuild_compact_label_layouts(
+    plainroot_ui_context* context) {
+  struct Replacement {
+    plainroot_ui_widget* widget;
+    plainroot_render_text_layout* layout;
+    plainroot_render_text_metrics_v1 metrics;
+  };
+  struct Cleanup {
+    std::vector<Replacement>& replacements;
+    ~Cleanup() {
+      for (const auto& replacement : replacements)
+        if (replacement.layout != nullptr)
+          plainroot_render_text_layout_destroy(replacement.layout);
+    }
+  };
+
+  try {
+    std::vector<Replacement> replacements;
+    replacements.reserve(context->widgets.size());
+    Cleanup cleanup{replacements};
+    for (const auto& owned : context->widgets) {
+      auto* widget = owned.get();
+      if (widget->role != PLAINROOT_UI_WIDGET_LABEL) continue;
+      Replacement replacement{};
+      replacement.widget = widget;
+      replacement.metrics.struct_size = sizeof(replacement.metrics);
+      const auto result = plainroot::ui::widgets::make_text_layout(
+          context, widget->text, context->text_context, &replacement.layout,
+          &replacement.metrics,
+          plainroot::ui::widgets::text_direction_internal(widget),
+          plainroot::ui::widgets::effective_label_text_scale_internal(widget),
+          widget->label_font_weight,
+          plainroot::ui::widgets::effective_label_letter_spacing_internal(widget),
+          plainroot::ui::widgets::effective_label_line_height_internal(widget));
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      replacements.push_back(replacement);
+    }
+
+    for (auto& replacement : replacements) {
+      auto* widget = replacement.widget;
+      plainroot_render_text_layout_destroy(widget->text_layout);
+      plainroot_render_text_layout_destroy(widget->ellipsis_layout);
+      widget->text_layout = replacement.layout;
+      widget->text_metrics = replacement.metrics;
+      widget->display_metrics = replacement.metrics;
+      widget->text_layout_direction =
+          plainroot::ui::widgets::text_direction_internal(widget);
+      widget->ellipsis_layout = nullptr;
+      widget->ellipsis_source_layout = nullptr;
+      widget->ellipsis_width = -1.0F;
+      replacement.layout = nullptr;
+    }
+    plainroot::ui::widgets::mark_dirty(context);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+}  // namespace
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     plainroot_ui_context* context, const plainroot_ui_rect_v1* bounds) {
   if (context == nullptr || !plainroot::ui::internal::valid_rect(bounds) ||
       context->root == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
+    const bool compact_typography =
+        bounds->width < kCompactTypographyMaxWidth;
+    if (context->compact_typography != compact_typography) {
+      const bool previous = context->compact_typography;
+      context->compact_typography = compact_typography;
+      const auto result = rebuild_compact_label_layouts(context);
+      if (result != PLAINROOT_UI_RESULT_OK) {
+        context->compact_typography = previous;
+        return result;
+      }
+    }
     plainroot_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);

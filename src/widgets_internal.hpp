@@ -376,6 +376,7 @@ struct plainroot_ui_context {
   plainroot_ui_widget* snackbar_widget = nullptr;
   plainroot_ui_widget* focus_before_snackbar = nullptr;
   float progress_phase = 0.0F;
+  bool compact_typography = false;
   plainroot_ui_widget* menu_focus_before = nullptr;
   plainroot_ui_widget* tooltip_target = nullptr;
   plainroot_ui_widget* tooltip_visible = nullptr;
@@ -480,6 +481,12 @@ float styled_margin_internal(const plainroot_ui_widget* widget,
                              uint32_t edge, float fallback);
 float spacing_token_internal(const plainroot_ui_context* context,
                             uint32_t token);
+float effective_label_text_scale_internal(const plainroot_ui_widget* widget);
+float effective_label_letter_spacing_internal(
+    const plainroot_ui_widget* widget);
+float effective_label_line_height_internal(const plainroot_ui_widget* widget);
+float effective_rich_text_font_size_internal(
+    const plainroot_ui_context* context);
 uint32_t text_direction_internal(const plainroot_ui_widget* widget);
 
 plainroot_ui_result_v1 make_text_layout(

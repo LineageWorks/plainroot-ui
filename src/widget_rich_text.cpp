@@ -78,7 +78,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     const auto& context = *widget->owner;
-    const float font_size = context.theme.font_size;
+    const float font_size = effective_rich_text_font_size_internal(&context);
     const uint32_t direction = text_direction_internal(widget);
     const std::string& language = context.language;
     for (auto& entry : widget->paragraph_layout_cache) {

@@ -559,6 +559,10 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
     case PLAINROOT_UI_WIDGET_LABEL:
     case PLAINROOT_UI_WIDGET_RICH_TEXT:
       break;
+    case PLAINROOT_UI_WIDGET_SCROLL_AREA:
+      // The viewport can shrink to its allocation; overflowing content is
+      // handled by this area's own scrollbars instead of widening ancestors.
+      break;
     case PLAINROOT_UI_WIDGET_DATE_PICKER:
     case PLAINROOT_UI_WIDGET_TIME_PICKER:
       content_width = std::max(

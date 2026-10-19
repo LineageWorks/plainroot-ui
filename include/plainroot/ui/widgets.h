@@ -576,8 +576,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_split_pane_get_ratio_v1(
     const plainroot_ui_widget *split_pane, float *ratio);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_split_pane_set_ratio_v1(
     plainroot_ui_widget *split_pane, float ratio);
-/* A scroll area clips one child to its viewport. Wheel input and Page Up/Down
- * move the content; pointer scrolling uses logical units, positive right/down. */
+/* A scroll area clips one child to its viewport. Its preferred viewport size
+ * may shrink to fit parent constraints; overflowing content scrolls inside the
+ * area. Wheel input and Page Up/Down move the content; pointer scrolling uses
+ * logical units, positive right/down. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float viewport_height,
     float flex_weight);

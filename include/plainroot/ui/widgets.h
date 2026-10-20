@@ -583,6 +583,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_split_pane_set_ratio_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float viewport_height,
     float flex_weight);
+/* A vertical scroll area reserves a vertical scrollbar gutter when needed,
+ * lays its child out at the remaining viewport width, and clips horizontal
+ * overflow. Horizontal wheel deltas can continue to an ancestor scroll area. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_vertical_scroll_area_create_v1(
+    plainroot_ui_context *context, float viewport_width, float viewport_height,
+    float flex_weight);
 /* A horizontal scroll area clips its child to the assigned width while laying
  * it out at intrinsic content width. Its height includes the horizontal
  * scrollbar when needed, so vertical scrolling can bubble to a parent area. */

@@ -234,6 +234,7 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                      PLAINROOT_UI_TEXT_RTL;
+    const bool vertical_only = widget->vertical_scroll_only;
     const bool horizontal_only = widget->horizontal_scroll_only;
     bool horizontal_scrollbar = false;
     bool vertical_scrollbar = false;
@@ -254,16 +255,19 @@ void stage_layout_internal(plainroot_ui_widget* widget,
                          plainroot::ui::widgets::kScrollBarSize : 0.0F));
       const bool reflow_width =
           needs_width_aware_height(widget->children.front());
-      const float required_width = reflow_width && !horizontal_only
-          ? plainroot::ui::widgets::minimum_reflow_width_internal(
-                widget->children.front())
-          : size.width;
+      const float required_width = vertical_only
+          ? viewport_width
+          : reflow_width && !horizontal_only
+              ? plainroot::ui::widgets::minimum_reflow_width_internal(
+                    widget->children.front())
+              : size.width;
       const float content_width = std::max(viewport_width, required_width);
-      if (horizontal_only ||
+      if (vertical_only || horizontal_only ||
           needs_width_aware_height(widget->children.front()))
         size.height = wrap_height_for_width_internal(
             widget->children.front(), content_width);
-      const bool next_horizontal = content_width > viewport_width;
+      const bool next_horizontal = !vertical_only &&
+                                   content_width > viewport_width;
       const bool next_vertical = !horizontal_only &&
                                  size.height > viewport_height;
       if (next_horizontal == horizontal_scrollbar &&
@@ -284,10 +288,12 @@ void stage_layout_internal(plainroot_ui_widget* widget,
                                 plainroot::ui::widgets::kScrollBarSize : 0.0F)));
     const bool reflow_width =
         needs_width_aware_height(widget->children.front());
-    const float required_width = reflow_width && !horizontal_only
-        ? plainroot::ui::widgets::minimum_reflow_width_internal(
-              widget->children.front())
-        : size.width;
+    const float required_width = vertical_only
+        ? widget->viewport_bounds.width
+        : reflow_width && !horizontal_only
+            ? plainroot::ui::widgets::minimum_reflow_width_internal(
+                  widget->children.front())
+            : size.width;
     const float content_width = std::max(widget->viewport_bounds.width,
                                          required_width);
     const float content_height = std::max(widget->viewport_bounds.height,

@@ -413,6 +413,46 @@ int main() {
       !require(scroll_y > 25, "pointer wheel input scrolls the content"))
     return 1;
 
+  auto* vertical_scroll = plainroot_ui_vertical_scroll_area_create_v1(
+      ui, 180, 80, 0);
+  auto* wide_content = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 4, 0);
+  if (!require(vertical_scroll != nullptr && wide_content != nullptr,
+               "creates a vertical-only scroll area and content") ||
+      !add(vertical_scroll, wide_content))
+    return 1;
+  const std::string wide_label(80, 'W');
+  auto* wide_row = plainroot_ui_label_create_v1(
+      ui, wide_label.data(), static_cast<uint32_t>(wide_label.size()),
+      PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+  if (!add(wide_content, wide_row)) return 1;
+  for (int index = 0; index < 8; ++index) {
+    const std::string label = "Vertical row " + std::to_string(index);
+    auto* row = plainroot_ui_label_create_v1(
+        ui, label.data(), static_cast<uint32_t>(label.size()),
+        PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+    if (!add(wide_content, row)) return 1;
+  }
+  if (!require(plainroot_ui_context_set_root_v1(ui, vertical_scroll) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "vertical-only scroll area can become root") ||
+      !layout(ui, 0, 0, 180, 80))
+    return 1;
+  const auto constrained_content = bounds(wide_content);
+  if (!require(near(constrained_content.width, 170.0F),
+               "vertical-only scrolling reserves its bar and clips horizontal overflow") ||
+      !require(plainroot_ui_scroll_area_set_offset_v1(
+                   vertical_scroll, 24.0F, 20.0F) == PLAINROOT_UI_RESULT_OK,
+               "vertical-only scroll offset can be set") ||
+      !layout(ui, 0, 0, 180, 80) ||
+      !require(plainroot_ui_scroll_area_get_offset_v1(
+                   vertical_scroll, &scroll_x, &scroll_y) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "vertical-only scroll offset can be read") ||
+      !require(near(scroll_x, 0.0F) && near(scroll_y, 20.0F),
+               "vertical-only scrolling never keeps a horizontal offset"))
+    return 1;
+
   std::cout << "UI widget and control tests passed\n";
   return 0;
 }

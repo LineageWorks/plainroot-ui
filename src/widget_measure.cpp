@@ -11,6 +11,11 @@ namespace {
 
 using Size = plainroot_ui_natural_size;
 
+bool visible_for_layout(const plainroot_ui_widget* widget) {
+  return widget != nullptr &&
+      (widget->presence_visible || widget->presence_transition_animating);
+}
+
 float rounded_up_height(double height) {
   const float rounded = static_cast<float>(height);
   return static_cast<double>(rounded) < height
@@ -159,18 +164,20 @@ Size measure_layout(const plainroot_ui_widget* widget) {
   const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
   double main = 0.0;
   double cross = 0.0;
+  size_t visible_children = 0;
   for (const auto* child : widget->children) {
+    if (!visible_for_layout(child)) continue;
     const Size child_size =
         plainroot::ui::widgets::natural_size_internal(child);
     const double child_main = horizontal ? child_size.width : child_size.height;
     const double child_cross = horizontal ? child_size.height : child_size.width;
+    if (visible_children != 0)
+      main += plainroot::ui::widgets::styled_gap_internal(widget,
+                                                          widget->spacing);
     main += child_main;
     cross = std::max(cross, child_cross);
+    ++visible_children;
   }
-  if (widget->children.size() > 1)
-    main += static_cast<double>(plainroot::ui::widgets::styled_gap_internal(
-                widget, widget->spacing)) *
-            static_cast<double>(widget->children.size() - 1);
   if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
       widget->form_error_layout != nullptr) {
     main += widget->form_error_metrics.ascent +
@@ -867,17 +874,25 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
         widget, widget->spacing);
     if (!horizontal) {
       double height = 0.0;
-      for (size_t index = 0; index < widget->children.size(); ++index) {
-        height += wrap_height_for_width_internal(widget->children[index], width);
-        if (index != 0) height += gap;
+      size_t visible_children = 0;
+      for (const auto* child : widget->children) {
+        if (!visible_for_layout(child)) continue;
+        height += wrap_height_for_width_internal(child, width);
+        if (visible_children != 0) height += gap;
+        ++visible_children;
       }
       return rounded_up_height(height);
     }
 
-    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
-    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
-    for (size_t index = 0; index < widget->children.size(); ++index) {
-      const auto* child = widget->children[index];
+    std::vector<const plainroot_ui_widget*> visible_children;
+    visible_children.reserve(widget->children.size());
+    for (const auto* child : widget->children)
+      if (visible_for_layout(child)) visible_children.push_back(child);
+    if (visible_children.empty()) return 0.0F;
+    std::vector<plainroot_ui_linear_item_v1> items(visible_children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(visible_children.size());
+    for (size_t index = 0; index < visible_children.size(); ++index) {
+      const auto* child = visible_children[index];
       items[index].struct_size = sizeof(items[index]);
       items[index].minimum_size = 0.0F;
       items[index].preferred_size = natural_size_internal(child).width;
@@ -889,11 +904,11 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
     bounds.width = width;
     if (plainroot_ui_layout_linear_v1(
             PLAINROOT_UI_AXIS_HORIZONTAL, gap, &bounds, items.data(),
-            items.size(), outputs.data()) == PLAINROOT_UI_RESULT_OK) {
+            visible_children.size(), outputs.data()) == PLAINROOT_UI_RESULT_OK) {
       float height = 0.0F;
-      for (size_t index = 0; index < widget->children.size(); ++index)
+      for (size_t index = 0; index < visible_children.size(); ++index)
         height = std::max(height, wrap_height_for_width_internal(
-                                      widget->children[index],
+                                      visible_children[index],
                                       outputs[index].width));
       return height;
     }
@@ -903,16 +918,19 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
 
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
                                     float width) {
-  if (widget == nullptr) return 0.0F;
+  if (widget == nullptr ||
+      (!widget->presence_visible && !widget->presence_transition_animating))
+    return 0.0F;
   const float left = plainroot::ui::widgets::styled_margin_internal(widget, 0, 0);
   const float right = plainroot::ui::widgets::styled_margin_internal(widget, 2, 0);
   const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
   const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
-  return rounded_up_height(
+  const float height = rounded_up_height(
       static_cast<double>(std::max(widget->minimum_height,
           wrap_content_height_for_width_internal(
               widget, std::max(0.0F, width - left - right)))) +
       top + bottom);
+  return height;
 }
 
 }  // namespace plainroot::ui::widgets

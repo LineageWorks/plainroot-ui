@@ -218,6 +218,10 @@ plainroot_ui_rect_v1 split_divider_bounds_internal(
 
 void stage_layout_internal(plainroot_ui_widget* widget,
                            const plainroot_ui_rect_v1& allocation, Stage& staged) {
+  if (!widget->presence_visible && !widget->presence_transition_animating) {
+    stage_hidden(widget, allocation, staged);
+    return;
+  }
   const float margin_left = plainroot::ui::widgets::styled_margin_internal(
       widget, 0, 0.0F);
   const float margin_top = plainroot::ui::widgets::styled_margin_internal(
@@ -598,31 +602,41 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       axis == PLAINROOT_UI_AXIS_HORIZONTAL &&
       plainroot::ui::widgets::text_direction_internal(widget) ==
           PLAINROOT_UI_TEXT_RTL;
-  for (size_t index = 0; index < widget->children.size(); ++index) {
-    const Size size = natural_size_internal(widget->children[index]);
+  std::vector<plainroot_ui_widget*> visible_children;
+  visible_children.reserve(widget->children.size());
+  for (auto* child : widget->children) {
+    if (child->presence_visible || child->presence_transition_animating) {
+      visible_children.push_back(child);
+    } else {
+      stage_hidden(child, child_rect(bounds.x, bounds.y, 0.0F, 0.0F), staged);
+    }
+  }
+  if (visible_children.empty()) return;
+  for (size_t index = 0; index < visible_children.size(); ++index) {
+    const Size size = natural_size_internal(visible_children[index]);
     items[index].struct_size = sizeof(items[index]);
     items[index].minimum_size = 0.0F;
     items[index].preferred_size = axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? size.width
-        : (needs_width_aware_height(widget->children[index])
-               ? wrap_height_for_width_internal(widget->children[index],
+        : (needs_width_aware_height(visible_children[index])
+               ? wrap_height_for_width_internal(visible_children[index],
                                                 bounds.width)
                : size.height);
-    items[index].flex_weight = widget->children[index]->flex_weight;
+    items[index].flex_weight = visible_children[index]->flex_weight;
     outputs[index].struct_size = sizeof(outputs[index]);
   }
   const auto result = plainroot_ui_layout_linear_v1(
       axis, plainroot::ui::widgets::styled_gap_internal(
                         widget, widget->spacing),
-      &bounds, items.data(), items.size(),
+      &bounds, items.data(), visible_children.size(),
       outputs.data());
   if (result != PLAINROOT_UI_RESULT_OK) throw result;
-  for (size_t index = 0; index < widget->children.size(); ++index) {
+  for (size_t index = 0; index < visible_children.size(); ++index) {
     auto child_bounds = outputs[index];
     if (mirror_horizontal)
       child_bounds.x = bounds.x + bounds.width -
           (child_bounds.x - bounds.x) - child_bounds.width;
-    stage_layout_internal(widget->children[index], child_bounds, staged);
+    stage_layout_internal(visible_children[index], child_bounds, staged);
   }
 }
 

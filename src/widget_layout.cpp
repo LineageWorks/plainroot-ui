@@ -878,8 +878,22 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         modal_panel.x += offset_x;
         modal_panel.y += offset_y;
         for (size_t index = modal_stage_start; index < staged.size(); ++index) {
-          staged[index].second.x += offset_x;
-          staged[index].second.y += offset_y;
+          auto& [widget, rect] = staged[index];
+          const float layout_x = rect.x;
+          const float layout_y = rect.y;
+          rect.x += offset_x;
+          rect.y += offset_y;
+          // Scroll viewport geometry is stored separately from staged bounds.
+          // Keep it aligned for clipping, scrollbar rendering, and hit testing;
+          // skip hidden areas whose cached geometry was not laid out this pass.
+          if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
+              widget->content_bounds.x == layout_x &&
+              widget->content_bounds.y == layout_y) {
+            widget->viewport_bounds.x += offset_x;
+            widget->viewport_bounds.y += offset_y;
+            widget->content_bounds.x += offset_x;
+            widget->content_bounds.y += offset_y;
+          }
         }
       }
       context->modal_sheet_handle_bounds = {};

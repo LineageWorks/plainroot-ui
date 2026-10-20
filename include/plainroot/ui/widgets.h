@@ -583,6 +583,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_split_pane_set_ratio_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float viewport_height,
     float flex_weight);
+/* A horizontal scroll area clips its child to the assigned width while laying
+ * it out at intrinsic content width. Its height includes the horizontal
+ * scrollbar when needed, so vertical scrolling can bubble to a parent area. */
+PLAINROOT_UI_API plainroot_ui_widget *
+plainroot_ui_horizontal_scroll_area_create_v1(
+    plainroot_ui_context *context, float viewport_width, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_viewport_width_v1(
     plainroot_ui_widget *scroll_area, float viewport_width);
@@ -591,7 +597,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
     const plainroot_ui_widget *scroll_area, float *x, float *y);
 /* Forward compositor scroll deltas at the pointer position to an open menu,
- * the deepest scroll area, or a text area under it. */
+ * the deepest scroll area, or a text area under it. Horizontal-only scroll
+ * areas consume horizontal deltas and pass vertical deltas to ancestor areas. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
     plainroot_ui_context *context, float pointer_x, float pointer_y,
     float delta_x, float delta_y);

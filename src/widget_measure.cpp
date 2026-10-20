@@ -349,11 +349,23 @@ plainroot_ui_natural_size natural_content_size_internal(
     }
     return result;
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
+  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+    if (widget->horizontal_scroll_only && !widget->children.empty()) {
+      const float width = widget->preferred_viewport_width > 0.0F
+          ? widget->preferred_viewport_width : 320.0F;
+      const Size child = natural_size_internal(widget->children.front());
+      const float content_width = std::max(width, child.width);
+      float height = wrap_height_for_width_internal(
+          widget->children.front(), content_width);
+      if (content_width > width)
+        height += plainroot::ui::widgets::kScrollBarSize;
+      return {width, height};
+    }
     return {widget->preferred_viewport_width > 0.0F
                 ? widget->preferred_viewport_width : 320.0F,
             widget->preferred_viewport_height > 0.0F
                 ? widget->preferred_viewport_height : 240.0F};
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_BOX &&
       widget->navigation_drawer) {
     const Size measured = measure_layout(widget);
@@ -689,6 +701,16 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   if (widget == nullptr)
     return 0.0F;
   width = std::max(0.0F, width);
+  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
+      widget->horizontal_scroll_only && !widget->children.empty()) {
+    const auto* child = widget->children.front();
+    const float content_width = std::max(
+        width, natural_size_internal(child).width);
+    float height = wrap_height_for_width_internal(child, content_width);
+    if (content_width > width)
+      height += plainroot::ui::widgets::kScrollBarSize;
+    return rounded_up_height(height);
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
     const auto result = rebuild_rich_text_internal(
         const_cast<plainroot_ui_widget*>(widget), width);
@@ -730,10 +752,10 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
     }
     return rounded_up_height(height);
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_GRID &&
-      widget->adaptive_grid_enabled) {
+  if (widget->role == PLAINROOT_UI_WIDGET_GRID) {
     if (widget->children.empty()) return 0.0F;
     const size_t columns = grid_columns_for_width_internal(widget, width);
+    if (columns == 0) return 0.0F;
     const size_t rows = (widget->children.size() + columns - 1) / columns;
     const float column_spacing = columns > 1
         ? std::min(styled_gap_internal(widget, widget->column_spacing),

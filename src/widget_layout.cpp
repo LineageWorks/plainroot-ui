@@ -14,12 +14,12 @@ using Size = plainroot_ui_natural_size;
 using Stage = plainroot_ui_layout_stage;
 
 bool needs_width_aware_height(const plainroot_ui_widget* widget) {
-  if (widget == nullptr || widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
-    return false;
+  if (widget == nullptr) return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
+    return widget->horizontal_scroll_only;
   if (widget->adaptive_axis_enabled) return true;
   if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
-      (widget->role == PLAINROOT_UI_WIDGET_GRID &&
-       widget->adaptive_grid_enabled) ||
+      widget->role == PLAINROOT_UI_WIDGET_GRID ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
       widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
@@ -234,6 +234,7 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                      PLAINROOT_UI_TEXT_RTL;
+    const bool horizontal_only = widget->horizontal_scroll_only;
     bool horizontal_scrollbar = false;
     bool vertical_scrollbar = false;
     if (widget->children.empty()) {
@@ -253,16 +254,18 @@ void stage_layout_internal(plainroot_ui_widget* widget,
                          plainroot::ui::widgets::kScrollBarSize : 0.0F));
       const bool reflow_width =
           needs_width_aware_height(widget->children.front());
-      const float required_width = reflow_width
+      const float required_width = reflow_width && !horizontal_only
           ? plainroot::ui::widgets::minimum_reflow_width_internal(
                 widget->children.front())
           : size.width;
       const float content_width = std::max(viewport_width, required_width);
-      if (needs_width_aware_height(widget->children.front()))
+      if (horizontal_only ||
+          needs_width_aware_height(widget->children.front()))
         size.height = wrap_height_for_width_internal(
             widget->children.front(), content_width);
       const bool next_horizontal = content_width > viewport_width;
-      const bool next_vertical = size.height > viewport_height;
+      const bool next_vertical = !horizontal_only &&
+                                 size.height > viewport_height;
       if (next_horizontal == horizontal_scrollbar &&
           next_vertical == vertical_scrollbar)
         break;
@@ -281,7 +284,7 @@ void stage_layout_internal(plainroot_ui_widget* widget,
                                 plainroot::ui::widgets::kScrollBarSize : 0.0F)));
     const bool reflow_width =
         needs_width_aware_height(widget->children.front());
-    const float required_width = reflow_width
+    const float required_width = reflow_width && !horizontal_only
         ? plainroot::ui::widgets::minimum_reflow_width_internal(
               widget->children.front())
         : size.width;

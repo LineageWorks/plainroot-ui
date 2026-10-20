@@ -268,6 +268,20 @@ plainroot_ui_widget* plainroot_ui_scroll_area_create_v1(
   return area;
 }
 
+plainroot_ui_widget* plainroot_ui_horizontal_scroll_area_create_v1(
+    plainroot_ui_context* context, float viewport_width, float flex_weight) {
+  if (!std::isfinite(viewport_width) || viewport_width < 0.0F ||
+      !std::isfinite(flex_weight) || flex_weight < 0.0F)
+    return nullptr;
+  auto* area = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_SCROLL_AREA, flex_weight);
+  if (area != nullptr) {
+    area->preferred_viewport_width = viewport_width;
+    area->horizontal_scroll_only = true;
+  }
+  return area;
+}
+
 plainroot_ui_result_v1 plainroot_ui_scroll_area_set_viewport_width_v1(
     plainroot_ui_widget* area, float viewport_width) {
   if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
@@ -354,6 +368,13 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
   }
   for (auto* ancestor = hit; ancestor != nullptr; ancestor = ancestor->parent) {
     if (ancestor->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+      if (ancestor->horizontal_scroll_only) {
+        plainroot::ui::widgets::scroll_area_by_internal(
+            ancestor, delta_x, 0.0F);
+        delta_x = 0.0F;
+        if (delta_y != 0.0F) continue;
+        break;
+      }
       plainroot::ui::widgets::scroll_area_by_internal(ancestor, delta_x, delta_y);
       break;
     }

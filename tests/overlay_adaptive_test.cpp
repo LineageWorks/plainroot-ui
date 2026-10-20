@@ -122,14 +122,15 @@ bool check_menu_size(float width, float height, uint32_t direction) {
                  "activating the parent item closes only the nested menu");
 }
 
-bool check_menu_tracks_scrolled_anchor() {
-  Context context(PLAINROOT_UI_TEXT_LTR, "en");
+bool check_menu_tracks_scrolled_anchor(float width, float height,
+                                       uint32_t direction) {
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
   if (!require(static_cast<bool>(context) && disable_motion(context.get()),
                "anchored menu test context creation"))
     return false;
   auto* ui = context.get();
   auto* scroll = plainroot_ui_vertical_scroll_area_create_v1(
-      ui, 390.0F, 320.0F, 0.0F);
+      ui, width, height, 0.0F);
   auto* content = plainroot_ui_box_create_v1(
       ui, PLAINROOT_UI_AXIS_VERTICAL, 8.0F, 0.0F);
   auto* trigger = plainroot_ui_button_create_v1(
@@ -147,7 +148,7 @@ bool check_menu_tracks_scrolled_anchor() {
     if (!add(content, spacer)) return false;
   }
   if (!add(content, trigger)) return false;
-  for (size_t index = 0; index < 16; ++index) {
+  for (size_t index = 0; index < 48; ++index) {
     auto* spacer = plainroot_ui_label_create_v1(
         ui, "Scrollable content below the menu trigger", 40,
         PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
@@ -166,16 +167,16 @@ bool check_menu_tracks_scrolled_anchor() {
                    plainroot_ui_scroll_area_set_offset_v1(
                        scroll, 0.0F, 0.0F) == PLAINROOT_UI_RESULT_OK,
                "configures an anchored menu in a scroll view") ||
-      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+      !layout(ui, 0.0F, 0.0F, width, height))
     return false;
 
   const auto anchor_initial = bounds(trigger);
-  if (!require(anchor_initial.y > 80.0F && anchor_initial.y < 260.0F,
+  if (!require(anchor_initial.y > 80.0F && anchor_initial.y < height * 0.5F,
                "menu trigger begins inside the scroll viewport") ||
       !require(plainroot_ui_menu_set_open_v1(menu, 1) ==
                    PLAINROOT_UI_RESULT_OK,
                "opens the anchored menu") ||
-      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+      !layout(ui, 0.0F, 0.0F, width, height))
     return false;
 
   auto anchor = bounds(trigger);
@@ -190,10 +191,10 @@ bool check_menu_tracks_scrolled_anchor() {
     return false;
 
   if (!require(plainroot_ui_context_handle_scroll_v1(
-                   ui, 388.0F, 300.0F, 0.0F, 24.0F) ==
+                   ui, width - 2.0F, height - 20.0F, 0.0F, 24.0F) ==
                    PLAINROOT_UI_RESULT_OK,
                "scrolls the page while the pointer is outside the popup") ||
-      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+      !layout(ui, 0.0F, 0.0F, width, height))
     return false;
   anchor = bounds(trigger);
   popup = bounds(menu);
@@ -204,10 +205,10 @@ bool check_menu_tracks_scrolled_anchor() {
     return false;
 
   if (!require(plainroot_ui_context_handle_scroll_v1(
-                   ui, 388.0F, 300.0F, 0.0F, 1000.0F) ==
+                   ui, width - 2.0F, height - 20.0F, 0.0F, 1000.0F) ==
                    PLAINROOT_UI_RESULT_OK,
                "scrolls the trigger completely out of view") ||
-      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+      !layout(ui, 0.0F, 0.0F, width, height))
     return false;
   uint32_t is_open = 1;
   return require(plainroot_ui_menu_get_open_v1(menu, &is_open) ==
@@ -330,7 +331,18 @@ int main() {
       Viewport{1366.0F, 768.0F, "laptop"},
   };
 
-  if (!check_menu_tracks_scrolled_anchor()) return 1;
+  for (const auto& viewport :
+       {Viewport{390.0F, 844.0F, "phone portrait"},
+        Viewport{844.0F, 390.0F, "phone landscape"}}) {
+    for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
+                                 PLAINROOT_UI_TEXT_RTL}) {
+      std::cout << "Checking anchored menu scrolling at " << viewport.name
+                << (direction == PLAINROOT_UI_TEXT_RTL ? " RTL\n" : " LTR\n");
+      if (!check_menu_tracks_scrolled_anchor(
+              viewport.width, viewport.height, direction))
+        return 1;
+    }
+  }
 
   for (const auto& viewport : viewports) {
     std::cout << "Checking overlays at " << viewport.name << '\n';

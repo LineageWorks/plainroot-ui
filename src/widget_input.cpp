@@ -770,6 +770,13 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
     if (!widget->enabled) return;
     auto* context = widget->owner;
     if (widget->menu_submenu != nullptr) {
+      if (context->open_menu == widget->menu_submenu) {
+        // Activating the parent row while its submenu is open acts as a
+        // pointer-accessible Back action, especially when compact layouts stack
+        // submenu panels instead of cascading them horizontally.
+        plainroot::ui::widgets::menu_close_deepest_internal(context);
+        return;
+      }
       plainroot::ui::widgets::menu_open_submenu_internal(context, widget);
       return;
     }

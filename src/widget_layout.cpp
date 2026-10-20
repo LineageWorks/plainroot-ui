@@ -716,6 +716,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
     if (context->open_menu != nullptr && context->open_menu->menu_open) {
+      constexpr float kPopupViewportInset = 8.0F;
+      const float inset_x = std::min(kPopupViewportInset, bounds->width * 0.5F);
+      const float inset_y = std::min(kPopupViewportInset, bounds->height * 0.5F);
+      const float safe_x = bounds->x + inset_x;
+      const float safe_y = bounds->y + inset_y;
+      const float safe_width = std::max(0.0F, bounds->width - 2.0F * inset_x);
+      const float safe_height = std::max(0.0F, bounds->height - 2.0F * inset_y);
+      const float safe_right = safe_x + safe_width;
+      const float safe_bottom = safe_y + safe_height;
       std::vector<plainroot_ui_widget*> menu_chain;
       for (auto* menu = context->open_menu; menu != nullptr;
            menu = menu->menu_parent)
@@ -729,12 +738,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
           desired_width = std::max(desired_width, size.width + 32.0F);
           desired_height += size.height;
         }
-        const float width = std::min(desired_width, bounds->width);
-        float height = std::min(desired_height, bounds->height);
+        const float width = std::min(desired_width, safe_width);
+        float height = std::min(desired_height, safe_height);
         if (menu->menu_max_height > 0.0F)
           height = std::min(height, menu->menu_max_height);
-        float x = bounds->x;
-        float y = bounds->y;
+        float x = safe_x;
+        float y = safe_y;
         const bool rtl = plainroot::ui::widgets::text_direction_internal(menu) ==
                          PLAINROOT_UI_TEXT_RTL;
         if (menu->menu_parent_item != nullptr) {
@@ -745,16 +754,44 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
           const auto& anchor = anchor_rect == staged.end()
               ? menu->menu_parent_item->bounds : anchor_rect->second;
           auto *parent_menu = menu->menu_parent;
-          x = rtl ? parent_menu->bounds.x - width
-                  : parent_menu->bounds.x + parent_menu->bounds.width;
-          if (x < bounds->x || x + width > bounds->x + bounds->width) {
-            const float opposite = rtl
-                ? parent_menu->bounds.x + parent_menu->bounds.width
-                : parent_menu->bounds.x - width;
-            if (opposite >= bounds->x && opposite + width <= bounds->x + bounds->width)
-              x = opposite;
+          const float right_x = parent_menu->bounds.x +
+                                parent_menu->bounds.width;
+          const float left_x = parent_menu->bounds.x - width;
+          const bool right_fits = right_x >= safe_x &&
+                                  right_x + width <= safe_right;
+          const bool left_fits = left_x >= safe_x &&
+                                 left_x + width <= safe_right;
+          const bool prefer_left = rtl;
+          if ((prefer_left && left_fits) || (!prefer_left && right_fits)) {
+            x = prefer_left ? left_x : right_x;
+            y = anchor.y;
+          } else if (prefer_left ? right_fits : left_fits) {
+            x = prefer_left ? right_x : left_x;
+            y = anchor.y;
+          } else {
+            // Cascading panels cannot share a narrow viewport without covering
+            // their parent. Stack the child menu above or below it instead.
+            const float below = std::max(
+                0.0F, safe_bottom -
+                          (parent_menu->bounds.y + parent_menu->bounds.height));
+            const float above = std::max(
+                0.0F, parent_menu->bounds.y - safe_y);
+            if (below >= above) {
+              y = parent_menu->bounds.y + parent_menu->bounds.height;
+              height = std::min(height, below);
+            } else {
+              height = std::min(height, above);
+              y = parent_menu->bounds.y - height;
+            }
+            // A nearly full-height parent can leave no separate slot. Keep a
+            // usable child popup in the viewport as the final fallback.
+            if (height <= 0.0F) {
+              height = std::min(desired_height, safe_height);
+              y = safe_y;
+            }
+            x = std::clamp(parent_menu->bounds.x, safe_x,
+                           std::max(safe_x, safe_right - width));
           }
-          y = anchor.y;
         } else if (menu->menu_has_pointer_position) {
           x = menu->menu_pointer_x;
           y = menu->menu_pointer_y;
@@ -767,14 +804,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
               ? menu->menu_anchor->bounds : anchor_rect->second;
           x = rtl ? anchor.x + anchor.width - width : anchor.x;
           y = anchor.y + anchor.height;
-          if (y + height > bounds->y + bounds->height &&
-              anchor.y - height >= bounds->y)
+          if (y + height > safe_bottom && anchor.y - height >= safe_y)
             y = anchor.y - height;
         }
-        x = std::clamp(x, bounds->x,
-                       std::max(bounds->x, bounds->x + bounds->width - width));
-        y = std::clamp(y, bounds->y,
-                       std::max(bounds->y, bounds->y + bounds->height - height));
+        x = std::clamp(x, safe_x, std::max(safe_x, safe_right - width));
+        y = std::clamp(y, safe_y, std::max(safe_y, safe_bottom - height));
         menu->bounds = child_rect(x, y, width, height);
         menu->menu_scroll_offset = std::clamp(
             menu->menu_scroll_offset, 0.0F,

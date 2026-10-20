@@ -155,6 +155,15 @@ dropdown_test = executable(
 )
 test('UI dropdown menu', dropdown_test)
 
+overlay_adaptive_test = executable(
+  'plainroot-ui-overlay-adaptive-tests',
+  'tests/overlay_adaptive_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI adaptive overlays', overlay_adaptive_test)
+
 views_test = executable(
   'plainroot-ui-views-tests',
   'tests/views_test.cpp',

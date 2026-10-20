@@ -1,0 +1,251 @@
+#include "test_support.hpp"
+
+#include <plainroot/ui/content.h>
+
+#include <array>
+#include <string_view>
+
+using namespace ui_test;
+
+namespace {
+
+constexpr float kPopupInset = 8.0F;
+
+bool inside_viewport(const plainroot_ui_rect_v1& rect, float width,
+                     float height, float inset = 0.0F) {
+  return rect.width >= 0.0F && rect.height >= 0.0F &&
+      rect.x >= inset - 0.01F && rect.y >= inset - 0.01F &&
+      rect.x + rect.width <= width - inset + 0.01F &&
+      rect.y + rect.height <= height - inset + 0.01F;
+}
+
+bool overlaps(const plainroot_ui_rect_v1& a, const plainroot_ui_rect_v1& b) {
+  return a.x < b.x + b.width && b.x < a.x + a.width &&
+         a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+bool disable_motion(plainroot_ui_context* context) {
+  plainroot_ui_theme_v1 theme{};
+  theme.struct_size = sizeof(theme);
+  if (plainroot_ui_theme_default_v1(PLAINROOT_UI_THEME_LIGHT, &theme) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  theme.motion_scale = 0.0F;
+  theme.reduced_motion = 1U;
+  return plainroot_ui_context_set_theme_v1(context, &theme) ==
+         PLAINROOT_UI_RESULT_OK;
+}
+
+bool check_menu_size(float width, float height, uint32_t direction) {
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
+  if (!require(static_cast<bool>(context) && disable_motion(context.get()),
+               "menu test context creation"))
+    return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* trigger = plainroot_ui_button_create_v1(
+      ui, "Actions", 7, 0.0F, nullptr, nullptr);
+  auto* menu = plainroot_ui_menu_create_v1(ui, nullptr, 0.0F);
+  auto* parent_item = plainroot_ui_menu_item_create_v1(
+      ui, "Open recently used project workspaces", 37, 0.0F, nullptr, nullptr);
+  auto* submenu = plainroot_ui_menu_create_v1(ui, nullptr, 0.0F);
+  auto* child_item = plainroot_ui_menu_item_create_v1(
+      ui, "Open recently used project workspaces", 37, 0.0F, nullptr, nullptr);
+  const bool tree_ready = root != nullptr && trigger != nullptr &&
+      menu != nullptr && parent_item != nullptr && submenu != nullptr &&
+      child_item != nullptr && add(root, trigger) && add(menu, parent_item) &&
+      add(submenu, child_item) &&
+      plainroot_ui_menu_item_set_submenu_v1(parent_item, submenu) ==
+          PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_context_set_root_v1(ui, root) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_menu_set_position_v1(
+          menu, width - 80.0F, height * 0.35F) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_menu_set_open_v1(menu, 1) == PLAINROOT_UI_RESULT_OK;
+  if (!require(tree_ready, "creates and opens a nested action menu") ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return false;
+
+  const auto parent_bounds = bounds(menu);
+  if (!require(inside_viewport(parent_bounds, width, height, kPopupInset),
+               "root menu stays inside the popup viewport"))
+    return false;
+  const bool panels_need_vertical_fallback =
+      parent_bounds.width * 2.0F > width - 2.0F * kPopupInset;
+
+  if (!require(plainroot_ui_menu_set_open_v1(submenu, 1) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "opens the nested menu") ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return false;
+
+  const auto child_bounds = bounds(submenu);
+  if (!require(inside_viewport(child_bounds, width, height, kPopupInset),
+               "nested menu stays inside the popup viewport") ||
+      !require(!overlaps(parent_bounds, child_bounds),
+               "nested menu does not cover its parent"))
+    return false;
+
+  const bool horizontally_separated =
+      parent_bounds.x + parent_bounds.width <= child_bounds.x + 0.01F ||
+      child_bounds.x + child_bounds.width <= parent_bounds.x + 0.01F;
+  const bool vertically_separated =
+      parent_bounds.y + parent_bounds.height <= child_bounds.y + 0.01F ||
+      child_bounds.y + child_bounds.height <= parent_bounds.y + 0.01F;
+  if (panels_need_vertical_fallback) {
+    if (!require(vertically_separated,
+                 "menus stack when two panels cannot fit side by side"))
+      return false;
+  }
+  if (!panels_need_vertical_fallback &&
+      !require(horizontally_separated,
+               "submenus cascade beside their parent when space allows"))
+    return false;
+
+  const auto parent_item_bounds = bounds(parent_item);
+  auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN,
+                    parent_item_bounds.x + parent_item_bounds.width * 0.5F,
+                    parent_item_bounds.y + parent_item_bounds.height * 0.5F);
+  auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, down.x, down.y);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &down) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(ui, &up) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "parent item can be activated while its submenu is open"))
+    return false;
+  uint32_t child_open = 1;
+  uint32_t parent_open = 0;
+  return require(plainroot_ui_menu_get_open_v1(submenu, &child_open) ==
+                     PLAINROOT_UI_RESULT_OK && child_open == 0 &&
+                     plainroot_ui_menu_get_open_v1(menu, &parent_open) ==
+                     PLAINROOT_UI_RESULT_OK && parent_open == 1,
+                 "activating the parent item closes only the nested menu");
+}
+
+plainroot_ui_widget* make_overlay_content(plainroot_ui_context* context) {
+  auto* root = plainroot_ui_box_create_v1(
+      context, PLAINROOT_UI_AXIS_VERTICAL, 12.0F, 0.0F);
+  auto* heading = plainroot_ui_label_create_v1(
+      context, "Overlay title", 13, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+  auto* description = plainroot_ui_rich_text_create_v1(context, 0.0F, 0.0F);
+  auto* action = plainroot_ui_button_create_v1(
+      context, "Done", 4, 0.0F, nullptr, nullptr);
+  if (root == nullptr || heading == nullptr || description == nullptr ||
+      action == nullptr ||
+      plainroot_ui_rich_text_append_v1(
+          description, "This content adapts to the available window size.",
+          49, PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0, nullptr, 0,
+          nullptr, nullptr) != PLAINROOT_UI_RESULT_OK ||
+      !add(root, heading) || !add(root, description) || !add(root, action))
+    return nullptr;
+  return root;
+}
+
+bool check_modal_sizes(float width, float height, uint32_t direction) {
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
+  if (!require(static_cast<bool>(context) && disable_motion(context.get()),
+               "modal test context creation"))
+    return false;
+  auto* ui = context.get();
+  auto* page = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* background = plainroot_ui_label_create_v1(
+      ui, "Page", 4, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+  if (page == nullptr || background == nullptr || !add(page, background) ||
+      plainroot_ui_context_set_root_v1(ui, page) != PLAINROOT_UI_RESULT_OK)
+    return require(false, "creates the background for overlay layout tests");
+
+  auto* dialog = make_overlay_content(ui);
+  plainroot_ui_modal_options_v1 dialog_options{};
+  dialog_options.struct_size = sizeof(dialog_options);
+  dialog_options.width = 560.0F;
+  if (dialog == nullptr ||
+      plainroot_ui_context_show_modal_v1(
+          ui, dialog, &dialog_options, nullptr, nullptr) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return require(false, "lays out a dialog at the reference viewport");
+  const auto dialog_bounds = bounds(dialog);
+  if (!require(inside_viewport(dialog_bounds, width, height),
+               "dialog content stays inside the viewport") ||
+      !require(near(dialog_bounds.x + dialog_bounds.width * 0.5F,
+                    width * 0.5F, 1.0F) &&
+                   near(dialog_bounds.y + dialog_bounds.height * 0.5F,
+                        height * 0.5F, 1.0F),
+               "dialog remains centered at the reference viewport") ||
+      plainroot_ui_context_dismiss_modal_immediately_v1(ui) !=
+          PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  auto* bottom_sheet = make_overlay_content(ui);
+  plainroot_ui_modal_options_v1 sheet_options{};
+  sheet_options.struct_size = sizeof(sheet_options);
+  if (bottom_sheet == nullptr ||
+      plainroot_ui_context_show_sheet_v1(
+          ui, bottom_sheet, PLAINROOT_UI_SHEET_BOTTOM, &sheet_options,
+          nullptr, nullptr) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return require(false, "lays out a bottom sheet at the reference viewport");
+  const auto bottom_bounds = bounds(bottom_sheet);
+  if (!inside_viewport(bottom_bounds, width, height)) {
+    std::cerr << "bottom sheet content bounds: x=" << bottom_bounds.x
+              << " y=" << bottom_bounds.y << " width=" << bottom_bounds.width
+              << " height=" << bottom_bounds.height << " viewport=" << width
+              << 'x' << height << '\n';
+    require(false, "bottom sheet content stays inside the viewport");
+    return false;
+  }
+  if (!require(bottom_bounds.y + bottom_bounds.height > height * 0.5F,
+               "bottom sheet content remains anchored to the bottom") ||
+      plainroot_ui_context_dismiss_modal_immediately_v1(ui) !=
+          PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  auto* side_sheet = make_overlay_content(ui);
+  if (side_sheet == nullptr ||
+      plainroot_ui_context_show_sheet_v1(
+          ui, side_sheet, PLAINROOT_UI_SHEET_END, &sheet_options,
+          nullptr, nullptr) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return require(false, "lays out a side sheet at the reference viewport");
+  const auto side_bounds = bounds(side_sheet);
+  if (!require(inside_viewport(side_bounds, width, height),
+               "side sheet content stays inside the viewport"))
+    return false;
+  if (width >= 600.0F && direction == PLAINROOT_UI_TEXT_LTR)
+    return require(side_bounds.x > width * 0.4F,
+                   "LTR end sheet enters from the right side");
+  if (width >= 600.0F && direction == PLAINROOT_UI_TEXT_RTL)
+    return require(side_bounds.x + side_bounds.width < width * 0.6F,
+                   "RTL end sheet enters from the left side");
+  return true;
+}
+
+}  // namespace
+
+int main() {
+  struct Viewport {
+    float width;
+    float height;
+    const char* name;
+  };
+  constexpr std::array viewports{
+      Viewport{390.0F, 844.0F, "phone portrait"},
+      Viewport{844.0F, 390.0F, "phone landscape"},
+      Viewport{768.0F, 1024.0F, "tablet portrait"},
+      Viewport{1024.0F, 768.0F, "tablet landscape"},
+      Viewport{1366.0F, 768.0F, "laptop"},
+  };
+
+  for (const auto& viewport : viewports) {
+    std::cout << "Checking overlays at " << viewport.name << '\n';
+    for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
+                                 PLAINROOT_UI_TEXT_RTL}) {
+      if (!check_menu_size(viewport.width, viewport.height, direction) ||
+          !check_modal_sizes(viewport.width, viewport.height, direction))
+        return 1;
+    }
+  }
+  std::cout << "UI adaptive overlay tests passed\n";
+  return 0;
+}

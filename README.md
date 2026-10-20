@@ -308,11 +308,11 @@ paragraph ordering remains the application's responsibility. The application sho
 and rendering coordination. See
 [the roadmap](../plainroot-docs/plainroot-toolkit-roadmap.md).
 
-The planned input model treats keyboard navigation as a primary interaction
-path, with visible focus and keyboard access to every action. Pointer clicks
-and text selection are supported alongside keyboard selection; compositor-
-provided touchpad gestures supplement both and always have a non-gesture
-alternative.
+Keyboard navigation is a primary interaction path, with visible focus and
+keyboard access to controls. Pointer clicks, text selection, and pointer-based
+scrolling complement keyboard operation. Compositor-provided touchpad gestures
+remain a future optional Wayland capability; keyboard and pointer alternatives
+are available for navigation and scrolling.
 
 ## Build
 

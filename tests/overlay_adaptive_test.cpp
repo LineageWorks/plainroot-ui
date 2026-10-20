@@ -122,6 +122,99 @@ bool check_menu_size(float width, float height, uint32_t direction) {
                  "activating the parent item closes only the nested menu");
 }
 
+bool check_menu_tracks_scrolled_anchor() {
+  Context context(PLAINROOT_UI_TEXT_LTR, "en");
+  if (!require(static_cast<bool>(context) && disable_motion(context.get()),
+               "anchored menu test context creation"))
+    return false;
+  auto* ui = context.get();
+  auto* scroll = plainroot_ui_vertical_scroll_area_create_v1(
+      ui, 390.0F, 320.0F, 0.0F);
+  auto* content = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 8.0F, 0.0F);
+  auto* trigger = plainroot_ui_button_create_v1(
+      ui, "Open actions", 12, 0.0F, nullptr, nullptr);
+  auto* menu = plainroot_ui_menu_create_v1(ui, nullptr, 0.0F);
+  if (!require(scroll != nullptr && content != nullptr &&
+                   trigger != nullptr && menu != nullptr,
+               "creates scroll view, trigger, and menu") ||
+      !add(scroll, content))
+    return false;
+  for (size_t index = 0; index < 5; ++index) {
+    auto* spacer = plainroot_ui_label_create_v1(
+        ui, "Scrollable content above the menu trigger", 40,
+        PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+    if (!add(content, spacer)) return false;
+  }
+  if (!add(content, trigger)) return false;
+  for (size_t index = 0; index < 16; ++index) {
+    auto* spacer = plainroot_ui_label_create_v1(
+        ui, "Scrollable content below the menu trigger", 40,
+        PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+    if (!add(content, spacer)) return false;
+  }
+  for (size_t index = 0; index < 7; ++index) {
+    auto* item = plainroot_ui_menu_item_create_v1(
+        ui, "Long action that makes this popup scrollable", 44,
+        0.0F, nullptr, nullptr);
+    if (!add(menu, item)) return false;
+  }
+  if (!require(plainroot_ui_menu_set_anchor_v1(menu, trigger) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_root_v1(ui, scroll) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_scroll_area_set_offset_v1(
+                       scroll, 0.0F, 0.0F) == PLAINROOT_UI_RESULT_OK,
+               "configures an anchored menu in a scroll view") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+    return false;
+
+  const auto anchor_initial = bounds(trigger);
+  if (!require(anchor_initial.y > 80.0F && anchor_initial.y < 260.0F,
+               "menu trigger begins inside the scroll viewport") ||
+      !require(plainroot_ui_menu_set_open_v1(menu, 1) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "opens the anchored menu") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+    return false;
+
+  auto anchor = bounds(trigger);
+  auto popup = bounds(menu);
+  const auto touches_anchor = [](const plainroot_ui_rect_v1& menu_bounds,
+                                 const plainroot_ui_rect_v1& anchor_bounds) {
+    return near(menu_bounds.y, anchor_bounds.y + anchor_bounds.height, 0.5F) ||
+           near(menu_bounds.y + menu_bounds.height, anchor_bounds.y, 0.5F);
+  };
+  if (!require(touches_anchor(popup, anchor),
+               "oversized anchored menu uses available space without detaching"))
+    return false;
+
+  if (!require(plainroot_ui_context_handle_scroll_v1(
+                   ui, 388.0F, 300.0F, 0.0F, 24.0F) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "scrolls the page while the pointer is outside the popup") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+    return false;
+  anchor = bounds(trigger);
+  popup = bounds(menu);
+  if (!require(anchor.y < anchor_initial.y,
+               "page scrolling moves the menu trigger") ||
+      !require(touches_anchor(popup, anchor),
+               "open popup follows its trigger while the page scrolls"))
+    return false;
+
+  if (!require(plainroot_ui_context_handle_scroll_v1(
+                   ui, 388.0F, 300.0F, 0.0F, 1000.0F) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "scrolls the trigger completely out of view") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 320.0F))
+    return false;
+  uint32_t is_open = 1;
+  return require(plainroot_ui_menu_get_open_v1(menu, &is_open) ==
+                     PLAINROOT_UI_RESULT_OK && is_open == 0,
+                 "popup closes when its trigger scrolls out of view");
+}
+
 plainroot_ui_widget* make_overlay_content(plainroot_ui_context* context) {
   auto* root = plainroot_ui_box_create_v1(
       context, PLAINROOT_UI_AXIS_VERTICAL, 12.0F, 0.0F);
@@ -236,6 +329,8 @@ int main() {
       Viewport{1024.0F, 768.0F, "tablet landscape"},
       Viewport{1366.0F, 768.0F, "laptop"},
   };
+
+  if (!check_menu_tracks_scrolled_anchor()) return 1;
 
   for (const auto& viewport : viewports) {
     std::cout << "Checking overlays at " << viewport.name << '\n';

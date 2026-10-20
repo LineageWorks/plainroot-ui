@@ -716,6 +716,53 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
     if (context->open_menu != nullptr && context->open_menu->menu_open) {
+      auto* anchored_menu = context->open_menu;
+      while (anchored_menu->menu_parent != nullptr)
+        anchored_menu = anchored_menu->menu_parent;
+      auto* anchor = anchored_menu->menu_anchor;
+      if (anchor != nullptr) {
+        const auto anchor_stage = std::find_if(
+            staged.begin(), staged.end(), [anchor](const auto& entry) {
+              return entry.first == anchor;
+            });
+        const auto& anchor_bounds = anchor_stage == staged.end()
+            ? anchor->bounds : anchor_stage->second;
+        constexpr float kPopupViewportInset = 8.0F;
+        const float inset_x = std::min(kPopupViewportInset, bounds->width * 0.5F);
+        const float inset_y = std::min(kPopupViewportInset, bounds->height * 0.5F);
+        float visible_left = std::max(anchor_bounds.x, bounds->x + inset_x);
+        float visible_top = std::max(anchor_bounds.y, bounds->y + inset_y);
+        float visible_right = std::min(
+            anchor_bounds.x + anchor_bounds.width,
+            bounds->x + bounds->width - inset_x);
+        float visible_bottom = std::min(
+            anchor_bounds.y + anchor_bounds.height,
+            bounds->y + bounds->height - inset_y);
+        for (auto* ancestor = anchor->parent; ancestor != nullptr;
+             ancestor = ancestor->parent) {
+          if (ancestor->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
+          visible_left = std::max(visible_left, ancestor->viewport_bounds.x);
+          visible_top = std::max(visible_top, ancestor->viewport_bounds.y);
+          visible_right = std::min(
+              visible_right,
+              ancestor->viewport_bounds.x + ancestor->viewport_bounds.width);
+          visible_bottom = std::min(
+              visible_bottom,
+              ancestor->viewport_bounds.y + ancestor->viewport_bounds.height);
+        }
+        const bool anchor_is_in_root = [&] {
+          for (auto* widget = anchor; widget != nullptr;
+               widget = widget->parent)
+            if (widget == context->root) return true;
+          return false;
+        }();
+        const bool anchor_was_staged = anchor_stage != staged.end();
+        if ((anchor_is_in_root && !anchor_was_staged) ||
+            visible_right <= visible_left || visible_bottom <= visible_top)
+          plainroot::ui::widgets::menu_close_internal(context, true);
+      }
+    }
+    if (context->open_menu != nullptr && context->open_menu->menu_open) {
       constexpr float kPopupViewportInset = 8.0F;
       const float inset_x = std::min(kPopupViewportInset, bounds->width * 0.5F);
       const float inset_y = std::min(kPopupViewportInset, bounds->height * 0.5F);
@@ -803,9 +850,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
           const auto& anchor = anchor_rect == staged.end()
               ? menu->menu_anchor->bounds : anchor_rect->second;
           x = rtl ? anchor.x + anchor.width - width : anchor.x;
-          y = anchor.y + anchor.height;
-          if (y + height > safe_bottom && anchor.y - height >= safe_y)
+          const float below_space = std::max(
+              0.0F, safe_bottom - (anchor.y + anchor.height));
+          const float above_space = std::max(0.0F, anchor.y - safe_y);
+          if (height <= below_space) {
+            y = anchor.y + anchor.height;
+          } else if (height <= above_space) {
             y = anchor.y - height;
+          } else if (below_space >= above_space) {
+            height = std::min(height, below_space);
+            y = anchor.y + anchor.height;
+          } else {
+            height = std::min(height, above_space);
+            y = anchor.y - height;
+          }
         }
         x = std::clamp(x, safe_x, std::max(safe_x, safe_right - width));
         y = std::clamp(y, safe_y, std::max(safe_y, safe_bottom - height));

@@ -103,6 +103,41 @@ int main() {
   if (!require(wb.y > wa.y, "wrap moves a non-fitting child to a new row"))
     return 1;
 
+  auto* adaptive = plainroot_ui_adaptive_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, PLAINROOT_UI_AXIS_HORIZONTAL, 600, 12,
+      1);
+  auto* adaptive_first = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto* adaptive_second = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  if (!add(adaptive, adaptive_first) || !add(adaptive, adaptive_second) ||
+      plainroot_ui_context_set_root_v1(ui, adaptive) != PLAINROOT_UI_RESULT_OK)
+    return 1;
+  const auto check_adaptive_size = [&](float width, float height,
+                                       bool compact, const char* message) {
+    if (!layout(ui, 0, 0, width, height)) return false;
+    const auto first = bounds(adaptive_first);
+    const auto second = bounds(adaptive_second);
+    if (compact) {
+      return require(near(first.x, second.x) && second.y > first.y,
+                     message);
+    }
+    return require(near(first.y, second.y) && second.x > first.x, message);
+  };
+  if (!check_adaptive_size(390, 844, true,
+                           "phone portrait uses the compact single-column layout") ||
+      !check_adaptive_size(844, 390, false,
+                           "phone landscape reflows at its available width") ||
+      !check_adaptive_size(768, 1024, false,
+                           "tablet portrait uses the expanded layout") ||
+      !check_adaptive_size(1024, 768, false,
+                           "tablet landscape keeps the expanded layout") ||
+      !check_adaptive_size(1366, 768, false,
+                           "laptop uses the expanded layout") ||
+      !check_adaptive_size(768, 1366, false,
+                           "laptop portrait follows its available window width"))
+    return 1;
+
   auto* split = plainroot_ui_split_pane_create_v1(
       ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0.25F, 40, 60, 10, 0);
   auto* split_a = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);

@@ -1775,8 +1775,15 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else if (widget->role == PLAINROOT_UI_WIDGET_SWITCH) {
     const float track_width = plainroot::ui::material::kSwitchTrackWidth;
     const float track_height = plainroot::ui::material::kSwitchTrackHeight;
-    const float x = widget->bounds.x + plainroot::ui::widgets::styled_padding_internal(
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float pad_left = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, 0.0F);
+    const float pad_right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, 0.0F);
+    const float x = rtl
+        ? widget->bounds.x + widget->bounds.width - pad_right - track_width
+        : widget->bounds.x + pad_left;
     const float pad_top = plainroot::ui::widgets::styled_padding_internal(
         widget, 1, 0.0F);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
@@ -1811,19 +1818,18 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     }
     const float knob_size = 24.0F;
     const float knob_inset = (track_height - knob_size) * 0.5F;
+    const bool knob_at_right = widget->checked != rtl;
     plainroot_ui_rect_v1 knob{sizeof(knob),
-        x + (widget->checked ? track_width - knob_size - knob_inset
-                             : knob_inset),
+        x + (knob_at_right ? track_width - knob_size - knob_inset
+                           : knob_inset),
         y + knob_inset, knob_size, knob_size};
     if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_ON_PRIMARY_V3,
                         knob, knob_size * 0.5F) ||
-        !emit_text_layout(context, widget, commands,
-                          PLAINROOT_UI_COLOR_ON_SURFACE_V3, widget->text_layout,
-                          widget->text_metrics,
-                          plainroot::ui::widgets::styled_padding_internal(
-                              widget, 0, 0.0F) + track_width +
-                              plainroot::ui::widgets::spacing_token_internal(
-                                  context, PLAINROOT_UI_SPACE_3)))
+        !emit_text(context, widget, commands, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+                   (rtl ? pad_right : pad_left) + track_width +
+                       plainroot::ui::widgets::spacing_token_internal(
+                           context, PLAINROOT_UI_SPACE_3),
+                   true))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_SLIDER) {
     const float label_height = widget->text_metrics.ascent +

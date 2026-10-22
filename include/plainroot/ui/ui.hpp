@@ -14,8 +14,10 @@ using Theme = ::plainroot_ui_theme_v1;
 using ThemeV2 = ::plainroot_ui_theme_v2;
 using ThemeV3 = ::plainroot_ui_theme_v3;
 using ThemeV4 = ::plainroot_ui_theme_v4;
+using ThemeV5 = ::plainroot_ui_theme_v5;
 using MotionSpring = ::plainroot_ui_motion_spring_v1;
 using MaterialColorRole = ::plainroot_ui_color_role_v3;
+using StatusColorRole = ::plainroot_ui_status_color_role_v5;
 using Rect = ::plainroot_ui_rect_v1;
 using LinearItem = ::plainroot_ui_linear_item_v1;
 using LinkActivated = ::plainroot_ui_link_activated_fn;
@@ -47,6 +49,21 @@ enum class ColorRole : uint32_t {
   on_accent = PLAINROOT_UI_COLOR_ON_ACCENT,
   focus = PLAINROOT_UI_COLOR_FOCUS,
   danger = PLAINROOT_UI_COLOR_DANGER,
+  on_danger = PLAINROOT_UI_COLOR_ON_ERROR_V3,
+  danger_container = PLAINROOT_UI_COLOR_ERROR_CONTAINER_V3,
+  on_danger_container = PLAINROOT_UI_COLOR_ON_ERROR_CONTAINER_V3,
+  success = PLAINROOT_UI_COLOR_SUCCESS_V5,
+  on_success = PLAINROOT_UI_COLOR_ON_SUCCESS_V5,
+  success_container = PLAINROOT_UI_COLOR_SUCCESS_CONTAINER_V5,
+  on_success_container = PLAINROOT_UI_COLOR_ON_SUCCESS_CONTAINER_V5,
+  warning = PLAINROOT_UI_COLOR_WARNING_V5,
+  on_warning = PLAINROOT_UI_COLOR_ON_WARNING_V5,
+  warning_container = PLAINROOT_UI_COLOR_WARNING_CONTAINER_V5,
+  on_warning_container = PLAINROOT_UI_COLOR_ON_WARNING_CONTAINER_V5,
+  info = PLAINROOT_UI_COLOR_INFO_V5,
+  on_info = PLAINROOT_UI_COLOR_ON_INFO_V5,
+  info_container = PLAINROOT_UI_COLOR_INFO_CONTAINER_V5,
+  on_info_container = PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5,
 };
 
 enum class Axis : uint32_t {
@@ -76,6 +93,12 @@ inline Result default_theme_v4(ThemePreset preset, ThemeV4* theme) noexcept {
   if (theme == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   theme->struct_size = sizeof(*theme);
   return ::plainroot_ui_theme_default_v4(static_cast<uint32_t>(preset), theme);
+}
+
+inline Result default_theme_v5(ThemePreset preset, ThemeV5* theme) noexcept {
+  if (theme == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  theme->struct_size = sizeof(*theme);
+  return ::plainroot_ui_theme_default_v5(static_cast<uint32_t>(preset), theme);
 }
 
 inline Result theme_spacing(const ThemeV2& theme, SpacingToken token,

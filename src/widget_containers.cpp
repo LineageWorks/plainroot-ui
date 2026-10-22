@@ -37,7 +37,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_surface_color_role_v1(
     plainroot_ui_widget* widget, uint32_t color_role) {
   if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       !plainroot::ui::widgets::is_container(widget) ||
-      (color_role != UINT32_MAX && color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3))
+      (color_role != UINT32_MAX && color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->surface_color_role = color_role;
   plainroot::ui::widgets::mark_dirty(widget->owner);

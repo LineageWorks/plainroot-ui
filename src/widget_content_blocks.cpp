@@ -60,7 +60,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_callout_create_v1(
     plainroot_ui_context* context, uint32_t accent_color_role,
     float flex_weight) {
   if (context == nullptr ||
-      accent_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
+      accent_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5)
     return nullptr;
   auto* widget = plainroot::ui::widgets::create_widget_internal(
       context, PLAINROOT_UI_WIDGET_CALLOUT, flex_weight);
@@ -84,7 +84,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_divider_create_v1(
   if (context == nullptr ||
       (axis != PLAINROOT_UI_AXIS_HORIZONTAL &&
        axis != PLAINROOT_UI_AXIS_VERTICAL) ||
-      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
+      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5)
     return nullptr;
   auto* widget = plainroot::ui::widgets::create_widget_internal(
       context, PLAINROOT_UI_WIDGET_DIVIDER, flex_weight);

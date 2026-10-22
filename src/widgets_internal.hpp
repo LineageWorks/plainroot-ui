@@ -356,7 +356,7 @@ struct plainroot_ui_context {
   plainroot_ui_theme_v1 theme{};
   uint32_t motion_scheme = PLAINROOT_UI_MOTION_SCHEME_STANDARD;
   bool has_active_animations = false;
-  std::array<std::array<float, 4>, PLAINROOT_UI_COLOR_ROLE_COUNT_V3>
+  std::array<std::array<float, 4>, PLAINROOT_UI_COLOR_ROLE_COUNT_V5>
       semantic_colors{};
   std::array<float, PLAINROOT_UI_SPACING_COUNT_V2> spacing_tokens{};
   plainroot_render_text_context* text_context = nullptr;

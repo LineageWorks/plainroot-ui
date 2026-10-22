@@ -189,6 +189,23 @@ UI context V5 accepts a Theme V4 snapshot, and
 scheme and policy. Existing context versions keep their standard motion
 default.
 
+Theme V5 adds product status colors alongside the Material 3 roles:
+success, warning, and info each provide foreground and container pairs.
+Danger is an alias for Material 3's existing error roles, so themes do not
+carry a duplicate danger palette. These three status groups are Plainroot
+extensions rather than standard Material 3 roles. Use
+`plainroot_ui_theme_default_v5`, `plainroot_ui_theme_color_v5`, and
+`plainroot_ui_context_set_theme_v5` to create, query, and apply them;
+`plainroot_ui_theme_parse_json_v3` reads the optional `status_colors`
+snapshot member. Older snapshots without that member keep working and receive
+built-in defaults. Context V7 accepts Theme V5 directly.
+
+Stylesheets can reference the status roles with
+`--plainroot-color-danger`, `--plainroot-color-success`,
+`--plainroot-color-warning`, and `--plainroot-color-info`, plus each role's
+`on-*`, `*-container`, and `on-*-container` companions. Danger aliases
+error and its existing on/error-container roles.
+
 `motion_scale` is defined as a duration multiplier: 1 is normal speed, values
 above 1 are slower, values between 0 and 1 are faster, and 0 means snap to the
 target. `reduced_motion` suppresses nonessential spatial and repeating motion;

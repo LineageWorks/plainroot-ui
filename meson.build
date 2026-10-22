@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.23.0',
+  version: '0.24.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -56,6 +56,7 @@ ui_library = library(
     'src/theme_v2.cpp',
     'src/theme_v3.cpp',
     'src/theme_v4.cpp',
+    'src/theme_v5.cpp',
     'src/theme_json.cpp',
     'src/widget_input.cpp',
     'src/widget_containers.cpp',

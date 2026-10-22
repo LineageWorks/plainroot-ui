@@ -282,6 +282,13 @@ typedef struct plainroot_ui_context_options_v6 {
   size_t font_face_count;
 } plainroot_ui_context_options_v6;
 
+/* V7 accepts the V5 status-color extension. */
+typedef struct plainroot_ui_context_options_v7 {
+  uint32_t struct_size;
+  plainroot_ui_context_options_v6 base;
+  const plainroot_ui_theme_v5 *theme;
+} plainroot_ui_context_options_v7;
+
 typedef struct plainroot_ui_event_v1 {
   uint32_t struct_size;
   uint32_t type;
@@ -472,6 +479,8 @@ PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v5(
     const plainroot_ui_context_options_v5 *options);
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v6(
     const plainroot_ui_context_options_v6 *options);
+PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v7(
+    const plainroot_ui_context_options_v7 *options);
 PLAINROOT_UI_API void plainroot_ui_context_destroy(plainroot_ui_context *context);
 /* Clears all widgets. When called from a UI callback during dispatch,
  * animation advancement, or emission, the clear runs after that operation. */
@@ -487,7 +496,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
     plainroot_ui_context *context, const plainroot_ui_theme_v3 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v4(
     plainroot_ui_context *context, const plainroot_ui_theme_v4 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_theme_v5(
+    plainroot_ui_context *context, const plainroot_ui_theme_v5 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_theme_color_v3(
+    const plainroot_ui_context *context, uint32_t role, float rgba[4]);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_theme_color_v5(
     const plainroot_ui_context *context, uint32_t role, float rgba[4]);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(
     const plainroot_ui_context *context, uint32_t token, float *value);

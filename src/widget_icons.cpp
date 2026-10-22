@@ -91,7 +91,7 @@ plainroot_ui_widget* create_icon_widget(
   const uint32_t codepoint = icon_codepoint(icon);
   if (context == nullptr || codepoint == 0 || !std::isfinite(size) ||
       size <= 0.0F || size > 4096.0F ||
-      text_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
+      text_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
       (!decorative && (accessible_name == nullptr ||
                        accessible_name_length == 0)) ||
       (decorative && (accessible_name != nullptr ||

@@ -328,7 +328,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
       !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       (utf8_length != 0 && utf8 == nullptr) ||
       (link_uri_length != 0 && link_uri_utf8 == nullptr) ||
-      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
+      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
       (decorations & ~supported) != 0 ||
       ((activated == nullptr) != (link_uri_length == 0)))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

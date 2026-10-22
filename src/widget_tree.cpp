@@ -363,6 +363,26 @@ void sync_semantic_colors_from_legacy(plainroot_ui_context* context,
        PLAINROOT_UI_COLOR_SURFACE_VARIANT);
 }
 
+void reset_status_colors_for_surface(plainroot_ui_context* context,
+                                     const float surface[4]) {
+  const float brightness = (surface[0] + surface[1] + surface[2]) / 3.0F;
+  plainroot_ui_theme_v5 defaults{};
+  defaults.struct_size = sizeof(defaults);
+  const uint32_t preset = brightness < 0.5F ? PLAINROOT_UI_THEME_DARK
+                                             : PLAINROOT_UI_THEME_LIGHT;
+  if (plainroot_ui_theme_default_v5(preset, &defaults) !=
+      PLAINROOT_UI_RESULT_OK)
+    return;
+  for (uint32_t role = PLAINROOT_UI_COLOR_ROLE_COUNT_V3;
+       role < PLAINROOT_UI_COLOR_ROLE_COUNT_V5; ++role) {
+    std::copy(defaults.status_colors[role -
+                                     PLAINROOT_UI_COLOR_ROLE_COUNT_V3],
+              defaults.status_colors[role -
+                                     PLAINROOT_UI_COLOR_ROLE_COUNT_V3] + 4,
+              context->semantic_colors[role].begin());
+  }
+}
+
 void reset_semantic_colors_from_legacy(plainroot_ui_context* context,
                                        const plainroot_ui_theme_v1& theme) {
   const float average = (theme.colors[PLAINROOT_UI_COLOR_CANVAS][0] +
@@ -377,6 +397,8 @@ void reset_semantic_colors_from_legacy(plainroot_ui_context* context,
       std::copy(defaults.colors[role], defaults.colors[role] + 4,
                 context->semantic_colors[role].begin());
   }
+  reset_status_colors_for_surface(
+      context, theme.colors[PLAINROOT_UI_COLOR_CANVAS]);
   sync_semantic_colors_from_legacy(context, theme);
 }
 
@@ -387,7 +409,7 @@ plainroot_ui_widget* create_text_widget(plainroot_ui_context* context,
                                      plainroot_ui_button_activated_fn callback,
                                      void* callback_data) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
-      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
+      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5)
     return nullptr;
   try {
     std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
@@ -620,6 +642,28 @@ plainroot_ui_context* plainroot_ui_context_create_v6(
   if (options->base.theme != nullptr &&
       plainroot_ui_context_set_theme_v4(context, options->base.theme) !=
           PLAINROOT_UI_RESULT_OK) {
+    plainroot_ui_context_destroy(context);
+    return nullptr;
+  }
+  return context;
+}
+
+plainroot_ui_context* plainroot_ui_context_create_v7(
+    const plainroot_ui_context_options_v7* options) {
+  if (options == nullptr || options->struct_size < sizeof(*options) ||
+      options->base.struct_size < sizeof(options->base))
+    return nullptr;
+  if (options->theme == nullptr)
+    return plainroot_ui_context_create_v6(&options->base);
+  if (plainroot_ui_theme_validate_v5(options->theme) !=
+      PLAINROOT_UI_RESULT_OK)
+    return nullptr;
+  plainroot_ui_context_options_v6 compatible = options->base;
+  compatible.base.theme = &options->theme->base;
+  auto* context = plainroot_ui_context_create_v6(&compatible);
+  if (context == nullptr) return nullptr;
+  if (plainroot_ui_context_set_theme_v5(context, options->theme) !=
+      PLAINROOT_UI_RESULT_OK) {
     plainroot_ui_context_destroy(context);
     return nullptr;
   }
@@ -895,6 +939,8 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v3(
     std::copy(theme->colors[role], theme->colors[role] + 4,
               context->semantic_colors[role].begin());
   sync_semantic_colors_from_legacy(context, projected.base);
+  reset_status_colors_for_surface(
+      context, theme->colors[PLAINROOT_UI_COLOR_SURFACE_V3]);
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -911,9 +957,38 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v4(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_context_set_theme_v5(
+    plainroot_ui_context* context, const plainroot_ui_theme_v5* theme) {
+  if (context == nullptr ||
+      plainroot_ui_theme_validate_v5(theme) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto result = plainroot_ui_context_set_theme_v4(context, &theme->base);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  for (uint32_t role = PLAINROOT_UI_COLOR_ROLE_COUNT_V3;
+       role < PLAINROOT_UI_COLOR_ROLE_COUNT_V5; ++role) {
+    std::copy(theme->status_colors[role -
+                                   PLAINROOT_UI_COLOR_ROLE_COUNT_V3],
+              theme->status_colors[role -
+                                   PLAINROOT_UI_COLOR_ROLE_COUNT_V3] + 4,
+              context->semantic_colors[role].begin());
+  }
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_context_theme_color_v3(
     const plainroot_ui_context* context, uint32_t role, float rgba[4]) {
   if (context == nullptr || role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3 ||
+      rgba == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  std::copy(context->semantic_colors[role].begin(),
+            context->semantic_colors[role].end(), rgba);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_theme_color_v5(
+    const plainroot_ui_context* context, uint32_t role, float rgba[4]) {
+  if (context == nullptr || role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
       rgba == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   std::copy(context->semantic_colors[role].begin(),

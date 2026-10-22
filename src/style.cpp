@@ -36,10 +36,25 @@ constexpr color_variable color_variables[]{
     {"--plainroot-color-on-accent", PLAINROOT_UI_COLOR_ON_PRIMARY_V3},
     {"--plainroot-color-focus", PLAINROOT_UI_COLOR_PRIMARY_V3},
     {"--plainroot-color-danger", PLAINROOT_UI_COLOR_ERROR_V3},
+    {"--plainroot-color-on-danger", PLAINROOT_UI_COLOR_ON_ERROR_V3},
+    {"--plainroot-color-danger-container", PLAINROOT_UI_COLOR_ERROR_CONTAINER_V3},
+    {"--plainroot-color-on-danger-container", PLAINROOT_UI_COLOR_ON_ERROR_CONTAINER_V3},
     {"--plainroot-color-error", PLAINROOT_UI_COLOR_ERROR_V3},
     {"--plainroot-color-on-error", PLAINROOT_UI_COLOR_ON_ERROR_V3},
     {"--plainroot-color-error-container", PLAINROOT_UI_COLOR_ERROR_CONTAINER_V3},
     {"--plainroot-color-on-error-container", PLAINROOT_UI_COLOR_ON_ERROR_CONTAINER_V3},
+    {"--plainroot-color-success", PLAINROOT_UI_COLOR_SUCCESS_V5},
+    {"--plainroot-color-on-success", PLAINROOT_UI_COLOR_ON_SUCCESS_V5},
+    {"--plainroot-color-success-container", PLAINROOT_UI_COLOR_SUCCESS_CONTAINER_V5},
+    {"--plainroot-color-on-success-container", PLAINROOT_UI_COLOR_ON_SUCCESS_CONTAINER_V5},
+    {"--plainroot-color-warning", PLAINROOT_UI_COLOR_WARNING_V5},
+    {"--plainroot-color-on-warning", PLAINROOT_UI_COLOR_ON_WARNING_V5},
+    {"--plainroot-color-warning-container", PLAINROOT_UI_COLOR_WARNING_CONTAINER_V5},
+    {"--plainroot-color-on-warning-container", PLAINROOT_UI_COLOR_ON_WARNING_CONTAINER_V5},
+    {"--plainroot-color-info", PLAINROOT_UI_COLOR_INFO_V5},
+    {"--plainroot-color-on-info", PLAINROOT_UI_COLOR_ON_INFO_V5},
+    {"--plainroot-color-info-container", PLAINROOT_UI_COLOR_INFO_CONTAINER_V5},
+    {"--plainroot-color-on-info-container", PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5},
     {"--plainroot-color-primary-container", PLAINROOT_UI_COLOR_PRIMARY_CONTAINER_V3},
     {"--plainroot-color-on-primary-container", PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3},
     {"--plainroot-color-secondary", PLAINROOT_UI_COLOR_SECONDARY_V3},
@@ -158,7 +173,7 @@ bool valid_declarations(const plainroot_ui_style_declarations_v1& style) {
   return style.struct_size >= sizeof(style) &&
          (style.property_mask & ~style_properties) == 0 &&
          (((style.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) == 0) ||
-          style.text_color_role < PLAINROOT_UI_COLOR_ROLE_COUNT_V3) &&
+          style.text_color_role < PLAINROOT_UI_COLOR_ROLE_COUNT_V5) &&
          (((style.property_mask & PLAINROOT_UI_STYLE_CORNER_RADIUS) == 0) ||
           (std::isfinite(style.corner_radius) && style.corner_radius >= 0.0F &&
            style.corner_radius <= 256.0F));
@@ -173,10 +188,10 @@ bool valid_declarations_v2(const plainroot_ui_style_declarations_v2& style) {
       (style.property_mask & ~properties) != 0)
     return false;
   if ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 &&
-      style.surface_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
+      style.surface_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5)
     return false;
   if ((style.property_mask & PLAINROOT_UI_STYLE_BORDER_COLOR_ROLE_V2) != 0 &&
-      style.border_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V3)
+      style.border_color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5)
     return false;
   if ((style.property_mask & PLAINROOT_UI_STYLE_BORDER_WIDTH_V2) != 0 &&
       (!std::isfinite(style.border_width) || style.border_width < 0.0F ||

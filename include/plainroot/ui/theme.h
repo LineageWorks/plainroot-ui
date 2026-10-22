@@ -11,6 +11,9 @@ extern "C" {
 #define PLAINROOT_UI_MATERIAL_COLOR_ROLE_COUNT_V3 47u
 #define PLAINROOT_UI_COLOR_ROLE_COUNT_V3 \
   (PLAINROOT_UI_COLOR_ROLE_COUNT + PLAINROOT_UI_MATERIAL_COLOR_ROLE_COUNT_V3)
+#define PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5 12u
+#define PLAINROOT_UI_COLOR_ROLE_COUNT_V5 \
+  (PLAINROOT_UI_COLOR_ROLE_COUNT_V3 + PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5)
 
 /* Spacing values are logical UI units. The number in each name is its
  * multiple of the four-unit base step, not its array index. */
@@ -125,6 +128,31 @@ typedef struct plainroot_ui_theme_v4 {
   uint32_t motion_scheme;
 } plainroot_ui_theme_v4;
 
+/* V5 appends optional Plainroot status-color groups. Danger aliases the M3
+ * error roles; success, warning, and info are product status colors outside
+ * the standard M3 role set. Each added status has color/on-color and
+ * container/on-container pairs. */
+typedef enum plainroot_ui_status_color_role_v5 {
+  PLAINROOT_UI_COLOR_SUCCESS_V5 = PLAINROOT_UI_COLOR_ROLE_COUNT_V3,
+  PLAINROOT_UI_COLOR_ON_SUCCESS_V5,
+  PLAINROOT_UI_COLOR_SUCCESS_CONTAINER_V5,
+  PLAINROOT_UI_COLOR_ON_SUCCESS_CONTAINER_V5,
+  PLAINROOT_UI_COLOR_WARNING_V5,
+  PLAINROOT_UI_COLOR_ON_WARNING_V5,
+  PLAINROOT_UI_COLOR_WARNING_CONTAINER_V5,
+  PLAINROOT_UI_COLOR_ON_WARNING_CONTAINER_V5,
+  PLAINROOT_UI_COLOR_INFO_V5,
+  PLAINROOT_UI_COLOR_ON_INFO_V5,
+  PLAINROOT_UI_COLOR_INFO_CONTAINER_V5,
+  PLAINROOT_UI_COLOR_ON_INFO_CONTAINER_V5,
+} plainroot_ui_status_color_role_v5;
+
+typedef struct plainroot_ui_theme_v5 {
+  uint32_t struct_size;
+  plainroot_ui_theme_v4 base;
+  float status_colors[PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5][4];
+} plainroot_ui_theme_v5;
+
 /* Motion policy semantics for animation implementations using this theme:
  * motion_scale is a duration multiplier (1 is normal speed, values above 1
  * are slower, values between 0 and 1 are faster, and 0 snaps to the target).
@@ -148,6 +176,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_default_v4(
     uint32_t preset, plainroot_ui_theme_v4 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v4(
     const plainroot_ui_theme_v4 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_default_v5(
+    uint32_t preset, plainroot_ui_theme_v5 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v5(
+    const plainroot_ui_theme_v5 *theme);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_color_v5(
+    const plainroot_ui_theme_v5 *theme, uint32_t role, float rgba[4]);
 /* Returns a copy of one immutable built-in spring token. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_motion_token_v1(
     uint32_t scheme, uint32_t token,
@@ -163,6 +197,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v1(
  * to standard. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v2(
     const char *json_utf8, size_t json_length, plainroot_ui_theme_v4 *theme);
+/* V3 also reads an optional `status_colors` array. Missing status colors use
+ * preset defaults, preserving compatibility with existing snapshots. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v3(
+    const char *json_utf8, size_t json_length, plainroot_ui_theme_v5 *theme);
 
 #ifdef __cplusplus
 }

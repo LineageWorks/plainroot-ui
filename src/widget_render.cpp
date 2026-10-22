@@ -175,19 +175,12 @@ bool emit_card_shadow(plainroot_ui_context* context,
   const float opacities[3] = {0.10F, 0.07F, 0.035F};
   const float level_scale = level == ElevationLevel::level3 ? 1.5F
       : level == ElevationLevel::level2 ? 1.2F : 1.0F;
-  const auto& surface =
-      context->semantic_colors[PLAINROOT_UI_COLOR_SURFACE_V3];
-  const float surface_brightness =
-      (surface[0] + surface[1] + surface[2]) / 3.0F;
-  // Black shadows lose contrast on dark surfaces, so keep their elevation
-  // perceptible without changing the M3 tonal container color.
-  const float dark_surface_scale = surface_brightness < 0.5F ? 2.0F : 1.0F;
   for (size_t index = 0; index < std::size(offsets); ++index) {
     float shadow[4];
     std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].begin(),
               context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].end(),
               shadow);
-    shadow[3] *= opacities[index] * level_scale * dark_surface_scale;
+    shadow[3] *= opacities[index] * level_scale;
     auto shadow_bounds = bounds;
     shadow_bounds.y += offsets[index] * level_scale;
     shadow_bounds.x -= offsets[index] * 0.15F * level_scale;
@@ -196,6 +189,24 @@ bool emit_card_shadow(plainroot_ui_context* context,
       return false;
   }
   return true;
+}
+
+bool emit_dark_elevation_tint(plainroot_ui_context* context,
+                              plainroot_render_command_list_v2* commands,
+                              const plainroot_ui_rect_v1& bounds,
+                              float radius) {
+  const auto& surface =
+      context->semantic_colors[PLAINROOT_UI_COLOR_SURFACE_V3];
+  const float surface_brightness =
+      (surface[0] + surface[1] + surface[2]) / 3.0F;
+  if (surface_brightness >= 0.5F) return true;
+
+  // M3 uses a subtle primary surface tint to communicate elevation in dark
+  // themes. Keep the base surfaceContainerLow role and add the 1 dp tint over
+  // it; light themes continue to communicate this elevation with a shadow.
+  auto tint = context->semantic_colors[PLAINROOT_UI_COLOR_SURFACE_TINT_V3];
+  tint[3] = 0.05F;
+  return emit_rectangle_rgba(context, commands, tint.data(), bounds, radius);
 }
 
 bool emit_card_outline(plainroot_ui_context* context,
@@ -1443,6 +1454,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
                      : PLAINROOT_UI_COLOR_PRIMARY_V3;
       if (!emit_fill(fill, face, face_radius))
+        return false;
+      if (elevated &&
+          !emit_dark_elevation_tint(context, commands, face, face_radius))
         return false;
     } else if (!widget->enabled && !outlined && !text_button) {
       auto disabled_container =

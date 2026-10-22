@@ -1420,13 +1420,17 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FILLED_TONAL;
     const bool snackbar_action = widget->parent != nullptr &&
         widget->parent->role == PLAINROOT_UI_WIDGET_SNACKBAR;
-    const uint32_t active_foreground = snackbar_action
+    const uint32_t default_foreground = snackbar_action
         ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
         : tonal
         ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
         : (text_button || outlined || elevated
                ? PLAINROOT_UI_COLOR_PRIMARY_V3
                : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
+    const uint32_t active_foreground =
+        (style.base.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) != 0
+            ? style.base.text_color_role
+            : default_foreground;
     const uint32_t foreground = widget->enabled
         ? active_foreground
         : static_cast<uint32_t>(PLAINROOT_UI_COLOR_ON_SURFACE_V3);
@@ -1474,14 +1478,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
               pressed ? 0.10F : hovered ? 0.08F : 0.0F)
         : 0.0F;
     if (state_opacity > 0.0F) {
-      const uint32_t state_color = snackbar_action
-          ? PLAINROOT_UI_COLOR_INVERSE_PRIMARY_V3
-          : tonal
-          ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
-          : (text_button || outlined || elevated
-                 ? PLAINROOT_UI_COLOR_PRIMARY_V3
-                 : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
-      auto layer = context->semantic_colors[state_color];
+      auto layer = context->semantic_colors[active_foreground];
       layer[3] = state_opacity;
       plainroot_ui_rect_v1 layer_bounds = face;
       float layer_radius = face_radius;

@@ -175,12 +175,19 @@ bool emit_card_shadow(plainroot_ui_context* context,
   const float opacities[3] = {0.10F, 0.07F, 0.035F};
   const float level_scale = level == ElevationLevel::level3 ? 1.5F
       : level == ElevationLevel::level2 ? 1.2F : 1.0F;
+  const auto& surface =
+      context->semantic_colors[PLAINROOT_UI_COLOR_SURFACE_V3];
+  const float surface_brightness =
+      (surface[0] + surface[1] + surface[2]) / 3.0F;
+  // Black shadows lose contrast on dark surfaces, so keep their elevation
+  // perceptible without changing the M3 tonal container color.
+  const float dark_surface_scale = surface_brightness < 0.5F ? 2.0F : 1.0F;
   for (size_t index = 0; index < std::size(offsets); ++index) {
     float shadow[4];
     std::copy(context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].begin(),
               context->semantic_colors[PLAINROOT_UI_COLOR_SHADOW_V3].end(),
               shadow);
-    shadow[3] *= opacities[index] * level_scale;
+    shadow[3] *= opacities[index] * level_scale * dark_surface_scale;
     auto shadow_bounds = bounds;
     shadow_bounds.y += offsets[index] * level_scale;
     shadow_bounds.x -= offsets[index] * 0.15F * level_scale;

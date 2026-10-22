@@ -239,6 +239,11 @@ bool emit_rounded_outline_1px_rgba(
   radius = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
   if (border <= 0.0F) return true;
 
+  const auto emit_segment = [&](const plainroot_ui_rect_v1& segment) {
+    if (!(segment.width > 0.0F) || !(segment.height > 0.0F)) return true;
+    return emit_rectangle_rgba(context, commands, color, segment, 0.0F);
+  };
+
   const plainroot_ui_rect_v1 sides[] = {
       {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + radius, border,
        std::max(0.0F, bounds.height - 2.0F * radius)},
@@ -247,8 +252,7 @@ bool emit_rounded_outline_1px_rgba(
        std::max(0.0F, bounds.height - 2.0F * radius)},
   };
   for (const auto& side : sides) {
-    if (!emit_rectangle_rgba(context, commands, color, side, 0.0F))
-      return false;
+    if (!emit_segment(side)) return false;
   }
 
   const float inner_radius = std::max(0.0F, radius - border);
@@ -269,8 +273,7 @@ bool emit_rounded_outline_1px_rgba(
       const plainroot_ui_rect_v1 bottom_edge{
           sizeof(plainroot_ui_rect_v1), bounds.x + outer_offset, bottom, span,
           1.0F};
-      if (!emit_rectangle_rgba(context, commands, color, top_edge, 0.0F) ||
-          !emit_rectangle_rgba(context, commands, color, bottom_edge, 0.0F))
+      if (!emit_segment(top_edge) || !emit_segment(bottom_edge))
         return false;
       continue;
     }
@@ -293,10 +296,8 @@ bool emit_rounded_outline_1px_rgba(
     const plainroot_ui_rect_v1 bottom_right{
         sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - inner_offset,
         bottom, thickness, 1.0F};
-    if (!emit_rectangle_rgba(context, commands, color, top_left, 0.0F) ||
-        !emit_rectangle_rgba(context, commands, color, top_right, 0.0F) ||
-        !emit_rectangle_rgba(context, commands, color, bottom_left, 0.0F) ||
-        !emit_rectangle_rgba(context, commands, color, bottom_right, 0.0F))
+    if (!emit_segment(top_left) || !emit_segment(top_right) ||
+        !emit_segment(bottom_left) || !emit_segment(bottom_right))
       return false;
   }
   return true;

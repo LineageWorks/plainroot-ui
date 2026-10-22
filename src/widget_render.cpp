@@ -217,34 +217,23 @@ bool emit_card_outline(plainroot_ui_context* context,
   return true;
 }
 
+bool emit_rounded_outline_1px_rgba(
+    plainroot_ui_context* context,
+    plainroot_render_command_list_v2* commands,
+    const plainroot_ui_rect_v1& bounds, float radius, const float color[4]);
+
 bool emit_button_outline(plainroot_ui_context* context,
                          plainroot_render_command_list_v2* commands,
                          const plainroot_ui_rect_v1& bounds, float radius) {
-  const float border = std::min(1.0F,
-      std::min(bounds.width, bounds.height) * 0.5F);
-  if (border <= 0.0F) return true;
-  const plainroot_ui_rect_v1 edges[] = {
-      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y, bounds.width, border},
-      {sizeof(plainroot_ui_rect_v1), bounds.x,
-       bounds.y + bounds.height - border, bounds.width, border},
-      {sizeof(plainroot_ui_rect_v1), bounds.x, bounds.y + border, border,
-       std::max(0.0F, bounds.height - 2.0F * border)},
-      {sizeof(plainroot_ui_rect_v1), bounds.x + bounds.width - border,
-       bounds.y + border, border,
-       std::max(0.0F, bounds.height - 2.0F * border)},
-  };
-  for (const auto& edge : edges) {
-    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_OUTLINE_V3,
-                        edge, std::min(radius, border * 0.5F)))
-      return false;
-  }
-  return true;
+  return emit_rounded_outline_1px_rgba(
+      context, commands, bounds, radius,
+      context->semantic_colors[PLAINROOT_UI_COLOR_OUTLINE_V3].data());
 }
 
-bool emit_chip_outline(plainroot_ui_context* context,
-                       plainroot_render_command_list_v2* commands,
-                       const plainroot_ui_rect_v1& bounds, float radius,
-                       const float color[4]) {
+bool emit_rounded_outline_1px_rgba(
+    plainroot_ui_context* context,
+    plainroot_render_command_list_v2* commands,
+    const plainroot_ui_rect_v1& bounds, float radius, const float color[4]) {
   const float border = std::min(1.0F,
       std::min(bounds.width, bounds.height) * 0.5F);
   radius = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
@@ -1206,8 +1195,8 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           : PLAINROOT_UI_COLOR_OUTLINE_V3;
       auto outline_color = context->semantic_colors[outline_role];
       if (!widget->enabled) outline_color[3] *= 0.12F;
-      if (!emit_chip_outline(context, commands, face, radius,
-                             outline_color.data()))
+      if (!emit_rounded_outline_1px_rgba(context, commands, face, radius,
+                                         outline_color.data()))
         return false;
     }
     const float pad_left = plainroot::ui::widgets::styled_padding_internal(

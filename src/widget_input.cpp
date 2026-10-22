@@ -21,6 +21,16 @@ bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
          y < bounds.y + bounds.height;
 }
 
+bool modal_dropdown_option_contains_point(plainroot_ui_context* context,
+                                          float x, float y) {
+  if (context == nullptr || context->modal_root == nullptr ||
+      context->open_dropdown == nullptr)
+    return false;
+  auto* option = plainroot::ui::widgets::dropdown_hit_option_internal(
+      context->modal_root, x, y);
+  return option != nullptr && option->parent == context->open_dropdown;
+}
+
 bool focusable(const plainroot_ui_widget* widget) {
   return widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
          widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
@@ -215,7 +225,8 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
   if (previous != nullptr && context->tooltip_visible == previous)
     context->tooltip_refresh_pending = true;
   if (context->modal_root != nullptr &&
-      !contains(context->modal_panel_bounds, x, y)) {
+      !contains(context->modal_panel_bounds, x, y) &&
+      !modal_dropdown_option_contains_point(context, x, y)) {
     context->hovered = nullptr;
   } else {
     auto* root = context->modal_root == nullptr ? context->root
@@ -1167,7 +1178,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (context->modal_root != nullptr &&
-            !contains(context->modal_panel_bounds, event->x, event->y)) {
+            !contains(context->modal_panel_bounds, event->x, event->y) &&
+            !modal_dropdown_option_contains_point(context, event->x,
+                                                 event->y)) {
           context->focused = nullptr;
           context->pressed = nullptr;
           if (context->modal_options.dismiss_on_backdrop != 0)

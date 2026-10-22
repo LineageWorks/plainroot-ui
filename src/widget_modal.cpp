@@ -27,6 +27,13 @@ bool contains_pending_widget(const plainroot_ui_widget* root) {
   return false;
 }
 
+void close_modal_dropdown(plainroot_ui_context* context) {
+  if (context != nullptr && context->modal_root != nullptr &&
+      context->open_dropdown != nullptr &&
+      contains_widget(context->modal_root, context->open_dropdown))
+    (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+}
+
 bool sheet_motion_enabled(const plainroot_ui_context* context) {
   return context != nullptr && context->theme.reduced_motion == 0U &&
          context->theme.motion_scale > 0.0F;
@@ -84,6 +91,7 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->modal_root == nullptr) return PLAINROOT_UI_RESULT_OK;
 
+  close_modal_dropdown(context);
   const auto callback = context->modal_dismissed;
   void* const user_data = context->modal_user_data;
   context->modal_root = nullptr;
@@ -117,6 +125,7 @@ plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->modal_root == nullptr) return PLAINROOT_UI_RESULT_OK;
   if (context->modal_sheet_dismissing) return PLAINROOT_UI_RESULT_OK;
+  close_modal_dropdown(context);
   if (context->modal_sheet_edge != 0 &&
       !context->modal_sheet_dismissing && sheet_motion_enabled(context) &&
       context->modal_sheet_motion.value > 0.001F) {

@@ -21,14 +21,16 @@ bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
          y < bounds.y + bounds.height;
 }
 
-bool modal_dropdown_option_contains_point(plainroot_ui_context* context,
-                                          float x, float y) {
+plainroot_ui_widget* modal_dropdown_option_at(plainroot_ui_context* context,
+                                              float x, float y) {
   if (context == nullptr || context->modal_root == nullptr ||
       context->open_dropdown == nullptr)
-    return false;
+    return nullptr;
   auto* option = plainroot::ui::widgets::dropdown_hit_option_internal(
       context->modal_root, x, y);
-  return option != nullptr && option->parent == context->open_dropdown;
+  return option != nullptr && option->parent == context->open_dropdown
+      ? option
+      : nullptr;
 }
 
 bool focusable(const plainroot_ui_widget* widget) {
@@ -224,9 +226,10 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
   context->pointer_modality = true;
   if (previous != nullptr && context->tooltip_visible == previous)
     context->tooltip_refresh_pending = true;
+  auto* modal_dropdown_option = modal_dropdown_option_at(context, x, y);
   if (context->modal_root != nullptr &&
       !contains(context->modal_panel_bounds, x, y) &&
-      !modal_dropdown_option_contains_point(context, x, y)) {
+      modal_dropdown_option == nullptr) {
     context->hovered = nullptr;
   } else {
     auto* root = context->modal_root == nullptr ? context->root
@@ -237,9 +240,9 @@ void update_hover(plainroot_ui_context* context, float x, float y) {
         plainroot::ui::widgets::menu_hit_item_any_internal(context, x, y);
     if (menu_item != nullptr)
       plainroot::ui::widgets::menu_hover_item_internal(context, menu_item);
-    auto* option = menu_item == nullptr
-        ? plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y)
-        : nullptr;
+    auto* option = menu_item != nullptr ? nullptr
+        : modal_dropdown_option != nullptr ? modal_dropdown_option
+        : plainroot::ui::widgets::dropdown_hit_option_internal(root, x, y);
     const bool inside_snackbar =
         plainroot::ui::widgets::snackbar_contains_point_internal(context, x, y);
     context->hovered = inside_menu ? menu_item
@@ -1164,6 +1167,21 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
+        if (auto* option = modal_dropdown_option_at(context, event->x,
+                                                   event->y)) {
+          context->focused = option;
+          context->focused_link_run = static_cast<size_t>(-1);
+          context->pressed = option;
+          context->pressed_link_run = static_cast<size_t>(-1);
+          context->menu_dismissed_on_pointer_down = false;
+          context->dropdown_dismissed_on_pointer_down = false;
+          context->scroll_drag_widget = nullptr;
+          context->scroll_drag_horizontal = false;
+          context->text_selection_dragging = false;
+          context->has_active_animations = true;
+          plainroot::ui::widgets::mark_dirty(context);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->modal_sheet_drag_enabled &&
             !context->modal_sheet_dragging &&
             context->modal_root != nullptr &&
@@ -1178,9 +1196,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (context->modal_root != nullptr &&
-            !contains(context->modal_panel_bounds, event->x, event->y) &&
-            !modal_dropdown_option_contains_point(context, event->x,
-                                                 event->y)) {
+            !contains(context->modal_panel_bounds, event->x, event->y)) {
           context->focused = nullptr;
           context->pressed = nullptr;
           if (context->modal_options.dismiss_on_backdrop != 0)

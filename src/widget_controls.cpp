@@ -40,6 +40,12 @@ void destroy_lines(std::vector<plainroot_ui_text_line>& lines) {
   lines.clear();
 }
 
+bool is_utf8_boundary(const std::string& text, size_t offset) {
+  return offset <= text.size() &&
+         (offset == text.size() ||
+          (static_cast<unsigned char>(text[offset]) & 0xc0U) != 0x80U);
+}
+
 }  // namespace
 
 namespace plainroot::ui::widgets {
@@ -301,6 +307,35 @@ plainroot_ui_result_v1 plainroot_ui_text_field_get_text_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *utf8 = widget->text.c_str();
   *utf8_length = static_cast<uint32_t>(widget->text.size());
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_get_selection_v1(
+    const plainroot_ui_widget* text_area, size_t* anchor_utf8_byte,
+    size_t* cursor_utf8_byte) {
+  if (text_area == nullptr || anchor_utf8_byte == nullptr ||
+      cursor_utf8_byte == nullptr ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *anchor_utf8_byte = text_area->selection_anchor;
+  *cursor_utf8_byte = text_area->cursor;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v1(
+    plainroot_ui_widget* text_area, size_t anchor_utf8_byte,
+    size_t cursor_utf8_byte) {
+  if (text_area == nullptr ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area) ||
+      !is_utf8_boundary(text_area->text, anchor_utf8_byte) ||
+      !is_utf8_boundary(text_area->text, cursor_utf8_byte))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  text_area->selection_anchor = anchor_utf8_byte;
+  text_area->cursor = cursor_utf8_byte;
+  plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(text_area);
+  plainroot::ui::widgets::mark_dirty(text_area->owner);
   return PLAINROOT_UI_RESULT_OK;
 }
 

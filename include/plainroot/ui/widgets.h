@@ -1215,6 +1215,17 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_get_selection_v1(
     plainroot_ui_context *context, const char **utf8, uint32_t *utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_field_get_text_v1(
     const plainroot_ui_widget *widget, const char **utf8, uint32_t *utf8_length);
+/* Text-area cursor and selection positions are UTF-8 byte offsets. Set rejects
+ * offsets inside a code point. The getter returns anchor and cursor separately
+ * so callers can preserve selection direction. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_get_selection_v1(
+    const plainroot_ui_widget *text_area, size_t *anchor_utf8_byte,
+    size_t *cursor_utf8_byte);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_selection_v1(
+    plainroot_ui_widget *text_area, size_t anchor_utf8_byte,
+    size_t cursor_utf8_byte);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_get_checked_v1(
     const plainroot_ui_widget *widget, uint32_t *checked);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_set_checked_v1(

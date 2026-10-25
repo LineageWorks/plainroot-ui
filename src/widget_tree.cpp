@@ -711,8 +711,7 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->modal_sheet_edge = 0;
   context->modal_sheet_drag_enabled = false;
   context->modal_sheet_dragging = false;
-  context->modal_sheet_motion = {};
-  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_transition = {};
   context->modal_sheet_pending_dismiss_reason = 0;
   context->modal_sheet_animating = false;
   context->modal_sheet_dismissing = false;

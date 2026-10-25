@@ -979,7 +979,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       if (context->modal_sheet_edge != 0 &&
           (context->modal_sheet_animating || context->modal_sheet_dragging)) {
         const float progress = std::clamp(
-            context->modal_sheet_motion.value, 0.0F, 1.0F);
+            context->modal_sheet_transition.progress, 0.0F, 1.0F);
         const float extent = context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
             ? modal_panel.height : modal_panel.width;
         const float travel = extent + (context->modal_sheet_dragging ? 0.0F : margin);

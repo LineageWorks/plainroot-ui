@@ -34,11 +34,6 @@ void close_modal_dropdown(plainroot_ui_context* context) {
     (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
 }
 
-bool sheet_motion_enabled(const plainroot_ui_context* context) {
-  return context != nullptr && context->theme.reduced_motion == 0U &&
-         context->theme.motion_scale > 0.0F;
-}
-
 plainroot_ui_result_v1 show_modal_internal(
     plainroot_ui_context* context, plainroot_ui_widget* content,
     const plainroot_ui_modal_options_v1* options,
@@ -69,8 +64,13 @@ plainroot_ui_result_v1 show_modal_internal(
   context->modal_sheet_drag_enabled = false;
   context->modal_sheet_dragging = false;
   context->modal_sheet_handle_bounds = {};
-  context->modal_sheet_motion = {};
-  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_transition = {};
+  context->modal_sheet_transition.struct_size =
+      sizeof(context->modal_sheet_transition);
+  context->modal_sheet_transition.progress = 1.0F;
+  context->modal_sheet_transition.from_progress = 1.0F;
+  context->modal_sheet_transition.to_progress = 1.0F;
+  context->modal_sheet_transition.status = PLAINROOT_UI_TRANSITION_COMPLETED;
   context->modal_sheet_pending_dismiss_reason = 0;
   context->modal_sheet_animating = false;
   context->modal_sheet_dismissing = false;
@@ -110,8 +110,7 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   context->modal_sheet_drag_enabled = false;
   context->modal_sheet_dragging = false;
   context->modal_sheet_handle_bounds = {};
-  context->modal_sheet_motion = {};
-  context->modal_sheet_target = 1.0F;
+  context->modal_sheet_transition = {};
   context->modal_sheet_pending_dismiss_reason = 0;
   context->modal_sheet_animating = false;
   context->modal_sheet_dismissing = false;
@@ -127,17 +126,48 @@ plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
   if (context->modal_sheet_dismissing) return PLAINROOT_UI_RESULT_OK;
   close_modal_dropdown(context);
   if (context->modal_sheet_edge != 0 &&
-      !context->modal_sheet_dismissing && sheet_motion_enabled(context) &&
-      context->modal_sheet_motion.value > 0.001F) {
-    context->modal_sheet_target = 0.0F;
-    context->modal_sheet_pending_dismiss_reason = reason;
-    context->modal_sheet_dismissing = true;
-    context->modal_sheet_animating = true;
-    context->has_active_animations = true;
-    mark_dirty(context);
-    return PLAINROOT_UI_RESULT_OK;
-  }
+      context->modal_sheet_transition.progress > 0.001F)
+    return start_modal_sheet_transition(context, false, reason);
   return finish_modal_dismiss(context, reason);
+}
+
+plainroot_ui_result_v1 start_modal_sheet_transition(
+    plainroot_ui_context* context, bool entering, uint32_t dismiss_reason) {
+  if (context == nullptr || context->modal_root == nullptr ||
+      context->modal_sheet_edge == 0)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  auto next = context->modal_sheet_transition;
+  next.struct_size = sizeof(next);
+  const plainroot_ui_transition_options_v1 options{
+      sizeof(plainroot_ui_transition_options_v1),
+      PLAINROOT_UI_TRANSITION_SHARED_AXIS,
+      context->modal_sheet_edge == PLAINROOT_UI_SHEET_BOTTOM
+          ? PLAINROOT_UI_TRANSITION_AXIS_BLOCK
+          : PLAINROOT_UI_TRANSITION_AXIS_INLINE,
+      entering ? PLAINROOT_UI_TRANSITION_FORWARD
+               : PLAINROOT_UI_TRANSITION_BACKWARD,
+      entering ? 1U : 0U,
+      PLAINROOT_UI_TRANSITION_EASING_STANDARD,
+      0.0F};
+  const plainroot_ui_motion_policy_v1 policy{
+      sizeof(plainroot_ui_motion_policy_v1), context->theme.motion_scale,
+      context->theme.reduced_motion};
+  const auto result =
+      plainroot_ui_transition_begin_v1(&options, &policy, &next);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+
+  context->modal_sheet_transition = next;
+  context->modal_sheet_dismissing = !entering;
+  context->modal_sheet_pending_dismiss_reason =
+      entering ? 0U : dismiss_reason;
+  context->modal_sheet_animating =
+      next.status == PLAINROOT_UI_TRANSITION_RUNNING;
+  if (!context->modal_sheet_animating && !entering)
+    return finish_modal_dismiss(context, dismiss_reason);
+  if (context->modal_sheet_animating) context->has_active_animations = true;
+  mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 }  // namespace plainroot::ui::widgets
@@ -161,16 +191,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
   if (result != PLAINROOT_UI_RESULT_OK) return result;
 
   context->modal_sheet_edge = edge;
-  context->modal_sheet_motion.struct_size =
-      sizeof(context->modal_sheet_motion);
-  context->modal_sheet_motion.value = sheet_motion_enabled(context) ? 0.0F : 1.0F;
-  context->modal_sheet_motion.velocity = 0.0F;
-  context->modal_sheet_target = 1.0F;
-  context->modal_sheet_animating = sheet_motion_enabled(context);
-  context->has_active_animations = context->has_active_animations ||
-                                  context->modal_sheet_animating;
-  plainroot::ui::widgets::mark_dirty(context);
-  return PLAINROOT_UI_RESULT_OK;
+  context->modal_sheet_transition.progress = 0.0F;
+  context->modal_sheet_transition.from_progress = 0.0F;
+  context->modal_sheet_transition.to_progress = 0.0F;
+  context->modal_sheet_transition.status = PLAINROOT_UI_TRANSITION_IDLE;
+  return plainroot::ui::widgets::start_modal_sheet_transition(
+      context, true, 0U);
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v2(

@@ -386,16 +386,16 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
     active = true;
   }
   if (context->modal_sheet_animating && context->modal_root != nullptr) {
-    auto next = context->modal_sheet_motion;
-    uint32_t settled = 0;
-    const auto result = plainroot_ui_motion_spring_step_v1(
-        &spring, &policy, context->modal_sheet_target, delta_seconds, &next,
-        &settled);
+    auto next = context->modal_sheet_transition;
+    uint32_t finished = 0;
+    const auto result = plainroot_ui_transition_advance_v1(
+        &policy, delta_seconds, &next, &finished);
     if (result != PLAINROOT_UI_RESULT_OK) return result;
-    redraw = redraw || next.value != context->modal_sheet_motion.value;
-    context->modal_sheet_motion = next;
-    context->modal_sheet_animating = settled == 0U;
-    if (settled != 0U && context->modal_sheet_dismissing) {
+    redraw = redraw ||
+             next.progress != context->modal_sheet_transition.progress;
+    context->modal_sheet_transition = next;
+    context->modal_sheet_animating = finished == 0U;
+    if (finished != 0U && context->modal_sheet_dismissing) {
       const uint32_t reason = context->modal_sheet_pending_dismiss_reason;
       (void)plainroot::ui::widgets::finish_modal_dismiss(context, reason);
       redraw = true;

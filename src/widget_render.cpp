@@ -411,7 +411,7 @@ bool emit_raised_button_shadow(
 
 bool emit_scrim(plainroot_ui_context* context,
                 plainroot_render_command_list_v2* commands,
-                const plainroot_ui_rect_v1& bounds) {
+                const plainroot_ui_rect_v1& bounds, float opacity) {
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
   command.base.struct_size = sizeof(command.base);
@@ -419,7 +419,7 @@ bool emit_scrim(plainroot_ui_context* context,
   command.base.color[0] = 0.0F;
   command.base.color[1] = 0.0F;
   command.base.color[2] = 0.0F;
-  command.base.color[3] = 0.58F;
+  command.base.color[3] = std::clamp(opacity, 0.0F, 1.0F);
   command.base.x = bounds.x;
   command.base.y = bounds.y;
   command.base.width = bounds.width;
@@ -2634,7 +2634,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
         !emit_widget(context, context->root, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (context->modal_root != nullptr &&
-        (!emit_scrim(context, commands, context->root->bounds) ||
+        (!emit_scrim(context, commands, context->root->bounds,
+                     0.58F * (context->modal_sheet_edge != 0
+                                  ? std::clamp(context->modal_sheet_transition.progress,
+                                               0.0F, 1.0F)
+                                  : 1.0F)) ||
          !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
                          context->modal_panel_bounds,
                          widget_corner_radius(context->modal_root)) ||

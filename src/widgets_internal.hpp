@@ -410,8 +410,7 @@ struct plainroot_ui_context {
   bool modal_sheet_dragging = false;
   float modal_sheet_drag_start_x = 0.0F;
   float modal_sheet_drag_start_y = 0.0F;
-  plainroot_ui_motion_state_v1 modal_sheet_motion{};
-  float modal_sheet_target = 1.0F;
+  plainroot_ui_transition_state_v1 modal_sheet_transition{};
   uint32_t modal_sheet_pending_dismiss_reason = 0;
   bool modal_sheet_animating = false;
   bool modal_sheet_dismissing = false;
@@ -639,5 +638,7 @@ plainroot_ui_result_v1 dismiss_modal(plainroot_ui_context* context,
                                    uint32_t reason);
 plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
                                             uint32_t reason);
+plainroot_ui_result_v1 start_modal_sheet_transition(
+    plainroot_ui_context* context, bool entering, uint32_t dismiss_reason);
 
 }  // namespace plainroot::ui::widgets

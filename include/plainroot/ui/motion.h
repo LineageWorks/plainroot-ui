@@ -92,7 +92,9 @@ plainroot_ui_view_switcher_set_active_transition_v1(
     plainroot_ui_widget *switcher, uint32_t index,
     const plainroot_ui_transition_options_v1 *options);
 /* Tabs use the same retained-page transition behavior while keeping their
- * tab strip stationary. Only the selected page receives input and focus. */
+ * tab strip stationary. Only the selected page receives input and focus. An
+ * immediate selection, including keyboard or pointer selection, cancels an
+ * in-progress retained-page transition and shows the newly selected page. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tabs_set_active_transition_v1(
     plainroot_ui_widget *tabs, uint32_t index,
     const plainroot_ui_transition_options_v1 *options);

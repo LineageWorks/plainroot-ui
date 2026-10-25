@@ -35,6 +35,28 @@ plainroot_ui_motion_state_v1 state(float value, float velocity = 0.0F) {
   return result;
 }
 
+bool has_transition_layer(plainroot_ui_context* context) {
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted =
+      plainroot_ui_context_emit_v1(context, commands) == PLAINROOT_UI_RESULT_OK;
+  bool found = false;
+  for (size_t index = 0;
+       emitted && index < plainroot_render_command_list_v2_count(commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) == 1 &&
+        command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_LAYER &&
+        command.base.has_clip != 0U) {
+      found = true;
+      break;
+    }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return found;
+}
+
 }  // namespace
 
 int main() {
@@ -288,6 +310,37 @@ int main() {
                    &transition_active) == PLAINROOT_UI_RESULT_OK &&
                    transition_active == 0U,
                "tab page transition settles and stops requesting frames"))
+    return 1;
+
+  if (!require(plainroot_ui_tabs_set_active_transition_v1(
+                   transition_tabs, 1, &tab_transition) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   ui_test::layout(transition_context.get(), 0.0F, 0.0F,
+                                   400.0F, 240.0F) &&
+                   plainroot_ui_context_advance_animations_v1(
+                       transition_context.get(), 0.5F, &transition_redraw,
+                       &transition_active) == PLAINROOT_UI_RESULT_OK &&
+                   transition_active == 1U &&
+                   ui_test::layout(transition_context.get(), 0.0F, 0.0F,
+                                   400.0F, 240.0F) &&
+                   has_transition_layer(transition_context.get()),
+               "tab page transition emits its retained pages before "
+               "keyboard input"))
+    return 1;
+  const auto left = ui_test::event(PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+                                   PLAINROOT_UI_KEY_LEFT);
+  uint32_t active_tab = 99U;
+  if (!require(plainroot_ui_context_handle_event_v1(transition_context.get(),
+                                                   &left) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_tabs_get_active_v1(transition_tabs,
+                                                   &active_tab) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active_tab == 0U &&
+                   ui_test::layout(transition_context.get(), 0.0F, 0.0F,
+                                   400.0F, 240.0F) &&
+                   !has_transition_layer(transition_context.get()),
+               "keyboard tab selection cancels stale outgoing page layers"))
     return 1;
 
   return 0;

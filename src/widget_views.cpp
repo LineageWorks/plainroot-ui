@@ -96,6 +96,13 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
   if (!is_view_switcher(switcher) || index >= switcher->children.size() ||
       switcher->active_index == index)
     return;
+  if (switcher->has_outgoing_view || switcher->view_transition_animating) {
+    (void)plainroot_ui_transition_cancel_v1(&switcher->view_transition);
+    switcher->has_outgoing_view = false;
+    switcher->view_transition_animating = false;
+    switcher->view_transition_uses_spring = false;
+    mark_dirty(switcher->owner);
+  }
   auto* old_view = switcher->children[switcher->active_index];
   if (switcher->role == PLAINROOT_UI_WIDGET_TABS) {
     if (!switcher->tab_indicator_initialized) {

@@ -4,6 +4,8 @@
 
 #include "test_support.hpp"
 
+#include <algorithm>
+
 using namespace ui_test;
 
 namespace {
@@ -38,6 +40,38 @@ bool has_layer_opacity(plainroot_ui_context* context,
   }
   plainroot_render_command_list_v2_destroy(commands);
   return found;
+}
+
+bool has_nested_transition_scopes(plainroot_ui_context* context) {
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted =
+      plainroot_ui_context_emit_v1(context, commands) == PLAINROOT_UI_RESULT_OK;
+  size_t pushes = 0U;
+  size_t pops = 0U;
+  size_t depth = 0U;
+  size_t maximum_depth = 0U;
+  bool balanced = emitted;
+  for (size_t index = 0;
+       emitted && index < plainroot_render_command_list_v2_count(commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1)
+      continue;
+    if (command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_LAYER) {
+      ++pushes;
+      maximum_depth = std::max(maximum_depth, ++depth);
+    } else if (command.base.type == PLAINROOT_RENDER_COMMAND_POP_LAYER) {
+      ++pops;
+      if (depth == 0U) balanced = false;
+      else --depth;
+    }
+  }
+  balanced = balanced && depth == 0U && pushes == 2U && pops == 2U &&
+             maximum_depth == 2U;
+  plainroot_render_command_list_v2_destroy(commands);
+  return balanced;
 }
 
 bool tab_key(plainroot_ui_context* context, uint32_t type) {
@@ -207,6 +241,48 @@ int main() {
                        PLAINROOT_UI_RESULT_OK &&
                    layout(context.get(), 0.0F, 0.0F, 400.0F, 240.0F),
                "UI context remains reusable after clear"))
+    return 1;
+
+  Context nested_context;
+  auto* nested_root = plainroot_ui_box_create_v1(
+      nested_context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* exiting_card = plainroot_ui_card_create_v1(
+      nested_context.get(), PLAINROOT_UI_CARD_FILLED, 0.0F);
+  auto* exiting_button = plainroot_ui_button_create_v1(
+      nested_context.get(), "Nested exit", 11, 0.0F, nullptr, nullptr);
+  if (!require(nested_context && nested_root != nullptr &&
+                   exiting_card != nullptr && exiting_button != nullptr,
+               "creates nested content for transition scopes") ||
+      !add(nested_root, exiting_card) || !add(exiting_card, exiting_button) ||
+      plainroot_ui_context_set_root_v1(nested_context.get(), nested_root) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(nested_context.get(), 0.0F, 0.0F, 400.0F, 240.0F) ||
+      plainroot_ui_widget_set_visible_transition_v1(
+          exiting_card, 0U, &transition) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_visible_transition_v1(
+          exiting_button, 0U, &transition) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_advance_animations_v1(
+          nested_context.get(), 0.25F, &redraw, &active) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(nested_context.get(), 0.0F, 0.0F, 400.0F, 240.0F))
+    return 1;
+
+  const auto card_bounds = bounds(exiting_card);
+  const auto button_bounds = bounds(exiting_button);
+  if (!require(active == 1U &&
+                   has_layer_opacity(nested_context.get(), card_bounds, 0.75F) &&
+                   has_layer_opacity(nested_context.get(), button_bounds,
+                                     0.75F) &&
+                   has_nested_transition_scopes(nested_context.get()),
+               "nested exits emit balanced parent and child opacity scopes"))
+    return 1;
+
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   nested_context.get(), 1.0F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active == 0U &&
+                   layout(nested_context.get(), 0.0F, 0.0F, 400.0F, 240.0F),
+               "nested exits settle together without stale animation work"))
     return 1;
 
   return 0;

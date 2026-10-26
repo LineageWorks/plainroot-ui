@@ -57,6 +57,26 @@ bool has_transition_layer(plainroot_ui_context* context) {
   return found;
 }
 
+size_t transition_layer_count(plainroot_ui_context* context) {
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return 0U;
+  const bool emitted =
+      plainroot_ui_context_emit_v1(context, commands) == PLAINROOT_UI_RESULT_OK;
+  size_t count = 0U;
+  for (size_t index = 0;
+       emitted && index < plainroot_render_command_list_v2_count(commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) == 1 &&
+        command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_LAYER &&
+        command.base.has_clip != 0U)
+      ++count;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return count;
+}
+
 }  // namespace
 
 int main() {
@@ -323,9 +343,8 @@ int main() {
                    transition_active == 1U &&
                    ui_test::layout(transition_context.get(), 0.0F, 0.0F,
                                    400.0F, 240.0F) &&
-                   has_transition_layer(transition_context.get()),
-               "tab page transition emits its retained pages before "
-               "keyboard input"))
+                   transition_layer_count(transition_context.get()) == 2U,
+               "tab transition retains outgoing and incoming page layers"))
     return 1;
   const auto left = ui_test::event(PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
                                    PLAINROOT_UI_KEY_LEFT);

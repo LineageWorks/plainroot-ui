@@ -823,6 +823,19 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
           (widget->presence_visible ? 1.0F : -1.0F);
     }
   }
+  if (widget->bounds.width <= 0.0F || widget->bounds.height <= 0.0F)
+    return true;
+  if (context->has_active_clip) {
+    const auto& clip = context->active_clip;
+    const float left = widget->bounds.x + x;
+    const float top = widget->bounds.y + y;
+    const float right = left + widget->bounds.width;
+    const float bottom = top + widget->bounds.height;
+    if (clip.width <= 0.0F || clip.height <= 0.0F ||
+        right <= clip.x || bottom <= clip.y ||
+        left >= clip.x + clip.width || top >= clip.y + clip.height)
+      return true;
+  }
   if (!emit_layer_scope(commands, PLAINROOT_RENDER_COMMAND_PUSH_LAYER,
                         x, y, opacity, &widget->bounds))
     return false;

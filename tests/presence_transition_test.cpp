@@ -5,6 +5,7 @@
 #include "test_support.hpp"
 
 #include <algorithm>
+#include <vector>
 
 using namespace ui_test;
 
@@ -72,6 +73,26 @@ bool has_nested_transition_scopes(plainroot_ui_context* context) {
              maximum_depth == 2U;
   plainroot_render_command_list_v2_destroy(commands);
   return balanced;
+}
+
+size_t clipped_transition_layer_count(plainroot_ui_context* context) {
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return 0U;
+  const bool emitted =
+      plainroot_ui_context_emit_v1(context, commands) == PLAINROOT_UI_RESULT_OK;
+  size_t count = 0U;
+  for (size_t index = 0;
+       emitted && index < plainroot_render_command_list_v2_count(commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) == 1 &&
+        command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_LAYER &&
+        command.base.has_clip != 0U)
+      ++count;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return count;
 }
 
 bool tab_key(plainroot_ui_context* context, uint32_t type) {
@@ -283,6 +304,44 @@ int main() {
                    active == 0U &&
                    layout(nested_context.get(), 0.0F, 0.0F, 400.0F, 240.0F),
                "nested exits settle together without stale animation work"))
+    return 1;
+
+  Context offscreen_context;
+  auto* scroll = plainroot_ui_vertical_scroll_area_create_v1(
+      offscreen_context.get(), 0.0F, 0.0F, 1.0F);
+  auto* scroll_content = plainroot_ui_box_create_v1(
+      offscreen_context.get(), PLAINROOT_UI_AXIS_VERTICAL, 8.0F, 0.0F);
+  std::vector<plainroot_ui_widget*> scroll_rows;
+  for (uint32_t index = 0U; index < 8U; ++index) {
+    auto* row = plainroot_ui_button_create_v1(
+        offscreen_context.get(), "Scroll row", 10U, 0.0F, nullptr, nullptr);
+    if (row == nullptr || !add(scroll_content, row)) return 1;
+    scroll_rows.push_back(row);
+  }
+  if (!require(offscreen_context && scroll != nullptr &&
+                   scroll_content != nullptr && !scroll_rows.empty(),
+               "creates scrollable content for offscreen transitions") ||
+      !add(scroll, scroll_content) ||
+      plainroot_ui_context_set_root_v1(offscreen_context.get(), scroll) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(offscreen_context.get(), 0.0F, 0.0F, 320.0F, 100.0F))
+    return 1;
+
+  auto* offscreen_row = scroll_rows.back();
+  const auto offscreen_bounds = bounds(offscreen_row);
+  if (!require(offscreen_bounds.y >= 100.0F &&
+                   plainroot_ui_widget_set_visible_transition_v1(
+                       offscreen_row, 0U, &transition) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       offscreen_context.get(), 0.25F, &redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK && active == 1U &&
+                   layout(offscreen_context.get(), 0.0F, 0.0F, 320.0F, 100.0F),
+               "offscreen presence transitions keep advancing on the timeline"))
+    return 1;
+
+  if (!require(clipped_transition_layer_count(offscreen_context.get()) == 0U,
+               "fully clipped transitions do not emit empty render layers"))
     return 1;
 
   return 0;

@@ -643,6 +643,12 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const float x = widget->bounds.x + fragment.x;
     const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
     const float text_height = metrics.ascent + metrics.descent + metrics.line_gap;
+    if (context->has_active_clip) {
+      const float clip_bottom =
+          context->active_clip.y + context->active_clip.height;
+      if (top + text_height <= context->active_clip.y || top >= clip_bottom)
+        continue;
+    }
     const bool selected = has_selection && selection_begin < source_end &&
                           selection_end > source_begin;
     if (selected) {

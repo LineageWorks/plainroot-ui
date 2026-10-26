@@ -236,3 +236,12 @@ presence_transition_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI presence transitions', presence_transition_test)
+
+transition_timeline_test = executable(
+  'plainroot-ui-transition-timeline-tests',
+  'tests/transition_timeline_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI deterministic transition timeline', transition_timeline_test)

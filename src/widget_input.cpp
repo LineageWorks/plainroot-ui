@@ -678,20 +678,15 @@ void extend_word_selection(plainroot_ui_widget* field, float x, float y,
   plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
 }
 
-void erase_selection(plainroot_ui_widget* field) {
-  const size_t begin = std::min(field->cursor, field->selection_anchor);
-  const size_t end = std::max(field->cursor, field->selection_anchor);
-  if (begin != end) field->text.erase(begin, end - begin);
-  field->cursor = field->selection_anchor = begin;
-  field->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
-  field->selection_anchor_affinity = field->cursor_affinity;
-  plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
-}
-
-plainroot_ui_result_v1 update_field(plainroot_ui_widget* field) {
-  const auto result = plainroot::ui::widgets::set_widget_text_internal(
-      field, field->text);
+plainroot_ui_result_v1 update_field(plainroot_ui_widget* field,
+                                    std::string next_text,
+                                    size_t next_cursor) {
+  const auto result = field->role == PLAINROOT_UI_WIDGET_TEXT_AREA
+      ? plainroot::ui::widgets::set_text_area_internal(
+            field, std::move(next_text))
+      : plainroot::ui::widgets::set_widget_text_internal(field, next_text);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
+  field->cursor = field->selection_anchor = next_cursor;
   if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
     field->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
     field->selection_anchor_affinity = field->cursor_affinity;
@@ -1844,9 +1839,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 break;
               case PLAINROOT_UI_KEY_BACKSPACE:
                 if (focused->cursor != focused->selection_anchor) {
-                  erase_selection(focused);
-                  if (const auto result = update_field(focused);
-                      result != PLAINROOT_UI_RESULT_OK)
+                  const size_t begin =
+                      std::min(focused->cursor, focused->selection_anchor);
+                  const size_t end =
+                      std::max(focused->cursor, focused->selection_anchor);
+                  std::string next_text = focused->text;
+                  next_text.erase(begin, end - begin);
+                  const auto result = update_field(
+                      focused, std::move(next_text), begin);
+                  if (result != PLAINROOT_UI_RESULT_OK)
                     return result;
                 } else if (focused->cursor > 0) {
                   const auto previous = control && !alt_or_super
@@ -1855,20 +1856,26 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                           ? plainroot::ui::widgets::
                                 text_area_previous_grapheme_internal(focused)
                           : previous_character(focused->text, focused->cursor);
-                  focused->text.erase(previous, focused->cursor - previous);
-                  focused->cursor = focused->selection_anchor = previous;
-                  focused->cursor_affinity =
-                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
-                  focused->selection_anchor_affinity = focused->cursor_affinity;
-                  if (const auto result = update_field(focused);
+                  std::string next_text = focused->text;
+                  next_text.erase(previous, focused->cursor - previous);
+                  if (const auto result = update_field(focused,
+                                                       std::move(next_text),
+                                                       previous);
                       result != PLAINROOT_UI_RESULT_OK)
                     return result;
                 }
                 break;
               case PLAINROOT_UI_KEY_DELETE:
                 if (focused->cursor != focused->selection_anchor) {
-                  erase_selection(focused);
-                  if (const auto result = update_field(focused);
+                  const size_t begin =
+                      std::min(focused->cursor, focused->selection_anchor);
+                  const size_t end =
+                      std::max(focused->cursor, focused->selection_anchor);
+                  std::string next_text = focused->text;
+                  next_text.erase(begin, end - begin);
+                  if (const auto result = update_field(focused,
+                                                       std::move(next_text),
+                                                       begin);
                       result != PLAINROOT_UI_RESULT_OK)
                     return result;
                 } else if (focused->cursor < focused->text.size()) {
@@ -1878,12 +1885,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                           ? plainroot::ui::widgets::
                                 text_area_next_grapheme_internal(focused)
                           : next_character(focused->text, focused->cursor);
-                  focused->text.erase(focused->cursor, next - focused->cursor);
-                  focused->selection_anchor = focused->cursor;
-                  focused->cursor_affinity =
-                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
-                  focused->selection_anchor_affinity = focused->cursor_affinity;
-                  if (const auto result = update_field(focused);
+                  std::string next_text = focused->text;
+                  next_text.erase(focused->cursor, next - focused->cursor);
+                  if (const auto result = update_field(focused,
+                                                       std::move(next_text),
+                                                       focused->cursor);
                       result != PLAINROOT_UI_RESULT_OK)
                     return result;
                 }

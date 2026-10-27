@@ -771,7 +771,7 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
       }
       if (owned->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
         const auto result = plainroot::ui::widgets::set_text_area_internal(
-            owned.get(), owned->text);
+            owned.get(), owned->text, true);
         if (result != PLAINROOT_UI_RESULT_OK) {
           context->theme = original_theme;
           return result;

@@ -35,12 +35,6 @@ void notify(plainroot_ui_widget* widget) {
   plainroot::ui::widgets::notify_value_changed_internal(group);
 }
 
-void destroy_lines(std::vector<plainroot_ui_text_line>& lines) {
-  for (const auto& line : lines)
-    plainroot_render_text_layout_destroy(line.layout);
-  lines.clear();
-}
-
 bool is_utf8_boundary(const std::string& text, size_t offset) {
   return offset <= text.size() &&
          (offset == text.size() ||
@@ -50,98 +44,6 @@ bool is_utf8_boundary(const std::string& text, size_t offset) {
 }  // namespace
 
 namespace plainroot::ui::widgets {
-
-plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
-                                            const std::string& text) {
-  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA)
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  try {
-    std::string owned_text = text;
-    std::vector<plainroot_ui_text_line> next_lines;
-    size_t start = 0;
-    do {
-      const size_t end = owned_text.find('\n', start);
-      const size_t length = (end == std::string::npos ? owned_text.size() : end) - start;
-      plainroot_ui_text_line line{};
-      line.start = start;
-      line.length = length;
-      line.metrics.struct_size = sizeof(line.metrics);
-      const std::string line_text = owned_text.substr(start, length);
-      const auto result = make_text_layout(
-          widget->owner, line_text, widget->owner->text_context, &line.layout,
-          &line.metrics);
-      if (result != PLAINROOT_UI_RESULT_OK) {
-        destroy_lines(next_lines);
-        return result;
-      }
-      next_lines.push_back(line);
-      if (end == std::string::npos) break;
-      start = end + 1;
-    } while (start <= owned_text.size());
-
-    widget->text.swap(owned_text);
-    destroy_lines(widget->text_lines);
-    widget->text_lines = std::move(next_lines);
-    if (!widget->text_lines.empty()) {
-      widget->text_layout = nullptr;
-      widget->text_metrics = widget->text_lines.front().metrics;
-    }
-    mark_dirty(widget->owner);
-    return PLAINROOT_UI_RESULT_OK;
-  } catch (const std::bad_alloc&) {
-    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
-  } catch (...) {
-    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
-  }
-}
-
-void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
-  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
-      widget->text_lines.empty()) {
-    if (widget != nullptr) widget->first_visible_line = 0;
-    return;
-  }
-  size_t cursor_line = widget->text_lines.size() - 1;
-  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
-    const auto& line = widget->text_lines[index];
-    if (widget->cursor <= line.start + line.length ||
-        index + 1 == widget->text_lines.size()) {
-      cursor_line = index;
-      break;
-    }
-  }
-  size_t visible = std::max<size_t>(1, widget->visible_lines);
-  if (widget->bounds.height > 0.0F) {
-    const auto* context = widget->owner;
-    const float inset_top = styled_padding_internal(
-        widget, 1, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
-    const float inset_bottom = styled_padding_internal(
-        widget, 3, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
-    const float outline = context != nullptr && context->focused == widget
-        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
-    const auto& first = widget->text_lines.front();
-    const float line_height = std::max(
-        1.0F, first.metrics.ascent + first.metrics.descent +
-                  first.metrics.line_gap);
-    const float content_height = std::max(
-        0.0F, widget->bounds.height - 2.0F * outline - inset_top -
-                  inset_bottom);
-    const size_t physically_visible = std::max<size_t>(
-        1, static_cast<size_t>(std::floor(content_height / line_height)));
-    visible = std::min(visible, physically_visible);
-  }
-  const size_t previous_first = widget->first_visible_line;
-  if (cursor_line < widget->first_visible_line)
-    widget->first_visible_line = cursor_line;
-  else if (cursor_line >= widget->first_visible_line + visible)
-    widget->first_visible_line = cursor_line - visible + 1;
-  const size_t max_first = widget->text_lines.size() > visible
-                               ? widget->text_lines.size() - visible
-                               : 0;
-  widget->first_visible_line = std::min(widget->first_visible_line, max_first);
-  if (widget->first_visible_line != previous_first && widget->owner != nullptr)
-    mark_dirty(widget->owner);
-}
 
 }  // namespace plainroot::ui::widgets
 
@@ -208,12 +110,13 @@ plainroot_ui_widget* plainroot_ui_text_area_create_v1(
           &widget->placeholder_layout, &widget->placeholder_metrics);
       if (result != PLAINROOT_UI_RESULT_OK) return nullptr;
     }
-    const std::string initial(initial_utf8 == nullptr ? "" : initial_utf8,
-                              initial_length);
-    if (plainroot::ui::widgets::set_text_area_internal(widget, initial) !=
+    std::string initial(initial_utf8 == nullptr ? "" : initial_utf8,
+                        initial_length);
+    if (plainroot::ui::widgets::set_text_area_internal(widget,
+                                                       std::move(initial)) !=
         PLAINROOT_UI_RESULT_OK)
       return nullptr;
-    widget->cursor = widget->selection_anchor = initial.size();
+    widget->cursor = widget->selection_anchor = widget->text.size();
     plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(widget);
     return widget;
   } catch (...) {
@@ -421,7 +324,8 @@ plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     next.replace(begin, end - begin, utf8 == nullptr ? "" : utf8,
                  utf8_length);
     const auto result = field->role == PLAINROOT_UI_WIDGET_TEXT_AREA
-        ? plainroot::ui::widgets::set_text_area_internal(field, next)
+        ? plainroot::ui::widgets::set_text_area_internal(field,
+                                                          std::move(next))
         : plainroot::ui::widgets::set_widget_text_internal(field, next);
     if (result != PLAINROOT_UI_RESULT_OK) return result;
     field->cursor = field->selection_anchor = begin + utf8_length;

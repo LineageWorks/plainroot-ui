@@ -537,7 +537,11 @@ plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
 plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
                                               const std::string& text);
 plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
-                                            const std::string& text);
+                                            const std::string& text,
+                                            bool force_rebuild = false);
+plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
+                                            std::string&& text,
+                                            bool force_rebuild = false);
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget);
 float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
                                     size_t byte_position, size_t text_length,

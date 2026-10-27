@@ -1,4 +1,4 @@
-#include "widgets_internal.hpp"
+#include "widget_text_area_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,6 @@ namespace {
 struct GlyphCluster {
   float left = 0.0F;
   float right = 0.0F;
-  int direction = 1;
   bool initialized = false;
 };
 
@@ -38,65 +37,136 @@ std::map<size_t, GlyphCluster> collect_clusters(
       cluster.left = std::min(cluster.left, left);
       cluster.right = std::max(cluster.right, right);
     }
-    if (std::abs(glyph.advance_x) > 0.001F)
-      cluster.direction = glyph.advance_x < 0.0F ? -1 : 1;
   }
   return clusters;
-}
-
-float before_edge(const GlyphCluster& cluster) {
-  return cluster.direction < 0 ? cluster.right : cluster.left;
-}
-
-float after_edge(const GlyphCluster& cluster) {
-  return cluster.direction < 0 ? cluster.left : cluster.right;
 }
 
 }  // namespace
 
 float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
                                     size_t byte_position, size_t text_length,
-                                    uint32_t direction) {
-  (void)direction;
-  const auto clusters = collect_clusters(layout);
-  if (clusters.empty()) return 0.0F;
+                                    uint32_t affinity) {
+  if (layout == nullptr) return 0.0F;
   byte_position = std::min(byte_position, text_length);
-  for (const auto& [start, cluster] : clusters) {
-    if (start == byte_position) return before_edge(cluster);
-    if (start > byte_position) return before_edge(cluster);
+  const size_t count = plainroot_render_text_layout_caret_stop_count_v1(layout);
+  float nearest_x = 0.0F;
+  size_t nearest_distance = std::numeric_limits<size_t>::max();
+  for (size_t index = 0; index < count; ++index) {
+    plainroot_render_text_caret_stop_v1 stop{};
+    stop.struct_size = sizeof(stop);
+    if (!plainroot_render_text_layout_caret_stop_v1(layout, index, &stop))
+      continue;
+    if (stop.utf8_offset == byte_position && stop.affinity == affinity)
+      return stop.x;
+    const size_t offset = std::min<size_t>(stop.utf8_offset, text_length);
+    const size_t distance = offset > byte_position ? offset - byte_position
+                                                   : byte_position - offset;
+    if (distance < nearest_distance) {
+      nearest_distance = distance;
+      nearest_x = stop.x;
+    }
   }
-  return after_edge(clusters.rbegin()->second);
+  return nearest_x;
 }
 
-size_t text_layout_cursor_from_x_internal(
+bool text_layout_caret_from_x_internal(
     plainroot_render_text_layout* layout, size_t text_length, float x,
-    uint32_t direction) {
-  const auto clusters = collect_clusters(layout);
-  if (clusters.empty()) return direction == PLAINROOT_UI_TEXT_RTL
-      ? text_length : 0;
-  float nearest = std::numeric_limits<float>::max();
-  size_t result = 0;
-  for (auto iterator = clusters.begin(); iterator != clusters.end(); ++iterator) {
-    const size_t start = std::min(static_cast<size_t>(iterator->first), text_length);
-    const auto next = std::next(iterator);
-    const size_t end = next == clusters.end()
-        ? text_length
-        : std::min(static_cast<size_t>(next->first), text_length);
-    const auto& cluster = iterator->second;
-    const float before = before_edge(cluster);
-    const float after = after_edge(cluster);
-    const float before_distance = std::abs(x - before);
-    const float after_distance = std::abs(x - after);
-    if (before_distance < nearest) {
-      nearest = before_distance;
-      result = start;
+    plainroot_render_text_caret_stop_v1* stop) {
+  if (layout == nullptr || stop == nullptr) return false;
+  stop->struct_size = sizeof(*stop);
+  if (!plainroot_render_text_layout_hit_test_v1(layout, x, stop)) return false;
+  stop->utf8_offset = static_cast<uint32_t>(
+      std::min<size_t>(stop->utf8_offset, text_length));
+  return true;
+}
+
+bool ensure_text_line_caret_map_internal(plainroot_ui_text_line* line) {
+  if (line == nullptr || line->layout == nullptr) return false;
+  if (line->caret_map_ready) return !line->visual_caret_stops.empty();
+  try {
+    const size_t count =
+        plainroot_render_text_layout_caret_stop_count_v1(line->layout);
+    if (count == 0) return false;
+    std::vector<plainroot_render_text_caret_stop_v1> visual;
+    std::vector<size_t> logical_indices;
+    visual.reserve(count);
+    logical_indices.reserve(count);
+    for (size_t index = 0; index < count; ++index) {
+      plainroot_render_text_caret_stop_v1 stop{};
+      stop.struct_size = sizeof(stop);
+      if (!plainroot_render_text_layout_caret_stop_v1(line->layout, index,
+                                                       &stop) ||
+          stop.utf8_offset > line->length)
+        return false;
+      visual.push_back(stop);
+      logical_indices.push_back(index);
     }
-    if (after_distance < nearest) {
-      nearest = after_distance;
-      result = end;
+    std::sort(logical_indices.begin(), logical_indices.end(),
+              [&visual](size_t left, size_t right) {
+                const auto& a = visual[left];
+                const auto& b = visual[right];
+                if (a.utf8_offset != b.utf8_offset)
+                  return a.utf8_offset < b.utf8_offset;
+                if (a.affinity != b.affinity)
+                  return a.affinity < b.affinity;
+                return a.x < b.x;
+              });
+    line->visual_caret_stops = std::move(visual);
+    line->logical_caret_stop_indices = std::move(logical_indices);
+    line->caret_map_ready = true;
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+bool text_line_caret_stop_internal(
+    plainroot_ui_text_line* line, size_t byte_offset, uint32_t affinity,
+    plainroot_render_text_caret_stop_v1* stop) {
+  if (stop == nullptr || !ensure_text_line_caret_map_internal(line))
+    return false;
+  byte_offset = std::min(byte_offset, line->length);
+  const auto& indices = line->logical_caret_stop_indices;
+  const auto& visual = line->visual_caret_stops;
+  auto lower = std::lower_bound(
+      indices.begin(), indices.end(), std::pair{byte_offset, affinity},
+      [&visual](size_t index, const auto& key) {
+        const auto& candidate = visual[index];
+        return std::pair<size_t, uint32_t>{candidate.utf8_offset,
+                                           candidate.affinity} < key;
+      });
+  if (lower != indices.end()) {
+    const auto& candidate = visual[*lower];
+    if (candidate.utf8_offset == byte_offset &&
+        candidate.affinity == affinity) {
+      *stop = candidate;
+      return true;
     }
   }
-  return std::min(result, text_length);
+
+  auto by_offset = std::lower_bound(
+      indices.begin(), indices.end(), byte_offset,
+      [&visual](size_t index, size_t offset) {
+        return visual[index].utf8_offset < offset;
+      });
+  if (by_offset == indices.end()) {
+    *stop = visual[indices.back()];
+    return true;
+  }
+  if (visual[*by_offset].utf8_offset == byte_offset) {
+    *stop = visual[*by_offset];
+    return true;
+  }
+  if (by_offset == indices.begin()) {
+    *stop = visual[*by_offset];
+    return true;
+  }
+  const size_t previous = *(by_offset - 1);
+  const size_t next = *by_offset;
+  const size_t previous_distance = byte_offset - visual[previous].utf8_offset;
+  const size_t next_distance = visual[next].utf8_offset - byte_offset;
+  *stop = visual[next_distance < previous_distance ? next : previous];
+  return true;
 }
 
 std::vector<std::pair<float, float>> text_layout_selection_spans_internal(

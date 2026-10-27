@@ -104,7 +104,7 @@ bool measure_case(const char *name, const std::string &text,
 
   auto *area = plainroot_ui_text_area_create_v1(
       context.get(), text.data(), static_cast<uint32_t>(text.size()), nullptr,
-      0, static_cast<uint32_t>(text.size()), 32, 1.0F, nullptr, nullptr);
+      0, 0, 32, 1.0F, nullptr, nullptr);
   auto *root = plainroot_ui_box_create_v1(
       context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
   plainroot_ui_rect_v1 bounds{};
@@ -135,7 +135,14 @@ bool measure_case(const char *name, const std::string &text,
 
   const float x = bounds.x + bounds.width * 0.5F;
   const float y = bounds.y + 16.0F;
-  if (!send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, y)) {
+  const auto renderer_cache_started = Clock::now();
+  const bool initial_pointer_down =
+      send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, y);
+  const double renderer_cache_build_us =
+      std::chrono::duration<double, std::micro>(Clock::now() -
+                                                renderer_cache_started)
+          .count();
+  if (!initial_pointer_down) {
     std::cerr << name << ": initial pointer down failed\n";
     return false;
   }
@@ -148,6 +155,20 @@ bool measure_case(const char *name, const std::string &text,
     std::cerr << name << ": initial pointer up failed\n";
     return false;
   }
+  const uint32_t first_key = text.find('\n') == std::string::npos
+                                 ? PLAINROOT_UI_KEY_RIGHT
+                                 : PLAINROOT_UI_KEY_DOWN;
+  const auto caret_cache_started = Clock::now();
+  const bool cache_key_ok =
+      send(context.get(), PLAINROOT_UI_EVENT_KEY_DOWN, first_key, 0, 0) &&
+      send(context.get(), PLAINROOT_UI_EVENT_KEY_UP, first_key, 0, 0);
+  const double caret_cache_us = std::chrono::duration<double, std::micro>(
+                                    Clock::now() - caret_cache_started)
+                                    .count();
+  if (!cache_key_ok ||
+      plainroot_ui_text_area_set_selection_v1(
+          area, cursor_offset, cursor_offset) != PLAINROOT_UI_RESULT_OK)
+    return false;
 
   Samples pointer;
   pointer.microseconds.reserve(pointer_samples);
@@ -169,7 +190,6 @@ bool measure_case(const char *name, const std::string &text,
   if (plainroot_ui_text_area_set_selection_v1(
           area, cursor_offset, cursor_offset) != PLAINROOT_UI_RESULT_OK)
     return false;
-
   Samples navigation;
   navigation.microseconds.reserve(keyboard_samples);
   const bool single_line = text.find('\n') == std::string::npos;
@@ -192,6 +212,44 @@ bool measure_case(const char *name, const std::string &text,
   if (plainroot_ui_text_area_get_selection_v1(area, &anchor, &cursor) !=
       PLAINROOT_UI_RESULT_OK)
     return false;
+
+  constexpr char edit[] = "x";
+  const auto edit_started = Clock::now();
+  if (plainroot_ui_context_insert_text_v1(context.get(), edit, 1) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  const double edit_rebuild_us =
+      std::chrono::duration<double, std::micro>(Clock::now() - edit_started)
+          .count();
+  if (plainroot_ui_text_area_get_selection_v1(area, &anchor, &cursor) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  const float bottom_y = bounds.y + bounds.height - 1.0F;
+  const auto post_edit_renderer_cache_started = Clock::now();
+  const bool post_edit_pointer_down =
+      send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, bottom_y);
+  const double post_edit_renderer_cache_us =
+      std::chrono::duration<double, std::micro>(
+          Clock::now() - post_edit_renderer_cache_started)
+          .count();
+  if (!post_edit_pointer_down ||
+      !send(context.get(), PLAINROOT_UI_EVENT_POINTER_UP, 0, x, bottom_y))
+    return false;
+  if (plainroot_ui_text_area_set_selection_v1(area, anchor, cursor) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  const auto post_edit_cache_started = Clock::now();
+  const bool post_edit_key_ok =
+      send(context.get(), PLAINROOT_UI_EVENT_KEY_DOWN, first_key, 0, 0) &&
+      send(context.get(), PLAINROOT_UI_EVENT_KEY_UP, first_key, 0, 0);
+  const double post_edit_cache_us = std::chrono::duration<double, std::micro>(
+                                        Clock::now() - post_edit_cache_started)
+                                        .count();
+  if (!post_edit_key_ok)
+    return false;
+  if (plainroot_ui_text_area_get_selection_v1(area, &anchor, &cursor) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
   std::cout << "case=" << name << " text_bytes=" << text.size()
             << " pointer_events=" << pointer_samples
             << " pointer_median_us=" << pointer.median()
@@ -199,6 +257,11 @@ bool measure_case(const char *name, const std::string &text,
             << " navigation_events=" << keyboard_samples
             << " navigation_median_us=" << navigation.median()
             << " navigation_p95_us=" << navigation.p95()
+            << " renderer_caret_map_build_us=" << renderer_cache_build_us
+            << " caret_cache_build_us=" << caret_cache_us
+            << " edit_rebuild_us=" << edit_rebuild_us
+            << " post_edit_renderer_cache_us=" << post_edit_renderer_cache_us
+            << " post_edit_caret_cache_build_us=" << post_edit_cache_us
             << " final_anchor=" << anchor << " final_cursor=" << cursor << '\n';
   return true;
 }

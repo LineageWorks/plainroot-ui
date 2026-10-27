@@ -1,3 +1,4 @@
+#include "widget_text_area_internal.hpp"
 #include "widgets_internal.hpp"
 #include "material_metrics.hpp"
 
@@ -787,8 +788,7 @@ float text_position_x(const plainroot_ui_widget* widget, size_t position) {
     layout = widget->display_layout;
   }
   return plainroot::ui::widgets::text_layout_cursor_x_internal(
-      layout, layout_position, layout_length,
-      plainroot::ui::widgets::text_direction_internal(widget));
+      layout, layout_position, layout_length, widget->cursor_affinity);
 }
 
 size_t text_character_index(const std::string& text, size_t byte_offset) {
@@ -1724,7 +1724,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         widget->text_lines.size(),
         first_line + std::max<size_t>(1, widget->visible_lines));
     for (size_t index = first_line; index < last_line; ++index) {
-      const auto& line = widget->text_lines[index];
+      auto& line = widget->text_lines[index];
       const float top = area.y + inset_top +
                         static_cast<float>(index - first_line) * line_height;
       float x = area.x + inset_left;
@@ -1765,10 +1765,15 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       if (context->focused == widget && widget->cursor == widget->selection_anchor &&
           widget->cursor >= line.start && widget->cursor <= line_end) {
         const size_t local = widget->cursor - line.start;
+        plainroot_render_text_caret_stop_v1 caret_stop{};
+        caret_stop.struct_size = sizeof(caret_stop);
         const float caret_offset =
-            plainroot::ui::widgets::text_layout_cursor_x_internal(
-                line.layout, local, line.length,
-                plainroot::ui::widgets::text_direction_internal(widget));
+            plainroot::ui::widgets::text_line_caret_stop_internal(
+                &line, local, widget->cursor_affinity, &caret_stop)
+                ? caret_stop.x
+                : plainroot::ui::widgets::text_layout_cursor_x_internal(
+                      line.layout, local, line.length,
+                      widget->cursor_affinity);
         plainroot_ui_rect_v1 caret{};
         caret.struct_size = sizeof(caret);
         caret.x = x + caret_offset;

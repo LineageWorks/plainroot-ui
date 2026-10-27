@@ -27,6 +27,9 @@ struct plainroot_ui_text_line {
   size_t length = 0;
   plainroot_render_text_layout* layout = nullptr;
   plainroot_render_text_metrics_v1 metrics{};
+  bool caret_map_ready = false;
+  std::vector<plainroot_render_text_caret_stop_v1> visual_caret_stops;
+  std::vector<size_t> logical_caret_stop_indices;
 };
 
 struct plainroot_ui_rich_text_run {
@@ -273,6 +276,11 @@ struct plainroot_ui_widget {
   size_t first_visible_line = 0;
   size_t cursor = 0;
   size_t selection_anchor = 0;
+  uint32_t cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  uint32_t selection_anchor_affinity =
+      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  float text_area_preferred_caret_x = 0.0F;
+  bool text_area_preferred_caret_x_valid = false;
   uint32_t max_bytes = 0;
   int32_t radio_value = 0;
   int32_t selected_value = 0;
@@ -533,10 +541,11 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget);
 float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
                                     size_t byte_position, size_t text_length,
-                                    uint32_t direction);
-size_t text_layout_cursor_from_x_internal(
+                                    uint32_t affinity =
+                                        PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING);
+bool text_layout_caret_from_x_internal(
     plainroot_render_text_layout* layout, size_t text_length, float x,
-    uint32_t direction);
+    plainroot_render_text_caret_stop_v1* stop);
 std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
     plainroot_render_text_layout* layout, size_t text_length, size_t begin,
     size_t end);

@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
+#include "widget_text_area_internal.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -492,7 +493,7 @@ size_t next_character(const std::string& text, size_t position) {
 
 size_t cursor_in_line(const plainroot_ui_widget* field,
                       plainroot_render_text_layout* layout, size_t line_start,
-                      size_t line_length, float x) {
+                      size_t line_length, float x, uint32_t* affinity) {
   if (layout == nullptr) return line_start;
   const uint32_t horizontal_padding =
       field->role == PLAINROOT_UI_WIDGET_TEXT_AREA ? PLAINROOT_UI_SPACE_2
@@ -513,13 +514,17 @@ size_t cursor_in_line(const plainroot_ui_widget* field,
   const float origin = rtl
       ? field->bounds.x + field->bounds.width - right - metrics.advance_x
       : field->bounds.x + left;
-  const size_t local =
-      plainroot::ui::widgets::text_layout_cursor_from_x_internal(
-          layout, line_length, x - origin, direction);
-  return line_start + std::min(local, line_length);
+  plainroot_render_text_caret_stop_v1 stop{};
+  stop.struct_size = sizeof(stop);
+  if (!plainroot::ui::widgets::text_layout_caret_from_x_internal(
+          layout, line_length, x - origin, &stop))
+    return line_start;
+  if (affinity != nullptr) *affinity = stop.affinity;
+  return line_start + std::min<size_t>(stop.utf8_offset, line_length);
 }
 
-size_t cursor_from_x(const plainroot_ui_widget* field, float x) {
+size_t cursor_from_x(const plainroot_ui_widget* field, float x,
+                     uint32_t* affinity = nullptr) {
   if (field->field_mode == 2 && field->display_layout != nullptr) {
     const float left = plainroot::ui::widgets::styled_padding_internal(
         field, 0, plainroot::ui::widgets::spacing_token_internal(
@@ -540,125 +545,29 @@ size_t cursor_from_x(const plainroot_ui_widget* field, float x) {
       byte_positions.push_back(next_character(field->text, index));
     if (byte_positions.size() <= 1) return 0;
     const size_t masked_length = (byte_positions.size() - 1) * 3;
-    const size_t position =
-        plainroot::ui::widgets::text_layout_cursor_from_x_internal(
-            field->display_layout, masked_length, x - origin,
-            direction);
+    plainroot_render_text_caret_stop_v1 stop{};
+    stop.struct_size = sizeof(stop);
+    if (!plainroot::ui::widgets::text_layout_caret_from_x_internal(
+            field->display_layout, masked_length, x - origin, &stop))
+      return 0;
+    if (affinity != nullptr) *affinity = stop.affinity;
+    const size_t position = stop.utf8_offset;
     const size_t character = std::min(position / 3, byte_positions.size() - 1);
     return byte_positions[character];
   }
-  return cursor_in_line(field, field->text_layout, 0, field->text.size(), x);
+  return cursor_in_line(field, field->text_layout, 0, field->text.size(), x,
+                        affinity);
 }
 
-size_t cursor_from_xy(const plainroot_ui_widget* field, float x, float y) {
+size_t cursor_from_xy(const plainroot_ui_widget* field, float x, float y,
+                      uint32_t* affinity = nullptr) {
   if (field->role == PLAINROOT_UI_WIDGET_RICH_TEXT)
     return plainroot::ui::widgets::rich_text_cursor_from_xy_internal(
         field, x, y);
-  if (field->role != PLAINROOT_UI_WIDGET_TEXT_AREA || field->text_lines.empty())
-    return cursor_from_x(field, x);
-  const float pad = plainroot::ui::widgets::styled_padding_internal(
-      field, 1, plainroot::ui::widgets::spacing_token_internal(
-                    field->owner, PLAINROOT_UI_SPACE_2));
-  const auto& first = field->text_lines.front();
-  const float line_height = std::max(
-      1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
-  const float relative_y = std::max(0.0F, y - field->bounds.y - pad);
-  const size_t row = std::min(
-      static_cast<size_t>(relative_y / line_height),
-      std::max<size_t>(1, field->visible_lines) - 1);
-  const size_t line_index = std::min(
-      field->first_visible_line + row,
-      field->text_lines.size() - 1);
-  const auto& line = field->text_lines[line_index];
-  return cursor_in_line(field, line.layout, line.start, line.length, x);
-}
-
-size_t line_index_for_cursor(const plainroot_ui_widget* widget, size_t cursor);
-
-size_t line_at_y(const plainroot_ui_widget* widget, float y) {
-  if (widget->text_lines.empty()) return 0;
-  const auto& first = widget->text_lines.front();
-  const float pad = plainroot::ui::widgets::styled_padding_internal(
-      widget, 1, plainroot::ui::widgets::spacing_token_internal(
-                     widget->owner, PLAINROOT_UI_SPACE_2));
-  const float line_height = std::max(
-      1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
-  const float relative_y = std::max(0.0F, y - widget->bounds.y - pad);
-  const size_t row = std::min(
-      static_cast<size_t>(relative_y / line_height),
-      std::max<size_t>(1, widget->visible_lines) - 1);
-  return std::min(widget->first_visible_line + row,
-                  widget->text_lines.size() - 1);
-}
-
-void auto_scroll_text_area(plainroot_ui_widget* widget, float y) {
-  if (widget->text_lines.size() <= widget->visible_lines) return;
-  const float pad_top = plainroot::ui::widgets::styled_padding_internal(
-      widget, 1, plainroot::ui::widgets::spacing_token_internal(
-                     widget->owner, PLAINROOT_UI_SPACE_2));
-  const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
-      widget, 3, plainroot::ui::widgets::spacing_token_internal(
-                     widget->owner, PLAINROOT_UI_SPACE_2));
-  if (y < widget->bounds.y + pad_top && widget->first_visible_line > 0) {
-    --widget->first_visible_line;
-  } else if (y > widget->bounds.y + widget->bounds.height - pad_bottom &&
-             widget->first_visible_line + widget->visible_lines <
-                 widget->text_lines.size()) {
-    ++widget->first_visible_line;
-  }
-}
-
-void line_bounds(const plainroot_ui_widget* widget, size_t line_index,
-                 size_t* begin, size_t* end) {
-  if (widget->text_lines.empty()) {
-    *begin = *end = 0;
-    return;
-  }
-  line_index = std::min(line_index, widget->text_lines.size() - 1);
-  const auto& line = widget->text_lines[line_index];
-  *begin = line.start;
-  *end = line.start + line.length;
-  if (line_index + 1 < widget->text_lines.size()) ++*end;
-}
-
-size_t line_index_for_cursor(const plainroot_ui_widget* widget, size_t cursor) {
-  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
-    const auto& line = widget->text_lines[index];
-    if (cursor <= line.start + line.length ||
-        index + 1 == widget->text_lines.size())
-      return index;
-  }
-  return widget->text_lines.empty() ? 0 : widget->text_lines.size() - 1;
-}
-
-size_t cursor_in_line_column(const plainroot_ui_widget* widget,
-                             const plainroot_ui_text_line& line,
-                             size_t column) {
-  size_t cursor = line.start;
-  const size_t end = line.start + line.length;
-  while (column != 0 && cursor < end) {
-    cursor = next_character(widget->text, cursor);
-    --column;
-  }
-  return cursor;
-}
-
-void move_text_area_vertical(plainroot_ui_widget* widget, bool down,
-                             bool extend_selection) {
-  const size_t current_index = line_index_for_cursor(widget, widget->cursor);
-  if ((down && current_index + 1 >= widget->text_lines.size()) ||
-      (!down && current_index == 0))
-    return;
-  const auto& current = widget->text_lines[current_index];
-  const size_t target_index = down ? current_index + 1 : current_index - 1;
-  size_t column = 0;
-  for (size_t position = current.start;
-       position < std::min(widget->cursor, current.start + current.length);
-       position = next_character(widget->text, position))
-    ++column;
-  widget->cursor = cursor_in_line_column(widget, widget->text_lines[target_index],
-                                          column);
-  if (!extend_selection) widget->selection_anchor = widget->cursor;
+  if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+    return plainroot::ui::widgets::text_area_cursor_from_xy_internal(
+        const_cast<plainroot_ui_widget*>(field), x, y, affinity);
+  return cursor_from_x(field, x, affinity);
 }
 
 bool word_character(const std::string& text, size_t position) {
@@ -736,6 +645,10 @@ void select_word(plainroot_ui_widget* field, size_t position) {
   word_bounds(field->text, position, &begin, &end);
   field->selection_anchor = begin;
   field->cursor = end;
+  field->selection_anchor_affinity =
+      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  field->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+  plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
 }
 
 void extend_word_selection(plainroot_ui_widget* field, float x, float y,
@@ -754,6 +667,15 @@ void extend_word_selection(plainroot_ui_widget* field, float x, float y,
     field->selection_anchor = original_start;
     field->cursor = original_end;
   }
+  field->selection_anchor_affinity =
+      field->selection_anchor <= field->cursor
+          ? PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING
+          : PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+  field->cursor_affinity =
+      field->cursor >= field->selection_anchor
+          ? PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING
+          : PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
 }
 
 void erase_selection(plainroot_ui_widget* field) {
@@ -761,14 +683,21 @@ void erase_selection(plainroot_ui_widget* field) {
   const size_t end = std::max(field->cursor, field->selection_anchor);
   if (begin != end) field->text.erase(begin, end - begin);
   field->cursor = field->selection_anchor = begin;
+  field->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+  field->selection_anchor_affinity = field->cursor_affinity;
+  plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
 }
 
- plainroot_ui_result_v1 update_field(plainroot_ui_widget* field) {
+plainroot_ui_result_v1 update_field(plainroot_ui_widget* field) {
   const auto result = plainroot::ui::widgets::set_widget_text_internal(
       field, field->text);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
-  if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+  if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+    field->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+    field->selection_anchor_affinity = field->cursor_affinity;
+    plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
     plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(field);
+  }
   plainroot::ui::widgets::notify_value_changed_internal(field);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -1347,8 +1276,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
              hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
              hit->role == PLAINROOT_UI_WIDGET_RICH_TEXT);
         if (context->text_selection_dragging) {
+          uint32_t affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
           hit->cursor = hit->selection_anchor =
-              cursor_from_xy(hit, event->x, event->y);
+              cursor_from_xy(hit, event->x, event->y, &affinity);
+          hit->cursor_affinity = hit->selection_anchor_affinity = affinity;
+          plainroot::ui::widgets::text_area_reset_preferred_x_internal(hit);
           const auto now = std::chrono::steady_clock::now();
           const auto elapsed = now - context->last_text_click_time;
           const bool is_consecutive_click =
@@ -1369,10 +1301,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           } else if (context->text_click_count == 3) {
             context->text_drag_mode = 3;
             if (hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-              context->text_drag_line_index = line_at_y(hit, event->y);
-              line_bounds(hit, context->text_drag_line_index,
-                          &context->text_drag_line_start,
-                          &context->text_drag_line_end);
+              context->text_drag_line_index =
+                  plainroot::ui::widgets::text_area_line_at_y_internal(
+                      hit, event->y);
+              plainroot::ui::widgets::text_area_line_bounds_internal(
+                  hit, context->text_drag_line_index,
+                  &context->text_drag_line_start,
+                  &context->text_drag_line_end);
             } else {
               context->text_drag_line_index = 0;
               context->text_drag_line_start = 0;
@@ -1380,6 +1315,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             }
             hit->selection_anchor = context->text_drag_line_start;
             hit->cursor = context->text_drag_line_end;
+            hit->selection_anchor_affinity =
+                PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+            hit->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
           }
           context->last_text_click_widget = hit;
           context->last_text_click_x = event->x;
@@ -1545,31 +1483,51 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
              context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
              context->focused->role == PLAINROOT_UI_WIDGET_RICH_TEXT)) {
           if (context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
-            auto_scroll_text_area(context->focused, event->y);
+            plainroot::ui::widgets::text_area_auto_scroll_internal(
+                context->focused, event->y);
           if (context->text_drag_mode == 2) {
             extend_word_selection(
                 context->focused, event->x, event->y,
                 context->text_drag_word_start, context->text_drag_word_end);
           } else if (context->text_drag_mode == 3 &&
                      context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-            const size_t hover_line = line_at_y(context->focused, event->y);
+            const size_t hover_line =
+                plainroot::ui::widgets::text_area_line_at_y_internal(
+                    context->focused, event->y);
             size_t hover_start = 0;
             size_t hover_end = 0;
-            line_bounds(context->focused, hover_line, &hover_start, &hover_end);
+            plainroot::ui::widgets::text_area_line_bounds_internal(
+                context->focused, hover_line, &hover_start, &hover_end);
             if (hover_line < context->text_drag_line_index) {
               context->focused->selection_anchor = context->text_drag_line_end;
               context->focused->cursor = hover_start;
+              context->focused->selection_anchor_affinity =
+                  PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+              context->focused->cursor_affinity =
+                  PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
             } else {
               context->focused->selection_anchor = context->text_drag_line_start;
               context->focused->cursor = hover_end;
+              context->focused->selection_anchor_affinity =
+                  PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+              context->focused->cursor_affinity =
+                  PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
             }
           } else if (context->text_drag_mode == 3) {
             context->focused->selection_anchor = 0;
             context->focused->cursor = context->focused->text.size();
+            context->focused->selection_anchor_affinity =
+                PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+            context->focused->cursor_affinity =
+                PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
           } else {
+            uint32_t affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
             context->focused->cursor = cursor_from_xy(
-                context->focused, event->x, event->y);
+                context->focused, event->x, event->y, &affinity);
+            context->focused->cursor_affinity = affinity;
           }
+          plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+              context->focused);
           plainroot::ui::widgets::mark_dirty(context);
         }
         return PLAINROOT_UI_RESULT_OK;
@@ -1762,7 +1720,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
                    (event->key == PLAINROOT_UI_KEY_UP ||
                     event->key == PLAINROOT_UI_KEY_DOWN)) {
-          move_text_area_vertical(
+          plainroot::ui::widgets::text_area_move_vertical_internal(
               focused, event->key == PLAINROOT_UI_KEY_DOWN,
               (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
           plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
@@ -1834,7 +1792,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             focused->cursor = event->key == PLAINROOT_UI_KEY_LEFT
                 ? previous_word(focused->text, focused->cursor)
                 : next_word(focused->text, focused->cursor);
-            if (!shift) focused->selection_anchor = focused->cursor;
+            if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+              focused->cursor_affinity =
+                  event->key == PLAINROOT_UI_KEY_LEFT
+                      ? PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING
+                      : PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+              plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                  focused);
+            }
+            if (!shift) {
+              focused->selection_anchor = focused->cursor;
+              focused->selection_anchor_affinity = focused->cursor_affinity;
+            }
             if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
               plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
                   focused);
@@ -1843,7 +1812,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                       event->key == PLAINROOT_UI_KEY_END)) {
             focused->cursor = event->key == PLAINROOT_UI_KEY_HOME
                 ? 0 : focused->text.size();
-            if (!shift) focused->selection_anchor = focused->cursor;
+            if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+              focused->cursor_affinity =
+                  event->key == PLAINROOT_UI_KEY_HOME
+                      ? PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING
+                      : PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+              plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                  focused);
+            }
+            if (!shift) {
+              focused->selection_anchor = focused->cursor;
+              focused->selection_anchor_affinity = focused->cursor_affinity;
+            }
             if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
               plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
                   focused);
@@ -1871,9 +1851,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 } else if (focused->cursor > 0) {
                   const auto previous = control && !alt_or_super
                       ? previous_word(focused->text, focused->cursor)
-                      : previous_character(focused->text, focused->cursor);
+                      : focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA
+                          ? plainroot::ui::widgets::
+                                text_area_previous_grapheme_internal(focused)
+                          : previous_character(focused->text, focused->cursor);
                   focused->text.erase(previous, focused->cursor - previous);
                   focused->cursor = focused->selection_anchor = previous;
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
                   if (const auto result = update_field(focused);
                       result != PLAINROOT_UI_RESULT_OK)
                     return result;
@@ -1888,37 +1874,88 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 } else if (focused->cursor < focused->text.size()) {
                   const auto next = control && !alt_or_super
                       ? next_word(focused->text, focused->cursor)
-                      : next_character(focused->text, focused->cursor);
+                      : focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA
+                          ? plainroot::ui::widgets::
+                                text_area_next_grapheme_internal(focused)
+                          : next_character(focused->text, focused->cursor);
                   focused->text.erase(focused->cursor, next - focused->cursor);
                   focused->selection_anchor = focused->cursor;
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
                   if (const auto result = update_field(focused);
                       result != PLAINROOT_UI_RESULT_OK)
                     return result;
                 }
                 break;
               case PLAINROOT_UI_KEY_LEFT:
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
+                    !(control && !alt_or_super)) {
+                  plainroot::ui::widgets::text_area_move_horizontal_internal(
+                      focused, false, shift);
+                  plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                      focused);
+                  break;
+                }
                 focused->cursor = control && !alt_or_super
                     ? previous_word(focused->text, focused->cursor)
                     : previous_character(focused->text, focused->cursor);
-                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+                  plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                      focused);
+                }
+                if (!shift) {
+                  focused->selection_anchor = focused->cursor;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
+                }
                 break;
               case PLAINROOT_UI_KEY_RIGHT:
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
+                    !(control && !alt_or_super)) {
+                  plainroot::ui::widgets::text_area_move_horizontal_internal(
+                      focused, true, shift);
+                  plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
+                      focused);
+                  break;
+                }
                 focused->cursor = control && !alt_or_super
                     ? next_word(focused->text, focused->cursor)
                     : next_character(focused->text, focused->cursor);
-                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+                  plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                      focused);
+                }
+                if (!shift) {
+                  focused->selection_anchor = focused->cursor;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
+                }
                 break;
               case PLAINROOT_UI_KEY_HOME:
                 if (control && !alt_or_super) {
                   focused->cursor = 0;
                 } else if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
                   const size_t index =
-                      line_index_for_cursor(focused, focused->cursor);
+                      plainroot::ui::widgets::
+                          text_area_line_index_for_cursor_internal(
+                              focused, focused->cursor);
                   focused->cursor = focused->text_lines[index].start;
                 } else {
                   focused->cursor = 0;
                 }
-                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+                  plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                      focused);
+                }
+                if (!shift) {
+                  focused->selection_anchor = focused->cursor;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
+                }
                 if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
                   plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
                       focused);
@@ -1928,13 +1965,24 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                   focused->cursor = focused->text.size();
                 } else if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
                   const size_t index =
-                      line_index_for_cursor(focused, focused->cursor);
+                      plainroot::ui::widgets::
+                          text_area_line_index_for_cursor_internal(
+                              focused, focused->cursor);
                   const auto& line = focused->text_lines[index];
                   focused->cursor = line.start + line.length;
                 } else {
                   focused->cursor = focused->text.size();
                 }
-                if (!shift) focused->selection_anchor = focused->cursor;
+                if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+                  focused->cursor_affinity =
+                      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+                  plainroot::ui::widgets::text_area_reset_preferred_x_internal(
+                      focused);
+                }
+                if (!shift) {
+                  focused->selection_anchor = focused->cursor;
+                  focused->selection_anchor_affinity = focused->cursor_affinity;
+                }
                 if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
                   plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
                       focused);
@@ -1942,6 +1990,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
               case PLAINROOT_UI_KEY_SELECT_ALL:
                 focused->selection_anchor = 0;
                 focused->cursor = focused->text.size();
+                focused->selection_anchor_affinity =
+                    PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+                focused->cursor_affinity =
+                    PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
                 break;
               case PLAINROOT_UI_KEY_PASTE:
               case PLAINROOT_UI_KEY_COPY:

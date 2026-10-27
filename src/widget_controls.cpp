@@ -1,3 +1,4 @@
+#include "widget_text_area_internal.hpp"
 #include "widgets_internal.hpp"
 
 #include <algorithm>
@@ -334,6 +335,10 @@ plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v1(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   text_area->selection_anchor = anchor_utf8_byte;
   text_area->cursor = cursor_utf8_byte;
+  text_area->selection_anchor_affinity =
+      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  text_area->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  plainroot::ui::widgets::text_area_reset_preferred_x_internal(text_area);
   plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(text_area);
   plainroot::ui::widgets::mark_dirty(text_area->owner);
   return PLAINROOT_UI_RESULT_OK;
@@ -420,6 +425,12 @@ plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
         : plainroot::ui::widgets::set_widget_text_internal(field, next);
     if (result != PLAINROOT_UI_RESULT_OK) return result;
     field->cursor = field->selection_anchor = begin + utf8_length;
+    if (field->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+      field->cursor_affinity =
+          PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+      field->selection_anchor_affinity = field->cursor_affinity;
+      plainroot::ui::widgets::text_area_reset_preferred_x_internal(field);
+    }
     plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(field);
     plainroot::ui::widgets::notify_value_changed_internal(field);
     return PLAINROOT_UI_RESULT_OK;

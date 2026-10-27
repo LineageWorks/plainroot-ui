@@ -228,6 +228,17 @@ motion_test = executable(
 )
 test('UI motion evaluation', motion_test)
 
+if get_option('build_text_interaction_benchmark')
+  executable(
+    'plainroot-ui-text-area-interaction-benchmark',
+    'benchmarks/text_area_interaction_benchmark.cpp',
+    link_with: ui_library,
+    dependencies: [render_dep, core_dep],
+    include_directories: include_directories('include'),
+    install: false,
+  )
+endif
+
 presence_transition_test = executable(
   'plainroot-ui-presence-transition-tests',
   'tests/presence_transition_test.cpp',

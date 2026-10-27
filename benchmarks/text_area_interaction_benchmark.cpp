@@ -1,0 +1,218 @@
+#include <plainroot/ui/widgets.h>
+
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+std::vector<char> load_font() {
+  for (const char *path : {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                           "/usr/share/fonts/TTF/DejaVuSans.ttf"}) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+      continue;
+    std::vector<char> bytes{std::istreambuf_iterator<char>(input),
+                            std::istreambuf_iterator<char>()};
+    if (!bytes.empty())
+      return bytes;
+  }
+  return {};
+}
+
+struct ContextDeleter {
+  void operator()(plainroot_ui_context *context) const {
+    plainroot_ui_context_destroy(context);
+  }
+};
+
+struct Samples {
+  std::vector<double> microseconds;
+  double median() {
+    std::sort(microseconds.begin(), microseconds.end());
+    return microseconds[microseconds.size() / 2];
+  }
+  double p95() {
+    std::sort(microseconds.begin(), microseconds.end());
+    const auto index = (microseconds.size() * 95 + 99) / 100 - 1;
+    return microseconds[std::min(index, microseconds.size() - 1)];
+  }
+};
+
+std::string repeated(std::size_t byte_count) {
+  constexpr char pattern[] = "a\xd8\xb4"
+                             "a\xd7\xa9"
+                             "a ";
+  std::string value;
+  value.reserve(byte_count);
+  while (value.size() < byte_count)
+    value.append(pattern, sizeof(pattern) - 1);
+  return value;
+}
+
+std::string make_lines(std::size_t count, std::size_t bytes_per_line) {
+  std::string line = repeated(bytes_per_line);
+  std::string text;
+  text.reserve((line.size() + 1) * count);
+  for (std::size_t row = 0; row < count; ++row) {
+    text.append(line);
+    if (row + 1 < count)
+      text.push_back('\n');
+  }
+  return text;
+}
+
+bool send(plainroot_ui_context *context, uint32_t type, uint32_t key, float x,
+          float y) {
+  plainroot_ui_event_v1 event{};
+  event.struct_size = sizeof(event);
+  event.type = type;
+  event.key = key;
+  event.x = x;
+  event.y = y;
+  return plainroot_ui_context_handle_event_v1(context, &event) ==
+         PLAINROOT_UI_RESULT_OK;
+}
+
+bool measure_case(const char *name, const std::string &text,
+                  std::size_t pointer_samples, std::size_t keyboard_samples,
+                  std::size_t cursor_offset) {
+  const auto font = load_font();
+  if (font.empty()) {
+    std::cerr << "DejaVu Sans is unavailable\n";
+    return false;
+  }
+  plainroot_ui_context_options_v1 options{};
+  options.struct_size = sizeof(options);
+  options.font_data = font.data();
+  options.font_data_size = font.size();
+  options.text_direction = PLAINROOT_UI_TEXT_LTR;
+  options.language = "en";
+  std::unique_ptr<plainroot_ui_context, ContextDeleter> context(
+      plainroot_ui_context_create_v1(&options));
+  if (!context) {
+    std::cerr << name << ": context creation failed\n";
+    return false;
+  }
+
+  auto *area = plainroot_ui_text_area_create_v1(
+      context.get(), text.data(), static_cast<uint32_t>(text.size()), nullptr,
+      0, static_cast<uint32_t>(text.size()), 32, 1.0F, nullptr, nullptr);
+  auto *root = plainroot_ui_box_create_v1(
+      context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  plainroot_ui_rect_v1 bounds{};
+  bounds.struct_size = sizeof(bounds);
+  plainroot_ui_rect_v1 window{sizeof(window), 0.0F, 0.0F, 1280.0F, 800.0F};
+  if (area == nullptr || root == nullptr) {
+    std::cerr << name << ": root or text area creation failed\n";
+    return false;
+  }
+  if (plainroot_ui_widget_add_child_v1(root, area) != PLAINROOT_UI_RESULT_OK) {
+    std::cerr << name << ": attaching text area failed\n";
+    return false;
+  }
+  if (plainroot_ui_context_set_root_v1(context.get(), root) !=
+      PLAINROOT_UI_RESULT_OK) {
+    std::cerr << name << ": setting UI root failed\n";
+    return false;
+  }
+  if (plainroot_ui_context_layout_v1(context.get(), &window) !=
+      PLAINROOT_UI_RESULT_OK) {
+    std::cerr << name << ": UI layout failed\n";
+    return false;
+  }
+  if (plainroot_ui_widget_bounds_v1(area, &bounds) != PLAINROOT_UI_RESULT_OK) {
+    std::cerr << name << ": text area bounds unavailable\n";
+    return false;
+  }
+
+  const float x = bounds.x + bounds.width * 0.5F;
+  const float y = bounds.y + 16.0F;
+  if (!send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, y)) {
+    std::cerr << name << ": initial pointer down failed\n";
+    return false;
+  }
+  if (plainroot_ui_text_area_set_selection_v1(
+          area, cursor_offset, cursor_offset) != PLAINROOT_UI_RESULT_OK) {
+    std::cerr << name << ": selection positioning failed\n";
+    return false;
+  }
+  if (!send(context.get(), PLAINROOT_UI_EVENT_POINTER_UP, 0, x, y)) {
+    std::cerr << name << ": initial pointer up failed\n";
+    return false;
+  }
+
+  Samples pointer;
+  pointer.microseconds.reserve(pointer_samples);
+  for (std::size_t index = 0; index < pointer_samples; ++index) {
+    const float sample_x =
+        bounds.x + 24.0F + static_cast<float>((index * 37) % 1000);
+    const auto started = Clock::now();
+    const bool ok =
+        send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, sample_x, y);
+    const auto elapsed =
+        std::chrono::duration<double, std::micro>(Clock::now() - started)
+            .count();
+    if (!ok)
+      return false;
+    pointer.microseconds.push_back(elapsed);
+    if (!send(context.get(), PLAINROOT_UI_EVENT_POINTER_UP, 0, sample_x, y))
+      return false;
+  }
+  if (plainroot_ui_text_area_set_selection_v1(
+          area, cursor_offset, cursor_offset) != PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  Samples navigation;
+  navigation.microseconds.reserve(keyboard_samples);
+  const bool single_line = text.find('\n') == std::string::npos;
+  for (std::size_t index = 0; index < keyboard_samples; ++index) {
+    const uint32_t key = single_line ? PLAINROOT_UI_KEY_RIGHT
+                                     : (index % 2 == 0 ? PLAINROOT_UI_KEY_DOWN
+                                                       : PLAINROOT_UI_KEY_UP);
+    const auto started = Clock::now();
+    const bool ok = send(context.get(), PLAINROOT_UI_EVENT_KEY_DOWN, key, 0, 0);
+    const auto elapsed =
+        std::chrono::duration<double, std::micro>(Clock::now() - started)
+            .count();
+    if (!ok || !send(context.get(), PLAINROOT_UI_EVENT_KEY_UP, key, 0, 0))
+      return false;
+    navigation.microseconds.push_back(elapsed);
+  }
+
+  std::size_t anchor = 0;
+  std::size_t cursor = 0;
+  if (plainroot_ui_text_area_get_selection_v1(area, &anchor, &cursor) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  std::cout << "case=" << name << " text_bytes=" << text.size()
+            << " pointer_events=" << pointer_samples
+            << " pointer_median_us=" << pointer.median()
+            << " pointer_p95_us=" << pointer.p95()
+            << " navigation_events=" << keyboard_samples
+            << " navigation_median_us=" << navigation.median()
+            << " navigation_p95_us=" << navigation.p95()
+            << " final_anchor=" << anchor << " final_cursor=" << cursor << '\n';
+  return true;
+}
+
+} // namespace
+
+int main() {
+  const auto single_line = repeated(64 * 1024);
+  if (!measure_case("single-long-line", single_line, 20, 1000,
+                    single_line.size() / 2))
+    return 1;
+
+  const auto many_lines = make_lines(1024, 64);
+  if (!measure_case("many-short-lines", many_lines, 100, 1000, (512 * 65) + 32))
+    return 1;
+  return 0;
+}

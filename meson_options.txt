@@ -11,3 +11,10 @@ option(
   value: '',
   description: 'Link against plainroot-render built in this directory',
 )
+
+option(
+  'build_text_interaction_benchmark',
+  type: 'boolean',
+  value: false,
+  description: 'Build the non-installed text-area interaction benchmark',
+)

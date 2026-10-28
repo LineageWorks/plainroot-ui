@@ -1261,8 +1261,9 @@ plainroot_ui_widget_accessibility_child_at_v1(
     const plainroot_ui_widget **child);
 /* Performs a semantic accessibility action. DEFAULT activates actionable
  * controls and focuses editable controls; FOCUS applies to keyboard-focusable
- * controls; INCREMENT and DECREMENT apply to sliders and number steppers.
- * Disabled, inactive, or unsupported actions return INVALID_ARGUMENT. */
+ * controls and may be requested before the first layout; INCREMENT and
+ * DECREMENT apply to sliders and number steppers. Disabled, inactive, or
+ * unsupported actions return INVALID_ARGUMENT. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_accessibility_perform_action_v1(
     plainroot_ui_widget *widget, uint32_t action);

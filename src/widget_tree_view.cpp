@@ -752,6 +752,7 @@ plainroot_ui_result_v1 tree_view_set_expanded_internal(
   next_row->parent = item;
   *row_position = next_row;
   *node = std::move(updated);
+  node->row_widget = next_row;
   node->children_group_widget->presence_visible = next;
   (void)plainroot_ui_widget_destroy_subtree_v1(old_row);
   if (!next && state->focused_id != 0 && state->focused_id != node_id &&

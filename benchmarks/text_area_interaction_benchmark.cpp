@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -69,6 +70,24 @@ std::string make_lines(std::size_t count, std::size_t bytes_per_line) {
   return text;
 }
 
+Samples measure_document_copy_insert(const std::string &text) {
+  Samples samples;
+  constexpr std::size_t sample_count = 5;
+  samples.microseconds.reserve(sample_count);
+  for (std::size_t index = 0; index < sample_count; ++index) {
+    const auto started = Clock::now();
+    std::string candidate = text;
+    candidate.insert(candidate.size() / 2, 1, 'x');
+    const double elapsed =
+        std::chrono::duration<double, std::micro>(Clock::now() - started)
+            .count();
+    if (candidate.size() != text.size() + 1)
+      return {};
+    samples.microseconds.push_back(elapsed);
+  }
+  return samples;
+}
+
 bool send(plainroot_ui_context *context, uint32_t type, uint32_t key, float x,
           float y) {
   plainroot_ui_event_v1 event{};
@@ -84,6 +103,12 @@ bool send(plainroot_ui_context *context, uint32_t type, uint32_t key, float x,
 bool measure_case(const char *name, const std::string &text,
                   std::size_t pointer_samples, std::size_t keyboard_samples,
                   std::size_t cursor_offset) {
+  std::cerr << name << ": measuring document copy/insertion\n";
+  Samples document_copy = measure_document_copy_insert(text);
+  if (document_copy.microseconds.empty()) {
+    std::cerr << name << ": document copy measurement failed\n";
+    return false;
+  }
   const auto font = load_font();
   if (font.empty()) {
     std::cerr << "DejaVu Sans is unavailable\n";
@@ -102,9 +127,15 @@ bool measure_case(const char *name, const std::string &text,
     return false;
   }
 
+  std::cerr << name << ": creating and shaping text area\n";
+  const auto area_create_started = Clock::now();
   auto *area = plainroot_ui_text_area_create_v1(
       context.get(), text.data(), static_cast<uint32_t>(text.size()), nullptr,
       0, 0, 32, 1.0F, nullptr, nullptr);
+  const double area_create_us =
+      std::chrono::duration<double, std::micro>(Clock::now() -
+                                                area_create_started)
+          .count();
   auto *root = plainroot_ui_box_create_v1(
       context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
   plainroot_ui_rect_v1 bounds{};
@@ -135,6 +166,7 @@ bool measure_case(const char *name, const std::string &text,
 
   const float x = bounds.x + bounds.width * 0.5F;
   const float y = bounds.y + 16.0F;
+  std::cerr << name << ": building initial renderer caret map\n";
   const auto renderer_cache_started = Clock::now();
   const bool initial_pointer_down =
       send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, y);
@@ -158,6 +190,7 @@ bool measure_case(const char *name, const std::string &text,
   const uint32_t first_key = text.find('\n') == std::string::npos
                                  ? PLAINROOT_UI_KEY_RIGHT
                                  : PLAINROOT_UI_KEY_DOWN;
+  std::cerr << name << ": building initial UI caret cache\n";
   const auto caret_cache_started = Clock::now();
   const bool cache_key_ok =
       send(context.get(), PLAINROOT_UI_EVENT_KEY_DOWN, first_key, 0, 0) &&
@@ -214,6 +247,7 @@ bool measure_case(const char *name, const std::string &text,
     return false;
 
   constexpr char edit[] = "x";
+  std::cerr << name << ": measuring insertion and affected-line reshape\n";
   const auto edit_started = Clock::now();
   if (plainroot_ui_context_insert_text_v1(context.get(), edit, 1) !=
       PLAINROOT_UI_RESULT_OK)
@@ -225,6 +259,7 @@ bool measure_case(const char *name, const std::string &text,
       PLAINROOT_UI_RESULT_OK)
     return false;
   const float bottom_y = bounds.y + bounds.height - 1.0F;
+  std::cerr << name << ": rebuilding renderer caret map after edit\n";
   const auto post_edit_renderer_cache_started = Clock::now();
   const bool post_edit_pointer_down =
       send(context.get(), PLAINROOT_UI_EVENT_POINTER_DOWN, 0, x, bottom_y);
@@ -238,6 +273,7 @@ bool measure_case(const char *name, const std::string &text,
   if (plainroot_ui_text_area_set_selection_v1(area, anchor, cursor) !=
       PLAINROOT_UI_RESULT_OK)
     return false;
+  std::cerr << name << ": rebuilding UI caret cache after edit\n";
   const auto post_edit_cache_started = Clock::now();
   const bool post_edit_key_ok =
       send(context.get(), PLAINROOT_UI_EVENT_KEY_DOWN, first_key, 0, 0) &&
@@ -251,24 +287,65 @@ bool measure_case(const char *name, const std::string &text,
       PLAINROOT_UI_RESULT_OK)
     return false;
   std::cout << "case=" << name << " text_bytes=" << text.size()
-            << " pointer_events=" << pointer_samples
-            << " pointer_median_us=" << pointer.median()
-            << " pointer_p95_us=" << pointer.p95()
-            << " navigation_events=" << keyboard_samples
-            << " navigation_median_us=" << navigation.median()
-            << " navigation_p95_us=" << navigation.p95()
+            << " pointer_events=" << pointer_samples;
+  if (!pointer.microseconds.empty())
+    std::cout << " pointer_median_us=" << pointer.median()
+              << " pointer_p95_us=" << pointer.p95();
+  std::cout << " navigation_events=" << keyboard_samples;
+  if (!navigation.microseconds.empty())
+    std::cout << " navigation_median_us=" << navigation.median()
+              << " navigation_p95_us=" << navigation.p95();
+  std::cout << " text_area_create_us=" << area_create_us
+            << " document_copy_insert_median_us=" << document_copy.median()
+            << " document_copy_insert_p95_us=" << document_copy.p95()
             << " renderer_caret_map_build_us=" << renderer_cache_build_us
             << " caret_cache_build_us=" << caret_cache_us
             << " edit_rebuild_us=" << edit_rebuild_us
             << " post_edit_renderer_cache_us=" << post_edit_renderer_cache_us
             << " post_edit_caret_cache_build_us=" << post_edit_cache_us
-            << " final_anchor=" << anchor << " final_cursor=" << cursor << '\n';
+            << " final_anchor=" << anchor << " final_cursor=" << cursor
+            << '\n' << std::flush;
   return true;
 }
 
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
+  if (argc > 1) {
+    const std::string mode = argv[1];
+    const bool ascii_line = mode == "--ascii-line";
+    const bool reduced_interactions = mode == "--line" || ascii_line;
+    const int first_size_argument = reduced_interactions ? 2 : 1;
+    if (first_size_argument == argc) {
+      std::cerr << "usage: " << argv[0]
+                << " [single-line-byte-count ... | --line byte-count ... |"
+                   " --ascii-line byte-count ...]\n";
+      return 2;
+    }
+    for (int index = first_size_argument; index < argc; ++index) {
+      char *end = nullptr;
+      const auto byte_count = std::strtoull(argv[index], &end, 10);
+      if (end == argv[index] || *end != '\0' || byte_count == 0 ||
+          byte_count > UINT32_MAX) {
+        std::cerr << "usage: " << argv[0]
+                  << " [single-line-byte-count ...]\n";
+        return 2;
+      }
+      const auto single_line = ascii_line
+                                   ? std::string(byte_count, 'a')
+                                   : repeated(byte_count);
+      const std::string name =
+          (ascii_line ? "ascii-line-" : "single-line-") +
+          std::to_string(byte_count);
+      if (!measure_case(name.c_str(), single_line,
+                        reduced_interactions ? 0 : 20,
+                        reduced_interactions ? 0 : 1000,
+                        single_line.size() / 2))
+        return 1;
+    }
+    return 0;
+  }
+
   const auto single_line = repeated(64 * 1024);
   if (!measure_case("single-long-line", single_line, 20, 1000,
                     single_line.size() / 2))

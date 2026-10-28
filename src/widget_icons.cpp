@@ -14,7 +14,7 @@ uint32_t icon_codepoint(uint32_t icon) {
     case PLAINROOT_UI_ICON_CHEVRON_RIGHT: return 0xe5cc;
     case PLAINROOT_UI_ICON_CLOSE: return 0xe5cd;
     case PLAINROOT_UI_ICON_DELETE: return 0xe92e;
-    case PLAINROOT_UI_ICON_EDIT: return 0xf097;
+    case PLAINROOT_UI_ICON_EDIT: return 0xe3c9;
     case PLAINROOT_UI_ICON_FAVORITE: return 0xe87e;
     case PLAINROOT_UI_ICON_HOME: return 0xe9b2;
     case PLAINROOT_UI_ICON_INFO: return 0xe88e;

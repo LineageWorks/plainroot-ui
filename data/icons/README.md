@@ -12,8 +12,8 @@ The font is licensed under Apache 2.0. The full license is in
 Upstream: `google/material-design-icons`,
 `variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf`.
 The source font downloaded for this subset had SHA-256
-`77ff1c20896afc6f1abf7d57fc408234dfd021ab050b63e0442e71d6c9f0d6b8`.
+`f7837ba8573d9a7a74931618ced8307bc81f96d49af296bf6c8052c772ed5282`.
 The checked-in subset has SHA-256
-`29124fee2dd30401e7fb55abdbef17bc5a08b1c85244b380c229165343a69371`.
+`231706bb03f33ff8ee1e192a169d786c33382ac156856fb8f45dca5fbe5f43c1`.
 It was produced with HarfBuzz `hb-subset`, retaining the font's default
 Outlined style and variable axes.

@@ -49,24 +49,36 @@ void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy) {
 void scroll_area_keep_visible_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget) {
   if (context == nullptr || widget == nullptr) return;
+  // Keep the requested descendant visible through every scroll viewport.
+  // Using each ancestor's immediate child here can scroll a sidebar all the
+  // way to the bottom when that child is a tall content container.
+  auto target_bounds = widget->bounds;
   for (auto* parent = widget->parent; parent != nullptr;
-       widget = parent, parent = parent->parent) {
+       parent = parent->parent) {
     if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
     float dx = 0.0F;
     float dy = 0.0F;
-    if (widget->bounds.x < parent->viewport_bounds.x)
-      dx = widget->bounds.x - parent->viewport_bounds.x;
-    else if (widget->bounds.x + widget->bounds.width >
+    if (target_bounds.x < parent->viewport_bounds.x)
+      dx = target_bounds.x - parent->viewport_bounds.x;
+    else if (target_bounds.x + target_bounds.width >
              parent->viewport_bounds.x + parent->viewport_bounds.width)
-      dx = widget->bounds.x + widget->bounds.width -
+      dx = target_bounds.x + target_bounds.width -
            (parent->viewport_bounds.x + parent->viewport_bounds.width);
-    if (widget->bounds.y < parent->viewport_bounds.y)
-      dy = widget->bounds.y - parent->viewport_bounds.y;
-    else if (widget->bounds.y + widget->bounds.height >
+    if (target_bounds.y < parent->viewport_bounds.y)
+      dy = target_bounds.y - parent->viewport_bounds.y;
+    else if (target_bounds.y + target_bounds.height >
              parent->viewport_bounds.y + parent->viewport_bounds.height)
-      dy = widget->bounds.y + widget->bounds.height -
+      dy = target_bounds.y + target_bounds.height -
            (parent->viewport_bounds.y + parent->viewport_bounds.height);
+    const float old_scroll_x = parent->scroll_x;
+    const float old_scroll_y = parent->scroll_y;
     scroll_area_by_internal(parent, dx, dy);
+    const float scroll_delta_x = parent->scroll_x - old_scroll_x;
+    const float scroll_delta_y = parent->scroll_y - old_scroll_y;
+    const bool rtl = text_direction_internal(parent) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    target_bounds.x += rtl ? scroll_delta_x : -scroll_delta_x;
+    target_bounds.y -= scroll_delta_y;
   }
 }
 

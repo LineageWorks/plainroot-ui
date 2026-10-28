@@ -579,8 +579,10 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_wrap_create_v1(
     plainroot_ui_context *context, float column_spacing, float row_spacing,
     float flex_weight);
 /* Split pane has two children and a keyboard- and pointer-adjustable divider.
- * Ratio is the requested first-child share after the divider; configured
- * minimum sizes take precedence when the available space permits. */
+ * Ratio is the requested first-child share after the divider. Each pane's
+ * effective minimum is the larger of its configured minimum and its child's
+ * minimum widget size, including margins. Minimums are honored when space
+ * permits. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_split_pane_create_v1(
     plainroot_ui_context *context, uint32_t axis, float ratio,
     float first_minimum, float second_minimum, float divider_size,

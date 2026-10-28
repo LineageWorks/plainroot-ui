@@ -87,8 +87,24 @@ void stage_split_pane(plainroot_ui_widget* widget,
   const float total = horizontal ? bounds.width : bounds.height;
   const float divider = std::min(widget->split_divider_size, total);
   const float available = std::max(0.0F, total - divider);
-  const float minimum_first = widget->split_first_minimum;
-  const float minimum_second = widget->split_second_minimum;
+  const auto child_minimum = [horizontal](const plainroot_ui_widget* child) {
+    if (child == nullptr ||
+        (!child->presence_visible && !child->presence_transition_animating))
+      return 0.0F;
+    const float minimum = horizontal ? child->minimum_width
+                                     : child->minimum_height;
+    const float before = horizontal
+        ? plainroot::ui::widgets::styled_margin_internal(child, 0, 0.0F)
+        : plainroot::ui::widgets::styled_margin_internal(child, 1, 0.0F);
+    const float after = horizontal
+        ? plainroot::ui::widgets::styled_margin_internal(child, 2, 0.0F)
+        : plainroot::ui::widgets::styled_margin_internal(child, 3, 0.0F);
+    return minimum + before + after;
+  };
+  const float minimum_first = std::max(
+      widget->split_first_minimum, child_minimum(widget->children[0]));
+  const float minimum_second = std::max(
+      widget->split_second_minimum, child_minimum(widget->children[1]));
   float first = available * widget->split_ratio;
   if (available >= minimum_first + minimum_second) {
     first = std::clamp(first, minimum_first, available - minimum_second);

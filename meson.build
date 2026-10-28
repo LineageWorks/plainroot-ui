@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.25.1',
+  version: '0.26.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -90,6 +90,10 @@ ui_library = library(
     'src/widget_rich_text.cpp',
     'src/widget_scroll.cpp',
     'src/widget_tree.cpp',
+    'src/widget_tree_view_api.cpp',
+    'src/widget_tree_view.cpp',
+    'src/widget_tree_view_input.cpp',
+    'src/widget_tree_view_layout.cpp',
     'src/widget_views.cpp',
     'src/widget_table.cpp',
     'src/widget_table_render.cpp',
@@ -114,6 +118,7 @@ install_headers(
   'include/plainroot/ui/motion.h',
   'include/plainroot/ui/style.h',
   'include/plainroot/ui/widgets.h',
+  'include/plainroot/ui/tree.h',
   'include/plainroot/ui/content.h',
   subdir: 'plainroot/ui',
 )

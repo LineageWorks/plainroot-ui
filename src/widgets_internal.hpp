@@ -2,6 +2,7 @@
 
 #include <plainroot/ui/widgets.h>
 #include <plainroot/ui/content.h>
+#include <plainroot/ui/tree.h>
 #include <plainroot/ui/motion.h>
 #include <plainroot/ui/style.h>
 
@@ -67,6 +68,8 @@ struct plainroot_ui_table_column_data {
 struct plainroot_ui_table_row_data {
   std::vector<plainroot_ui_table_text_data> cells;
 };
+
+struct plainroot_ui_tree_state;
 
 struct plainroot_ui_cached_text {
   std::string text;
@@ -225,6 +228,10 @@ struct plainroot_ui_widget {
   plainroot_render_image_id image_id = 0;
   plainroot_ui_widget* parent = nullptr;
   std::vector<plainroot_ui_widget*> children;
+  plainroot_ui_widget* tree_owner = nullptr;
+  uint64_t tree_node_id = 0;
+  uint64_t tree_action_id = 0;
+  std::shared_ptr<plainroot_ui_tree_state> tree_state;
   bool pending_destroy = false;
   std::string text;
   std::string tooltip_text;
@@ -618,6 +625,9 @@ std::string format_number_internal(const plainroot_ui_context* context,
 bool emit_table_widget_internal(plainroot_ui_context* context,
                                 plainroot_ui_widget* table,
                                 plainroot_render_command_list_v2* commands);
+bool emit_tree_row_internal(plainroot_ui_context* context,
+                            plainroot_ui_widget* row,
+                            plainroot_render_command_list_v2* commands);
 plainroot_ui_natural_size date_time_picker_natural_size_internal(
     const plainroot_ui_widget* widget);
 float date_time_picker_minimum_width_internal(

@@ -80,6 +80,11 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_DATE_PICKER = 47,
   PLAINROOT_UI_WIDGET_TIME_PICKER = 48,
   PLAINROOT_UI_WIDGET_NAVIGATION_DRAWER_ITEM = 49,
+  PLAINROOT_UI_WIDGET_TREE = 50,
+  PLAINROOT_UI_WIDGET_TREE_ITEM = 51,
+  PLAINROOT_UI_WIDGET_TREE_GROUP = 52,
+  PLAINROOT_UI_WIDGET_TREE_ROW = 53,
+  PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP = 54,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -119,6 +124,9 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_MORE = 14,
   PLAINROOT_UI_ICON_SEARCH = 15,
   PLAINROOT_UI_ICON_SETTINGS = 16,
+  PLAINROOT_UI_ICON_EXPAND_MORE = 17,
+  PLAINROOT_UI_ICON_FOLDER = 18,
+  PLAINROOT_UI_ICON_INSERT_DRIVE_FILE = 19,
 } plainroot_ui_icon_v1;
 
 typedef enum plainroot_ui_fab_size_v1 {
@@ -205,6 +213,7 @@ typedef enum plainroot_ui_key_v1 {
   PLAINROOT_UI_KEY_PASTE = 16,
   PLAINROOT_UI_KEY_COPY = 17,
   PLAINROOT_UI_KEY_CUT = 18,
+  PLAINROOT_UI_KEY_F2 = 19,
 } plainroot_ui_key_v1;
 
 /* Printable layout-aware key identifiers use this base plus a Unicode scalar
@@ -317,6 +326,11 @@ typedef struct plainroot_ui_accessibility_info_v1 {
    * localized status text. Borrowed until that description changes. */
   const char *description_utf8;
   uint32_t description_length;
+  /* V5 reports logical tree hierarchy for tree items. Zero when this widget
+   * is not a tree item or the value is not applicable. */
+  uint32_t level;
+  uint32_t position_in_set;
+  uint32_t set_size;
 } plainroot_ui_accessibility_info_v1;
 
 typedef enum plainroot_ui_accessibility_action_v1 {
@@ -324,6 +338,9 @@ typedef enum plainroot_ui_accessibility_action_v1 {
   PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS = 2,
   PLAINROOT_UI_ACCESSIBILITY_ACTION_INCREMENT = 3,
   PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT = 4,
+  PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND = 5,
+  PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE = 6,
+  PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT = 7,
 } plainroot_ui_accessibility_action_v1;
 
 typedef enum plainroot_ui_accessibility_change_v1 {

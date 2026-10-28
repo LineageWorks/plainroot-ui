@@ -1,6 +1,7 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_text_area_internal.hpp"
+#include "widget_tree_view_internal.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -49,7 +50,8 @@ bool focusable(const plainroot_ui_widget* widget) {
          widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
          widget->role == PLAINROOT_UI_WIDGET_TABS ||
          widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
-         widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER;
+         widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
+         widget->role == PLAINROOT_UI_WIDGET_TREE;
 }
 
 bool input_chip_removal_key(const plainroot_ui_widget* widget, uint32_t key) {
@@ -291,6 +293,10 @@ void collect_focusable(plainroot_ui_widget* widget,
     if (!has_links) output.push_back({widget});
     return;
   }
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE) {
+    output.push_back({widget});
+    return;
+  }
   if (focusable(widget)) output.push_back({widget});
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && !widget->expanded) {
     if (widget->disclosure_header_action != nullptr)
@@ -347,9 +353,14 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
     context->focused_link_run = static_cast<size_t>(-1);
     return;
   }
+  auto* logical_focus = context->focused;
+  auto* focused_tree =
+      plainroot::ui::widgets::tree_view_root_for_widget_internal(logical_focus);
+  if (focused_tree != nullptr && logical_focus != focused_tree)
+    logical_focus = focused_tree;
   auto current = std::find_if(focusables.begin(), focusables.end(),
-      [context](const FocusTarget& target) {
-        return target.widget == context->focused &&
+      [logical_focus, context](const FocusTarget& target) {
+        return target.widget == logical_focus &&
                target.link_run == context->focused_link_run;
       });
   if (current == focusables.end()) {
@@ -360,6 +371,8 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
       target.widget->active_link_run = target.link_run;
     plainroot::ui::widgets::scroll_area_keep_visible_internal(
         context, context->focused);
+    if (target.widget->role == PLAINROOT_UI_WIDGET_TREE)
+      plainroot::ui::widgets::tree_view_focus_initial_internal(target.widget);
     return;
   }
   const auto index = static_cast<size_t>(current - focusables.begin());
@@ -373,6 +386,10 @@ void focus_next(plainroot_ui_context* context, bool backwards) {
     target.widget->active_link_run = target.link_run;
   plainroot::ui::widgets::scroll_area_keep_visible_internal(
       context, context->focused);
+  if (focused_tree != nullptr && focused_tree->tree_state != nullptr)
+    focused_tree->tree_state->focused_action_id = 0;
+  if (target.widget->role == PLAINROOT_UI_WIDGET_TREE)
+    plainroot::ui::widgets::tree_view_focus_initial_internal(target.widget);
 }
 
 void advance_tab_focus(plainroot_ui_context* context, bool backwards) {
@@ -920,6 +937,15 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (focused != nullptr && focused->navigation_drawer_item &&
       (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
     return true;
+  if (focused != nullptr &&
+      plainroot::ui::widgets::tree_view_root_for_widget_internal(focused) !=
+          nullptr &&
+      (key == PLAINROOT_UI_KEY_F2 || key == PLAINROOT_UI_KEY_ESCAPE ||
+       key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT ||
+       key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN ||
+       key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END ||
+       key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE))
+    return true;
   if (key == PLAINROOT_UI_KEY_TAB) return true;
   if (context->open_dropdown != nullptr &&
       (key == PLAINROOT_UI_KEY_ESCAPE || key == PLAINROOT_UI_KEY_ENTER ||
@@ -1044,6 +1070,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     context->scroll_drag_widget = nullptr;
     context->scroll_drag_horizontal = false;
     context->hovered = nullptr;
+    for (const auto& owned : context->widgets) {
+      if (owned->role != PLAINROOT_UI_WIDGET_TREE ||
+          owned->tree_state == nullptr)
+        continue;
+      owned->tree_state->hovered_id = 0;
+      owned->tree_state->pointer_press_id = 0;
+      owned->tree_state->pointer_press_kind = 0;
+      owned->tree_state->f2_down = false;
+      owned->tree_state->activation_key_down = 0;
+      owned->tree_state->focused_action_id = 0;
+    }
     context->dropdown_dismissed_on_pointer_down = false;
     context->menu_dismissed_on_pointer_down = false;
     if (context->open_dropdown != nullptr)
@@ -1061,6 +1098,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   if (context->modal_sheet_dismissing)
     return PLAINROOT_UI_RESULT_OK;
 
+  if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN ||
+      event->type == PLAINROOT_UI_EVENT_POINTER_UP ||
+      event->type == PLAINROOT_UI_EVENT_POINTER_MOVE) {
+    if (!std::isfinite(event->x) || !std::isfinite(event->y))
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    bool handled = false;
+    (void)plainroot::ui::widgets::tree_view_handle_pointer_internal(
+        context, event, &handled);
+    if (handled) return PLAINROOT_UI_RESULT_OK;
+  }
+
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
       if (event->key == PLAINROOT_UI_KEY_TAB) {
@@ -1074,6 +1122,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->tab_navigation_held = false;
         return PLAINROOT_UI_RESULT_OK;
       }
+      if (plainroot::ui::widgets::tree_view_handle_key_internal(context, event))
+        return PLAINROOT_UI_RESULT_OK;
       auto* keyboard_pressed = context->keyboard_pressed;
       if (keyboard_pressed == nullptr ||
           context->keyboard_pressed_key != event->key)
@@ -1544,6 +1594,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           focus_directional(context, event->key);
           return PLAINROOT_UI_RESULT_OK;
         }
+        if (plainroot::ui::widgets::tree_view_handle_key_internal(context, event))
+          return PLAINROOT_UI_RESULT_OK;
         if (input_chip_removal_key(focused, event->key)) {
           if (focused->enabled) activate(focused);
           return PLAINROOT_UI_RESULT_OK;
@@ -2070,7 +2122,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
   if (widget == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       action < PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
-      action > PLAINROOT_UI_ACCESSIBILITY_ACTION_DECREMENT)
+      action > PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   auto* context = widget->owner;
   if (context->root == nullptr ||
@@ -2115,6 +2167,10 @@ plainroot_ui_widget_accessibility_perform_action_v1(
 
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE ||
+      widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM)
+    return plainroot::ui::widgets::tree_view_accessibility_action_internal(
+        widget, action);
   if (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) {
     if (!focusable(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     context->focused = widget;
@@ -2125,6 +2181,8 @@ plainroot_ui_widget_accessibility_perform_action_v1(
       plainroot::ui::widgets::scroll_area_keep_visible_internal(context,
                                                                 widget);
     plainroot::ui::widgets::mark_dirty(context);
+    if (widget->role == PLAINROOT_UI_WIDGET_TREE)
+      plainroot::ui::widgets::tree_view_focus_initial_internal(widget);
     return PLAINROOT_UI_RESULT_OK;
   }
 

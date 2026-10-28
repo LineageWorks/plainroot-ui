@@ -22,6 +22,9 @@ uint32_t icon_codepoint(uint32_t icon) {
     case PLAINROOT_UI_ICON_MORE: return 0xe5d4;
     case PLAINROOT_UI_ICON_SEARCH: return 0xef7a;
     case PLAINROOT_UI_ICON_SETTINGS: return 0xe8b8;
+    case PLAINROOT_UI_ICON_EXPAND_MORE: return 0xe5cf;
+    case PLAINROOT_UI_ICON_FOLDER: return 0xe2c7;
+    case PLAINROOT_UI_ICON_INSERT_DRIVE_FILE: return 0xe24d;
     default: return 0;
   }
 }

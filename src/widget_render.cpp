@@ -1,4 +1,5 @@
 #include "widget_text_area_internal.hpp"
+#include "widget_tree_view_internal.hpp"
 #include "widgets_internal.hpp"
 #include "material_metrics.hpp"
 
@@ -879,12 +880,17 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     return plainroot::ui::widgets::emit_custom_widget_internal(
         context, widget, commands);
   };
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE_ROW &&
+      !plainroot::ui::widgets::emit_tree_row_internal(context, widget,
+                                                      commands))
+    return false;
   if (widget->role != PLAINROOT_UI_WIDGET_CARD &&
       widget->role != PLAINROOT_UI_WIDGET_CHIP &&
       widget->role != PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
       widget->role != PLAINROOT_UI_WIDGET_SNACKBAR &&
       widget->role != PLAINROOT_UI_WIDGET_DATE_PICKER &&
       widget->role != PLAINROOT_UI_WIDGET_TIME_PICKER &&
+      widget->role != PLAINROOT_UI_WIDGET_TREE_ROW &&
       !widget->fab_button &&
       ((style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0 ||
        widget->surface_color_role != UINT32_MAX) &&
@@ -2699,6 +2705,53 @@ bool emit_context_tooltip(plainroot_ui_context* context,
 }
 
 }  // namespace
+
+namespace plainroot::ui::widgets {
+
+bool emit_tree_row_internal(plainroot_ui_context* context,
+                            plainroot_ui_widget* row,
+                            plainroot_render_command_list_v2* commands) {
+  if (context == nullptr || row == nullptr || commands == nullptr ||
+      row->role != PLAINROOT_UI_WIDGET_TREE_ROW || row->tree_owner == nullptr ||
+      row->tree_owner->tree_state == nullptr)
+    return false;
+  const auto* state = row->tree_owner->tree_state.get();
+  if (state->nodes.find(row->tree_node_id) == state->nodes.end()) return true;
+  const bool selected = state->selected_id == row->tree_node_id;
+  const bool hovered = state->hovered_id == row->tree_node_id;
+  const bool pressed = state->pointer_press_id == row->tree_node_id;
+  const bool keyboard_focused = state->focused_id == row->tree_node_id &&
+      context->focused == row->tree_owner && !context->pointer_modality;
+  const auto style = resolve_style_internal_v2(row);
+  const bool custom_surface =
+      (style.property_mask & PLAINROOT_UI_STYLE_SURFACE_COLOR_ROLE_V2) != 0;
+  const uint32_t surface = custom_surface
+      ? style.surface_color_role
+      : selected
+          ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3)
+          : static_cast<uint32_t>(PLAINROOT_UI_COLOR_SURFACE_V3);
+  const float radius = std::min(8.0F, row->bounds.height * 0.5F);
+  if ((selected || custom_surface) &&
+      !emit_rectangle(context, commands, surface, row->bounds, radius))
+    return false;
+  if (hovered || pressed) {
+    const uint32_t foreground = selected
+        ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+        : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+    auto layer = context->semantic_colors[foreground];
+    layer[3] *= pressed ? 0.10F : 0.08F;
+    if (!emit_rectangle_rgba(context, commands, layer.data(), row->bounds,
+                             radius))
+      return false;
+  }
+  if (keyboard_focused &&
+      !emit_button_focus_ring(context, commands, row->bounds, radius,
+                              std::max(2.0F, context->theme.focus_width)))
+    return false;
+  return emit_style_border(context, commands, row, style);
+}
+
+}  // namespace plainroot::ui::widgets
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
     plainroot_ui_context* context, plainroot_render_command_list_v2* commands) {

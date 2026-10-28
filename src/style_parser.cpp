@@ -19,7 +19,7 @@ struct parsed_rule {
   plainroot_ui_style_declarations_v3 declarations{};
 };
 
-constexpr std::array<std::pair<std::string_view, uint32_t>, 46> widget_roles{{
+constexpr std::array<std::pair<std::string_view, uint32_t>, 51> widget_roles{{
     {"container", PLAINROOT_UI_WIDGET_CONTAINER},
     {"label", PLAINROOT_UI_WIDGET_LABEL},
     {"button", PLAINROOT_UI_WIDGET_BUTTON},
@@ -66,6 +66,11 @@ constexpr std::array<std::pair<std::string_view, uint32_t>, 46> widget_roles{{
     {"menu-separator", PLAINROOT_UI_WIDGET_MENU_SEPARATOR},
     {"progress-indicator", PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR},
     {"snackbar", PLAINROOT_UI_WIDGET_SNACKBAR},
+    {"tree", PLAINROOT_UI_WIDGET_TREE},
+    {"tree-item", PLAINROOT_UI_WIDGET_TREE_ITEM},
+    {"tree-group", PLAINROOT_UI_WIDGET_TREE_GROUP},
+    {"tree-row", PLAINROOT_UI_WIDGET_TREE_ROW},
+    {"tree-action-group", PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP},
 }};
 
 struct state_selector {

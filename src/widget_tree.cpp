@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
+#include "widget_tree_view_internal.hpp"
 
 #include <plainroot/ui/style.h>
 
@@ -207,7 +208,12 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM ||
           widget->role == PLAINROOT_UI_WIDGET_CARD ||
           widget->role == PLAINROOT_UI_WIDGET_MENU ||
-          widget->role == PLAINROOT_UI_WIDGET_SNACKBAR);
+          widget->role == PLAINROOT_UI_WIDGET_SNACKBAR ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE_GROUP ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE_ROW ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP);
 }
 
 plainroot_ui_widget* create_widget_internal(plainroot_ui_context* context,
@@ -1113,6 +1119,19 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
        child->role != PLAINROOT_UI_WIDGET_TAB) ||
       (parent->role == PLAINROOT_UI_WIDGET_TAB &&
        !parent->children.empty()) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TREE &&
+       child->role != PLAINROOT_UI_WIDGET_TREE_ITEM) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TREE_ITEM &&
+       child->role != PLAINROOT_UI_WIDGET_TREE_ROW &&
+       child->role != PLAINROOT_UI_WIDGET_TREE_GROUP) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TREE_GROUP &&
+       child->role != PLAINROOT_UI_WIDGET_TREE_ITEM &&
+       child->role != PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+       child->role != PLAINROOT_UI_WIDGET_LABEL) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TREE_ROW &&
+       child->role == PLAINROOT_UI_WIDGET_TREE_ITEM) ||
+      (parent->role == PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP &&
+       child->role != PLAINROOT_UI_WIDGET_BUTTON) ||
       (parent->role != PLAINROOT_UI_WIDGET_TABS &&
        child->role == PLAINROOT_UI_WIDGET_TAB) ||
       parent->owner != child->owner ||
@@ -1494,6 +1513,32 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
   if (widget == nullptr || child_count == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {
+    size_t count = 0;
+    for (auto* child : widget->children) {
+      if (child->role == PLAINROOT_UI_WIDGET_TREE_ROW) {
+        const auto action_group = std::find_if(
+            child->children.begin(), child->children.end(),
+            [](const auto* row_child) {
+              return row_child->role ==
+                  PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP;
+            });
+        if (action_group != child->children.end() &&
+            (*action_group)->presence_visible &&
+            std::any_of((*action_group)->children.begin(),
+                        (*action_group)->children.end(),
+                        [](const auto* action) {
+                          return action->presence_visible;
+                        }))
+          ++count;
+        continue;
+      }
+      if (!child->presence_visible) continue;
+      ++count;
+    }
+    *child_count = count;
+    return PLAINROOT_UI_RESULT_OK;
+  }
   *child_count = static_cast<size_t>(std::count_if(
       widget->children.begin(), widget->children.end(),
       [](const plainroot_ui_widget* child) {
@@ -1508,6 +1553,37 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   if (widget == nullptr || child == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {
+    for (auto* candidate : widget->children) {
+      if (candidate->role == PLAINROOT_UI_WIDGET_TREE_ROW) {
+        const auto action_group = std::find_if(
+            candidate->children.begin(), candidate->children.end(),
+            [](const auto* row_child) {
+              return row_child->role ==
+                  PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP;
+            });
+        if (action_group == candidate->children.end() ||
+            !(*action_group)->presence_visible ||
+            std::none_of((*action_group)->children.begin(),
+                         (*action_group)->children.end(),
+                         [](const auto* action) {
+                           return action->presence_visible;
+                         }))
+          continue;
+        if (index-- == 0U) {
+          *child = *action_group;
+          return PLAINROOT_UI_RESULT_OK;
+        }
+        continue;
+      }
+      if (!candidate->presence_visible) continue;
+      if (index-- == 0U) {
+        *child = candidate;
+        return PLAINROOT_UI_RESULT_OK;
+      }
+    }
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
   for (auto* candidate : widget->children) {
     if (!candidate->presence_visible || candidate->decorative_icon) continue;
     if (index-- == 0U) {
@@ -1599,6 +1675,31 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     enabled = enabled && current->enabled;
   information->state = enabled ? PLAINROOT_UI_WIDGET_STATE_ENABLED
                                : PLAINROOT_UI_WIDGET_STATE_DISABLED;
+  if ((widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM ||
+       widget->role == PLAINROOT_UI_WIDGET_TREE_ROW) &&
+      widget->tree_owner != nullptr && widget->tree_owner->tree_state != nullptr) {
+    const auto* tree_state = widget->tree_owner->tree_state.get();
+    const auto found = tree_state->nodes.find(widget->tree_node_id);
+    if (found != tree_state->nodes.end()) {
+      const auto& node = found->second;
+      if (node.can_have_children && node.expanded)
+        information->state |= PLAINROOT_UI_WIDGET_STATE_EXPANDED;
+      if (node.children_state == PLAINROOT_UI_TREE_CHILDREN_LOADING)
+        information->state |= PLAINROOT_UI_WIDGET_STATE_BUSY;
+      if (tree_state->selected_id == node.id)
+        information->state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
+      if (tree_state->focused_id == node.id)
+        information->state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
+    }
+  } else if (widget->role == PLAINROOT_UI_WIDGET_TREE_GROUP &&
+             widget->tree_owner != nullptr &&
+             widget->tree_owner->tree_state != nullptr) {
+    const auto* tree_state = widget->tree_owner->tree_state.get();
+    const auto found = tree_state->nodes.find(widget->tree_node_id);
+    if (found != tree_state->nodes.end() &&
+        found->second.children_state == PLAINROOT_UI_TREE_CHILDREN_LOADING)
+      information->state |= PLAINROOT_UI_WIDGET_STATE_BUSY;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
       !widget->progress_determinate)
     information->state |= PLAINROOT_UI_WIDGET_STATE_BUSY;
@@ -1675,6 +1776,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string snackbar_name = "Snackbar";
   static const std::string date_picker_name = "Date picker";
   static const std::string time_picker_name = "Time picker";
+  static const std::string tree_name = "Tree";
+  static const std::string tree_group_name = "Tree group";
   const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
                                 ? widget->form_label
                             : !widget->accessible_name.empty()
@@ -1715,6 +1818,12 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? date_picker_name
                             : widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER
                                 ? time_picker_name
+                            : widget->role == PLAINROOT_UI_WIDGET_TREE
+                                ? tree_name
+                            : widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM
+                                ? widget->accessible_name
+                            : widget->role == PLAINROOT_UI_WIDGET_TREE_GROUP
+                                ? tree_group_name
                                 : widget->text;
   information->name_utf8 = name.c_str();
   information->name_length = static_cast<uint32_t>(name.size());
@@ -1755,6 +1864,25 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
         description->empty() ? nullptr : description->c_str();
     information->description_length = static_cast<uint32_t>(
         description->size());
+  }
+  if (struct_size >= offsetof(plainroot_ui_accessibility_info_v1, set_size) +
+                         sizeof(information->set_size)) {
+    information->level = 0;
+    information->position_in_set = 0;
+    information->set_size = 0;
+    if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM &&
+        widget->tree_owner != nullptr) {
+      plainroot_ui_tree_node_info_v1 node_info{};
+      node_info.struct_size = sizeof(node_info);
+      if (plainroot_ui_tree_get_node_info_v1(
+              widget->tree_owner, widget->tree_node_id, &node_info) ==
+          PLAINROOT_UI_RESULT_OK) {
+        information->level = node_info.level;
+        information->position_in_set =
+            static_cast<uint32_t>(node_info.sibling_index + 1U);
+        information->set_size = static_cast<uint32_t>(node_info.sibling_count);
+      }
+    }
   }
   information->struct_size = struct_size;
   return PLAINROOT_UI_RESULT_OK;

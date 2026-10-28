@@ -340,19 +340,30 @@ plainroot_ui_natural_size natural_content_size_internal(
     return widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? Size{0.0F, 1.0F} : Size{1.0F, 0.0F};
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
+    const bool header_action_visible =
+        plainroot::ui::widgets::disclosure_header_action_visible_internal(
+            widget);
     const float title_height = widget->text_metrics.ascent +
                                widget->text_metrics.descent;
-    Size result{widget->text_metrics.advance_x +
-                    widget->owner->theme.font_size * 1.4F,
-                title_height + plainroot::ui::widgets::spacing_token_internal(
-                    widget->owner, PLAINROOT_UI_SPACE_2)};
+    const float indent = widget->owner->theme.font_size * 1.4F;
+    const float header_gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    const Size action_size = header_action_visible
+        ? natural_size_internal(widget->disclosure_header_action)
+        : Size{};
+    Size result{widget->text_metrics.advance_x + indent +
+                    (header_action_visible
+                         ? action_size.width + 2.0F * header_gap
+                         : 0.0F),
+                std::max(title_height, action_size.height) + header_gap +
+                    (header_action_visible ? header_gap : 0.0F)};
     if (!widget->expanded) return result;
     for (const auto* child : widget->children) {
+      if (child == widget->disclosure_header_action) continue;
       const Size child_size = natural_size_internal(child);
-      result.width = std::max(result.width, child_size.width);
+      result.width = std::max(result.width, child_size.width + indent);
       result.height += child_size.height;
-      result.height += plainroot::ui::widgets::styled_gap_internal(
-          widget, widget->spacing);
+      result.height += header_gap;
     }
     return result;
   }
@@ -612,10 +623,24 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
       break;
     }
     case PLAINROOT_UI_WIDGET_DISCLOSURE: {
+      const bool header_action_visible =
+          plainroot::ui::widgets::disclosure_header_action_visible_internal(
+              widget);
       const float indent = widget->owner->theme.font_size * 1.4F;
-      const float title_width = widget->text_metrics.advance_x + indent;
-      content_width = std::max(content_width,
-          std::max(title_width, maximum_child_width() + indent));
+      const float action_width = header_action_visible
+          ? natural_size_internal(widget->disclosure_header_action).width +
+                2.0F * plainroot::ui::widgets::styled_gap_internal(
+                    widget, widget->spacing)
+          : 0.0F;
+      const float title_width =
+          widget->text_metrics.advance_x + indent + action_width;
+      float body_width = 0.0F;
+      for (const auto* child : widget->children) {
+        if (child == widget->disclosure_header_action) continue;
+        body_width = std::max(body_width, child_minimum(child));
+      }
+      content_width = std::max(
+          content_width, std::max(title_width, body_width + indent));
       break;
     }
     case PLAINROOT_UI_WIDGET_WRAP:
@@ -725,18 +750,28 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
         ? widget->paragraph_metrics.height : 0.0F;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
+    const bool header_action_visible =
+        plainroot::ui::widgets::disclosure_header_action_visible_internal(
+            widget);
     const float body_width = std::max(0.0F,
         width - widget->owner->theme.font_size * 1.4F);
-    double height = widget->text_metrics.ascent +
-                    widget->text_metrics.descent +
-                    plainroot::ui::widgets::styled_gap_internal(
-                        widget, widget->spacing);
+    const float title_height = widget->text_metrics.ascent +
+                               widget->text_metrics.descent;
+    const Size action_size = header_action_visible
+        ? natural_size_internal(widget->disclosure_header_action)
+        : Size{};
+    const float header_gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    const float header_vertical_padding =
+        header_action_visible ? header_gap : 0.0F;
+    double height = std::max(title_height, action_size.height) + header_gap +
+                    header_vertical_padding;
     if (!widget->expanded) return rounded_up_height(height);
-    for (size_t index = 0; index < widget->children.size(); ++index) {
-      const auto* child = widget->children[index];
+    size_t body_count = 0;
+    for (const auto* child : widget->children) {
+      if (child == widget->disclosure_header_action) continue;
       height += wrap_height_for_width_internal(child, body_width);
-      if (index != 0) height += plainroot::ui::widgets::styled_gap_internal(
-          widget, widget->spacing);
+      if (body_count++ != 0) height += header_gap;
     }
     return rounded_up_height(height);
   }

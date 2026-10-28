@@ -1,8 +1,23 @@
 #include "widgets_internal.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <new>
 #include <string>
+
+namespace plainroot::ui::widgets {
+
+bool disclosure_header_action_visible_internal(
+    const plainroot_ui_widget* disclosure) {
+  const auto* action = disclosure == nullptr
+      ? nullptr
+      : disclosure->disclosure_header_action;
+  return action != nullptr &&
+      (action->presence_visible || action->presence_transition_animating);
+}
+
+}  // namespace plainroot::ui::widgets
 
 extern "C" plainroot_ui_widget* plainroot_ui_disclosure_create_v1(
     plainroot_ui_context* context, const char* title_utf8,
@@ -38,6 +53,66 @@ extern "C" plainroot_ui_widget* plainroot_ui_disclosure_create_v1(
   } catch (...) {
     return nullptr;
   }
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_disclosure_set_header_action_v1(
+    plainroot_ui_widget* disclosure, plainroot_ui_widget* action) {
+  if (disclosure == nullptr ||
+      disclosure->role != PLAINROOT_UI_WIDGET_DISCLOSURE ||
+      !plainroot::ui::widgets::owns_widget(disclosure->owner, disclosure) ||
+      disclosure->pending_destroy)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  auto* const previous = disclosure->disclosure_header_action;
+  if (previous == action) return PLAINROOT_UI_RESULT_OK;
+  if (action != nullptr) {
+    if (action == disclosure || action->owner != disclosure->owner ||
+        !plainroot::ui::widgets::owns_widget(disclosure->owner, action) ||
+        action->pending_destroy ||
+        (action->parent != nullptr && action->parent != disclosure) ||
+        disclosure->owner->root == action)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    for (auto* ancestor = disclosure; ancestor != nullptr;
+         ancestor = ancestor->parent) {
+      if (ancestor == action) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    }
+    if (action->parent == disclosure &&
+        std::find(disclosure->children.begin(), disclosure->children.end(),
+                  action) == disclosure->children.end())
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
+
+  bool attached_here = false;
+  if (action != nullptr && action->parent == nullptr) {
+    const auto result = plainroot_ui_widget_add_child_v1(disclosure, action);
+    if (result != PLAINROOT_UI_RESULT_OK) return result;
+    attached_here = true;
+  }
+
+  if (previous != nullptr) {
+    const auto result =
+        plainroot_ui_widget_remove_child_v1(disclosure, previous);
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      if (attached_here)
+        (void)plainroot_ui_widget_remove_child_v1(disclosure, action);
+      return result;
+    }
+  }
+
+  disclosure->disclosure_header_action = action;
+  if (action != nullptr) {
+    const auto found = std::find(disclosure->children.begin(),
+                                 disclosure->children.end(), action);
+    if (found == disclosure->children.end())
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+    std::rotate(disclosure->children.begin(), found, std::next(found));
+  }
+  plainroot::ui::widgets::queue_accessibility_change_internal(
+      disclosure->owner, disclosure->accessibility_id,
+      PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
+  plainroot::ui::widgets::mark_dirty(disclosure->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_disclosure_get_expanded_v1(

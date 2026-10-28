@@ -1085,29 +1085,84 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                         0.0F))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
-    const float header_height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + widget->spacing;
+    const bool header_action_visible =
+        plainroot::ui::widgets::disclosure_header_action_visible_internal(
+            widget);
+    const float title_height = widget->text_metrics.ascent +
+                               widget->text_metrics.descent;
+    const plainroot_ui_natural_size action_size =
+        header_action_visible
+        ? plainroot::ui::widgets::natural_size_internal(
+              widget->disclosure_header_action)
+        : plainroot_ui_natural_size{};
+    const float header_content_height = std::max(title_height, action_size.height);
+    const float header_gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    const float header_vertical_padding =
+        header_action_visible ? header_gap : 0.0F;
+    const float header_height =
+        header_content_height + header_gap + header_vertical_padding;
     plainroot_ui_rect_v1 header{sizeof(header), widget->bounds.x,
         widget->bounds.y, widget->bounds.width,
         std::min(header_height, widget->bounds.height)};
     if (!emit_fill(
             context->focused == widget ? PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3
                                        : PLAINROOT_UI_COLOR_SURFACE_V3,
-            header, widget_corner_radius(widget)) ||
-        !emit_text_at(context, widget, commands, widget->text_layout,
-                      widget->text_metrics, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-                      plainroot::ui::widgets::text_direction_internal(widget) ==
-                              PLAINROOT_UI_TEXT_RTL
-                          ? widget->bounds.x + widget->bounds.width -
-                                widget->text_metrics.advance_x -
-                                context->theme.font_size * 1.4F
-                          : widget->bounds.x + context->theme.font_size * 1.4F,
-                      widget->bounds.y + 2.0F))
+            header, widget_corner_radius(widget)))
       return false;
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float indent = context->theme.font_size * 1.4F;
+    float text_left = widget->bounds.x + indent;
+    float text_right = widget->bounds.x + widget->bounds.width - indent;
+    if (header_action_visible) {
+      const float action_width = std::min(
+          action_size.width,
+          std::max(0.0F, widget->bounds.width - header_gap));
+      const float action_x = rtl
+          ? widget->bounds.x + header_gap
+          : widget->bounds.x + widget->bounds.width - header_gap - action_width;
+      if (rtl) {
+        text_left = action_x + action_width + header_gap;
+      } else {
+        text_right = action_x - header_gap;
+      }
+    }
+    const float text_x = rtl
+        ? widget->bounds.x + widget->bounds.width - indent -
+              widget->text_metrics.advance_x
+        : widget->bounds.x + indent;
+    const float text_top = widget->bounds.y + header_vertical_padding +
+        (header_content_height - title_height) * 0.5F + 2.0F;
+    const bool previous_has_clip = context->has_active_clip;
+    const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+    if (header_action_visible) {
+      float text_top_clip = widget->bounds.y;
+      float text_bottom_clip = widget->bounds.y +
+          std::min(header_height, widget->bounds.height);
+      if (previous_has_clip) {
+        text_left = std::max(text_left, previous_clip.x);
+        text_right = std::min(text_right,
+                              previous_clip.x + previous_clip.width);
+        text_top_clip = std::max(text_top_clip, previous_clip.y);
+        text_bottom_clip = std::min(
+            text_bottom_clip, previous_clip.y + previous_clip.height);
+      }
+      context->active_clip = {sizeof(plainroot_ui_rect_v1), text_left,
+                              text_top_clip,
+                              std::max(0.0F, text_right - text_left),
+                              std::max(0.0F,
+                                       text_bottom_clip - text_top_clip)};
+      context->has_active_clip = true;
+    }
+    const bool text_emitted = emit_text_at(
+        context, widget, commands, widget->text_layout, widget->text_metrics,
+        PLAINROOT_UI_COLOR_ON_SURFACE_V3, text_x, text_top);
+    context->has_active_clip = previous_has_clip;
+    context->active_clip = previous_clip;
+    if (!text_emitted) return false;
     const float indicator_size = std::max(2.0F, context->theme.focus_width);
-    const float center_x =
-        plainroot::ui::widgets::text_direction_internal(widget) ==
-                PLAINROOT_UI_TEXT_RTL
+    const float center_x = rtl
         ? widget->bounds.x + widget->bounds.width -
               context->theme.font_size * 0.55F
         : widget->bounds.x + context->theme.font_size * 0.55F;

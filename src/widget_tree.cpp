@@ -1259,6 +1259,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   auto found = std::find(parent->children.begin(), parent->children.end(), child);
   if (found == parent->children.end())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (parent->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
+      parent->disclosure_header_action == child)
+    parent->disclosure_header_action = nullptr;
   if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
       parent->role == PLAINROOT_UI_WIDGET_TABS) {
     const auto removed_index = static_cast<uint32_t>(

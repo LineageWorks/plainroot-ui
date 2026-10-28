@@ -406,14 +406,50 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     return;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE) {
-    const float header_height = widget->text_metrics.ascent +
-        widget->text_metrics.descent + plainroot::ui::widgets::styled_gap_internal(
-            widget, widget->spacing);
+    const bool header_action_visible =
+        plainroot::ui::widgets::disclosure_header_action_visible_internal(
+            widget);
+    const float title_height = widget->text_metrics.ascent +
+                               widget->text_metrics.descent;
+    const Size action_size = header_action_visible
+        ? plainroot::ui::widgets::natural_size_internal(
+              widget->disclosure_header_action)
+        : Size{};
+    const float header_content_height = std::max(title_height, action_size.height);
+    const float header_gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    const float header_vertical_padding =
+        header_action_visible ? header_gap : 0.0F;
+    const float header_height =
+        header_content_height + header_gap + header_vertical_padding;
+    if (widget->disclosure_header_action != nullptr) {
+      if (!header_action_visible) {
+        stage_hidden(widget->disclosure_header_action,
+                     child_rect(bounds.x, bounds.y, 0.0F, 0.0F), staged);
+      } else {
+        const bool rtl =
+            plainroot::ui::widgets::text_direction_internal(widget) ==
+            PLAINROOT_UI_TEXT_RTL;
+        const float action_width = std::min(
+            action_size.width, std::max(0.0F, bounds.width - header_gap));
+        const float action_height = std::min(action_size.height,
+                                             header_content_height);
+        const float action_x = rtl
+            ? bounds.x + header_gap
+            : bounds.x + bounds.width - header_gap - action_width;
+        const float action_y = bounds.y + header_vertical_padding +
+            (header_content_height - action_height) * 0.5F;
+        plainroot::ui::widgets::stage_layout_internal(
+            widget->disclosure_header_action,
+            child_rect(action_x, action_y, action_width, action_height), staged);
+      }
+    }
     const float body_x = bounds.x + widget->owner->theme.font_size * 1.4F;
     const float body_width = std::max(0.0F, bounds.width -
         widget->owner->theme.font_size * 1.4F);
     float y = bounds.y + header_height;
     for (auto* child : widget->children) {
+      if (child == widget->disclosure_header_action) continue;
       if (!widget->expanded) {
         stage_hidden(child, child_rect(body_x, y, 0.0F, 0.0F), staged);
         continue;

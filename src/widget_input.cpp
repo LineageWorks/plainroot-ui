@@ -292,8 +292,11 @@ void collect_focusable(plainroot_ui_widget* widget,
     return;
   }
   if (focusable(widget)) output.push_back({widget});
-  if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && !widget->expanded)
+  if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && !widget->expanded) {
+    if (widget->disclosure_header_action != nullptr)
+      collect_focusable(widget->disclosure_header_action, output);
     return;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) return;
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
       widget->role == PLAINROOT_UI_WIDGET_TABS) {
@@ -2091,7 +2094,8 @@ plainroot_ui_widget_accessibility_perform_action_v1(
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     }
     if (current->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
-        current != widget && !current->expanded)
+        current != widget && !current->expanded &&
+        current->disclosure_header_action != branch)
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     if (current->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
         current != widget && !current->dropdown_open)

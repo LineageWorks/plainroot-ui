@@ -304,6 +304,7 @@ struct plainroot_ui_widget {
   plainroot_ui_widget* menu_parent = nullptr;
   plainroot_ui_widget* menu_parent_item = nullptr;
   plainroot_ui_widget* menu_submenu = nullptr;
+  plainroot_ui_widget* disclosure_header_action = nullptr;
   bool expanded = false;
   bool has_selected_value = false;
   plainroot_ui_button_activated_fn callback = nullptr;
@@ -517,6 +518,8 @@ bool color_role_for_variable_internal(std::string_view name, uint32_t* role);
 bool owns_widget(const plainroot_ui_context* context,
                 const plainroot_ui_widget* widget);
 bool is_container(const plainroot_ui_widget* widget);
+bool disclosure_header_action_visible_internal(
+    const plainroot_ui_widget* disclosure);
 plainroot_ui_natural_size natural_size_internal(
     const plainroot_ui_widget* widget);
 float minimum_reflow_width_internal(const plainroot_ui_widget* widget);

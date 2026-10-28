@@ -54,11 +54,18 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_divider_create_v1(
     float flex_weight);
 
 /* Disclosure is a focusable titled container. Children form its collapsible
- * body. Expanded state changes synchronously and calls changed when toggled. */
+ * body. A header action is an owned child rendered at the trailing end of the
+ * header and remains available while the body is collapsed. It may be
+ * unattached or an existing direct child. Replacing or setting it to NULL
+ * detaches the previous action without destroying it. Expanded state changes
+ * synchronously and calls changed when toggled. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_disclosure_create_v1(
     plainroot_ui_context *context, const char *title_utf8,
     uint32_t title_length, uint32_t expanded, float flex_weight,
     plainroot_ui_value_changed_fn changed, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_disclosure_set_header_action_v1(
+    plainroot_ui_widget *disclosure, plainroot_ui_widget *action);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_get_expanded_v1(
     const plainroot_ui_widget *disclosure, uint32_t *expanded);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_set_expanded_v1(

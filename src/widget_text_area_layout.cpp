@@ -38,7 +38,10 @@ plainroot_ui_result_v1 append_line_layout(
   line.start = start;
   line.length = length;
   line.metrics.struct_size = sizeof(line.metrics);
-  const std::string line_text = text.substr(start, length);
+  std::string line_text = text.substr(start, length);
+  // The text renderer rejects control characters. Preserve byte offsets while
+  // making a source tab visible as whitespace in the text-area layout.
+  std::replace(line_text.begin(), line_text.end(), '\t', ' ');
   const auto result = plainroot::ui::widgets::make_text_layout(
       widget->owner, line_text, widget->owner->text_context, &line.layout,
       &line.metrics);

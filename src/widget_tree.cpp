@@ -1217,17 +1217,29 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   const auto reset_if_detached = [&](plainroot_ui_widget*& state) {
     if (state != nullptr && contains(contains, child, state)) state = nullptr;
   };
+  // Input and tooltip state retain pointers independently of the parent tree.
   reset_if_detached(context->focused);
   reset_if_detached(context->hovered);
+  reset_if_detached(context->tooltip_target);
+  reset_if_detached(context->tooltip_visible);
   reset_if_detached(context->pressed);
   reset_if_detached(context->keyboard_pressed);
   reset_if_detached(context->scroll_drag_widget);
+  reset_if_detached(context->last_text_click_widget);
   if (context->focused == nullptr)
     context->focused_link_run = static_cast<size_t>(-1);
   if (context->pressed == nullptr)
     context->pressed_link_run = static_cast<size_t>(-1);
   if (context->keyboard_pressed == nullptr)
     context->keyboard_pressed_key = 0;
+  if (context->tooltip_target == nullptr ||
+      context->tooltip_visible == nullptr)
+    context->tooltip_refresh_pending = false;
+  if (context->last_text_click_widget == nullptr) {
+    context->text_selection_dragging = false;
+    context->text_drag_mode = 0;
+    context->text_click_count = 0;
+  }
   if (context->open_dropdown != nullptr &&
       contains(contains, child, context->open_dropdown)) {
     context->open_dropdown->dropdown_open = false;

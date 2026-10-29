@@ -1584,6 +1584,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
+        if (event->key == PLAINROOT_UI_KEY_TAB && focused != nullptr &&
+            focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
+            (event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
+                                 PLAINROOT_UI_MODIFIER_ALT |
+                                 PLAINROOT_UI_MODIFIER_SUPER |
+                                 PLAINROOT_UI_MODIFIER_SHIFT)) == 0) {
+          (void)plainroot_ui_context_insert_text_v1(context, "\t", 1);
+          return PLAINROOT_UI_RESULT_OK;
+        }
         if (context->tab_navigation_pending &&
             !context->tab_navigation_held &&
             std::chrono::steady_clock::now() -

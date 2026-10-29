@@ -65,7 +65,9 @@ can display an error message and expose their invalid state through the
 accessibility query. Text areas support multiline
 editing, vertical cursor movement, wheel and Page Up/Down scrolling through
 their visible lines, a draggable scrollbar thumb when content overflows,
-word-wise drag after double-click, and line-wise drag after triple-click;
+word-wise drag after double-click, and line-wise drag after triple-click. Tab
+inserts a literal tab displayed at the next four-column stop; Shift+Tab moves
+focus backward and Ctrl+Tab moves focus forward;
 radio groups use arrow keys to move and select. `plainroot-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry and routes copy, cut, and paste
 through the Wayland clipboard. Dead-key composition and IME remain future input

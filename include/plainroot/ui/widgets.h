@@ -818,7 +818,9 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_text_field_create_v1(
     plainroot_ui_value_changed_fn changed, void *user_data);
 /* Multiline UTF-8 editor. visible_lines sets its viewport height; the caret
  * scrolls the viewport as it moves. Newlines define lines; wrapping is not
- * currently performed. */
+ * currently performed. Tab inserts a literal tab and displays it through
+ * four-column tab stops. Shift+Tab moves focus backward; Ctrl+Tab moves focus
+ * forward. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_text_area_create_v1(
     plainroot_ui_context *context, const char *initial_utf8,
     uint32_t initial_length, const char *placeholder_utf8,

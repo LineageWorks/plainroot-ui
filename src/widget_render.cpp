@@ -1797,8 +1797,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       const size_t selected_end = std::min(selection_end, line_end);
       const auto line_selection_spans = selected_begin < selected_end
           ? plainroot::ui::widgets::text_layout_selection_spans_internal(
-                line.layout, line.length, selected_begin - line.start,
-                selected_end - line.start)
+                line.layout, line.display_text.size(),
+                line.source_to_display[selected_begin - line.start],
+                line.source_to_display[selected_end - line.start])
           : std::vector<std::pair<float, float>>{};
       for (const auto& span : line_selection_spans) {
         plainroot_ui_rect_v1 selection{sizeof(selection),

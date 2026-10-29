@@ -26,6 +26,10 @@ using plainroot_ui_layout_stage =
 struct plainroot_ui_text_line {
   size_t start = 0;
   size_t length = 0;
+  std::string display_text;
+  std::vector<size_t> source_to_display;
+  std::vector<size_t> display_to_source;
+  std::vector<bool> display_source_boundary;
   plainroot_render_text_layout* layout = nullptr;
   plainroot_render_text_metrics_v1 metrics{};
   bool caret_map_ready = false;

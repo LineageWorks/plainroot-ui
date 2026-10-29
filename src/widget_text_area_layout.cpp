@@ -9,6 +9,8 @@
 
 namespace {
 
+constexpr size_t kTextAreaTabColumns = 4;
+
 static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
 
 size_t common_prefix_length(const std::string& old_text,
@@ -38,12 +40,46 @@ plainroot_ui_result_v1 append_line_layout(
   line.start = start;
   line.length = length;
   line.metrics.struct_size = sizeof(line.metrics);
-  std::string line_text = text.substr(start, length);
-  // The text renderer rejects control characters. Preserve byte offsets while
-  // making a source tab visible as whitespace in the text-area layout.
-  std::replace(line_text.begin(), line_text.end(), '\t', ' ');
+  line.source_to_display.resize(length + 1);
+  line.display_to_source.push_back(0);
+  line.display_source_boundary.push_back(true);
+  size_t column = 0;
+  for (size_t source = 0; source < length;) {
+    const auto byte = static_cast<unsigned char>(text[start + source]);
+    if (byte == '\t') {
+      const size_t spaces = kTextAreaTabColumns - column % kTextAreaTabColumns;
+      const size_t display_start = line.display_text.size();
+      line.source_to_display[source] = display_start;
+      line.display_text.append(spaces, ' ');
+      for (size_t offset = 1; offset <= spaces; ++offset) {
+        const bool after_tab = offset * 2 > spaces;
+        line.display_to_source.push_back(after_tab ? source + 1 : source);
+        line.display_source_boundary.push_back(offset == spaces);
+      }
+      ++source;
+      line.source_to_display[source] = line.display_text.size();
+      column += spaces;
+      continue;
+    }
+
+    size_t byte_count = 1;
+    if ((byte & 0xE0u) == 0xC0u) byte_count = 2;
+    else if ((byte & 0xF0u) == 0xE0u) byte_count = 3;
+    else if ((byte & 0xF8u) == 0xF0u) byte_count = 4;
+    byte_count = std::min(byte_count, length - source);
+    const size_t display_start = line.display_text.size();
+    line.source_to_display[source] = display_start;
+    line.display_text.append(text, start + source, byte_count);
+    for (size_t offset = 1; offset <= byte_count; ++offset) {
+      line.display_to_source.push_back(source + offset);
+      line.display_source_boundary.push_back(offset == byte_count);
+      line.source_to_display[source + offset] = display_start + offset;
+    }
+    ++column;
+    source += byte_count;
+  }
   const auto result = plainroot::ui::widgets::make_text_layout(
-      widget->owner, line_text, widget->owner->text_context, &line.layout,
+      widget->owner, line.display_text, widget->owner->text_context, &line.layout,
       &line.metrics);
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);

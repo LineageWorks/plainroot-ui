@@ -67,7 +67,11 @@ bool set_cursor_from_x(plainroot_ui_text_line* line, float x,
   stop.struct_size = sizeof(stop);
   if (!plainroot_render_text_layout_hit_test_v1(line->layout, x, &stop))
     return false;
-  *local_offset = std::min<size_t>(stop.utf8_offset, line->length);
+  const size_t display_offset = std::min<size_t>(
+      stop.utf8_offset, line->display_to_source.empty()
+          ? 0 : line->display_to_source.size() - 1);
+  *local_offset = line->display_to_source.empty()
+      ? 0 : std::min(line->display_to_source[display_offset], line->length);
   *affinity = stop.affinity;
   return true;
 }

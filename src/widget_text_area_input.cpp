@@ -25,10 +25,15 @@ float line_origin_x(const plainroot_ui_widget* widget,
       (rtl && has_scrollbar ? kTextAreaScrollBarGutter : 0.0F);
   const float right = styled_padding_internal(
       widget, 2, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
-  return rtl ? area_x + left +
+  const float line_number_gutter =
+      text_area_line_number_gutter_width_internal(widget);
+  const float content_left = left + (rtl ? 0.0F : line_number_gutter);
+  const float content_right = right + (rtl ? line_number_gutter : 0.0F);
+  return rtl ? area_x + content_left +
                    std::max(0.0F,
-                            area_width - left - right - line.metrics.advance_x)
-             : area_x + left;
+                            area_width - content_left - content_right -
+                                line.metrics.advance_x)
+             : area_x + content_left;
 }
 
 bool exact_stop_index(const plainroot_ui_text_line& line, size_t offset,

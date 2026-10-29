@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
+#include "widget_text_area_internal.hpp"
 #include "material_metrics.hpp"
 
 #include <algorithm>
@@ -454,6 +455,9 @@ plainroot_ui_natural_size natural_content_size_internal(
       height = std::max(height, line.metrics.ascent + line.metrics.descent +
                                     line.metrics.line_gap);
     }
+    text_width +=
+        plainroot::ui::widgets::text_area_line_number_gutter_width_internal(
+            widget);
     return {std::max(180.0F, text_width + pad_left + pad_right),
             height * widget->visible_lines + pad_top + pad_bottom};
   }

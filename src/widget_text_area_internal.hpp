@@ -25,5 +25,13 @@ void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
 size_t text_area_previous_grapheme_internal(plainroot_ui_widget* widget);
 size_t text_area_next_grapheme_internal(plainroot_ui_widget* widget);
 void text_area_reset_preferred_x_internal(plainroot_ui_widget* widget);
+plainroot_ui_result_v1 ensure_text_area_line_number_layouts_internal(
+    plainroot_ui_widget* widget);
+void reset_text_area_line_number_layouts_internal(
+    plainroot_ui_widget* widget) noexcept;
+float text_area_line_number_gutter_width_internal(
+    const plainroot_ui_widget* widget) noexcept;
+const plainroot_ui_line_number_layout* text_area_line_number_layout_internal(
+    const plainroot_ui_widget* widget, size_t line_index) noexcept;
 
 }  // namespace plainroot::ui::widgets

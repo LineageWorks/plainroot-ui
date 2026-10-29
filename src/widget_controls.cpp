@@ -305,6 +305,44 @@ plainroot_ui_result_v1 plainroot_ui_radio_group_set_value_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_text_area_get_line_numbers_v1(
+    const plainroot_ui_widget* text_area, uint32_t* enabled) {
+  if (text_area == nullptr || enabled == nullptr ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *enabled = text_area->text_area_line_numbers ? 1U : 0U;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_set_line_numbers_v1(
+    plainroot_ui_widget* text_area, uint32_t enabled) {
+  if (text_area == nullptr || enabled > 1 ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool show = enabled != 0;
+  if (text_area->text_area_line_numbers == show)
+    return PLAINROOT_UI_RESULT_OK;
+  text_area->text_area_line_numbers = show;
+  if (show) {
+    const auto result =
+        plainroot::ui::widgets::ensure_text_area_line_number_layouts_internal(
+            text_area);
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      text_area->text_area_line_numbers = false;
+      plainroot::ui::widgets::reset_text_area_line_number_layouts_internal(
+          text_area);
+      return result;
+    }
+  } else {
+    plainroot::ui::widgets::reset_text_area_line_number_layouts_internal(
+        text_area);
+  }
+  plainroot::ui::widgets::mark_dirty(text_area->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr))

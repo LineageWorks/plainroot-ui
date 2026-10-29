@@ -1746,6 +1746,12 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                      PLAINROOT_UI_TEXT_RTL;
+    if (plainroot::ui::widgets::ensure_text_area_line_number_layouts_internal(
+            widget) != PLAINROOT_UI_RESULT_OK)
+      return false;
+    const float line_number_gutter =
+        plainroot::ui::widgets::text_area_line_number_gutter_width_internal(
+            widget);
     const bool has_scrollbar =
         plainroot::ui::widgets::text_area_thumb_height_internal(widget) > 0.0F;
     const float outline = context->focused == widget
@@ -1773,6 +1779,27 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     const float inset_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, plainroot::ui::widgets::spacing_token_internal(
             context, PLAINROOT_UI_SPACE_2));
+    const float inset_bottom = plainroot::ui::widgets::styled_padding_internal(
+        widget, 3, plainroot::ui::widgets::spacing_token_internal(
+            context, PLAINROOT_UI_SPACE_2));
+    const float content_left = inset_left + (rtl ? 0.0F : line_number_gutter);
+    const float content_right = inset_right + (rtl ? line_number_gutter : 0.0F);
+    const float line_number_padding = plainroot::ui::widgets::spacing_token_internal(
+        context, PLAINROOT_UI_SPACE_2);
+    const float line_number_x = rtl
+        ? area.x + area.width - inset_right - line_number_gutter
+        : area.x + inset_left;
+    if (line_number_gutter > 0.0F) {
+      plainroot_ui_rect_v1 divider{};
+      divider.struct_size = sizeof(divider);
+      divider.x = rtl ? line_number_x : line_number_x + line_number_gutter - 1.0F;
+      divider.y = area.y + inset_top;
+      divider.width = 1.0F;
+      divider.height = std::max(0.0F, area.height - inset_top - inset_bottom);
+      if (!emit_rectangle(context, commands,
+                          PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3, divider, 0.0F))
+        return false;
+    }
     const auto& first = widget->text_lines.front();
     const float line_height = std::max(
         1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
@@ -1780,7 +1807,8 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         std::min(widget->cursor, widget->selection_anchor);
     const size_t selection_end =
         std::max(widget->cursor, widget->selection_anchor);
-    const size_t first_line = widget->first_visible_line;
+    const size_t first_line = std::min(widget->first_visible_line,
+                                       widget->text_lines.size() - 1);
     const size_t last_line = std::min(
         widget->text_lines.size(),
         first_line + std::max<size_t>(1, widget->visible_lines));
@@ -1788,9 +1816,25 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       auto& line = widget->text_lines[index];
       const float top = area.y + inset_top +
                         static_cast<float>(index - first_line) * line_height;
-      float x = area.x + inset_left;
+      if (line_number_gutter > 0.0F) {
+        const auto* line_number =
+            plainroot::ui::widgets::text_area_line_number_layout_internal(
+                widget, index);
+        if (line_number == nullptr) return false;
+        const float number_right = rtl
+            ? line_number_x + line_number_gutter - line_number_padding
+            : line_number_x + line_number_gutter - 1.0F -
+                  line_number_padding;
+        const float number_x = number_right - line_number->metrics.advance_x;
+        if (!emit_text_at(context, widget, commands, line_number->layout,
+                          line_number->metrics,
+                          PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, number_x,
+                          top, false))
+          return false;
+      }
+      float x = area.x + content_left;
       if (rtl)
-        x += std::max(0.0F, area.width - inset_left - inset_right -
+        x += std::max(0.0F, area.width - content_left - content_right -
                               line.metrics.advance_x);
       const size_t line_end = line.start + line.length;
       const size_t selected_begin = std::max(selection_start, line.start);

@@ -70,6 +70,7 @@ ui_library = library(
     'src/widget_text_selection.cpp',
     'src/widget_text_area_input.cpp',
     'src/widget_text_area_layout.cpp',
+    'src/widget_text_area_line_numbers.cpp',
     'src/widget_ellipsis.cpp',
     'src/widget_controls.cpp',
     'src/widget_buttons.cpp',

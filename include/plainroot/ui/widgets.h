@@ -1247,6 +1247,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_selection_v1(
     plainroot_ui_widget *text_area, size_t anchor_utf8_byte,
     size_t cursor_utf8_byte);
+/* Optional, one-based line-number gutter. Disabled by default. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_get_line_numbers_v1(
+    const plainroot_ui_widget *text_area, uint32_t *enabled);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_line_numbers_v1(
+    plainroot_ui_widget *text_area, uint32_t enabled);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_get_checked_v1(
     const plainroot_ui_widget *widget, uint32_t *checked);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_set_checked_v1(

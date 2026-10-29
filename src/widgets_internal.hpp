@@ -37,6 +37,12 @@ struct plainroot_ui_text_line {
   std::vector<size_t> logical_caret_stop_indices;
 };
 
+struct plainroot_ui_line_number_layout {
+  size_t line_index = 0;
+  plainroot_render_text_layout* layout = nullptr;
+  plainroot_render_text_metrics_v1 metrics{};
+};
+
 struct plainroot_ui_rich_text_run {
   std::string text;
   std::string link_uri;
@@ -283,6 +289,11 @@ struct plainroot_ui_widget {
   plainroot_render_text_paragraph_metrics_v1 tooltip_supporting_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
+  std::vector<plainroot_ui_line_number_layout> line_number_layouts;
+  plainroot_render_text_layout* line_number_measure_layout = nullptr;
+  plainroot_render_text_metrics_v1 line_number_measure_metrics{};
+  uint32_t line_number_measure_digits = 0;
+  bool text_area_line_numbers = false;
   uint32_t visible_lines = 1;
   size_t first_visible_line = 0;
   size_t cursor = 0;
@@ -343,6 +354,9 @@ struct plainroot_ui_widget {
       plainroot_render_text_paragraph_layout_destroy(entry.layout);
     for (const auto& line : text_lines)
       plainroot_render_text_layout_destroy(line.layout);
+    for (const auto& line_number : line_number_layouts)
+      plainroot_render_text_layout_destroy(line_number.layout);
+    plainroot_render_text_layout_destroy(line_number_measure_layout);
     for (const auto& column : table_columns)
       plainroot_render_text_layout_destroy(column.header.layout);
     for (const auto& row : table_rows)

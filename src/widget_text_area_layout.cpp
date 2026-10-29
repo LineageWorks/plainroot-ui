@@ -103,6 +103,8 @@ namespace {
 
 plainroot_ui_result_v1 set_text_area_owned_internal(
     plainroot_ui_widget* widget, std::string owned_text, bool force_rebuild) {
+  if (force_rebuild)
+    reset_text_area_line_number_layouts_internal(widget);
   std::vector<plainroot_ui_text_line> rebuilt_lines;
   try {
     size_t reused_prefix = 0;

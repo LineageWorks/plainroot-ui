@@ -1,11 +1,10 @@
 #include <plainroot/ui/theme.h>
 
-#include <json-glib/json-glib.h>
+#include "theme_json_internal.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 
 namespace {
 
@@ -58,48 +57,23 @@ constexpr StatusPalette kHighContrastStatusColors{{
     {0.86F, 0.94F, 1.0F, 1.0F},   // on info container
 }};
 
-bool numeric_node(JsonNode* node) {
-  if (node == nullptr || !JSON_NODE_HOLDS_VALUE(node)) return false;
-  const auto type = json_node_get_value_type(node);
-  return g_type_is_a(type, G_TYPE_DOUBLE) ||
-         g_type_is_a(type, G_TYPE_INT64) || g_type_is_a(type, G_TYPE_INT);
-}
-
-double numeric_value(JsonNode* node) {
-  const auto type = json_node_get_value_type(node);
-  if (g_type_is_a(type, G_TYPE_DOUBLE)) return json_node_get_double(node);
-  return static_cast<double>(json_node_get_int(node));
-}
-
-JsonObject* theme_object(JsonNode* root) {
-  if (!JSON_NODE_HOLDS_OBJECT(root)) return nullptr;
-  auto* object = json_node_get_object(root);
-  if (!json_object_has_member(object, "ui_theme")) return object;
-  auto* snapshot = json_object_get_member(object, "ui_theme");
-  return JSON_NODE_HOLDS_OBJECT(snapshot) ? json_node_get_object(snapshot)
-                                          : nullptr;
-}
-
-bool parse_status_colors(JsonObject* object,
+bool parse_status_colors(json_t* object,
                          float colors[PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5][4]) {
-  if (object == nullptr || colors == nullptr ||
-      !json_object_has_member(object, "status_colors"))
+  if (!json_is_object(object) || colors == nullptr)
     return true;
-  auto* node = json_object_get_member(object, "status_colors");
-  if (!JSON_NODE_HOLDS_ARRAY(node)) return false;
-  auto* array = json_node_get_array(node);
-  if (json_array_get_length(array) !=
+  auto* array = json_object_get(object, "status_colors");
+  if (array == nullptr) return true;
+  if (!json_is_array(array) || json_array_size(array) !=
       PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5)
     return false;
-  for (guint role = 0; role < PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5; ++role) {
-    auto* color_node = json_array_get_element(array, role);
-    if (!JSON_NODE_HOLDS_ARRAY(color_node)) return false;
-    auto* color = json_node_get_array(color_node);
-    if (json_array_get_length(color) != 4) return false;
-    for (guint channel = 0; channel < 4; ++channel) {
-      auto* component = json_array_get_element(color, channel);
-      if (!numeric_node(component)) return false;
-      const double value = numeric_value(component);
+  for (size_t role = 0; role < PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5; ++role) {
+    auto* color = json_array_get(array, role);
+    if (!json_is_array(color) || json_array_size(color) != 4) return false;
+    for (size_t channel = 0; channel < 4; ++channel) {
+      auto* component = json_array_get(color, channel);
+      if (!plainroot::ui::theme_json::is_number(component)) return false;
+      const double value =
+          plainroot::ui::theme_json::number_value(component);
       if (!std::isfinite(value) || value < 0.0 || value > 1.0) return false;
       colors[role][channel] = static_cast<float>(value);
     }
@@ -163,8 +137,7 @@ plainroot_ui_result_v1 plainroot_ui_theme_color_v5(
 plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v3(
     const char* json_utf8, size_t json_length, plainroot_ui_theme_v5* theme) {
   if (json_utf8 == nullptr || json_length == 0 || theme == nullptr ||
-      theme->struct_size < sizeof(*theme) ||
-      json_length > static_cast<size_t>(std::numeric_limits<gssize>::max()))
+      theme->struct_size < sizeof(*theme))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   plainroot_ui_theme_v4 base{};
@@ -185,18 +158,16 @@ plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v3(
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   value.base = base;
 
-  JsonParser* parser = json_parser_new();
-  if (parser == nullptr) return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
-  GError* error = nullptr;
-  if (!json_parser_load_from_data(parser, json_utf8,
-                                 static_cast<gssize>(json_length), &error)) {
-    if (error != nullptr) g_error_free(error);
-    g_object_unref(parser);
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  }
+  json_error_t error{};
+  auto document = plainroot::ui::theme_json::parse(json_utf8, json_length,
+                                                   &error);
+  if (!document)
+    return plainroot::ui::theme_json::out_of_memory(error)
+        ? PLAINROOT_UI_RESULT_OUT_OF_MEMORY
+        : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const bool valid = parse_status_colors(
-      theme_object(json_parser_get_root(parser)), value.status_colors);
-  g_object_unref(parser);
+      plainroot::ui::theme_json::theme_object(document.get()),
+      value.status_colors);
   if (!valid || plainroot_ui_theme_validate_v5(&value) !=
                     PLAINROOT_UI_RESULT_OK)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

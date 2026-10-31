@@ -34,7 +34,7 @@ core_dep = dependency('plainroot-core', version: '>= 0.2.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 icu_uc_dep = dependency('icu-uc')
 icu_dep = dependency('icu-i18n')
-json_glib_dep = dependency('json-glib-1.0', version: '>= 1.6.0')
+jansson_dep = dependency('jansson')
 python = import('python').find_installation(required: true)
 icon_font_source = custom_target(
   'plainroot-ui-icon-font-resource',
@@ -103,7 +103,7 @@ ui_library = library(
     icon_font_source,
   ],
   dependencies: [render_dep, core_dep, i18n_dep, icu_uc_dep, icu_dep,
-                 json_glib_dep],
+                 jansson_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),
@@ -133,7 +133,7 @@ pkg.generate(
   subdirs: '.',
   requires: ['plainroot-render >= 0.6.0', 'plainroot-core >= 0.2.0'],
   requires_private: ['plainroot-i18n >= 0.1.0', 'icu-i18n', 'icu-uc',
-                     'json-glib-1.0 >= 1.6.0'],
+                     'jansson'],
 )
 
 test_support = include_directories('tests')

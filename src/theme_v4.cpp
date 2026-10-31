@@ -1,6 +1,6 @@
 #include <plainroot/ui/theme.h>
 
-#include <json-glib/json-glib.h>
+#include "theme_json_internal.hpp"
 
 #include <cstring>
 
@@ -80,42 +80,24 @@ plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v2(
       plainroot_ui_theme_parse_json_v1(json_utf8, json_length, &base);
   if (parse_result != PLAINROOT_UI_RESULT_OK) return parse_result;
 
-  JsonParser* parser = json_parser_new();
-  if (parser == nullptr) return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
-  GError* error = nullptr;
-  if (!json_parser_load_from_data(parser, json_utf8,
-                                  static_cast<gssize>(json_length), &error)) {
-    if (error != nullptr) g_error_free(error);
-    g_object_unref(parser);
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  }
-
-  auto* root = json_parser_get_root(parser);
-  if (!JSON_NODE_HOLDS_OBJECT(root)) {
-    g_object_unref(parser);
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  }
-  auto* object = json_node_get_object(root);
-  if (json_object_has_member(object, "ui_theme")) {
-    auto* snapshot = json_object_get_member(object, "ui_theme");
-    if (!JSON_NODE_HOLDS_OBJECT(snapshot)) {
-      g_object_unref(parser);
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    }
-    object = json_node_get_object(snapshot);
-  }
+  json_error_t error{};
+  auto document = plainroot::ui::theme_json::parse(json_utf8, json_length,
+                                                   &error);
+  if (!document)
+    return plainroot::ui::theme_json::out_of_memory(error)
+        ? PLAINROOT_UI_RESULT_OUT_OF_MEMORY
+        : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  json_t* object =
+      plainroot::ui::theme_json::theme_object(document.get());
+  if (object == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   uint32_t scheme = PLAINROOT_UI_MOTION_SCHEME_STANDARD;
-  if (json_object_has_member(object, "motion_scheme")) {
-    auto* node = json_object_get_member(object, "motion_scheme");
-    if (!JSON_NODE_HOLDS_VALUE(node) ||
-        json_node_get_value_type(node) != G_TYPE_STRING) {
-      g_object_unref(parser);
+  if (const auto* node = json_object_get(object, "motion_scheme");
+      node != nullptr) {
+    if (!json_is_string(node))
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    }
-    const char* name = json_node_get_string(node);
+    const char* name = json_string_value(node);
     if (name == nullptr) {
-      g_object_unref(parser);
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     }
     if (std::strcmp(name, "standard") == 0) {
@@ -123,11 +105,9 @@ plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v2(
     } else if (std::strcmp(name, "expressive") == 0) {
       scheme = PLAINROOT_UI_MOTION_SCHEME_EXPRESSIVE;
     } else {
-      g_object_unref(parser);
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     }
   }
-  g_object_unref(parser);
 
   plainroot_ui_theme_v4 result{};
   result.struct_size = sizeof(result);

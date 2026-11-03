@@ -737,6 +737,62 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   if (widget == nullptr)
     return 0.0F;
   width = std::max(0.0F, width);
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST) {
+    double height = 0.0;
+    size_t visible_children = 0;
+    const float gap = plainroot::ui::widgets::styled_gap_internal(
+        widget, widget->spacing);
+    for (const auto* child : widget->children) {
+      if (!visible_for_layout(child)) continue;
+      height += wrap_height_for_width_internal(child, width);
+      if (visible_children++ != 0) height += gap;
+    }
+    return rounded_up_height(height);
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM) {
+    const float left = plainroot::ui::widgets::styled_padding_internal(
+        widget, 0, widget->padding_left);
+    const float right = plainroot::ui::widgets::styled_padding_internal(
+        widget, 2, widget->padding_right);
+    const float top = plainroot::ui::widgets::styled_padding_internal(
+        widget, 1, widget->padding_top);
+    const float bottom = plainroot::ui::widgets::styled_padding_internal(
+        widget, 3, widget->padding_bottom);
+    const float content_width = std::max(0.0F, width - left - right);
+    std::vector<plainroot_ui_linear_item_v1> items(widget->children.size());
+    std::vector<plainroot_ui_rect_v1> outputs(widget->children.size());
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const auto* child = widget->children[index];
+      items[index].struct_size = sizeof(items[index]);
+      items[index].minimum_size = 0.0F;
+      items[index].preferred_size = natural_size_internal(child).width;
+      items[index].flex_weight = child->flex_weight;
+      outputs[index].struct_size = sizeof(outputs[index]);
+    }
+    plainroot_ui_rect_v1 allocation{};
+    allocation.struct_size = sizeof(allocation);
+    allocation.width = content_width;
+    allocation.height = 1.0F;
+    float content_height = 0.0F;
+    if (!widget->children.empty() &&
+        plainroot_ui_layout_linear_v1(
+            PLAINROOT_UI_AXIS_HORIZONTAL,
+            plainroot::ui::widgets::styled_gap_internal(widget,
+                                                        widget->spacing),
+            &allocation, items.data(), items.size(), outputs.data()) ==
+            PLAINROOT_UI_RESULT_OK) {
+      for (size_t index = 0; index < widget->children.size(); ++index)
+        content_height = std::max(
+            content_height,
+            wrap_height_for_width_internal(widget->children[index],
+                                           outputs[index].width));
+    } else {
+      content_height = natural_size_internal(widget).height - top - bottom;
+    }
+    return rounded_up_height(std::max(
+        56.0F, std::max(widget->minimum_height,
+                        content_height + top + bottom)));
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
       widget->horizontal_scroll_only && !widget->children.empty()) {
     const auto* child = widget->children.front();

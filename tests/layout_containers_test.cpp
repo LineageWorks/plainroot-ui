@@ -2,6 +2,12 @@
 
 using namespace ui_test;
 
+namespace {
+
+void ignore_button_activation(void*, plainroot_ui_widget*) {}
+
+} // namespace
+
 int main() {
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
@@ -136,6 +142,66 @@ int main() {
                            "laptop uses the expanded layout") ||
       !check_adaptive_size(768, 1366, false,
                            "laptop portrait follows its available window width"))
+    return 1;
+
+  auto* list_host = plainroot_ui_list_create_v1(ui, 0);
+  auto* adaptive_row = plainroot_ui_list_item_create_v1(ui, 0);
+  auto* device_row = plainroot_ui_adaptive_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, PLAINROOT_UI_AXIS_HORIZONTAL, 560, 8, 1);
+  auto* device_label = plainroot_ui_label_create_v1(
+      ui, "Device · vfat", 14, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 1);
+  auto* device_actions = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_HORIZONTAL, 8, 0);
+  auto* open_action = plainroot_ui_button_create_v1(
+      ui, "Open", 4, 0, ignore_button_activation, nullptr);
+  const auto attach = [](plainroot_ui_widget* parent,
+                         plainroot_ui_widget* child, const char* message) {
+    return require(parent != nullptr && child != nullptr &&
+                       plainroot_ui_widget_add_child_v1(parent, child) ==
+                           PLAINROOT_UI_RESULT_OK,
+                   message);
+  };
+  if (!require(list_host != nullptr && adaptive_row != nullptr &&
+                   device_row != nullptr && device_label != nullptr &&
+                   device_actions != nullptr && open_action != nullptr,
+               "responsive list row widgets are created") ||
+      !attach(list_host, adaptive_row, "attach responsive list item") ||
+      !attach(adaptive_row, device_row, "attach adaptive list row") ||
+      !attach(device_row, device_label, "attach device label") ||
+      !attach(device_row, device_actions, "attach row actions") ||
+      !attach(device_actions, open_action, "attach row action button") ||
+      plainroot_ui_context_set_root_v1(ui, list_host) !=
+          PLAINROOT_UI_RESULT_OK)
+    return 1;
+  const auto check_storage_row = [&](float width, float height, bool compact,
+                                     const char* message) {
+    if (!layout(ui, 0, 0, width, height)) return false;
+    const auto row = bounds(adaptive_row);
+    const auto label = bounds(device_label);
+    const auto action = bounds(open_action);
+    if (compact)
+      return require(row.height > 56.0F &&
+                         action.y >= label.y + label.height &&
+                         action.y + action.height <= row.y + row.height,
+                     message);
+    return require(action.x >= label.x + label.width &&
+                       action.y + action.height <= row.y + row.height,
+                   message);
+  };
+  if (!check_storage_row(253, 120, true,
+                         "narrow list item grows to fit its action") ||
+      !check_storage_row(390, 844, true,
+                         "phone portrait list item fits compact content") ||
+      !check_storage_row(844, 390, false,
+                         "phone landscape list item reflows to a row") ||
+      !check_storage_row(768, 1024, false,
+                         "tablet portrait list item fits expanded content") ||
+      !check_storage_row(1024, 768, false,
+                         "tablet landscape list item fits expanded content") ||
+      !check_storage_row(1366, 768, false,
+                         "laptop list item fits expanded content") ||
+      !check_storage_row(768, 1366, false,
+                         "laptop portrait list item fits expanded content"))
     return 1;
 
   auto* split = plainroot_ui_split_pane_create_v1(

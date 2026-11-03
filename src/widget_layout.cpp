@@ -15,6 +15,10 @@ using Stage = plainroot_ui_layout_stage;
 
 bool needs_width_aware_height(const plainroot_ui_widget* widget) {
   if (widget == nullptr) return false;
+  if (widget->role == PLAINROOT_UI_WIDGET_LIST ||
+      widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM)
+    return std::any_of(widget->children.begin(), widget->children.end(),
+                       needs_width_aware_height);
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
     return widget->horizontal_scroll_only;
   if (widget->adaptive_axis_enabled) return true;

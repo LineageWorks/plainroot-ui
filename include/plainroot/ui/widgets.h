@@ -767,6 +767,12 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
  * surface; outlined buttons use the surface with a visible border. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(
     plainroot_ui_widget *button, uint32_t style);
+/* Button labels are centered by default. START and END follow the effective
+ * text direction; STRETCH is not supported for button text. Applies to regular
+ * and split buttons. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_button_set_text_alignment_v1(plainroot_ui_widget *button,
+                                          uint32_t alignment);
 /* Pagination is a standalone horizontal widget with localized Previous and
  * Next buttons and a current-page indicator. Page indices are zero-based.
  * The indicator displays "0 / 0" when there are no pages. The caller supplies

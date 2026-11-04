@@ -18,6 +18,20 @@ plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_button_set_text_alignment_v1(
+    plainroot_ui_widget* button, uint32_t alignment) {
+  if (button == nullptr ||
+      (button->role != PLAINROOT_UI_WIDGET_BUTTON &&
+       button->role != PLAINROOT_UI_WIDGET_SPLIT_BUTTON) ||
+      alignment < PLAINROOT_UI_ALIGN_START ||
+      alignment > PLAINROOT_UI_ALIGN_END ||
+      !plainroot::ui::widgets::owns_widget(button->owner, button))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  button->button_text_alignment = alignment;
+  plainroot::ui::widgets::mark_dirty(button->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_widget* plainroot_ui_split_button_create_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn primary,

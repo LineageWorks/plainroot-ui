@@ -1603,16 +1603,30 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
             PLAINROOT_UI_TEXT_RTL;
     const float content_left = pad_left + (split_rtl ? split_reserve : 0.0F);
     const float content_right = pad_right + (!split_rtl ? split_reserve : 0.0F);
-    const float text_x = content_left + std::max(0.0F,
-        (widget->bounds.width - content_left - content_right -
-         widget->text_metrics.advance_x) * 0.5F);
+    const auto& content_metrics = widget->field_mode == 2
+        ? widget->display_metrics : widget->text_metrics;
+    const float text_width = std::abs(content_metrics.advance_x);
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const bool align_logical_start =
+        widget->button_text_alignment == PLAINROOT_UI_ALIGN_START;
+    const bool align_end = align_logical_start && rtl;
+    float text_x = content_left + std::max(0.0F,
+        (widget->bounds.width - content_left - content_right - text_width) *
+            0.5F);
+    if (align_logical_start)
+      text_x = rtl ? content_right : content_left;
+    else if (widget->button_text_alignment == PLAINROOT_UI_ALIGN_END)
+      text_x = rtl ? content_left
+                   : std::max(content_left,
+                         widget->bounds.width - content_right - text_width);
     const float content_opacity = widget->enabled ? 1.0F : 0.38F;
     if (!emit_text_layout(context, widget, commands, foreground,
                           widget->field_mode == 2 ? widget->display_layout
                                                   : widget->text_layout,
                           widget->field_mode == 2 ? widget->display_metrics
                                                   : widget->text_metrics,
-                          text_x, false, content_opacity))
+                          text_x, align_end, content_opacity))
       return false;
     if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {
       const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==

@@ -216,6 +216,7 @@ struct plainroot_ui_widget {
   uint32_t image_source_height = 0;
   uint32_t image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
+  uint32_t button_text_alignment = PLAINROOT_UI_ALIGN_CENTER;
   bool icon_button = false;
   bool navigation_drawer = false;
   bool navigation_drawer_compact = false;

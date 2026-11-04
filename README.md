@@ -49,8 +49,10 @@ Text fields support UTF-8 insertion, cursor movement, drag selection,
 double-click word selection, deletion, and bounded byte length. Checkboxes
 and switches toggle with Space/Enter or a pointer click. Buttons default to the
 raised accent style with a single drop shadow, and can use flat or outlined
-presentation. Outlined buttons use a higher-contrast two-logical-unit border
-and surface fill. Rounded widget surfaces inherit the theme's control radius;
+presentation. Their labels are centered by default; regular and split buttons
+can opt into logical start or end alignment for scannable list entries. Outlined
+buttons use a higher-contrast two-logical-unit border and surface fill. Rounded
+widget surfaces inherit the theme's control radius;
 applications can set or reset a per-widget radius in logical units. Built-in
 themes use an eight-unit control corner radius.
 Split buttons

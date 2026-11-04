@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.26.0',
+  version: '0.27.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -190,6 +190,15 @@ input_handling_test = executable(
   include_directories: [include_directories('include'), test_support],
 )
 test('UI input handled reporting', input_handling_test)
+
+button_text_alignment_test = executable(
+  'plainroot-ui-button-text-alignment-tests',
+  'tests/button_text_alignment_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI button text alignment', button_text_alignment_test)
 
 widget_lifetime_test = executable(
   'plainroot-ui-widget-lifetime-tests',

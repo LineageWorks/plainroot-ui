@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 
 namespace {
 
@@ -173,6 +175,40 @@ plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v3(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *theme = value;
   return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_theme_parse_bundle_json_v1(
+    const char* json_utf8, size_t json_length, uint32_t variant,
+    plainroot_ui_theme_v5* theme) {
+  if (json_utf8 == nullptr || json_length == 0 || theme == nullptr ||
+      theme->struct_size < sizeof(*theme) ||
+      variant > PLAINROOT_UI_THEME_VARIANT_DARK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (variant == PLAINROOT_UI_THEME_VARIANT_FOLLOW_ACTIVE)
+    return plainroot_ui_theme_parse_json_v3(json_utf8, json_length, theme);
+
+  json_error_t error{};
+  auto document = plainroot::ui::theme_json::parse(json_utf8, json_length,
+                                                   &error);
+  if (!document)
+    return plainroot::ui::theme_json::out_of_memory(error)
+        ? PLAINROOT_UI_RESULT_OUT_OF_MEMORY
+        : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (!json_is_object(document.get()))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const char* member = variant == PLAINROOT_UI_THEME_VARIANT_LIGHT
+                           ? "ui_theme_light"
+                           : "ui_theme_dark";
+  const auto* selected = json_object_get(document.get(), member);
+  if (!json_is_object(selected))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  char* serialized = json_dumps(selected, JSON_COMPACT);
+  if (serialized == nullptr)
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  const auto result = plainroot_ui_theme_parse_json_v3(
+      serialized, std::strlen(serialized), theme);
+  std::free(serialized);
+  return result;
 }
 
 }  // extern "C"

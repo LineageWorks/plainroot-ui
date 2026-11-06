@@ -153,6 +153,12 @@ typedef struct plainroot_ui_theme_v5 {
   float status_colors[PLAINROOT_UI_STATUS_COLOR_ROLE_COUNT_V5][4];
 } plainroot_ui_theme_v5;
 
+typedef enum plainroot_ui_theme_variant_v1 {
+  PLAINROOT_UI_THEME_VARIANT_FOLLOW_ACTIVE = 0,
+  PLAINROOT_UI_THEME_VARIANT_LIGHT = 1,
+  PLAINROOT_UI_THEME_VARIANT_DARK = 2,
+} plainroot_ui_theme_variant_v1;
+
 /* Motion policy semantics for animation implementations using this theme:
  * motion_scale is a duration multiplier (1 is normal speed, values above 1
  * are slower, values between 0 and 1 are faster, and 0 snaps to the target).
@@ -201,6 +207,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v2(
  * preset defaults, preserving compatibility with existing snapshots. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_parse_json_v3(
     const char *json_utf8, size_t json_length, plainroot_ui_theme_v5 *theme);
+/* Parse an appearance theme bundle. FOLLOW_ACTIVE reads `ui_theme`; LIGHT and
+ * DARK read `ui_theme_light` and `ui_theme_dark`, respectively. The bundle is
+ * validated before the output is changed. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_theme_parse_bundle_json_v1(
+    const char *json_utf8, size_t json_length, uint32_t variant,
+    plainroot_ui_theme_v5 *theme);
 
 #ifdef __cplusplus
 }

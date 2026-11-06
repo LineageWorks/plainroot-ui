@@ -9,12 +9,12 @@ using ui_test::require;
 
 namespace {
 
-std::string theme_json(const char* motion_scheme) {
+std::string theme_json(const char* motion_scheme, float red = 0.1F) {
   std::ostringstream json;
   json << R"({"schema_version":1,"font_size":16,"line_height":1.4,"spacing":8,"control_radius":8,"focus_width":2,"motion_scale":1,"reduced_motion":false,"spacing_scale":[0,4,8,12,16,24,32,48],"colors":[)";
   for (uint32_t role = 0; role < PLAINROOT_UI_COLOR_ROLE_COUNT_V3; ++role) {
     if (role != 0) json << ',';
-    json << "[0.1,0.2,0.3,1]";
+    json << '[' << red << ",0.2,0.3,1]";
   }
   json << ']';
   if (motion_scheme != nullptr)
@@ -88,6 +88,56 @@ int main() {
                        PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
                    parsed.motion_scheme == previous_scheme,
                "invalid schemes reject without changing the output theme"))
+    return 1;
+
+  const auto active_snapshot = theme_json(nullptr, 0.1F);
+  const auto light_snapshot = theme_json(nullptr, 0.7F);
+  const auto dark_snapshot = theme_json(nullptr, 0.2F);
+  const std::string bundle = "{\"ui_theme\":" + active_snapshot +
+      ",\"ui_theme_light\":" + light_snapshot +
+      ",\"ui_theme_dark\":" + dark_snapshot + "}";
+  plainroot_ui_theme_v5 bundled{};
+  bundled.struct_size = sizeof(bundled);
+  if (!require(plainroot_ui_theme_parse_bundle_json_v1(
+                   bundle.data(), bundle.size(),
+                   PLAINROOT_UI_THEME_VARIANT_FOLLOW_ACTIVE, &bundled) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0],
+                       0.1F, 0.001F),
+               "bundle parser selects the active snapshot"))
+    return 1;
+  if (!require(plainroot_ui_theme_parse_bundle_json_v1(
+                   bundle.data(), bundle.size(),
+                   PLAINROOT_UI_THEME_VARIANT_LIGHT, &bundled) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0],
+                       0.7F, 0.001F) &&
+                   plainroot_ui_theme_parse_bundle_json_v1(
+                       bundle.data(), bundle.size(),
+                       PLAINROOT_UI_THEME_VARIANT_DARK, &bundled) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0],
+                       0.2F, 0.001F),
+               "bundle parser selects explicit light and dark snapshots"))
+    return 1;
+  const float previous_primary =
+      bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0];
+  const std::string incomplete_bundle =
+      "{\"ui_theme\":" + active_snapshot + "}";
+  if (!require(plainroot_ui_theme_parse_bundle_json_v1(
+                   incomplete_bundle.data(), incomplete_bundle.size(),
+                   PLAINROOT_UI_THEME_VARIANT_LIGHT, &bundled) ==
+                       PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0],
+                       previous_primary, 0.001F) &&
+                   plainroot_ui_theme_parse_bundle_json_v1(
+                       bundle.data(), bundle.size(), 99, &bundled) ==
+                       PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "missing variants and unknown IDs reject without mutation"))
     return 1;
 
   plainroot_ui_motion_spring_v1 invalid_spring{};

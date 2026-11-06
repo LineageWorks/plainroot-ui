@@ -48,20 +48,28 @@ bool emit_custom_widget_internal(plainroot_ui_context* context,
     // A target clear changes global renderer state and cannot be widget-clipped.
     // Custom drawing must use a rectangle for its local background.
     if (command.base.type == PLAINROOT_RENDER_COMMAND_CLEAR_COLOR) return false;
-    auto command_clip = clip;
-    if (command.base.has_clip != 0) {
-      const plainroot_ui_rect_v1 supplied{
-          sizeof(supplied), command.base.clip_x, command.base.clip_y,
-          command.base.clip_width, command.base.clip_height};
-      command_clip = intersect(command_clip, supplied);
+    // Transform markers carry scope state, not pixels, and their render
+    // contract requires all geometry/clip fields to remain zero. The widget
+    // clip belongs on drawable commands inside the scope.
+    const bool transform_scope =
+        command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_TRANSFORM ||
+        command.base.type == PLAINROOT_RENDER_COMMAND_POP_TRANSFORM;
+    if (!transform_scope) {
+      auto command_clip = clip;
+      if (command.base.has_clip != 0) {
+        const plainroot_ui_rect_v1 supplied{
+            sizeof(supplied), command.base.clip_x, command.base.clip_y,
+            command.base.clip_width, command.base.clip_height};
+        command_clip = intersect(command_clip, supplied);
+      }
+      // Render validators reject empty clips. Omit an invisible command instead.
+      if (command_clip.width <= 0.0F || command_clip.height <= 0.0F) continue;
+      command.base.has_clip = 1;
+      command.base.clip_x = command_clip.x;
+      command.base.clip_y = command_clip.y;
+      command.base.clip_width = command_clip.width;
+      command.base.clip_height = command_clip.height;
     }
-    // Render validators reject empty clips. Omit an invisible command instead.
-    if (command_clip.width <= 0.0F || command_clip.height <= 0.0F) continue;
-    command.base.has_clip = 1;
-    command.base.clip_x = command_clip.x;
-    command.base.clip_y = command_clip.y;
-    command.base.clip_width = command_clip.width;
-    command.base.clip_height = command_clip.height;
     if (!plainroot_render_command_list_v2_emit(commands, &command)) return false;
   }
   return true;

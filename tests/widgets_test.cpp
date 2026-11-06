@@ -1,5 +1,6 @@
 #include "test_support.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -55,6 +56,39 @@ int emit_custom_path(void* data, const plainroot_ui_rect_v1* bounds,
   command.base.spectrum = path;
   command.base.spectrum_count = 28;
   return plainroot_render_command_list_v2_emit(commands, &command);
+}
+
+int emit_custom_transform(void* data, const plainroot_ui_rect_v1* bounds,
+                          const plainroot_ui_theme_v1* theme,
+                          plainroot_render_command_list_v2* commands) {
+  if (data == nullptr || bounds == nullptr || theme == nullptr ||
+      commands == nullptr)
+    return 0;
+  ++static_cast<PathCallbackState*>(data)->calls;
+  plainroot_render_command_v2 push{};
+  push.struct_size = sizeof(push);
+  push.base.struct_size = sizeof(push.base);
+  push.base.type = PLAINROOT_RENDER_COMMAND_PUSH_TRANSFORM;
+  push.uv[0] = 1.0F;
+  push.uv[3] = 1.0F;
+  plainroot_render_command_v2 rectangle{};
+  rectangle.struct_size = sizeof(rectangle);
+  rectangle.base.struct_size = sizeof(rectangle.base);
+  rectangle.base.type = PLAINROOT_RENDER_COMMAND_RECTANGLE;
+  rectangle.base.x = bounds->x;
+  rectangle.base.y = bounds->y;
+  rectangle.base.width = std::min(20.0F, bounds->width);
+  rectangle.base.height = std::min(20.0F, bounds->height);
+  std::copy(std::begin(theme->colors[PLAINROOT_UI_COLOR_ACCENT]),
+            std::end(theme->colors[PLAINROOT_UI_COLOR_ACCENT]),
+            std::begin(rectangle.base.color));
+  plainroot_render_command_v2 pop{};
+  pop.struct_size = sizeof(pop);
+  pop.base.struct_size = sizeof(pop.base);
+  pop.base.type = PLAINROOT_RENDER_COMMAND_POP_TRANSFORM;
+  return plainroot_render_command_list_v2_emit(commands, &push) &&
+         plainroot_render_command_list_v2_emit(commands, &rectangle) &&
+         plainroot_render_command_list_v2_emit(commands, &pop);
 }
 
 bool click(plainroot_ui_context* context, plainroot_ui_widget* widget) {
@@ -490,6 +524,58 @@ int main() {
   plainroot_render_command_list_v2_destroy(scroll_commands);
   if (!require(found_clipped_path,
                "path payload survives UI emission and is clipped to scroll viewport"))
+    return 1;
+
+  PathCallbackState transform_callback;
+  if (!require(plainroot_ui_widget_set_render_callback_v1(
+                   content, emit_custom_transform, &transform_callback) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "attaches a custom transform renderer to scroll content") ||
+      !layout(ui, 0, 0, 180, 80))
+    return 1;
+  scroll_commands = plainroot_render_command_list_v2_create();
+  if (!require(scroll_commands != nullptr,
+               "creates commands for a scroll-clipped transform"))
+    return 1;
+  const auto transform_result = plainroot_ui_context_emit_v1(ui, scroll_commands);
+  if (!require(transform_result == PLAINROOT_UI_RESULT_OK &&
+                   transform_callback.calls == 1,
+               "custom transform renders through the scroll area")) {
+    plainroot_render_command_list_v2_destroy(scroll_commands);
+    return 1;
+  }
+  bool found_transform_push = false;
+  bool found_transform_pop = false;
+  bool found_clipped_transform_draw = false;
+  for (size_t index = 0;
+       index < plainroot_render_command_list_v2_count(scroll_commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(scroll_commands, index,
+                                             &command))
+      continue;
+    if (command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_TRANSFORM) {
+      found_transform_push = command.base.has_clip == 0 &&
+          plainroot_render_command_v2_validate(&command) == 1;
+    } else if (command.base.type == PLAINROOT_RENDER_COMMAND_POP_TRANSFORM) {
+      found_transform_pop = command.base.has_clip == 0 &&
+          plainroot_render_command_v2_validate(&command) == 1;
+    } else if (command.base.type == PLAINROOT_RENDER_COMMAND_RECTANGLE) {
+      found_clipped_transform_draw |= command.base.width == 20.0F &&
+          command.base.height == 20.0F && command.base.has_clip == 1 &&
+          command.base.clip_x >= viewport.x &&
+          command.base.clip_y >= viewport.y &&
+          command.base.clip_x + command.base.clip_width <=
+              viewport.x + viewport.width &&
+          command.base.clip_y + command.base.clip_height <=
+              viewport.y + viewport.height;
+    }
+  }
+  plainroot_render_command_list_v2_destroy(scroll_commands);
+  if (!require(found_transform_push && found_transform_pop &&
+                   found_clipped_transform_draw,
+               "transform scopes stay unclipped while drawing keeps widget clip"))
     return 1;
 
   auto* vertical_scroll = plainroot_ui_vertical_scroll_area_create_v1(

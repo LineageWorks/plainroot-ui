@@ -12,12 +12,49 @@ struct CallbackState {
   int value_changes = 0;
 };
 
+struct PathCallbackState {
+  uint32_t calls = 0;
+};
+
 void button_activated(void* data, plainroot_ui_widget*) {
   ++static_cast<CallbackState*>(data)->button_activations;
 }
 
 void value_changed(void* data, plainroot_ui_widget*) {
   ++static_cast<CallbackState*>(data)->value_changes;
+}
+
+int emit_custom_path(void* data, const plainroot_ui_rect_v1* bounds,
+                     const plainroot_ui_theme_v1* theme,
+                     plainroot_render_command_list_v2* commands) {
+  if (data == nullptr || bounds == nullptr || theme == nullptr ||
+      commands == nullptr)
+    return 0;
+  ++static_cast<PathCallbackState*>(data)->calls;
+  const double path[] = {
+      PLAINROOT_RENDER_PATH_MOVE_TO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      PLAINROOT_RENDER_PATH_LINE_TO, bounds->width, 0.0, 0.0, 0.0, 0.0, 0.0,
+      PLAINROOT_RENDER_PATH_LINE_TO, bounds->width, bounds->height,
+      0.0, 0.0, 0.0, 0.0,
+      PLAINROOT_RENDER_PATH_CLOSE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+  };
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_PATH_FILL;
+  command.base.x = bounds->x;
+  command.base.y = bounds->y;
+  command.base.width = bounds->width;
+  command.base.height = bounds->height;
+  command.base.color[0] = theme->colors[PLAINROOT_UI_COLOR_ACCENT][0];
+  command.base.color[1] = theme->colors[PLAINROOT_UI_COLOR_ACCENT][1];
+  command.base.color[2] = theme->colors[PLAINROOT_UI_COLOR_ACCENT][2];
+  command.base.color[3] = theme->colors[PLAINROOT_UI_COLOR_ACCENT][3];
+  command.base.bar_count = 4;
+  command.base.bar_channel = PLAINROOT_RENDER_PATH_FILL_NONZERO;
+  command.base.spectrum = path;
+  command.base.spectrum_count = 28;
+  return plainroot_render_command_list_v2_emit(commands, &command);
 }
 
 bool click(plainroot_ui_context* context, plainroot_ui_widget* widget) {
@@ -411,6 +448,48 @@ int main() {
                    PLAINROOT_UI_RESULT_OK,
                "wheel-adjusted offset can be read") ||
       !require(scroll_y > 25, "pointer wheel input scrolls the content"))
+    return 1;
+
+  PathCallbackState path_callback;
+  if (!require(plainroot_ui_widget_set_render_callback_v1(
+                   content, emit_custom_path, &path_callback) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "attaches a custom path renderer to scroll content") ||
+      !layout(ui, 0, 0, 180, 80))
+    return 1;
+  auto* scroll_commands = plainroot_render_command_list_v2_create();
+  if (!require(scroll_commands != nullptr,
+               "creates commands for a scroll-clipped path") ||
+      !require(plainroot_ui_context_emit_v1(ui, scroll_commands) ==
+                   PLAINROOT_UI_RESULT_OK && path_callback.calls == 1,
+               "custom path renders through the scroll area")) {
+    plainroot_render_command_list_v2_destroy(scroll_commands);
+    return 1;
+  }
+  bool found_clipped_path = false;
+  const auto viewport = bounds(scroll);
+  for (size_t index = 0;
+       index < plainroot_render_command_list_v2_count(scroll_commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(scroll_commands, index,
+                                             &command) ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_PATH_FILL)
+      continue;
+    found_clipped_path = command.base.has_clip == 1 &&
+        command.base.spectrum_count == 28 &&
+        command.base.clip_x >= viewport.x &&
+        command.base.clip_y >= viewport.y &&
+        command.base.clip_x + command.base.clip_width <=
+            viewport.x + viewport.width &&
+        command.base.clip_y + command.base.clip_height <=
+            viewport.y + viewport.height &&
+        plainroot_render_command_v2_validate(&command) == 1;
+  }
+  plainroot_render_command_list_v2_destroy(scroll_commands);
+  if (!require(found_clipped_path,
+               "path payload survives UI emission and is clipped to scroll viewport"))
     return 1;
 
   auto* vertical_scroll = plainroot_ui_vertical_scroll_area_create_v1(

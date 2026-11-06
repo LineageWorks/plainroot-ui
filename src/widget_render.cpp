@@ -1202,20 +1202,55 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     control.y += outline;
     control.width = std::max(0.0F, control.width - outline * 2.0F);
     control.height = std::max(0.0F, control.height - outline * 2.0F);
-    const float text_edge_inset =
-        plainroot::ui::widgets::text_direction_internal(widget) ==
-                PLAINROOT_UI_TEXT_RTL
-        ? plainroot::ui::widgets::styled_padding_internal(
-              widget, 2, plainroot::ui::widgets::spacing_token_internal(
-                  context, PLAINROOT_UI_SPACE_4)) + 28.0F
-        : plainroot::ui::widgets::styled_padding_internal(
-              widget, 0, plainroot::ui::widgets::spacing_token_internal(
-                  context, PLAINROOT_UI_SPACE_4));
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float pad_left =
+        plainroot::ui::widgets::styled_padding_internal(
+            widget, 0, plainroot::ui::widgets::spacing_token_internal(
+                context, PLAINROOT_UI_SPACE_4));
+    const float pad_right =
+        plainroot::ui::widgets::styled_padding_internal(
+            widget, 2, plainroot::ui::widgets::spacing_token_internal(
+                context, PLAINROOT_UI_SPACE_4));
+    const float text_edge_inset = outline + (rtl ? pad_right : pad_left);
+    const float text_width = std::max(0.0F,
+        control.width - pad_left - pad_right -
+        plainroot::ui::widgets::kDropdownIndicatorReserve);
+    auto* text_layout = widget->text_layout;
+    const auto* text_metrics = &widget->text_metrics;
+    if (widget->text_metrics.advance_x > text_width &&
+        widget->ellipsis_layout != nullptr) {
+      text_layout = widget->ellipsis_layout;
+      text_metrics = &widget->ellipsis_metrics;
+    }
+    const float text_left = control.x + (rtl
+        ? pad_left + plainroot::ui::widgets::kDropdownIndicatorReserve
+        : pad_left);
+    plainroot_ui_rect_v1 text_clip{sizeof(text_clip), text_left, control.y,
+        text_width, control.height};
     if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, control,
-                   std::max(0.0F, widget_corner_radius(widget) - outline)) ||
-        !emit_text(context, widget, commands, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-                   text_edge_inset, true))
+                   std::max(0.0F, widget_corner_radius(widget) - outline)))
       return false;
+    const bool previous_has_clip = context->has_active_clip;
+    const plainroot_ui_rect_v1 previous_clip = context->active_clip;
+    if (previous_has_clip) {
+      const float right = std::min(text_clip.x + text_clip.width,
+                                   previous_clip.x + previous_clip.width);
+      const float bottom = std::min(text_clip.y + text_clip.height,
+                                    previous_clip.y + previous_clip.height);
+      text_clip.x = std::max(text_clip.x, previous_clip.x);
+      text_clip.y = std::max(text_clip.y, previous_clip.y);
+      text_clip.width = std::max(0.0F, right - text_clip.x);
+      text_clip.height = std::max(0.0F, bottom - text_clip.y);
+    }
+    context->has_active_clip = true;
+    context->active_clip = text_clip;
+    const bool text_emitted = emit_text_layout(
+        context, widget, commands, PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+        text_layout, *text_metrics, text_edge_inset, true);
+    context->has_active_clip = previous_has_clip;
+    context->active_clip = previous_clip;
+    if (!text_emitted) return false;
     const float center_x =
         plainroot::ui::widgets::text_direction_internal(widget) ==
                 PLAINROOT_UI_TEXT_RTL

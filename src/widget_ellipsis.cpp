@@ -9,7 +9,8 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width) {
   if (widget == nullptr ||
       (widget->role != PLAINROOT_UI_WIDGET_LABEL &&
-       widget->role != PLAINROOT_UI_WIDGET_TAB))
+       widget->role != PLAINROOT_UI_WIDGET_TAB &&
+       widget->role != PLAINROOT_UI_WIDGET_DROPDOWN))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const uint32_t text_direction = text_direction_internal(widget);
   if (widget->text_layout_direction != text_direction) {

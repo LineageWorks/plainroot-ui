@@ -1,5 +1,9 @@
 #include "test_support.hpp"
 
+#include <plainroot/render/text.h>
+
+#include <cmath>
+
 using namespace ui_test;
 
 namespace {
@@ -42,6 +46,70 @@ bool has_value(plainroot_ui_widget* dropdown, int32_t expected) {
   return require(plainroot_ui_dropdown_get_value_v1(dropdown, &value, &has) ==
                      PLAINROOT_UI_RESULT_OK && has == 1 && value == expected,
                  "dropdown reports its selected option");
+}
+
+bool long_selected_label_fits(uint32_t direction) {
+  Context context(direction);
+  if (!require(static_cast<bool>(context),
+               "creates long-label dropdown context"))
+    return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  constexpr char source_name[] =
+      "Output monitor — 400 Series Chipset Audio Controller Speaker";
+  auto* dropdown = plainroot_ui_dropdown_create_v1(
+      ui, "Choose source", 13, 0.0F, nullptr, nullptr);
+  auto* option = plainroot_ui_list_box_option_create_v1(
+      ui, source_name, sizeof(source_name) - 1, 1, 0.0F);
+  if (!require(root != nullptr && dropdown != nullptr && option != nullptr,
+               "creates long-label dropdown widgets") ||
+      !add(dropdown, option) || !add(root, dropdown) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_dropdown_set_value_v1(dropdown, 1) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 180.0F, 64.0F))
+    return false;
+
+  const auto rect = bounds(dropdown);
+  constexpr float padding = 16.0F;
+  constexpr float indicator_reserve = 28.0F;
+  const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
+  const float text_left = rect.x + padding + (rtl ? indicator_reserve : 0.0F);
+  const float text_right = rect.x + rect.width - padding -
+                           (rtl ? 0.0F : indicator_reserve);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates long-label render list"))
+    return false;
+  const auto emitted = plainroot_ui_context_emit_v1(ui, commands);
+  bool found_text = false;
+  bool fits = emitted == PLAINROOT_UI_RESULT_OK;
+  for (size_t index = 0;
+       fits && index < plainroot_render_command_list_v2_count(commands);
+       ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT)
+      continue;
+    plainroot_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    if (command.layout == nullptr ||
+        !plainroot_render_text_layout_metrics_v1(command.layout, &metrics)) {
+      fits = false;
+      break;
+    }
+    found_text = true;
+    fits = command.base.has_clip == 1 &&
+        command.base.clip_x >= text_left - 0.01F &&
+        command.base.clip_x + command.base.clip_width <= text_right + 0.01F &&
+        command.base.x >= text_left - 0.01F &&
+        command.base.x + std::abs(metrics.advance_x) <= text_right + 0.01F;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return require(fits && found_text,
+                 rtl ? "RTL dropdown label stays clear of the leading arrow"
+                     : "LTR dropdown label stays clear of the trailing arrow");
 }
 
 }  // namespace
@@ -197,6 +265,9 @@ int main() {
     return 1;
   }
   plainroot_render_command_list_v2_destroy(commands);
+  if (!long_selected_label_fits(PLAINROOT_UI_TEXT_LTR) ||
+      !long_selected_label_fits(PLAINROOT_UI_TEXT_RTL))
+    return 1;
   std::cout << "UI dropdown menu tests passed\n";
   return 0;
 }

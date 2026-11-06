@@ -506,6 +506,7 @@ const unsigned char* bundled_icon_font_data(size_t* size) noexcept;
 inline constexpr float kScrollBarSize = 10.0F;
 inline constexpr float kScrollBarEndMargin = 4.0F;
 inline constexpr float kTextAreaScrollBarGutter = 14.0F;
+inline constexpr float kDropdownIndicatorReserve = 28.0F;
 
 plainroot_ui_style_declarations_v1 resolve_style_internal(
     const plainroot_ui_widget* widget);

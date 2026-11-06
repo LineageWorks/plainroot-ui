@@ -1091,10 +1091,28 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     for (const auto& [widget, rect] : staged) {
-      if (widget->role != PLAINROOT_UI_WIDGET_LABEL) continue;
+      if (widget->role != PLAINROOT_UI_WIDGET_LABEL &&
+          widget->role != PLAINROOT_UI_WIDGET_DROPDOWN)
+        continue;
+      float available_width = rect.width;
+      if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
+        const float outline = context->focused == widget
+            ? std::max(2.0F, context->theme.focus_width) : 0.0F;
+        const float pad_left =
+            plainroot::ui::widgets::styled_padding_internal(
+                widget, 0, plainroot::ui::widgets::spacing_token_internal(
+                    context, PLAINROOT_UI_SPACE_4));
+        const float pad_right =
+            plainroot::ui::widgets::styled_padding_internal(
+                widget, 2, plainroot::ui::widgets::spacing_token_internal(
+                    context, PLAINROOT_UI_SPACE_4));
+        available_width = std::max(0.0F, rect.width - 2.0F * outline -
+            pad_left - pad_right -
+            plainroot::ui::widgets::kDropdownIndicatorReserve);
+      }
       const auto result =
           plainroot::ui::widgets::update_label_ellipsis_internal(
-              widget, rect.width);
+              widget, available_width);
       if (result != PLAINROOT_UI_RESULT_OK) return result;
     }
     for (const auto& [widget, rect] : staged) {

@@ -791,6 +791,53 @@ int main() {
                "refreshing the same snackbar does not announce it twice"))
     return 1;
 
+  plainroot_ui_event_v1 escape{};
+  escape.struct_size = sizeof(escape);
+  escape.type = PLAINROOT_UI_EVENT_KEY_DOWN;
+  escape.key = PLAINROOT_UI_KEY_ESCAPE;
+  uint8_t escape_handled = 0U;
+  if (!require(plainroot_ui_context_handle_event_v2(
+                   ui, &escape, &escape_handled) == PLAINROOT_UI_RESULT_OK &&
+                   escape_handled == 1U,
+               "Escape dismisses an active snackbar") ||
+      !require(plainroot_ui_context_show_snackbar_v1(ui, snackbar) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "a dismissed snackbar can be shown again"))
+    return 1;
+  accessibility_event = {};
+  accessibility_event.struct_size = sizeof(accessibility_event);
+  if (!require(plainroot_ui_context_next_accessibility_event_v1(
+                   ui, &accessibility_event) == PLAINROOT_UI_RESULT_OK &&
+                   accessibility_event.changes ==
+                       PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT &&
+                   accessibility_event.priority ==
+                       PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE,
+               "showing a snackbar after Escape announces it again"))
+    return 1;
+
+  CallbackState snackbar_action_state{};
+  constexpr char undo_label[] = "Undo";
+  auto* action_snackbar = plainroot_ui_snackbar_create_v1(
+      ui, "Profile saved", 13, undo_label, sizeof(undo_label) - 1U,
+      button_activated, &snackbar_action_state);
+  if (!require(action_snackbar != nullptr,
+               "creates a snackbar with an action") ||
+      !drain_accessibility_events(ui) ||
+      !require(plainroot_ui_context_show_snackbar_v1(ui, action_snackbar) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "shows the snackbar with an action") ||
+      !layout(ui, 0, 0, 420, 1800))
+    return 1;
+  const plainroot_ui_widget* action_button = nullptr;
+  if (!require(plainroot_ui_widget_accessibility_child_at_v1(
+                   action_snackbar, 1U, &action_button) ==
+                   PLAINROOT_UI_RESULT_OK && action_button != nullptr,
+               "finds the snackbar action button") ||
+      !click(ui, const_cast<plainroot_ui_widget*>(action_button)) ||
+      !require(snackbar_action_state.button_activations == 1,
+               "activating the snackbar action invokes its callback"))
+    return 1;
+
   if (!progress_accessibility_and_motion()) return 1;
 
   std::cout << "UI widget and control tests passed\n";

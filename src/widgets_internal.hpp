@@ -79,6 +79,11 @@ struct plainroot_ui_table_row_data {
   std::vector<plainroot_ui_table_text_data> cells;
 };
 
+struct plainroot_ui_responsive_rule_data {
+  plainroot_ui_widget* branch = nullptr;
+  plainroot_ui_responsive_rule_v1 rule{};
+};
+
 struct plainroot_ui_tree_state;
 
 struct plainroot_ui_cached_text {
@@ -149,6 +154,10 @@ struct plainroot_ui_widget {
   plainroot_ui_pagination_page_changed_fn pagination_changed = nullptr;
   void* pagination_user_data = nullptr;
   uint32_t active_index = 0;
+  bool responsive_view_enabled = false;
+  plainroot_ui_widget* responsive_default_branch = nullptr;
+  plainroot_ui_widget* responsive_saved_focus = nullptr;
+  std::vector<plainroot_ui_responsive_rule_data> responsive_rules;
   uint32_t outgoing_view_index = 0;
   plainroot_ui_transition_state_v1 view_transition{};
   plainroot_ui_motion_state_v1 view_transition_motion{};
@@ -547,6 +556,12 @@ bool owns_widget(const plainroot_ui_context* context,
 bool is_container(const plainroot_ui_widget* widget);
 bool disclosure_header_action_visible_internal(
     const plainroot_ui_widget* disclosure);
+void resolve_responsive_views_internal(plainroot_ui_context* context,
+                                       plainroot_ui_widget* root,
+                                       float width, float height);
+void responsive_branch_changed_internal(
+    plainroot_ui_context* context, plainroot_ui_widget* responsive_view,
+    plainroot_ui_widget* old_branch, plainroot_ui_widget* new_branch);
 plainroot_ui_natural_size natural_size_internal(
     const plainroot_ui_widget* widget);
 float minimum_reflow_width_internal(const plainroot_ui_widget* widget);

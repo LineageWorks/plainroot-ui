@@ -6,6 +6,13 @@
 
 namespace {
 
+constexpr uint32_t kMaximumResponsiveRules = 64;
+constexpr uint32_t kResponsiveConstraintMask =
+    PLAINROOT_UI_RESPONSIVE_MIN_WIDTH |
+    PLAINROOT_UI_RESPONSIVE_MAX_WIDTH |
+    PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT |
+    PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT;
+
 bool is_view_switcher(const plainroot_ui_widget* widget) {
   return widget != nullptr &&
       (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
@@ -29,6 +36,59 @@ bool contains_indeterminate_progress(const plainroot_ui_widget* root) {
   for (const auto* child : root->children)
     if (contains_indeterminate_progress(child)) return true;
   return false;
+}
+
+uint32_t width_class_for(float width) {
+  if (width < 600.0F)
+    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  if (width < 840.0F)
+    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_MEDIUM;
+  if (width < 1200.0F)
+    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXPANDED;
+  if (width < 1600.0F)
+    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_LARGE;
+  return PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXTRA_LARGE;
+}
+
+uint32_t height_class_for(float height) {
+  if (height < 480.0F)
+    return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_COMPACT;
+  if (height < 900.0F)
+    return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_MEDIUM;
+  return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_EXPANDED;
+}
+
+bool responsive_rule_matches(const plainroot_ui_responsive_rule_v1& rule,
+                             float width, float height) {
+  if (rule.width_class != PLAINROOT_UI_WINDOW_WIDTH_CLASS_ANY &&
+      rule.width_class != width_class_for(width))
+    return false;
+  if (rule.height_class != PLAINROOT_UI_WINDOW_HEIGHT_CLASS_ANY &&
+      rule.height_class != height_class_for(height))
+    return false;
+  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_WIDTH) != 0U &&
+      width < rule.min_width)
+    return false;
+  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_WIDTH) != 0U &&
+      width >= rule.max_width)
+    return false;
+  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT) != 0U &&
+      height < rule.min_height)
+    return false;
+  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT) != 0U &&
+      height >= rule.max_height)
+    return false;
+  return true;
+}
+
+uint32_t responsive_branch_index(const plainroot_ui_widget* responsive_view,
+                                 const plainroot_ui_widget* branch) {
+  if (responsive_view == nullptr || branch == nullptr) return UINT32_MAX;
+  const auto found = std::find(responsive_view->children.begin(),
+                               responsive_view->children.end(), branch);
+  return found == responsive_view->children.end()
+      ? UINT32_MAX
+      : static_cast<uint32_t>(found - responsive_view->children.begin());
 }
 
 plainroot_ui_result_v1 set_active_transition(
@@ -134,6 +194,70 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
   mark_dirty(switcher->owner);
 }
 
+namespace {
+
+void resolve_responsive_tree(plainroot_ui_context* context,
+                             plainroot_ui_widget* widget, float width,
+                             float height) {
+  if (widget == nullptr || !widget->presence_visible || widget->pending_destroy)
+    return;
+
+  if (widget->responsive_view_enabled) {
+    uint32_t selected = UINT32_MAX;
+    for (const auto& entry : widget->responsive_rules) {
+      if (!responsive_rule_matches(entry.rule, width, height)) continue;
+      selected = responsive_branch_index(widget, entry.branch);
+      if (selected != UINT32_MAX) break;
+    }
+    if (selected == UINT32_MAX && widget->responsive_default_branch != nullptr)
+      selected = responsive_branch_index(widget,
+                                         widget->responsive_default_branch);
+    if (selected != widget->active_index) {
+      auto* old_branch = widget->active_index < widget->children.size()
+          ? widget->children[widget->active_index] : nullptr;
+      auto* new_branch = selected < widget->children.size()
+          ? widget->children[selected] : nullptr;
+      responsive_branch_changed_internal(context, widget, old_branch,
+                                          new_branch);
+      widget->active_index = selected;
+      widget->has_outgoing_view = false;
+      widget->view_transition_animating = false;
+      widget->view_transition_uses_spring = false;
+      if (new_branch != nullptr && contains_indeterminate_progress(new_branch))
+        context->has_active_animations = true;
+      queue_accessibility_change_internal(
+          context, widget->accessibility_id,
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
+      mark_dirty(context);
+    }
+  }
+
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      widget->role == PLAINROOT_UI_WIDGET_TABS) {
+    if (widget->active_index < widget->children.size())
+      resolve_responsive_tree(context, widget->children[widget->active_index],
+                              width, height);
+    return;
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB) {
+    if (!widget->children.empty())
+      resolve_responsive_tree(context, widget->children.front(), width,
+                              height);
+    return;
+  }
+  for (auto* child : widget->children)
+    resolve_responsive_tree(context, child, width, height);
+}
+
+}  // namespace
+
+void resolve_responsive_views_internal(plainroot_ui_context* context,
+                                       plainroot_ui_widget* root,
+                                       float width, float height) {
+  if (context == nullptr || root == nullptr) return;
+  resolve_responsive_tree(context, root, width, height);
+}
+
 void tabs_select_pointer_internal(plainroot_ui_widget* tabs, float x) {
   if (tabs == nullptr || tabs->role != PLAINROOT_UI_WIDGET_TABS ||
       tabs->children.empty() || tabs->bounds.width <= 0.0F)
@@ -161,6 +285,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_view_switcher_get_active_v1(
     const plainroot_ui_widget* switcher, uint32_t* index) {
   if (switcher == nullptr || index == nullptr ||
       switcher->role != PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      switcher->responsive_view_enabled ||
       !plainroot::ui::widgets::owns_widget(switcher->owner, switcher))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *index = switcher->active_index;
@@ -171,6 +296,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_view_switcher_set_active_v1(
     plainroot_ui_widget* switcher, uint32_t index) {
   if (switcher == nullptr ||
       switcher->role != PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      switcher->responsive_view_enabled ||
       !plainroot::ui::widgets::owns_widget(switcher->owner, switcher) ||
       index >= switcher->children.size())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -185,11 +311,121 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_view_switcher_set_active_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+extern "C" plainroot_ui_widget*
+plainroot_ui_responsive_view_create_v1(plainroot_ui_context* context,
+                                       float flex_weight) {
+  auto* widget = plainroot::ui::widgets::create_widget_internal(
+      context, PLAINROOT_UI_WIDGET_VIEW_SWITCHER, flex_weight);
+  if (widget != nullptr) {
+    widget->responsive_view_enabled = true;
+    widget->active_index = UINT32_MAX;
+  }
+  return widget;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_responsive_view_set_default_v1(
+    plainroot_ui_widget* responsive_view, plainroot_ui_widget* branch) {
+  if (responsive_view == nullptr ||
+      !responsive_view->responsive_view_enabled ||
+      !plainroot::ui::widgets::owns_widget(responsive_view->owner,
+                                           responsive_view) ||
+      (branch != nullptr &&
+       (!plainroot::ui::widgets::owns_widget(responsive_view->owner, branch) ||
+        branch->parent != responsive_view || branch->pending_destroy)))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (responsive_view->responsive_default_branch == branch)
+    return PLAINROOT_UI_RESULT_OK;
+  responsive_view->responsive_default_branch = branch;
+  plainroot::ui::widgets::mark_dirty(responsive_view->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_responsive_view_add_rule_v1(
+    plainroot_ui_widget* responsive_view, plainroot_ui_widget* branch,
+    const plainroot_ui_responsive_rule_v1* rule) {
+  if (responsive_view == nullptr || branch == nullptr || rule == nullptr ||
+      !responsive_view->responsive_view_enabled ||
+      !plainroot::ui::widgets::owns_widget(responsive_view->owner,
+                                           responsive_view) ||
+      !plainroot::ui::widgets::owns_widget(responsive_view->owner, branch) ||
+      branch->parent != responsive_view || branch->pending_destroy ||
+      rule->struct_size < sizeof(*rule) ||
+      rule->width_class > PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXTRA_LARGE ||
+      rule->height_class > PLAINROOT_UI_WINDOW_HEIGHT_CLASS_EXPANDED ||
+      (rule->constraint_flags & ~kResponsiveConstraintMask) != 0U ||
+      (rule->constraint_flags == 0U &&
+       rule->width_class == PLAINROOT_UI_WINDOW_WIDTH_CLASS_ANY &&
+       rule->height_class == PLAINROOT_UI_WINDOW_HEIGHT_CLASS_ANY) ||
+      responsive_view->responsive_rules.size() >= kMaximumResponsiveRules)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  const auto finite_nonnegative = [](float value) {
+    return std::isfinite(value) && value >= 0.0F;
+  };
+  if (((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_WIDTH) != 0U &&
+       !finite_nonnegative(rule->min_width)) ||
+      ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_WIDTH) != 0U &&
+       !finite_nonnegative(rule->max_width)) ||
+      ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT) != 0U &&
+       !finite_nonnegative(rule->min_height)) ||
+      ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT) != 0U &&
+       !finite_nonnegative(rule->max_height)) ||
+      ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_WIDTH) != 0U &&
+       (rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_WIDTH) != 0U &&
+       rule->max_width <= rule->min_width) ||
+      ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT) != 0U &&
+       (rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT) != 0U &&
+       rule->max_height <= rule->min_height))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  try {
+    plainroot_ui_responsive_rule_data entry{};
+    entry.branch = branch;
+    entry.rule.struct_size = sizeof(entry.rule);
+    entry.rule.width_class = rule->width_class;
+    entry.rule.height_class = rule->height_class;
+    entry.rule.constraint_flags = rule->constraint_flags;
+    if ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_WIDTH) != 0U)
+      entry.rule.min_width = rule->min_width;
+    if ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_WIDTH) != 0U)
+      entry.rule.max_width = rule->max_width;
+    if ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT) != 0U)
+      entry.rule.min_height = rule->min_height;
+    if ((rule->constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT) != 0U)
+      entry.rule.max_height = rule->max_height;
+    responsive_view->responsive_rules.push_back(entry);
+    plainroot::ui::widgets::mark_dirty(responsive_view->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_responsive_view_get_active_v1(
+    const plainroot_ui_widget* responsive_view,
+    const plainroot_ui_widget** branch) {
+  if (responsive_view == nullptr || branch == nullptr ||
+      !responsive_view->responsive_view_enabled ||
+      !plainroot::ui::widgets::owns_widget(responsive_view->owner,
+                                           responsive_view))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *branch = responsive_view->active_index < responsive_view->children.size()
+      ? responsive_view->children[responsive_view->active_index] : nullptr;
+  if (*branch != nullptr && (*branch)->pending_destroy) *branch = nullptr;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_result_v1
 plainroot_ui_view_switcher_set_active_transition_v1(
     plainroot_ui_widget* switcher, uint32_t index,
     const plainroot_ui_transition_options_v1* options) {
   if (switcher == nullptr || switcher->role != PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+      switcher->responsive_view_enabled ||
       !plainroot::ui::widgets::owns_widget(switcher->owner, switcher) ||
       index >= switcher->children.size() || options == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

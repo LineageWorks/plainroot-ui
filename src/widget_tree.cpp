@@ -52,6 +52,25 @@ void destroy_subtree_now(plainroot_ui_context* context,
     return widget != nullptr && widget->pending_destroy;
   };
 
+  for (auto& owned : context->widgets) {
+    auto* widget = owned.get();
+    if (destroyed(widget->responsive_saved_focus))
+      widget->responsive_saved_focus = nullptr;
+    if (!widget->responsive_view_enabled) continue;
+    if (destroyed(widget->responsive_default_branch))
+      widget->responsive_default_branch = nullptr;
+    widget->responsive_rules.erase(
+        std::remove_if(widget->responsive_rules.begin(),
+                       widget->responsive_rules.end(),
+                       [&destroyed](const auto& rule) {
+                         return destroyed(rule.branch);
+                       }),
+        widget->responsive_rules.end());
+    if (widget->active_index < widget->children.size() &&
+        destroyed(widget->children[widget->active_index]))
+      widget->active_index = UINT32_MAX;
+  }
+
   bool close_open_menu = false;
   for (auto* menu = context->open_menu; menu != nullptr;
        menu = menu->menu_parent) {
@@ -1226,6 +1245,11 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   reset_if_detached(context->keyboard_pressed);
   reset_if_detached(context->scroll_drag_widget);
   reset_if_detached(context->last_text_click_widget);
+  for (auto& owned : context->widgets) {
+    if (owned->responsive_saved_focus != nullptr &&
+        contains(contains, child, owned->responsive_saved_focus))
+      owned->responsive_saved_focus = nullptr;
+  }
   if (context->focused == nullptr)
     context->focused_link_run = static_cast<size_t>(-1);
   if (context->pressed == nullptr)
@@ -1293,8 +1317,21 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   if (parent->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
       parent->disclosure_header_action == child)
     parent->disclosure_header_action = nullptr;
-  if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
-      parent->role == PLAINROOT_UI_WIDGET_TABS) {
+  if (parent->responsive_view_enabled) {
+    parent->responsive_rules.erase(
+        std::remove_if(parent->responsive_rules.begin(),
+                       parent->responsive_rules.end(),
+                       [child](const auto& rule) {
+                         return rule.branch == child;
+                       }),
+        parent->responsive_rules.end());
+    if (parent->responsive_default_branch == child)
+      parent->responsive_default_branch = nullptr;
+    parent->active_index = UINT32_MAX;
+    parent->has_outgoing_view = false;
+    parent->view_transition_animating = false;
+  } else if (parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+             parent->role == PLAINROOT_UI_WIDGET_TABS) {
     const auto removed_index = static_cast<uint32_t>(
         std::distance(parent->children.begin(), found));
     parent->has_outgoing_view = false;
@@ -1525,6 +1562,14 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
   if (widget == nullptr || child_count == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->responsive_view_enabled) {
+    const bool active_branch_visible =
+        widget->active_index < widget->children.size() &&
+        widget->children[widget->active_index]->presence_visible &&
+        !widget->children[widget->active_index]->pending_destroy;
+    *child_count = active_branch_visible ? 1U : 0U;
+    return PLAINROOT_UI_RESULT_OK;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {
     size_t count = 0;
     for (auto* child : widget->children) {
@@ -1565,6 +1610,15 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   if (widget == nullptr || child == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->responsive_view_enabled) {
+    if (index != 0 || widget->active_index >= widget->children.size())
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (!widget->children[widget->active_index]->presence_visible ||
+        widget->children[widget->active_index]->pending_destroy)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    *child = widget->children[widget->active_index];
+    return PLAINROOT_UI_RESULT_OK;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {
     for (auto* candidate : widget->children) {
       if (candidate->role == PLAINROOT_UI_WIDGET_TREE_ROW) {
@@ -1776,6 +1830,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   static const std::string split_name = "Split pane";
   static const std::string tabs_name = "Tabs";
   static const std::string view_switcher_name = "View switcher";
+  static const std::string responsive_view_name = "Responsive view";
   static const std::string callout_name = "Callout";
   static const std::string divider_name = "Divider";
   static const std::string table_name = "Table";
@@ -1802,6 +1857,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
                                 ? split_name
                             : widget->role == PLAINROOT_UI_WIDGET_TABS
                                 ? tabs_name
+                            : widget->responsive_view_enabled
+                                ? responsive_view_name
                             : widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER
                                 ? view_switcher_name
                             : widget->role == PLAINROOT_UI_WIDGET_CALLOUT

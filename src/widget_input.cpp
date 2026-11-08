@@ -1035,6 +1035,157 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
 
 }  // namespace
 
+namespace plainroot::ui::widgets {
+
+void responsive_branch_changed_internal(plainroot_ui_context* context,
+                                        plainroot_ui_widget* view,
+                                        plainroot_ui_widget* old_branch,
+                                        plainroot_ui_widget* new_branch) {
+  if (context == nullptr || view == nullptr || old_branch == new_branch)
+    return;
+
+  const auto in_branch = [](const plainroot_ui_widget* branch,
+                            const plainroot_ui_widget* candidate,
+                            const auto& self) -> bool {
+    if (branch == nullptr || candidate == nullptr) return false;
+    if (branch == candidate) return true;
+    for (const auto* child : branch->children)
+      if (self(child, candidate, self)) return true;
+    return false;
+  };
+
+  bool closing_menu = false;
+  plainroot_ui_widget* menu_anchor = nullptr;
+  if (old_branch != nullptr && context->open_menu != nullptr) {
+    for (auto* menu = context->open_menu; menu != nullptr;
+         menu = menu->menu_parent) {
+      if (in_branch(old_branch, menu, in_branch) ||
+          in_branch(old_branch, menu->menu_anchor, in_branch) ||
+          in_branch(old_branch, menu->menu_parent_item, in_branch)) {
+        closing_menu = true;
+        menu_anchor = menu->menu_anchor;
+        break;
+      }
+    }
+  }
+  if (closing_menu) {
+    menu_close_internal(context, false);
+    if (in_branch(old_branch, menu_anchor, in_branch))
+      context->focused = menu_anchor;
+  }
+
+  if (old_branch != nullptr && context->open_dropdown != nullptr &&
+      in_branch(old_branch, context->open_dropdown, in_branch))
+    (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
+
+  const bool focus_leaves_branch =
+      old_branch != nullptr && in_branch(old_branch, context->focused, in_branch);
+  if (focus_leaves_branch)
+    old_branch->responsive_saved_focus = context->focused;
+
+  const auto clear_if_in_branch = [&](plainroot_ui_widget*& candidate) {
+    if (old_branch != nullptr && in_branch(old_branch, candidate, in_branch))
+      candidate = nullptr;
+  };
+  clear_if_in_branch(context->hovered);
+  clear_if_in_branch(context->tooltip_target);
+  clear_if_in_branch(context->tooltip_visible);
+  clear_if_in_branch(context->pressed);
+  clear_if_in_branch(context->keyboard_pressed);
+  clear_if_in_branch(context->scroll_drag_widget);
+  clear_if_in_branch(context->last_text_click_widget);
+  clear_if_in_branch(context->focus_before_modal);
+  clear_if_in_branch(context->focus_before_snackbar);
+  clear_if_in_branch(context->menu_focus_before);
+  clear_if_in_branch(context->snackbar_widget);
+
+  if (focus_leaves_branch) {
+    context->focused = nullptr;
+    context->focused_link_run = static_cast<size_t>(-1);
+  }
+  if (context->keyboard_pressed == nullptr)
+    context->keyboard_pressed_key = 0;
+  if (context->scroll_drag_widget == nullptr)
+    context->scroll_drag_horizontal = false;
+  if (context->last_text_click_widget == nullptr) {
+    context->text_click_count = 0;
+    context->text_selection_dragging = false;
+    context->text_drag_mode = 0;
+  }
+  context->tab_navigation_pending = false;
+  context->tab_navigation_held = false;
+  context->dropdown_dismissed_on_pointer_down = false;
+  context->menu_dismissed_on_pointer_down = false;
+  context->tooltip_refresh_pending = true;
+
+  if (focus_leaves_branch && new_branch != nullptr) {
+    auto* restored = new_branch->responsive_saved_focus;
+    if (restored == nullptr || restored->pending_destroy || !restored->enabled ||
+        !restored->presence_visible ||
+        !in_branch(new_branch, restored, in_branch))
+      restored = nullptr;
+
+    if (restored == nullptr) {
+      const auto find_first = [&](plainroot_ui_widget* current,
+                                  const auto& self) -> plainroot_ui_widget* {
+        if (current == nullptr || current->pending_destroy ||
+            !current->enabled || !current->presence_visible)
+          return nullptr;
+        if (current->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
+            current->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP ||
+            current->role == PLAINROOT_UI_WIDGET_LIST_BOX) {
+          for (auto* option : current->children) {
+            if (option->enabled && option->presence_visible &&
+                !option->pending_destroy && focusable(option))
+              return option;
+          }
+          return nullptr;
+        }
+        if (current->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
+          for (const auto& run : current->rich_text_runs)
+            if (run.activated != nullptr && !run.link_uri.empty())
+              return current;
+        } else if (focusable(current)) {
+          return current;
+        }
+        if (current->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
+            !current->expanded) {
+          if (current->disclosure_header_action != nullptr)
+            return self(current->disclosure_header_action, self);
+          return nullptr;
+        }
+        if (current->role == PLAINROOT_UI_WIDGET_DROPDOWN) return nullptr;
+        if (current->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+            current->role == PLAINROOT_UI_WIDGET_TABS) {
+          if (current->active_index < current->children.size())
+            return self(current->children[current->active_index], self);
+          return nullptr;
+        }
+        for (auto* child : current->children)
+          if (auto* found = self(child, self)) return found;
+        return nullptr;
+      };
+      restored = find_first(new_branch, find_first);
+    }
+    context->focused = restored;
+    context->focused_link_run = static_cast<size_t>(-1);
+    if (restored != nullptr) new_branch->responsive_saved_focus = restored;
+  }
+
+  if (focus_leaves_branch) {
+    queue_accessibility_change_internal(
+        context, old_branch->responsive_saved_focus->accessibility_id,
+        PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+    if (context->focused != nullptr)
+      queue_accessibility_change_internal(
+          context, context->focused->accessibility_id,
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+  }
+  mark_dirty(context);
+}
+
+}  // namespace plainroot::ui::widgets
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     plainroot_ui_context* context, const plainroot_ui_event_v1* event) {
   if (context == nullptr || event == nullptr ||

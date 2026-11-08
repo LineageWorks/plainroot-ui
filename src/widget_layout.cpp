@@ -782,6 +782,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         return result;
       }
     }
+    plainroot::ui::widgets::resolve_responsive_views_internal(
+        context, context->root, bounds->width, bounds->height);
+    if (context->modal_root != nullptr && context->modal_root != context->root)
+      plainroot::ui::widgets::resolve_responsive_views_internal(
+          context, context->modal_root, bounds->width, bounds->height);
     plainroot_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);

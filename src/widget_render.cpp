@@ -2596,10 +2596,12 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else {
   for (auto* child : widget->children) {
     if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) continue;
-    if ((widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
-         widget->role == PLAINROOT_UI_WIDGET_TABS) &&
-        child != widget->children[widget->active_index])
-      continue;
+    if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+        widget->role == PLAINROOT_UI_WIDGET_TABS) {
+      if (widget->active_index >= widget->children.size() ||
+          child != widget->children[widget->active_index])
+        continue;
+    }
     if (!emit_widget(context, child, commands)) return false;
   }
   }

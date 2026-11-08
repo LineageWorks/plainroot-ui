@@ -1056,14 +1056,78 @@ plainroot_ui_context_dismiss_snackbar_v1(plainroot_ui_context *context,
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_context_dismiss_current_snackbar_v1(
     plainroot_ui_context *context);
-/* View switchers keep several child trees and expose only the active child to
- * layout, rendering, input, and focus traversal. Indices are zero-based. */
+/* Window size classes use available logical window content dimensions, not
+ * device identity. These values follow the Material adaptive breakpoints. */
+typedef enum plainroot_ui_window_width_class_v1 {
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_ANY = 0,
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT = 1,
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_MEDIUM = 2,
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXPANDED = 3,
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_LARGE = 4,
+  PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXTRA_LARGE = 5,
+} plainroot_ui_window_width_class_v1;
+
+typedef enum plainroot_ui_window_height_class_v1 {
+  PLAINROOT_UI_WINDOW_HEIGHT_CLASS_ANY = 0,
+  PLAINROOT_UI_WINDOW_HEIGHT_CLASS_COMPACT = 1,
+  PLAINROOT_UI_WINDOW_HEIGHT_CLASS_MEDIUM = 2,
+  PLAINROOT_UI_WINDOW_HEIGHT_CLASS_EXPANDED = 3,
+} plainroot_ui_window_height_class_v1;
+
+typedef enum plainroot_ui_responsive_constraint_v1 {
+  PLAINROOT_UI_RESPONSIVE_MIN_WIDTH = 1u << 0,
+  PLAINROOT_UI_RESPONSIVE_MAX_WIDTH = 1u << 1,
+  PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT = 1u << 2,
+  PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT = 1u << 3,
+} plainroot_ui_responsive_constraint_v1;
+
+typedef struct plainroot_ui_responsive_rule_v1 {
+  uint32_t struct_size;
+  uint32_t width_class;
+  uint32_t height_class;
+  uint32_t constraint_flags;
+  float min_width;
+  float max_width;
+  float min_height;
+  float max_height;
+} plainroot_ui_responsive_rule_v1;
+
+/* View switchers retain several child trees and expose only the active child
+ * to layout, rendering, input, and focus traversal. Indices are zero-based. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_view_switcher_create_v1(
     plainroot_ui_context *context, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_view_switcher_get_active_v1(
     const plainroot_ui_widget *switcher, uint32_t *index);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_view_switcher_set_active_v1(
     plainroot_ui_widget *switcher, uint32_t index);
+/* A responsive view is a view switcher whose active child is selected from
+ * the logical window content size on each layout. Width classes are compact
+ * (<600), medium (600–<840), expanded (840–<1200), large (1200–<1600), and
+ * extra-large (>=1600). Height classes are compact (<480), medium (480–<900),
+ * and expanded (>=900). All dimensions are logical units. Rules are tested
+ * in insertion order and all specified conditions must match. A class and
+ * explicit range constraints may be combined. Ranges are min-inclusive and
+ * max-exclusive. If no rule matches, the optional default child is selected;
+ * with no default, no branch is active. At most 64 rules may be added. Branch
+ * widgets remain owned by the UI context and retain local state while
+ * inactive. Pass nullptr to clear the default child. Branch arguments must be
+ * direct children of the responsive view. */
+PLAINROOT_UI_API plainroot_ui_widget *
+plainroot_ui_responsive_view_create_v1(plainroot_ui_context *context,
+                                       float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_responsive_view_set_default_v1(
+    plainroot_ui_widget *responsive_view, plainroot_ui_widget *branch);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_responsive_view_add_rule_v1(
+    plainroot_ui_widget *responsive_view, plainroot_ui_widget *branch,
+    const plainroot_ui_responsive_rule_v1 *rule);
+/* Returns the active direct child, or nullptr when no rule or default
+ * matches. The returned widget is borrowed from the UI context. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_responsive_view_get_active_v1(
+    const plainroot_ui_widget *responsive_view,
+    const plainroot_ui_widget **branch);
 /* Tabs are a view switcher with a keyboard and pointer tab strip. Create each
  * page with a UTF-8 label, attach its content as its single child, then attach
  * the page to the tabs widget. Left/Right changes the active tab. */

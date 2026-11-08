@@ -1,5 +1,8 @@
 #include "test_support.hpp"
 
+#include <array>
+#include <utility>
+
 using namespace ui_test;
 
 namespace {
@@ -260,6 +263,294 @@ bool rtl_pagination_order(plainroot_ui_context* ui) {
                  "pagination places Previous on the visual right in RTL");
 }
 
+bool responsive_width_classes(plainroot_ui_context* ui) {
+  auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  const std::array<uint32_t, 5> classes = {
+      PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT,
+      PLAINROOT_UI_WINDOW_WIDTH_CLASS_MEDIUM,
+      PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXPANDED,
+      PLAINROOT_UI_WINDOW_WIDTH_CLASS_LARGE,
+      PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXTRA_LARGE};
+  std::array<plainroot_ui_widget*, 5> branches{};
+  if (!require(responsive != nullptr, "creates a responsive view")) return false;
+  for (size_t index = 0; index < branches.size(); ++index) {
+    branches[index] = plainroot_ui_box_create_v1(
+        ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+    auto* label = plainroot_ui_label_create_v1(
+        ui, "Responsive branch", 17, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0.0F);
+    if (!require(branches[index] != nullptr && label != nullptr,
+                 "creates a responsive branch") ||
+        !add(branches[index], label) || !add(responsive, branches[index]))
+      return false;
+    plainroot_ui_responsive_rule_v1 rule{};
+    rule.struct_size = sizeof(rule);
+    rule.width_class = classes[index];
+    if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                     responsive, branches[index], &rule) ==
+                     PLAINROOT_UI_RESULT_OK,
+                 "adds a width-class branch rule"))
+      return false;
+  }
+  if (plainroot_ui_context_set_root_v1(ui, responsive) !=
+          PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  const std::array<std::pair<float, size_t>, 8> cases = {{{599.0F, 0},
+      {600.0F, 1}, {839.0F, 1}, {840.0F, 2}, {1199.0F, 2},
+      {1200.0F, 3}, {1599.0F, 3}, {1600.0F, 4}}};
+  for (const auto& [width, expected_index] : cases) {
+    if (!layout(ui, 0.0F, 0.0F, width, 700.0F)) return false;
+    const plainroot_ui_widget* active = nullptr;
+    size_t accessible_children = 0;
+    if (!require(plainroot_ui_responsive_view_get_active_v1(
+                     responsive, &active) == PLAINROOT_UI_RESULT_OK &&
+                     active == branches[expected_index],
+                 "selects the matching Material width class at its boundary") ||
+        !require(plainroot_ui_widget_accessibility_child_count_v1(
+                     responsive, &accessible_children) ==
+                     PLAINROOT_UI_RESULT_OK && accessible_children == 1,
+                 "exposes only the active branch to accessibility"))
+      return false;
+    for (size_t index = 0; index < branches.size(); ++index) {
+      if (!require((index == expected_index
+                        ? bounds(branches[index]).width > 0.0F
+                        : bounds(branches[index]).width == 0.0F),
+                   "lays out only the matching responsive branch"))
+        return false;
+    }
+  }
+  return true;
+}
+
+bool responsive_branch_state_and_focus(plainroot_ui_context* ui) {
+  auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* compact = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* wide = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* checkbox = plainroot_ui_checkbox_create_v1(
+      ui, "Remember preference", 19, 0, 0.0F, nullptr, nullptr);
+  auto* wide_button = plainroot_ui_button_create_v1(
+      ui, "Wide action", 11, 0.0F, nullptr, nullptr);
+  if (!require(responsive && compact && wide && checkbox && wide_button,
+               "creates responsive branches and their controls") ||
+      !add(compact, checkbox) || !add(wide, wide_button) ||
+      !add(responsive, compact) || !add(responsive, wide))
+    return false;
+  plainroot_ui_responsive_rule_v1 compact_rule{};
+  compact_rule.struct_size = sizeof(compact_rule);
+  compact_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                   responsive, compact, &compact_rule) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_responsive_view_set_default_v1(
+                       responsive, wide) == PLAINROOT_UI_RESULT_OK,
+               "uses a compact rule and a default alternative") ||
+      plainroot_ui_context_set_root_v1(ui, responsive) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 800.0F))
+    return false;
+  uint32_t checked = 0;
+  if (!require(plainroot_ui_checkbox_set_checked_v1(checkbox, 1) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "updates local state in the compact branch") ||
+      !send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+            PLAINROOT_UI_KEY_TAB) ||
+      !send(ui, PLAINROOT_UI_EVENT_KEY_UP, 0.0F, 0.0F,
+            PLAINROOT_UI_KEY_TAB))
+    return false;
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(checkbox, &info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "keyboard focus enters the active branch") ||
+      !layout(ui, 0.0F, 0.0F, 768.0F, 800.0F))
+    return false;
+  info = {};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(wide_button, &info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "branch changes move focus to a control in the new view") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 800.0F))
+    return false;
+  info = {};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(checkbox, &info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
+               "returning to a branch restores its prior focus") ||
+      !require(plainroot_ui_checkbox_get_checked_v1(checkbox, &checked) ==
+                   PLAINROOT_UI_RESULT_OK && checked == 1,
+               "inactive branches retain their local control state"))
+    return false;
+  return true;
+}
+
+bool responsive_view_without_match(plainroot_ui_context* ui) {
+  auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* branch = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  plainroot_ui_responsive_rule_v1 rule{};
+  rule.struct_size = sizeof(rule);
+  rule.constraint_flags = PLAINROOT_UI_RESPONSIVE_MAX_WIDTH;
+  rule.max_width = 400.0F;
+  if (!require(responsive && branch && add(responsive, branch),
+               "creates a target-only responsive view") ||
+      !require(plainroot_ui_responsive_view_add_rule_v1(
+                   responsive, branch, &rule) == PLAINROOT_UI_RESULT_OK,
+               "adds a bounded responsive rule") ||
+      plainroot_ui_context_set_root_v1(ui, responsive) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 500.0F, 700.0F))
+    return false;
+  const plainroot_ui_widget* active = branch;
+  size_t accessible_children = 1;
+  if (!require(plainroot_ui_responsive_view_get_active_v1(
+                     responsive, &active) == PLAINROOT_UI_RESULT_OK &&
+                     active == nullptr &&
+                     plainroot_ui_widget_accessibility_child_count_v1(
+                         responsive, &accessible_children) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     accessible_children == 0 && bounds(branch).width == 0.0F,
+                 "no-match layouts hide the optional branch") ||
+      !layout(ui, 0.0F, 0.0F, 300.0F, 700.0F))
+    return false;
+  if (!require(plainroot_ui_widget_set_visible_v1(branch, 0) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_accessibility_child_count_v1(
+                       responsive, &accessible_children) ==
+                       PLAINROOT_UI_RESULT_OK && accessible_children == 0,
+               "a hidden active branch is omitted from accessibility") ||
+      !require(plainroot_ui_widget_destroy_subtree_v1(branch) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "can safely remove a configured responsive branch") ||
+      !layout(ui, 0.0F, 0.0F, 300.0F, 700.0F))
+    return false;
+  active = branch;
+  accessible_children = 1;
+  return require(plainroot_ui_responsive_view_get_active_v1(
+                     responsive, &active) == PLAINROOT_UI_RESULT_OK &&
+                     active == nullptr &&
+                     plainroot_ui_widget_accessibility_child_count_v1(
+                         responsive, &accessible_children) ==
+                         PLAINROOT_UI_RESULT_OK && accessible_children == 0,
+                 "removing a rule branch leaves a safe empty view");
+}
+
+bool responsive_height_classes_and_ranges(plainroot_ui_context* ui) {
+  auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  const std::array<uint32_t, 3> classes = {
+      PLAINROOT_UI_WINDOW_HEIGHT_CLASS_COMPACT,
+      PLAINROOT_UI_WINDOW_HEIGHT_CLASS_MEDIUM,
+      PLAINROOT_UI_WINDOW_HEIGHT_CLASS_EXPANDED};
+  std::array<plainroot_ui_widget*, 3> branches{};
+  if (!require(responsive != nullptr, "creates a height-responsive view"))
+    return false;
+  for (size_t index = 0; index < branches.size(); ++index) {
+    branches[index] = plainroot_ui_box_create_v1(
+        ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+    if (!require(branches[index] != nullptr && add(responsive, branches[index]),
+                 "adds a height-responsive branch"))
+      return false;
+    plainroot_ui_responsive_rule_v1 rule{};
+    rule.struct_size = sizeof(rule);
+    rule.height_class = classes[index];
+    if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                     responsive, branches[index], &rule) ==
+                     PLAINROOT_UI_RESULT_OK,
+                 "adds a height-class rule"))
+      return false;
+  }
+  if (plainroot_ui_context_set_root_v1(ui, responsive) !=
+      PLAINROOT_UI_RESULT_OK)
+    return false;
+  const std::array<std::pair<float, size_t>, 4> cases = {{{479.0F, 0},
+      {480.0F, 1}, {899.0F, 1}, {900.0F, 2}}};
+  for (const auto& [height, expected] : cases) {
+    if (!layout(ui, 0.0F, 0.0F, 768.0F, height)) return false;
+    const plainroot_ui_widget* active = nullptr;
+    if (!require(plainroot_ui_responsive_view_get_active_v1(
+                     responsive, &active) == PLAINROOT_UI_RESULT_OK &&
+                     active == branches[expected],
+                 "selects the matching height class at its boundary"))
+      return false;
+  }
+
+  auto* constrained = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* range_branch = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  if (!require(constrained != nullptr && range_branch != nullptr &&
+                   add(constrained, range_branch),
+               "creates a bounded responsive branch"))
+    return false;
+  plainroot_ui_responsive_rule_v1 range{};
+  range.struct_size = sizeof(range);
+  range.constraint_flags = PLAINROOT_UI_RESPONSIVE_MIN_WIDTH |
+                           PLAINROOT_UI_RESPONSIVE_MAX_WIDTH;
+  range.min_width = 600.0F;
+  range.max_width = 840.0F;
+  if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                   constrained, range_branch, &range) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_root_v1(ui, constrained) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "accepts explicit min-inclusive and max-exclusive bounds"))
+    return false;
+  const std::array<std::pair<float, bool>, 4> range_cases = {{{599.0F, false},
+      {600.0F, true}, {839.0F, true}, {840.0F, false}}};
+  for (const auto& [width, matches] : range_cases) {
+    if (!layout(ui, 0.0F, 0.0F, width, 700.0F)) return false;
+    const plainroot_ui_widget* active = nullptr;
+    if (!require(plainroot_ui_responsive_view_get_active_v1(
+                     constrained, &active) == PLAINROOT_UI_RESULT_OK &&
+                     (active == range_branch) == matches,
+                 "applies explicit responsive size bounds"))
+      return false;
+  }
+
+  auto* combined = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* short_phone = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* tall_phone = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  if (!require(combined != nullptr && short_phone != nullptr &&
+                   tall_phone != nullptr && add(combined, short_phone) &&
+                   add(combined, tall_phone),
+               "creates ordered combined responsive rules"))
+    return false;
+  plainroot_ui_responsive_rule_v1 short_phone_rule{};
+  short_phone_rule.struct_size = sizeof(short_phone_rule);
+  short_phone_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  short_phone_rule.height_class = PLAINROOT_UI_WINDOW_HEIGHT_CLASS_COMPACT;
+  plainroot_ui_responsive_rule_v1 tall_phone_rule{};
+  tall_phone_rule.struct_size = sizeof(tall_phone_rule);
+  tall_phone_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                   combined, short_phone, &short_phone_rule) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_responsive_view_add_rule_v1(
+                       combined, tall_phone, &tall_phone_rule) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_root_v1(ui, combined) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "accepts multiple AND-combined ordered rules"))
+    return false;
+  for (const auto& [height, expected] :
+       std::array<std::pair<float, plainroot_ui_widget*>, 2>{{
+           {479.0F, short_phone}, {480.0F, tall_phone}}}) {
+    if (!layout(ui, 0.0F, 0.0F, 390.0F, height)) return false;
+    const plainroot_ui_widget* active = nullptr;
+    if (!require(plainroot_ui_responsive_view_get_active_v1(
+                     combined, &active) == PLAINROOT_UI_RESULT_OK &&
+                     active == expected,
+                 "combines rule conditions and honors insertion order"))
+      return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 int main() {
@@ -284,6 +575,27 @@ int main() {
   if (!require(static_cast<bool>(rtl_pagination_context),
                "RTL pagination context creation") ||
       !rtl_pagination_order(rtl_pagination_context.get()))
+    return 1;
+
+  Context responsive_context;
+  if (!require(static_cast<bool>(responsive_context),
+               "responsive UI context creation") ||
+      !responsive_width_classes(responsive_context.get()))
+    return 1;
+  Context responsive_focus_context;
+  if (!require(static_cast<bool>(responsive_focus_context),
+               "responsive focus UI context creation") ||
+      !responsive_branch_state_and_focus(responsive_focus_context.get()))
+    return 1;
+  Context responsive_target_context;
+  if (!require(static_cast<bool>(responsive_target_context),
+               "responsive target-only UI context creation") ||
+      !responsive_view_without_match(responsive_target_context.get()))
+    return 1;
+  Context responsive_height_context;
+  if (!require(static_cast<bool>(responsive_height_context),
+               "responsive height UI context creation") ||
+      !responsive_height_classes_and_ranges(responsive_height_context.get()))
     return 1;
   return 0;
 }

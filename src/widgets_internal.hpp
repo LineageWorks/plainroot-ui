@@ -345,6 +345,11 @@ struct plainroot_ui_widget {
   plainroot_ui_value_changed_fn value_changed = nullptr;
   plainroot_ui_widget_render_fn render_callback = nullptr;
   void* callback_data = nullptr;
+  plainroot_ui_widget_input_fn input_callback = nullptr;
+  plainroot_ui_widget_text_input_fn text_input_callback = nullptr;
+  plainroot_ui_widget_scroll_fn scroll_callback = nullptr;
+  void* input_callback_data = nullptr;
+  uint32_t accessibility_role_override = 0;
 
   ~plainroot_ui_widget() {
     plainroot_render_text_layout_destroy(text_layout);
@@ -462,6 +467,7 @@ struct plainroot_ui_context {
   void* modal_user_data = nullptr;
   bool laid_out = false;
   bool has_layout = false;
+  bool last_custom_event_handled = false;
   bool has_active_clip = false;
   plainroot_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;

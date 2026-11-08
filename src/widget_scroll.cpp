@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_custom_input_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -365,6 +366,14 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
                                     ? context->root : context->modal_root,
                                 pointer_x, pointer_y);
   if (hit == nullptr) return PLAINROOT_UI_RESULT_OK;
+  for (auto* current = hit; current != nullptr; current = current->parent) {
+    bool custom_handled = false;
+    const auto custom_result =
+        plainroot::ui::widgets::dispatch_custom_scroll_internal(
+            context, current, delta_x, delta_y, &custom_handled);
+    if (custom_result != PLAINROOT_UI_RESULT_OK) return custom_result;
+    if (custom_handled) return PLAINROOT_UI_RESULT_OK;
+  }
   if (hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA && delta_y != 0.0F &&
       !hit->text_lines.empty()) {
     const auto& metrics = hit->text_lines.front().metrics;

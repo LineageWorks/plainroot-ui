@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
+#include "widget_custom_input_internal.hpp"
 #include "widget_text_area_internal.hpp"
 #include "widget_tree_view_internal.hpp"
 
@@ -31,27 +32,30 @@ plainroot_ui_widget* modal_dropdown_option_at(plainroot_ui_context* context,
 }
 
 bool focusable(const plainroot_ui_widget* widget) {
-  return widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
-         widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
-         widget->role == PLAINROOT_UI_WIDGET_CHIP ||
-         widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
-         widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
-         widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
-         widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
-         widget->role == PLAINROOT_UI_WIDGET_SLIDER ||
-         widget->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER ||
-         widget->role == PLAINROOT_UI_WIDGET_DROPDOWN ||
-         widget->role == PLAINROOT_UI_WIDGET_LINK ||
-         widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
-         widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
-         widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
-         widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
-         widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM ||
-         widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
-         widget->role == PLAINROOT_UI_WIDGET_TABS ||
-         widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
-         widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
-         widget->role == PLAINROOT_UI_WIDGET_TREE;
+  return widget != nullptr &&
+         (widget->input_callback != nullptr ||
+          widget->text_input_callback != nullptr ||
+          widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
+          widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
+          widget->role == PLAINROOT_UI_WIDGET_CHIP ||
+          widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
+          widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
+          widget->role == PLAINROOT_UI_WIDGET_CHECKBOX ||
+          widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
+          widget->role == PLAINROOT_UI_WIDGET_SLIDER ||
+          widget->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER ||
+          widget->role == PLAINROOT_UI_WIDGET_DROPDOWN ||
+          widget->role == PLAINROOT_UI_WIDGET_LINK ||
+          widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
+          widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+          widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+          widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
+          widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM ||
+          widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
+          widget->role == PLAINROOT_UI_WIDGET_TABS ||
+          widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
+          widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
+          widget->role == PLAINROOT_UI_WIDGET_TREE);
 }
 
 bool input_chip_removal_key(const plainroot_ui_widget* widget, uint32_t key) {
@@ -975,6 +979,10 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (key == PLAINROOT_UI_KEY_ESCAPE)
     return context->modal_root != nullptr &&
            context->modal_options.dismiss_on_escape != 0;
+  if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_CONTAINER &&
+      (focused->input_callback != nullptr ||
+       focused->text_input_callback != nullptr))
+    return false;
   if ((key == PLAINROOT_UI_KEY_PAGE_UP || key == PLAINROOT_UI_KEY_PAGE_DOWN) &&
       focused != nullptr)
     return true;
@@ -1193,9 +1201,16 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type < PLAINROOT_UI_EVENT_POINTER_DOWN ||
       event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  context->last_custom_event_handled = false;
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    if (context->focused != nullptr &&
+        context->focused->input_callback != nullptr) {
+      bool ignored = false;
+      (void)plainroot::ui::widgets::dispatch_custom_input_internal(
+          context, context->focused, event, &ignored);
+    }
     if (context->modal_sheet_dragging) {
       context->modal_sheet_dragging = false;
       context->modal_sheet_transition.progress = 1.0F;
@@ -1258,10 +1273,56 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     (void)plainroot::ui::widgets::tree_view_handle_pointer_internal(
         context, event, &handled);
     if (handled) return PLAINROOT_UI_RESULT_OK;
+    update_hover(context, event->x, event->y);
+    auto* root = context->modal_root == nullptr ? context->root
+                                                 : context->modal_root;
+    auto* target = ((event->type == PLAINROOT_UI_EVENT_POINTER_MOVE ||
+                     event->type == PLAINROOT_UI_EVENT_POINTER_UP) &&
+                    context->pressed != nullptr &&
+                    context->pressed->input_callback != nullptr)
+        ? context->pressed
+        : hit_test(root, event->x, event->y);
+    if (target != nullptr && target->input_callback != nullptr) {
+      bool custom_handled = false;
+      const auto result = plainroot::ui::widgets::
+          dispatch_custom_input_internal(context, target, event,
+                                         &custom_handled);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN && custom_handled) {
+        context->focused = target;
+        context->focused_link_run = static_cast<size_t>(-1);
+        context->pressed = target;
+        context->pressed_link_run = static_cast<size_t>(-1);
+        context->pointer_modality = true;
+        plainroot::ui::widgets::mark_dirty(context);
+        return PLAINROOT_UI_RESULT_OK;
+      }
+      if (event->type == PLAINROOT_UI_EVENT_POINTER_UP &&
+          context->pressed == target) {
+        context->pressed = nullptr;
+        context->pressed_link_run = static_cast<size_t>(-1);
+      }
+      if (custom_handled) return PLAINROOT_UI_RESULT_OK;
+    }
   }
 
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
+      if (context->focused != nullptr &&
+          context->focused->input_callback != nullptr) {
+        bool custom_handled = false;
+        const auto result = plainroot::ui::widgets::
+            dispatch_custom_input_internal(context, context->focused, event,
+                                           &custom_handled);
+        if (result != PLAINROOT_UI_RESULT_OK) return result;
+        if (custom_handled) {
+          if (event->key == PLAINROOT_UI_KEY_TAB) {
+            context->tab_navigation_pending = false;
+            context->tab_navigation_held = false;
+          }
+          return PLAINROOT_UI_RESULT_OK;
+        }
+      }
       if (event->key == PLAINROOT_UI_KEY_TAB) {
         const auto elapsed = std::chrono::steady_clock::now() -
                              context->tab_navigation_started_at;
@@ -1735,6 +1796,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
+        if (focused != nullptr && focused->input_callback != nullptr) {
+          bool custom_handled = false;
+          const auto result = plainroot::ui::widgets::
+              dispatch_custom_input_internal(context, focused, event,
+                                             &custom_handled);
+          if (result != PLAINROOT_UI_RESULT_OK) return result;
+          if (custom_handled) return PLAINROOT_UI_RESULT_OK;
+        }
         if (event->key == PLAINROOT_UI_KEY_TAB && focused != nullptr &&
             focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
             (event->modifiers & (PLAINROOT_UI_MODIFIER_CONTROL |
@@ -2272,7 +2341,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
   if (result == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
       event->type == PLAINROOT_UI_EVENT_KEY_DOWN)
     return PLAINROOT_UI_RESULT_OK;
-  if (result == PLAINROOT_UI_RESULT_OK) *handled = consumed ? 1 : 0;
+  if (result == PLAINROOT_UI_RESULT_OK)
+    *handled = consumed || context->last_custom_event_handled ? 1 : 0;
   return result;
 }
 

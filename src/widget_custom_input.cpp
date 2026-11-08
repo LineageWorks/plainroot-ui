@@ -1,0 +1,115 @@
+#include "widget_custom_input_internal.hpp"
+
+#include <exception>
+
+namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 dispatch_custom_input_internal(
+    plainroot_ui_context *context, plainroot_ui_widget *widget,
+    const plainroot_ui_event_v1 *event, bool *handled) {
+  if (handled != nullptr)
+    *handled = false;
+  if (context == nullptr || widget == nullptr || event == nullptr ||
+      handled == nullptr || widget->owner != context ||
+      widget->input_callback == nullptr)
+    return PLAINROOT_UI_RESULT_OK;
+  uint8_t callback_handled = 0;
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  try {
+    result = widget->input_callback(widget->input_callback_data, widget, event,
+                                    &callback_handled);
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+  if (result != PLAINROOT_UI_RESULT_OK)
+    return result;
+  *handled = callback_handled != 0;
+  context->last_custom_event_handled = *handled;
+  if (*handled)
+    mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 dispatch_custom_text_input_internal(
+    plainroot_ui_context *context, plainroot_ui_widget *widget,
+    const char *utf8, uint32_t utf8_length, bool *handled) {
+  if (handled != nullptr)
+    *handled = false;
+  if (context == nullptr || widget == nullptr || handled == nullptr ||
+      widget->owner != context || widget->text_input_callback == nullptr)
+    return PLAINROOT_UI_RESULT_OK;
+  uint8_t callback_handled = 0;
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  try {
+    result = widget->text_input_callback(widget->input_callback_data, widget,
+                                         utf8, utf8_length, &callback_handled);
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+  if (result != PLAINROOT_UI_RESULT_OK)
+    return result;
+  *handled = callback_handled != 0;
+  context->last_custom_event_handled = *handled;
+  if (*handled)
+    mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1
+dispatch_custom_scroll_internal(plainroot_ui_context *context,
+                                plainroot_ui_widget *widget, float delta_x,
+                                float delta_y, bool *handled) {
+  if (handled != nullptr)
+    *handled = false;
+  if (context == nullptr || widget == nullptr || handled == nullptr ||
+      widget->owner != context || widget->scroll_callback == nullptr)
+    return PLAINROOT_UI_RESULT_OK;
+  uint8_t callback_handled = 0;
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  try {
+    result = widget->scroll_callback(widget->input_callback_data, widget,
+                                     delta_x, delta_y, &callback_handled);
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+  if (result != PLAINROOT_UI_RESULT_OK)
+    return result;
+  *handled = callback_handled != 0;
+  context->last_custom_event_handled = *handled;
+  if (*handled)
+    mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+} // namespace plainroot::ui::widgets
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_input_callbacks_v1(
+    plainroot_ui_widget *widget, plainroot_ui_widget_input_fn input_callback,
+    plainroot_ui_widget_text_input_fn text_callback,
+    plainroot_ui_widget_scroll_fn scroll_callback, void *user_data) {
+  if (widget == nullptr || widget->owner == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->input_callback = input_callback;
+  widget->text_input_callback = text_callback;
+  widget->scroll_callback = scroll_callback;
+  widget->input_callback_data = user_data;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_set_accessibility_role_v1(plainroot_ui_widget *widget,
+                                              uint32_t role) {
+  if (widget == nullptr || widget->owner == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      (role != 0 && (role < PLAINROOT_UI_WIDGET_CONTAINER ||
+                     role > PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP)) ||
+      (widget->role != PLAINROOT_UI_WIDGET_CONTAINER &&
+       widget->input_callback == nullptr &&
+       widget->text_input_callback == nullptr))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->accessibility_role_override = role;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}

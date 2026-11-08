@@ -1,4 +1,5 @@
 #include "widget_text_area_internal.hpp"
+#include "widget_custom_input_internal.hpp"
 #include "widgets_internal.hpp"
 
 #include <algorithm>
@@ -348,6 +349,13 @@ plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   auto* field = context->focused;
+  if (field != nullptr && field->text_input_callback != nullptr) {
+    bool handled = false;
+    const auto result = plainroot::ui::widgets::
+        dispatch_custom_text_input_internal(context, field, utf8,
+                                             utf8_length, &handled);
+    if (result != PLAINROOT_UI_RESULT_OK || handled) return result;
+  }
   if (field == nullptr ||
       (field->role != PLAINROOT_UI_WIDGET_TEXT_FIELD &&
        field->role != PLAINROOT_UI_WIDGET_TEXT_AREA))

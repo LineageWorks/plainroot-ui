@@ -308,6 +308,21 @@ typedef struct plainroot_ui_event_v1 {
   float y;
 } plainroot_ui_event_v1;
 
+/* Input extensions let an application implement a composite or virtual
+ * control on an ordinary widget. Callbacks run on the UI owner thread. They
+ * must not retain event or text pointers. Set handled to nonzero only when
+ * the callback consumed the event; otherwise built-in focus/navigation may
+ * continue. The user data is borrowed until callbacks are replaced. */
+typedef plainroot_ui_result_v1 (*plainroot_ui_widget_input_fn)(
+    void *user_data, plainroot_ui_widget *widget,
+    const plainroot_ui_event_v1 *event, uint8_t *handled);
+typedef plainroot_ui_result_v1 (*plainroot_ui_widget_text_input_fn)(
+    void *user_data, plainroot_ui_widget *widget, const char *utf8,
+    uint32_t utf8_length, uint8_t *handled);
+typedef plainroot_ui_result_v1 (*plainroot_ui_widget_scroll_fn)(
+    void *user_data, plainroot_ui_widget *widget, float delta_x,
+    float delta_y, uint8_t *handled);
+
 typedef struct plainroot_ui_accessibility_info_v1 {
   uint32_t struct_size;
   uint32_t role;
@@ -1294,6 +1309,20 @@ plainroot_ui_widget_clear_badge_v1(plainroot_ui_widget *widget);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_render_callback_v1(
     plainroot_ui_widget *widget, plainroot_ui_widget_render_fn callback,
     void *user_data);
+/* Installs optional pointer/key, committed-text, and scroll callbacks for a
+ * custom control. A widget with input or text callbacks joins keyboard focus
+ * traversal. Scroll callbacks are offered deltas before ancestor scroll areas. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_input_callbacks_v1(
+    plainroot_ui_widget *widget, plainroot_ui_widget_input_fn input_callback,
+    plainroot_ui_widget_text_input_fn text_callback,
+    plainroot_ui_widget_scroll_fn scroll_callback, void *user_data);
+/* Overrides only the role reported by the accessibility tree. The widget's
+ * rendering, layout, and built-in interaction remain unchanged. Use this for
+ * custom controls whose semantics differ from their container base widget. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_accessibility_role_v1(
+    plainroot_ui_widget *widget, uint32_t role);
 /* Set or clear a form field's visible error. Empty text clears the error. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_form_field_set_error_v1(
     plainroot_ui_widget *field, const char *utf8, uint32_t utf8_length);

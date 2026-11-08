@@ -1736,6 +1736,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
   information->role = widget->navigation_drawer_item
       ? static_cast<uint32_t>(PLAINROOT_UI_WIDGET_NAVIGATION_DRAWER_ITEM)
       : widget->role;
+  if (widget->accessibility_role_override != 0)
+    information->role = widget->accessibility_role_override;
   bool enabled = true;
   for (auto* current = widget; current != nullptr; current = current->parent)
     enabled = enabled && current->enabled;

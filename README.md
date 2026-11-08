@@ -108,6 +108,19 @@ the public render command API. Return zero to reject the callback's drawing;
 use a rectangle for a local background because target-wide clear commands are
 not supported in a widget callback. Do not retain the temporary list.
 
+Applications can compose custom controls on ordinary widgets. Install optional
+pointer/key, committed-text, and scroll callbacks with
+`plainroot_ui_widget_set_input_callbacks_v1`; widgets with input or text
+callbacks join keyboard focus traversal. A callback runs on the UI owner thread
+and returns whether it consumed the event. Unhandled key and pointer events
+continue through built-in navigation and widget behavior. Scroll deltas are
+offered from the hit widget up its parent chain before built-in scroll areas.
+The event and committed-text pointers are borrowed for the callback only, and
+the application owns the callback data lifetime. Pair this with a custom render
+callback for virtual controls such as document views. An accessibility role
+override changes only the role reported to accessibility clients; it does not
+change layout, painting, or built-in interaction.
+
 Alignment containers interpret horizontal START and END logically, following
 the effective text direction of the container. Vertical START and END remain
 top and bottom. Prefer this shared behavior over manually swapping alignment

@@ -1,0 +1,160 @@
+#include "widget_text_area_parallel_layout.hpp"
+
+#include <plainroot/ui/widgets.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <limits>
+#include <new>
+#include <thread>
+#include <type_traits>
+#include <utility>
+
+namespace {
+
+constexpr size_t kTextAreaTabColumns = 4;
+constexpr size_t kParallelTextLayoutThresholdBytes = 32 * 1024;
+constexpr size_t kMaximumParallelTextLayoutWorkers = 4;
+
+static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
+
+plainroot_ui_result_v1 append_line_layout(
+    plainroot_ui_widget* widget, const std::string& text, size_t start,
+    size_t length, plainroot_ui_text_line* output) {
+  if (output == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot_ui_text_line line{};
+  line.start = start;
+  line.length = length;
+  line.metrics.struct_size = sizeof(line.metrics);
+  line.source_to_display.resize(length + 1);
+  line.display_to_source.push_back(0);
+  line.display_source_boundary.push_back(true);
+  size_t column = 0;
+  for (size_t source = 0; source < length;) {
+    const auto byte = static_cast<unsigned char>(text[start + source]);
+    if (byte == '\t') {
+      const size_t spaces = kTextAreaTabColumns - column % kTextAreaTabColumns;
+      const size_t display_start = line.display_text.size();
+      line.source_to_display[source] = display_start;
+      line.display_text.append(spaces, ' ');
+      for (size_t offset = 1; offset <= spaces; ++offset) {
+        const bool after_tab = offset * 2 > spaces;
+        line.display_to_source.push_back(after_tab ? source + 1 : source);
+        line.display_source_boundary.push_back(offset == spaces);
+      }
+      ++source;
+      line.source_to_display[source] = line.display_text.size();
+      column += spaces;
+      continue;
+    }
+
+    size_t byte_count = 1;
+    if ((byte & 0xE0u) == 0xC0u) byte_count = 2;
+    else if ((byte & 0xF0u) == 0xE0u) byte_count = 3;
+    else if ((byte & 0xF8u) == 0xF0u) byte_count = 4;
+    byte_count = std::min(byte_count, length - source);
+    const size_t display_start = line.display_text.size();
+    line.source_to_display[source] = display_start;
+    line.display_text.append(text, start + source, byte_count);
+    for (size_t offset = 1; offset <= byte_count; ++offset) {
+      line.display_to_source.push_back(source + offset);
+      line.display_source_boundary.push_back(offset == byte_count);
+      line.source_to_display[source + offset] = display_start + offset;
+    }
+    ++column;
+    source += byte_count;
+  }
+  const auto result = plainroot::ui::widgets::make_text_layout(
+      widget->owner, line.display_text, widget->owner->text_context, &line.layout,
+      &line.metrics);
+  if (result != PLAINROOT_UI_RESULT_OK) {
+    plainroot_render_text_layout_destroy(line.layout);
+    return result;
+  }
+  *output = std::move(line);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+}  // namespace
+
+namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 append_text_area_line_layouts(
+    plainroot_ui_widget* widget, const std::string& text,
+    const std::vector<TextLineRange>& ranges,
+    std::vector<plainroot_ui_text_line>& lines) {
+  lines.resize(ranges.size());
+  size_t total_bytes = 0;
+  for (const auto& range : ranges) {
+    if (range.length > std::numeric_limits<size_t>::max() - total_bytes)
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    total_bytes += range.length;
+  }
+
+  size_t workers = 1;
+  if (ranges.size() >= 4 && total_bytes >= kParallelTextLayoutThresholdBytes) {
+    const size_t available = std::thread::hardware_concurrency();
+    workers = std::min(kMaximumParallelTextLayoutWorkers,
+                       std::min(ranges.size(), std::max<size_t>(1, available)));
+  }
+
+  if (workers == 1) {
+    for (size_t index = 0; index < ranges.size(); ++index) {
+      const auto& range = ranges[index];
+      const auto result = append_line_layout(
+          widget, text, range.start, range.length, &lines[index]);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+    }
+    return PLAINROOT_UI_RESULT_OK;
+  }
+
+  std::atomic<size_t> next_range{0};
+  std::atomic<int> first_error{PLAINROOT_UI_RESULT_OK};
+  // UI state stays on the caller thread. Workers read the immutable text
+  // context and each writes a separate pre-sized line slot.
+  const auto worker = [&]() noexcept {
+    for (;;) {
+      if (first_error.load(std::memory_order_acquire) !=
+          PLAINROOT_UI_RESULT_OK)
+        return;
+      const size_t index = next_range.fetch_add(1, std::memory_order_relaxed);
+      if (index >= ranges.size()) return;
+      try {
+        const auto& range = ranges[index];
+        const auto result = append_line_layout(
+            widget, text, range.start, range.length, &lines[index]);
+        if (result != PLAINROOT_UI_RESULT_OK) {
+          int expected = PLAINROOT_UI_RESULT_OK;
+          first_error.compare_exchange_strong(
+              expected, result, std::memory_order_release,
+              std::memory_order_relaxed);
+          return;
+        }
+      } catch (const std::bad_alloc&) {
+        int expected = PLAINROOT_UI_RESULT_OK;
+        first_error.compare_exchange_strong(
+            expected, PLAINROOT_UI_RESULT_OUT_OF_MEMORY,
+            std::memory_order_release, std::memory_order_relaxed);
+        return;
+      } catch (...) {
+        int expected = PLAINROOT_UI_RESULT_OK;
+        first_error.compare_exchange_strong(
+            expected, PLAINROOT_UI_RESULT_INTERNAL_ERROR,
+            std::memory_order_release, std::memory_order_relaxed);
+        return;
+      }
+    }
+  };
+
+  std::vector<std::jthread> threads;
+  threads.reserve(workers - 1);
+  for (size_t index = 1; index < workers; ++index)
+    threads.emplace_back(worker);
+  worker();
+  for (auto& thread : threads) thread.join();
+  return static_cast<plainroot_ui_result_v1>(
+      first_error.load(std::memory_order_acquire));
+}
+
+}  // namespace plainroot::ui::widgets

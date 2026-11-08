@@ -1,17 +1,13 @@
 #include "widget_text_area_internal.hpp"
+#include "widget_text_area_parallel_layout.hpp"
 #include "widgets_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <new>
-#include <type_traits>
 #include <utility>
 
 namespace {
-
-constexpr size_t kTextAreaTabColumns = 4;
-
-static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
 
 size_t common_prefix_length(const std::string& old_text,
                             const std::string& new_text) noexcept {
@@ -31,62 +27,6 @@ size_t common_suffix_length(const std::string& old_text,
              new_text[new_text.size() - suffix - 1])
     ++suffix;
   return suffix;
-}
-
-plainroot_ui_result_v1 append_line_layout(
-    plainroot_ui_widget* widget, const std::string& text, size_t start,
-    size_t length, std::vector<plainroot_ui_text_line>& lines) {
-  plainroot_ui_text_line line{};
-  line.start = start;
-  line.length = length;
-  line.metrics.struct_size = sizeof(line.metrics);
-  line.source_to_display.resize(length + 1);
-  line.display_to_source.push_back(0);
-  line.display_source_boundary.push_back(true);
-  size_t column = 0;
-  for (size_t source = 0; source < length;) {
-    const auto byte = static_cast<unsigned char>(text[start + source]);
-    if (byte == '\t') {
-      const size_t spaces = kTextAreaTabColumns - column % kTextAreaTabColumns;
-      const size_t display_start = line.display_text.size();
-      line.source_to_display[source] = display_start;
-      line.display_text.append(spaces, ' ');
-      for (size_t offset = 1; offset <= spaces; ++offset) {
-        const bool after_tab = offset * 2 > spaces;
-        line.display_to_source.push_back(after_tab ? source + 1 : source);
-        line.display_source_boundary.push_back(offset == spaces);
-      }
-      ++source;
-      line.source_to_display[source] = line.display_text.size();
-      column += spaces;
-      continue;
-    }
-
-    size_t byte_count = 1;
-    if ((byte & 0xE0u) == 0xC0u) byte_count = 2;
-    else if ((byte & 0xF0u) == 0xE0u) byte_count = 3;
-    else if ((byte & 0xF8u) == 0xF0u) byte_count = 4;
-    byte_count = std::min(byte_count, length - source);
-    const size_t display_start = line.display_text.size();
-    line.source_to_display[source] = display_start;
-    line.display_text.append(text, start + source, byte_count);
-    for (size_t offset = 1; offset <= byte_count; ++offset) {
-      line.display_to_source.push_back(source + offset);
-      line.display_source_boundary.push_back(offset == byte_count);
-      line.source_to_display[source + offset] = display_start + offset;
-    }
-    ++column;
-    source += byte_count;
-  }
-  const auto result = plainroot::ui::widgets::make_text_layout(
-      widget->owner, line.display_text, widget->owner->text_context, &line.layout,
-      &line.metrics);
-  if (result != PLAINROOT_UI_RESULT_OK) {
-    plainroot_render_text_layout_destroy(line.layout);
-    return result;
-  }
-  lines.push_back(std::move(line));
-  return PLAINROOT_UI_RESULT_OK;
 }
 
 void destroy_lines(std::vector<plainroot_ui_text_line>& lines) noexcept {
@@ -175,7 +115,8 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
     const size_t region_newlines = static_cast<size_t>(std::count(
         owned_text.begin() + static_cast<std::ptrdiff_t>(rebuild_start),
         owned_text.begin() + static_cast<std::ptrdiff_t>(rebuild_end), '\n'));
-    rebuilt_lines.reserve(region_newlines + 1);
+    std::vector<TextLineRange> line_ranges;
+    line_ranges.reserve(region_newlines + 1);
     if (!has_reused_suffix || rebuild_start < rebuild_end) {
       size_t line_start = rebuild_start;
       for (;;) {
@@ -183,26 +124,20 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
         const bool newline_in_region =
             newline != std::string::npos && newline < rebuild_end;
         const size_t line_end = newline_in_region ? newline : rebuild_end;
-        const auto result = append_line_layout(
-            widget, owned_text, line_start, line_end - line_start,
-            rebuilt_lines);
-        if (result != PLAINROOT_UI_RESULT_OK) {
-          destroy_lines(rebuilt_lines);
-          return result;
-        }
+        line_ranges.push_back({line_start, line_end - line_start});
         if (!newline_in_region) break;
         line_start = newline + 1;
         if (line_start < rebuild_end) continue;
-        if (line_start == rebuild_end && !has_reused_suffix) {
-          const auto trailing_result = append_line_layout(
-              widget, owned_text, line_start, 0, rebuilt_lines);
-          if (trailing_result != PLAINROOT_UI_RESULT_OK) {
-            destroy_lines(rebuilt_lines);
-            return trailing_result;
-          }
-        }
+        if (line_start == rebuild_end && !has_reused_suffix)
+          line_ranges.push_back({line_start, 0});
         break;
       }
+    }
+    const auto layout_result = append_text_area_line_layouts(
+        widget, owned_text, line_ranges, rebuilt_lines);
+    if (layout_result != PLAINROOT_UI_RESULT_OK) {
+      destroy_lines(rebuilt_lines);
+      return layout_result;
     }
 
     std::vector<plainroot_ui_text_line> next_lines;

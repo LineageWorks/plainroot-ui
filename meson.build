@@ -35,6 +35,7 @@ i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
 icu_uc_dep = dependency('icu-uc')
 icu_dep = dependency('icu-i18n')
 jansson_dep = dependency('jansson')
+threads_dep = dependency('threads')
 python = import('python').find_installation(required: true)
 icon_font_source = custom_target(
   'plainroot-ui-icon-font-resource',
@@ -71,6 +72,7 @@ ui_library = library(
     'src/widget_text_selection.cpp',
     'src/widget_text_area_input.cpp',
     'src/widget_text_area_layout.cpp',
+    'src/widget_text_area_parallel_layout.cpp',
     'src/widget_text_area_line_numbers.cpp',
     'src/widget_ellipsis.cpp',
     'src/widget_controls.cpp',
@@ -104,7 +106,7 @@ ui_library = library(
     icon_font_source,
   ],
   dependencies: [render_dep, core_dep, i18n_dep, icu_uc_dep, icu_dep,
-                 jansson_dep],
+                 jansson_dep, threads_dep],
   include_directories: include_directories('include'),
   cpp_args: ['-DPLAINROOT_UI_BUILD', '-fvisibility-inlines-hidden'],
   version: meson.project_version(),

@@ -152,6 +152,7 @@ struct plainroot_ui_widget {
   uint32_t vertical_alignment = PLAINROOT_UI_ALIGN_STRETCH;
   uint32_t grid_columns = 1;
   bool adaptive_grid_enabled = false;
+  uint32_t list_item_variant = PLAINROOT_UI_LIST_ITEM_ONE_LINE;
   std::vector<plainroot_ui_table_column_data> table_columns;
   std::vector<plainroot_ui_table_row_data> table_rows;
   uint32_t pagination_page_index = 0;

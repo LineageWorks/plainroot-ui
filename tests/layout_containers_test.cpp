@@ -1,10 +1,119 @@
 #include "test_support.hpp"
 
+#include <array>
+
 using namespace ui_test;
 
 namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
+
+bool check_independent_split_scroll(plainroot_ui_context* context,
+                                    uint32_t direction) {
+  auto* split = plainroot_ui_split_pane_create_v1(
+      context, PLAINROOT_UI_AXIS_HORIZONTAL, 0.5F, 180.0F, 180.0F, 8.0F,
+      0.0F);
+  std::array<plainroot_ui_widget*, 2> panes{};
+  for (size_t pane_index = 0; pane_index < panes.size(); ++pane_index) {
+    panes[pane_index] = plainroot_ui_vertical_scroll_area_create_v1(
+        context, 0.0F, 0.0F, 1.0F);
+    auto* content = plainroot_ui_box_create_v1(
+        context, PLAINROOT_UI_AXIS_VERTICAL, 4.0F, 0.0F);
+    if (!require(panes[pane_index] != nullptr && content != nullptr &&
+                     add(panes[pane_index], content),
+                 "creates an independently scrollable split pane"))
+      return false;
+    for (size_t row = 0; row < 24; ++row) {
+      auto* text = plainroot_ui_label_create_v1(
+          context, "Scrollable pane content", 22,
+          PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
+      if (!add(content, text)) return false;
+    }
+    if (!add(split, panes[pane_index])) return false;
+  }
+  if (!require(split != nullptr &&
+                   plainroot_ui_context_set_root_v1(context, split) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   layout(context, 0.0F, 0.0F, 768.0F, 320.0F),
+               "lays out the independent split panes"))
+    return false;
+  const auto first = bounds(panes[0]);
+  const auto second = bounds(panes[1]);
+  const bool correct_order = direction == PLAINROOT_UI_TEXT_RTL
+      ? first.x > second.x : first.x < second.x;
+  if (!require(correct_order && first.width > 180.0F &&
+                   second.width > 180.0F,
+               "split pane order follows logical direction"))
+    return false;
+
+  const float divider_center = direction == PLAINROOT_UI_TEXT_RTL
+      ? first.x - 4.0F
+      : first.x + first.width + 4.0F;
+  const float divider_y = first.y + first.height * 0.5F;
+  auto pointer_down = event(PLAINROOT_UI_EVENT_POINTER_DOWN,
+                            divider_center, divider_y);
+  auto pointer_move = event(PLAINROOT_UI_EVENT_POINTER_MOVE,
+                            divider_center + 24.0F, divider_y);
+  auto pointer_up = event(PLAINROOT_UI_EVENT_POINTER_UP,
+                          divider_center + 24.0F, divider_y);
+  if (!require(plainroot_ui_context_handle_event_v1(context, &pointer_down) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(context, &pointer_move) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(context, &pointer_up) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "pointer can drag the split divider"))
+    return false;
+  float ratio = 0.0F;
+  if (!require(plainroot_ui_split_pane_get_ratio_v1(split, &ratio) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   (direction == PLAINROOT_UI_TEXT_RTL ? ratio < 0.5F
+                                                       : ratio > 0.5F),
+               "pointer resizing follows physical direction in both layouts"))
+    return false;
+
+  if (!require(plainroot_ui_split_pane_set_ratio_v1(split, 0.5F) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   layout(context, 0.0F, 0.0F, 768.0F, 320.0F),
+               "resets the split divider before keyboard input"))
+    return false;
+  auto arrow_right = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+                           PLAINROOT_UI_KEY_RIGHT);
+  if (!require(plainroot_ui_context_handle_event_v1(context, &arrow_right) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_split_pane_get_ratio_v1(split, &ratio) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   (direction == PLAINROOT_UI_TEXT_RTL ? ratio < 0.5F
+                                                       : ratio > 0.5F),
+               "Right moves the split divider right in both layouts"))
+    return false;
+  if (!layout(context, 0.0F, 0.0F, 768.0F, 320.0F))
+    return false;
+
+  float first_x = 0.0F;
+  float first_y = 0.0F;
+  float second_x = 0.0F;
+  float second_y = 0.0F;
+  if (!require(plainroot_ui_scroll_area_set_offset_v1(
+                   panes[0], 0.0F, 100.0F) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_scroll_area_get_offset_v1(
+                       panes[0], &first_x, &first_y) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_scroll_area_get_offset_v1(
+                       panes[1], &second_x, &second_y) == PLAINROOT_UI_RESULT_OK &&
+                   first_y > 50.0F && near(second_y, 0.0F),
+               "scrolling one pane leaves the other at its own position"))
+    return false;
+  if (!require(plainroot_ui_scroll_area_set_offset_v1(
+                   panes[1], 0.0F, 150.0F) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_scroll_area_get_offset_v1(
+                       panes[0], &first_x, &first_y) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_scroll_area_get_offset_v1(
+                       panes[1], &second_x, &second_y) == PLAINROOT_UI_RESULT_OK &&
+                   first_y > 50.0F && second_y > 100.0F,
+               "each content pane retains an independent scroll offset"))
+    return false;
+  return layout(context, 0.0F, 0.0F, 768.0F, 320.0F);
+}
 
 } // namespace
 
@@ -31,7 +140,9 @@ int main() {
   auto* aligned_label = plainroot_ui_label_create_v1(
       ui, "Center", 6, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
   if (!add(alignment, aligned_label) ||
-      plainroot_ui_context_set_root_v1(ui, alignment) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(ui, alignment) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the alignment test root") ||
       !layout(ui, 0, 0, 300, 160)) return 1;
   auto aligned = bounds(aligned_label);
   if (!require(near(aligned.x + aligned.width / 2, 150) &&
@@ -47,8 +158,10 @@ int main() {
   auto* rtl_label = plainroot_ui_label_create_v1(
       rtl_context.get(), "RTL", 3, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
   if (!add(rtl_alignment, rtl_label) ||
-      plainroot_ui_context_set_root_v1(rtl_context.get(), rtl_alignment) !=
-          PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(rtl_context.get(),
+                                               rtl_alignment) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the RTL alignment test root") ||
       !layout(rtl_context.get(), 10, 10, 240, 80)) return 1;
   const auto rtl_start = bounds(rtl_label);
   if (!require(near(rtl_start.x + rtl_start.width, 250),
@@ -59,8 +172,10 @@ int main() {
   auto* rtl_end_label = plainroot_ui_label_create_v1(
       rtl_context.get(), "RTL", 3, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
   if (!add(rtl_end_alignment, rtl_end_label) ||
-      plainroot_ui_context_set_root_v1(rtl_context.get(), rtl_end_alignment) !=
-          PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(rtl_context.get(),
+                                               rtl_end_alignment) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the RTL end-alignment test root") ||
       !layout(rtl_context.get(), 10, 10, 240, 80)) return 1;
   const auto rtl_end = bounds(rtl_end_label);
   if (!require(near(rtl_end.x, 10),
@@ -76,7 +191,9 @@ int main() {
         PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
     if (!add(grid, cells[i])) return 1;
   }
-  if (plainroot_ui_context_set_root_v1(ui, grid) != PLAINROOT_UI_RESULT_OK ||
+  if (!require(plainroot_ui_context_set_root_v1(ui, grid) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the grid test root") ||
       !layout(ui, 5, 6, 320, 180)) return 1;
   auto c0 = bounds(cells[0]);
   auto c1 = bounds(cells[1]);
@@ -88,7 +205,9 @@ int main() {
   auto* overlay_a = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   auto* overlay_b = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   if (!add(overlay, overlay_a) || !add(overlay, overlay_b) ||
-      plainroot_ui_context_set_root_v1(ui, overlay) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(ui, overlay) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the overlay test root") ||
       !layout(ui, 1, 2, 250, 90)) return 1;
   auto oa = bounds(overlay_a);
   auto ob = bounds(overlay_b);
@@ -102,7 +221,9 @@ int main() {
   auto* wrap_b = plainroot_ui_label_create_v1(
       ui, "Second wrap item", 16, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
   if (!add(wrap, wrap_a) || !add(wrap, wrap_b) ||
-      plainroot_ui_context_set_root_v1(ui, wrap) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(ui, wrap) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the wrap test root") ||
       !layout(ui, 0, 0, 145, 160)) return 1;
   auto wa = bounds(wrap_a);
   auto wb = bounds(wrap_b);
@@ -117,7 +238,9 @@ int main() {
   auto* adaptive_second = plainroot_ui_box_create_v1(
       ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
   if (!add(adaptive, adaptive_first) || !add(adaptive, adaptive_second) ||
-      plainroot_ui_context_set_root_v1(ui, adaptive) != PLAINROOT_UI_RESULT_OK)
+      !require(plainroot_ui_context_set_root_v1(ui, adaptive) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the adaptive box test root"))
     return 1;
   const auto check_adaptive_size = [&](float width, float height,
                                        bool compact, const char* message) {
@@ -170,8 +293,9 @@ int main() {
       !attach(device_row, device_label, "attach device label") ||
       !attach(device_row, device_actions, "attach row actions") ||
       !attach(device_actions, open_action, "attach row action button") ||
-      plainroot_ui_context_set_root_v1(ui, list_host) !=
-          PLAINROOT_UI_RESULT_OK)
+      !require(plainroot_ui_context_set_root_v1(ui, list_host) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the responsive list test root"))
     return 1;
   const auto check_storage_row = [&](float width, float height, bool compact,
                                      const char* message) {
@@ -204,12 +328,76 @@ int main() {
                          "laptop portrait list item fits expanded content"))
     return 1;
 
+  auto* variant_list = plainroot_ui_list_create_v1(ui, 0.0F);
+  std::array<plainroot_ui_widget*, 3> variant_rows{};
+  std::array<plainroot_ui_widget*, 3> variant_content{};
+  std::array<std::array<plainroot_ui_widget*, 3>, 3> variant_lines{};
+  constexpr std::array variants{
+      PLAINROOT_UI_LIST_ITEM_ONE_LINE,
+      PLAINROOT_UI_LIST_ITEM_TWO_LINE,
+      PLAINROOT_UI_LIST_ITEM_THREE_LINE};
+  for (size_t index = 0; index < variants.size(); ++index) {
+    variant_rows[index] = plainroot_ui_list_item_create_v1(ui, 0.0F);
+    variant_content[index] = plainroot_ui_box_create_v1(
+        ui, PLAINROOT_UI_AXIS_VERTICAL, 4.0F, 0.0F);
+    if (!require(variant_rows[index] != nullptr &&
+                     variant_content[index] != nullptr &&
+                     plainroot_ui_list_item_set_variant_v1(
+                         variant_rows[index], variants[index]) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     attach(variant_list, variant_rows[index],
+                            "attach Material list row") &&
+                     attach(variant_rows[index], variant_content[index],
+                            "attach list row text stack"),
+                 "creates one-, two-, and three-line list row variants"))
+      return 1;
+    for (size_t line = 0; line <= index; ++line) {
+      const char* text = line == 0 ? "Primary list text"
+                                    : "Supporting list text";
+      const uint32_t text_length = line == 0 ? 17U : 20U;
+      variant_lines[index][line] = plainroot_ui_label_create_v1(
+          ui, text, text_length,
+          line == 0 ? PLAINROOT_UI_COLOR_ON_SURFACE_V3
+                    : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3,
+          0.0F);
+      if (!attach(variant_content[index], variant_lines[index][line],
+                  "attach list row text line"))
+        return 1;
+    }
+  }
+  if (!require(plainroot_ui_context_set_root_v1(ui, variant_list) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the list variant test root") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 400.0F))
+    return 1;
+  for (size_t index = 0; index < variants.size(); ++index) {
+    const auto row = bounds(variant_rows[index]);
+    const auto content = bounds(variant_content[index]);
+    const float expected_height = index == 0 ? 56.0F : index == 1 ? 72.0F
+                                                                  : 88.0F;
+    const bool vertical_position = index == 2
+        ? near(content.y, row.y + 8.0F)
+        : near(content.y + content.height * 0.5F,
+               row.y + row.height * 0.5F, 0.5F);
+    if (!require(near(row.height, expected_height, 0.5F) &&
+                     vertical_position,
+                 "list variants use MD3 minimum heights and alignment"))
+      return 1;
+  }
+  if (!require(plainroot_ui_list_item_set_variant_v1(
+                   variant_rows[0], 99) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "rejects an unknown list item variant"))
+    return 1;
+
   auto* split = plainroot_ui_split_pane_create_v1(
       ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0.25F, 40, 60, 10, 0);
   auto* split_a = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   auto* split_b = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
   if (!add(split, split_a) || !add(split, split_b) ||
-      plainroot_ui_context_set_root_v1(ui, split) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_set_root_v1(ui, split) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the split pane test root") ||
       !layout(ui, 0, 0, 300, 100)) return 1;
   auto sa = bounds(split_a);
   auto sb = bounds(split_b);
@@ -225,10 +413,17 @@ int main() {
   if (!require(bounds(split_a).width > sa.width,
                "split pane ratio setter changes layout")) return 1;
 
+  if (!check_independent_split_scroll(ui, PLAINROOT_UI_TEXT_LTR) ||
+      !check_independent_split_scroll(rtl_context.get(),
+                                      PLAINROOT_UI_TEXT_RTL))
+    return 1;
+
   plainroot_render_command_list_v2* commands =
       plainroot_render_command_list_v2_create();
   if (!require(commands != nullptr, "render command list creation") ||
-      plainroot_ui_context_emit_v1(ui, commands) != PLAINROOT_UI_RESULT_OK ||
+      !require(plainroot_ui_context_emit_v1(ui, commands) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "layout tree emits successfully") ||
       !require(plainroot_render_command_list_v2_count(commands) > 0,
                "layout tree emits render commands")) {
     plainroot_render_command_list_v2_destroy(commands);

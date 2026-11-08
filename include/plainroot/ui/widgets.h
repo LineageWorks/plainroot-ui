@@ -105,6 +105,12 @@ typedef enum plainroot_ui_badge_variant_v1 {
   PLAINROOT_UI_BADGE_LABEL = 2,
 } plainroot_ui_badge_variant_v1;
 
+typedef enum plainroot_ui_list_item_variant_v1 {
+  PLAINROOT_UI_LIST_ITEM_ONE_LINE = 1,
+  PLAINROOT_UI_LIST_ITEM_TWO_LINE = 2,
+  PLAINROOT_UI_LIST_ITEM_THREE_LINE = 3,
+} plainroot_ui_list_item_variant_v1;
+
 /* Stable semantic identifiers from the bundled Material Symbols Outlined
  * subset. Keep upstream glyph codepoints private to plainroot-ui. */
 typedef enum plainroot_ui_icon_v1 {
@@ -547,15 +553,18 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_adaptive_box_create_v1(
     plainroot_ui_context *context, uint32_t compact_axis,
     uint32_t expanded_axis, float compact_max_width, float spacing,
     float flex_weight);
-/* Lists are vertical collections of ListItem containers. A ListItem arranges
- * its children horizontally, with Material 3 one-line row sizing, direction-
- * aware leading/trailing placement, and an inset divider between list items.
- * Attach ListItem children to a List and compose ordinary widgets inside each
- * ListItem. */
+/* Lists are vertical collections of ListItem containers. List items provide
+ * Material 3 one-, two-, and three-line minimum heights (56, 72, and 88
+ * logical units). One- and two-line content is vertically centered; three-line
+ * content is top aligned. Children arrange horizontally with direction-aware
+ * leading/trailing placement and an inset divider between list items. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_list_create_v1(
     plainroot_ui_context *context, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_list_item_create_v1(
     plainroot_ui_context *context, float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_list_item_set_variant_v1(
+    plainroot_ui_widget *list_item, uint32_t variant);
 /* Padding and alignment containers each accept one child. Padding values use
  * logical UI units. Alignment stretches a child on the selected axis or keeps
  * its natural size at the start, center, or end. */
@@ -611,7 +620,8 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_wrap_create_v1(
     plainroot_ui_context *context, float column_spacing, float row_spacing,
     float flex_weight);
 /* Split pane has two children and a keyboard- and pointer-adjustable divider.
- * Ratio is the requested first-child share after the divider. Each pane's
+ * Ratio is the requested first-child share after the divider. A horizontal
+ * pane places the first child at logical start (right in RTL). Each pane's
  * effective minimum is the larger of its configured minimum and its child's
  * minimum widget size, including margins. Minimums are honored when space
  * permits. */

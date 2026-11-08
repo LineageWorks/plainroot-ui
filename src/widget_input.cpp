@@ -118,8 +118,11 @@ void set_split_from_pointer(plainroot_ui_widget* widget, float x, float y) {
   const float origin = horizontal ? widget->bounds.x : widget->bounds.y;
   const float pointer = horizontal ? x : y;
   const float available = std::max(1.0F, extent - widget->split_divider_size);
-  const float next = (pointer - origin - widget->split_divider_size * 0.5F) /
-                     available;
+  float next = (pointer - origin - widget->split_divider_size * 0.5F) /
+               available;
+  if (horizontal && plainroot::ui::widgets::text_direction_internal(widget) ==
+                        PLAINROOT_UI_TEXT_RTL)
+    next = 1.0F - next;
   (void)plainroot_ui_split_pane_set_ratio_v1(widget, next);
 }
 
@@ -1973,11 +1976,16 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         } else if (focused != nullptr &&
                    focused->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
           const bool horizontal = focused->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
+          const bool rtl = horizontal &&
+              plainroot::ui::widgets::text_direction_internal(focused) ==
+                  PLAINROOT_UI_TEXT_RTL;
           const bool decrease = horizontal
-              ? event->key == PLAINROOT_UI_KEY_LEFT
+              ? event->key == (rtl ? PLAINROOT_UI_KEY_RIGHT
+                                   : PLAINROOT_UI_KEY_LEFT)
               : event->key == PLAINROOT_UI_KEY_UP;
           const bool increase = horizontal
-              ? event->key == PLAINROOT_UI_KEY_RIGHT
+              ? event->key == (rtl ? PLAINROOT_UI_KEY_LEFT
+                                   : PLAINROOT_UI_KEY_RIGHT)
               : event->key == PLAINROOT_UI_KEY_DOWN;
           if (decrease || increase)
             (void)plainroot_ui_split_pane_set_ratio_v1(

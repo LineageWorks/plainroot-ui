@@ -23,3 +23,18 @@ extern "C" plainroot_ui_widget* plainroot_ui_list_item_create_v1(
   }
   return widget;
 }
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_list_item_set_variant_v1(
+    plainroot_ui_widget* list_item, uint32_t variant) {
+  if (list_item == nullptr ||
+      list_item->role != PLAINROOT_UI_WIDGET_LIST_ITEM ||
+      !plainroot::ui::widgets::owns_widget(list_item->owner, list_item) ||
+      variant < PLAINROOT_UI_LIST_ITEM_ONE_LINE ||
+      variant > PLAINROOT_UI_LIST_ITEM_THREE_LINE)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (list_item->list_item_variant != variant) {
+    list_item->list_item_variant = variant;
+    plainroot::ui::widgets::mark_dirty(list_item->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}

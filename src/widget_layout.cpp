@@ -118,11 +118,14 @@ void stage_split_pane(plainroot_ui_widget* widget,
   }
   const float second = std::max(0.0F, available - first);
   if (horizontal) {
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float first_x = rtl ? bounds.x + second + divider : bounds.x;
+    const float second_x = rtl ? bounds.x : bounds.x + first + divider;
     plainroot::ui::widgets::stage_layout_internal(widget->children[0],
-        child_rect(bounds.x, bounds.y, first, bounds.height), staged);
+        child_rect(first_x, bounds.y, first, bounds.height), staged);
     plainroot::ui::widgets::stage_layout_internal(widget->children[1],
-        child_rect(bounds.x + first + divider, bounds.y, second, bounds.height),
-        staged);
+        child_rect(second_x, bounds.y, second, bounds.height), staged);
   } else {
     plainroot::ui::widgets::stage_layout_internal(widget->children[0],
         child_rect(bounds.x, bounds.y, bounds.width, first), staged);
@@ -224,12 +227,19 @@ plainroot_ui_rect_v1 split_divider_bounds_internal(
     return empty;
   const auto& first = widget->children[0]->bounds;
   const bool horizontal = widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL;
-  if (horizontal)
+  if (horizontal) {
+    const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+    if (rtl)
+      return child_rect(first.x - widget->split_divider_size, widget->bounds.y,
+                        std::min(widget->split_divider_size,
+                                 first.x - widget->bounds.x),
+                        widget->bounds.height);
     return child_rect(first.x + first.width, widget->bounds.y,
                       std::min(widget->split_divider_size,
                                widget->bounds.x + widget->bounds.width -
                                    first.x - first.width),
                       widget->bounds.height);
+  }
   return child_rect(widget->bounds.x, first.y + first.height,
                     widget->bounds.width,
                     std::min(widget->split_divider_size,
@@ -639,8 +649,20 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       throw PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const size_t child_index = rtl ? widget->children.size() - index - 1 : index;
+      auto child_bounds = outputs[index];
+      const auto* child = widget->children[child_index];
+      const float child_height = needs_width_aware_height(child)
+          ? plainroot::ui::widgets::wrap_height_for_width_internal(
+                child, child_bounds.width)
+          : plainroot::ui::widgets::natural_size_internal(child).height;
+      child_bounds.height = std::min(content.height, child_height);
+      child_bounds.y = widget->list_item_variant ==
+                               PLAINROOT_UI_LIST_ITEM_THREE_LINE
+          ? content.y
+          : content.y + std::max(0.0F,
+                (content.height - child_bounds.height) * 0.5F);
       plainroot::ui::widgets::stage_layout_internal(
-          widget->children[child_index], outputs[index], staged);
+          widget->children[child_index], child_bounds, staged);
     }
     return;
   }

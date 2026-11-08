@@ -203,7 +203,12 @@ Size measure_layout(const plainroot_ui_widget* widget) {
                         widget, 0, widget->padding_left) +
                     plainroot::ui::widgets::styled_padding_internal(
                         widget, 2, widget->padding_right);
-    result.height = std::max(56.0F,
+    const float variant_minimum =
+        widget->list_item_variant == PLAINROOT_UI_LIST_ITEM_THREE_LINE
+            ? 88.0F
+            : widget->list_item_variant == PLAINROOT_UI_LIST_ITEM_TWO_LINE
+                ? 72.0F : 56.0F;
+    result.height = std::max(variant_minimum,
         result.height + plainroot::ui::widgets::styled_padding_internal(
                             widget, 1, widget->padding_top) +
                         plainroot::ui::widgets::styled_padding_internal(
@@ -789,8 +794,13 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
     } else {
       content_height = natural_size_internal(widget).height - top - bottom;
     }
+    const float variant_minimum =
+        widget->list_item_variant == PLAINROOT_UI_LIST_ITEM_THREE_LINE
+            ? 88.0F
+            : widget->list_item_variant == PLAINROOT_UI_LIST_ITEM_TWO_LINE
+                ? 72.0F : 56.0F;
     return rounded_up_height(std::max(
-        56.0F, std::max(widget->minimum_height,
+        variant_minimum, std::max(widget->minimum_height,
                         content_height + top + bottom)));
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&

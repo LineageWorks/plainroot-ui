@@ -216,6 +216,63 @@ bool check_menu_tracks_scrolled_anchor(float width, float height,
                  "popup closes when its trigger scrolls out of view");
 }
 
+bool check_anchored_menu_flips_at_logical_edge(uint32_t direction) {
+  constexpr float width = 390.0F;
+  constexpr float height = 844.0F;
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
+  if (!require(static_cast<bool>(context) && disable_motion(context.get()),
+               "edge-anchored menu context creation"))
+    return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0.0F, 1.0F);
+  auto* spacer = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  auto* trigger_alignment = plainroot_ui_alignment_create_v1(
+      ui, PLAINROOT_UI_ALIGN_STRETCH, PLAINROOT_UI_ALIGN_START, 0.0F);
+  auto* trigger = plainroot_ui_button_create_v1(
+      ui, "More", 4, 0.0F, nullptr, nullptr);
+  auto* menu = plainroot_ui_menu_create_v1(ui, nullptr, 0.0F);
+  auto* item = plainroot_ui_menu_item_create_v1(
+      ui, "Open", 4, 0.0F, nullptr, nullptr);
+  if (!require(root != nullptr && spacer != nullptr && trigger != nullptr &&
+                   trigger_alignment != nullptr && menu != nullptr &&
+                   item != nullptr &&
+                   plainroot_ui_widget_set_flex_v1(spacer, 1.0F) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   add(root, spacer) && add(root, trigger_alignment) &&
+                   add(trigger_alignment, trigger) && add(menu, item) &&
+                   plainroot_ui_menu_set_anchor_v1(menu, trigger) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_root_v1(ui, root) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_menu_set_open_v1(menu, 1) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "creates an anchored popup at the logical trailing edge") ||
+      !layout(ui, 0.0F, 0.0F, width, height))
+    return false;
+
+  const auto anchor = bounds(trigger);
+  const auto popup = bounds(menu);
+  const float safe_left = kPopupInset;
+  const float safe_right = width - kPopupInset;
+  const bool preferred_fits = direction == PLAINROOT_UI_TEXT_RTL
+      ? anchor.x + anchor.width - popup.width >= safe_left
+      : anchor.x + popup.width <= safe_right;
+  const bool preferred_alignment = direction == PLAINROOT_UI_TEXT_RTL
+      ? near(popup.x + popup.width, anchor.x + anchor.width, 0.5F)
+      : near(popup.x, anchor.x, 0.5F);
+  const bool flipped_alignment = direction == PLAINROOT_UI_TEXT_RTL
+      ? near(popup.x, anchor.x + anchor.width, 0.5F)
+      : near(popup.x + popup.width, anchor.x, 0.5F);
+  return require(inside_viewport(popup, width, height, kPopupInset),
+                 "edge-anchored menu remains inside the viewport") &&
+      require(!overlaps(popup, anchor),
+              "edge-anchored menu does not cover its trigger") &&
+      require(preferred_fits ? preferred_alignment : flipped_alignment,
+              "edge-anchored menu flips sides instead of detaching");
+}
+
 plainroot_ui_widget* make_overlay_content(plainroot_ui_context* context) {
   auto* root = plainroot_ui_box_create_v1(
       context, PLAINROOT_UI_AXIS_VERTICAL, 12.0F, 0.0F);
@@ -330,6 +387,11 @@ int main() {
       Viewport{1024.0F, 768.0F, "tablet landscape"},
       Viewport{1366.0F, 768.0F, "laptop"},
   };
+
+  for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
+                               PLAINROOT_UI_TEXT_RTL}) {
+    if (!check_anchored_menu_flips_at_logical_edge(direction)) return 1;
+  }
 
   for (const auto& viewport :
        {Viewport{390.0F, 844.0F, "phone portrait"},

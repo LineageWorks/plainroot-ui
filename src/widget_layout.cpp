@@ -951,7 +951,22 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
               });
           const auto& anchor = anchor_rect == staged.end()
               ? menu->menu_anchor->bounds : anchor_rect->second;
-          x = rtl ? anchor.x + anchor.width - width : anchor.x;
+          const float preferred_x = rtl
+              ? anchor.x + anchor.width - width : anchor.x;
+          const bool preferred_fits = preferred_x >= safe_x &&
+              preferred_x + width <= safe_right;
+          if (preferred_fits) {
+            x = preferred_x;
+          } else {
+            const float flipped_x = rtl
+                ? anchor.x + anchor.width : anchor.x - width;
+            const bool flipped_fits = flipped_x >= safe_x &&
+                flipped_x + width <= safe_right;
+            // Keep an anchored popup attached to its trigger when the normal
+            // logical alignment would overflow the viewport. Clamp only when
+            // neither side has enough room for the full menu.
+            x = flipped_fits ? flipped_x : preferred_x;
+          }
           const float below_space = std::max(
               0.0F, safe_bottom - (anchor.y + anchor.height));
           const float above_space = std::max(0.0F, anchor.y - safe_y);

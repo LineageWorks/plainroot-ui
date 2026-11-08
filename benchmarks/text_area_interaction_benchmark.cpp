@@ -13,6 +13,9 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
+constexpr char kMixedPattern[] = "a\xd8\xb4"
+                                 "a\xd7\xa9"
+                                 "a ";
 
 std::vector<char> load_font() {
   for (const char *path : {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -48,13 +51,10 @@ struct Samples {
 };
 
 std::string repeated(std::size_t byte_count) {
-  constexpr char pattern[] = "a\xd8\xb4"
-                             "a\xd7\xa9"
-                             "a ";
   std::string value;
   value.reserve(byte_count);
   while (value.size() < byte_count)
-    value.append(pattern, sizeof(pattern) - 1);
+    value.append(kMixedPattern, sizeof(kMixedPattern) - 1);
   return value;
 }
 
@@ -315,6 +315,38 @@ int main(int argc, char **argv) {
     const std::string mode = argv[1];
     const bool ascii_line = mode == "--ascii-line";
     const bool reduced_interactions = mode == "--line" || ascii_line;
+    if (mode == "--lines") {
+      if (argc != 4) {
+        std::cerr << "usage: " << argv[0]
+                  << " --lines row-count bytes-per-line\n";
+        return 2;
+      }
+      char *count_end = nullptr;
+      char *size_end = nullptr;
+      const auto row_count = std::strtoull(argv[2], &count_end, 10);
+      const auto bytes_per_line = std::strtoull(argv[3], &size_end, 10);
+      if (count_end == argv[2] || *count_end != '\0' || row_count == 0 ||
+          row_count > 64 || size_end == argv[3] || *size_end != '\0' ||
+          bytes_per_line == 0 || bytes_per_line > UINT32_MAX) {
+        std::cerr << "usage: " << argv[0]
+                  << " --lines row-count bytes-per-line (1..64 rows)\n";
+        return 2;
+      }
+      constexpr std::uint64_t pattern_bytes = sizeof(kMixedPattern) - 1;
+      const std::uint64_t rounded_line_bytes =
+          ((bytes_per_line + pattern_bytes - 1) / pattern_bytes) *
+          pattern_bytes;
+      if (rounded_line_bytes * row_count + row_count - 1 > UINT32_MAX) {
+        std::cerr << "requested text area exceeds its 32-bit byte limit\n";
+        return 2;
+      }
+      const std::string text =
+          make_lines(static_cast<std::size_t>(row_count),
+                     static_cast<std::size_t>(bytes_per_line));
+      const std::string name = "lines-" + std::to_string(row_count) + "x" +
+                               std::to_string(bytes_per_line);
+      return measure_case(name.c_str(), text, 0, 0, text.size() / 2) ? 0 : 1;
+    }
     const int first_size_argument = reduced_interactions ? 2 : 1;
     if (first_size_argument == argc) {
       std::cerr << "usage: " << argv[0]

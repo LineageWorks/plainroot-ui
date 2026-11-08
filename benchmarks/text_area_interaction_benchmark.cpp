@@ -70,6 +70,19 @@ std::string make_lines(std::size_t count, std::size_t bytes_per_line) {
   return text;
 }
 
+std::string make_mixed_lines(std::size_t count, std::size_t long_line_bytes,
+                             std::size_t short_line_bytes) {
+  std::string text;
+  const std::string long_line = repeated(long_line_bytes);
+  const std::string short_line = repeated(short_line_bytes);
+  text.reserve((long_line.size() + short_line.size() * (count - 1)) + count - 1);
+  for (std::size_t row = 0; row < count; ++row) {
+    text.append(row == 0 ? long_line : short_line);
+    if (row + 1 < count) text.push_back('\n');
+  }
+  return text;
+}
+
 Samples measure_document_copy_insert(const std::string &text) {
   Samples samples;
   constexpr std::size_t sample_count = 5;
@@ -345,6 +358,48 @@ int main(int argc, char **argv) {
                      static_cast<std::size_t>(bytes_per_line));
       const std::string name = "lines-" + std::to_string(row_count) + "x" +
                                std::to_string(bytes_per_line);
+      return measure_case(name.c_str(), text, 0, 0, text.size() / 2) ? 0 : 1;
+    }
+    if (mode == "--mixed-lines") {
+      if (argc != 5) {
+        std::cerr << "usage: " << argv[0]
+                  << " --mixed-lines row-count long-row-bytes "
+                     "short-row-bytes\n";
+        return 2;
+      }
+      char *count_end = nullptr;
+      char *long_end = nullptr;
+      char *short_end = nullptr;
+      const auto row_count = std::strtoull(argv[2], &count_end, 10);
+      const auto long_bytes = std::strtoull(argv[3], &long_end, 10);
+      const auto short_bytes = std::strtoull(argv[4], &short_end, 10);
+      if (count_end == argv[2] || *count_end != '\0' || row_count < 2 ||
+          row_count > 64 || long_end == argv[3] || *long_end != '\0' ||
+          long_bytes == 0 || short_end == argv[4] || *short_end != '\0' ||
+          short_bytes == 0 || short_bytes > long_bytes ||
+          long_bytes > UINT32_MAX || short_bytes > UINT32_MAX) {
+        std::cerr << "usage: " << argv[0]
+                  << " --mixed-lines row-count long-row-bytes "
+                     "short-row-bytes (2..64 rows)\n";
+        return 2;
+      }
+      const std::uint64_t pattern_bytes = sizeof(kMixedPattern) - 1;
+      const std::uint64_t long_size =
+          ((long_bytes + pattern_bytes - 1) / pattern_bytes) * pattern_bytes;
+      const std::uint64_t short_size =
+          ((short_bytes + pattern_bytes - 1) / pattern_bytes) * pattern_bytes;
+      if (long_size + (short_size + 1) * (row_count - 1) > UINT32_MAX) {
+        std::cerr << "requested text area exceeds its 32-bit byte limit\n";
+        return 2;
+      }
+      const std::string text = make_mixed_lines(
+          static_cast<std::size_t>(row_count),
+          static_cast<std::size_t>(long_bytes),
+          static_cast<std::size_t>(short_bytes));
+      const std::string name = "mixed-lines-" + std::to_string(row_count) +
+                               "x" + std::to_string(long_bytes) + "+" +
+                               std::to_string(row_count - 1) + "x" +
+                               std::to_string(short_bytes);
       return measure_case(name.c_str(), text, 0, 0, text.size() / 2) ? 0 : 1;
     }
     const int first_size_argument = reduced_interactions ? 2 : 1;

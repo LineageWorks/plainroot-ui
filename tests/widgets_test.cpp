@@ -1,5 +1,7 @@
 #include "test_support.hpp"
 
+#include <plainroot/ui/motion.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -128,6 +130,126 @@ bool drain_accessibility_events(plainroot_ui_context* context) {
       return false;
     if (pending.changes == 0) return true;
   }
+}
+
+bool progress_accessibility_and_motion() {
+  Context context;
+  if (!require(static_cast<bool>(context), "creates a progress test context"))
+    return false;
+  auto* ui = context.get();
+  plainroot_ui_theme_v3 theme{};
+  theme.struct_size = sizeof(theme);
+  if (!require(plainroot_ui_theme_default_v3(PLAINROOT_UI_THEME_LIGHT,
+                                            &theme) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_set_theme_v3(ui, &theme) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "uses a standard motion policy for progress"))
+    return false;
+
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 12.0F, 0.0F);
+  auto* determinate = plainroot_ui_progress_indicator_create_v1(
+      ui, PLAINROOT_UI_PROGRESS_LINEAR, 1U, 0.35F, 1.0F);
+  auto* indeterminate = plainroot_ui_progress_indicator_create_v1(
+      ui, PLAINROOT_UI_PROGRESS_CIRCULAR, 0U, 0.0F, 0.0F);
+  constexpr char download_name[] = "Download progress";
+  constexpr char loading_name[] = "Loading progress";
+  if (!require(root != nullptr && determinate != nullptr &&
+                   indeterminate != nullptr &&
+                   plainroot_ui_widget_set_accessible_name_v1(
+                       determinate, download_name,
+                       sizeof(download_name) - 1U) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_set_accessible_name_v1(
+                       indeterminate, loading_name,
+                       sizeof(loading_name) - 1U) == PLAINROOT_UI_RESULT_OK,
+               "creates named determinate and indeterminate progress") ||
+      !add(root, determinate) || !add(root, indeterminate) ||
+      !require(plainroot_ui_context_set_root_v1(ui, root) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the progress test root") ||
+      !layout(ui, 0.0F, 0.0F, 320.0F, 160.0F))
+    return false;
+
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(determinate, &info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   info.role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
+                   info.name_utf8 != nullptr &&
+                   std::string(info.name_utf8, info.name_length) ==
+                       download_name &&
+                   info.has_value != 0U && near(info.value, 0.35F),
+               "determinate progress exposes its accessible value and name"))
+    return false;
+  float value = 0.0F;
+  uint32_t is_determinate = 0U;
+  if (!require(plainroot_ui_progress_indicator_get_value_v1(
+                   determinate, &value, &is_determinate) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   is_determinate == 1U && near(value, 0.35F) &&
+                   plainroot_ui_progress_indicator_set_value_v1(
+                       determinate, 0.75F) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_progress_indicator_get_value_v1(
+                       determinate, &value, &is_determinate) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   is_determinate == 1U && near(value, 0.75F) &&
+                   plainroot_ui_progress_indicator_set_value_v1(
+                       determinate, 1.1F) ==
+                       PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "progress values stay normalized and reject invalid input"))
+    return false;
+
+  info = {};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(indeterminate, &info) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   info.name_utf8 != nullptr &&
+                   std::string(info.name_utf8, info.name_length) ==
+                       loading_name &&
+                   info.has_value == 0U &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_BUSY) != 0U,
+               "indeterminate progress exposes busy state without a value"))
+    return false;
+
+  uint32_t needs_redraw = 0U;
+  uint32_t active = 0U;
+  if (!require(plainroot_ui_context_advance_animations_v1(
+                   ui, 0.25F, &needs_redraw, &active) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   needs_redraw == 1U && active == 1U &&
+                   plainroot_ui_progress_indicator_set_running_v1(
+                       indeterminate, 0U) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       ui, 0.25F, &needs_redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   active == 0U &&
+                   plainroot_ui_progress_indicator_set_running_v1(
+                       indeterminate, 1U) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       ui, 0.25F, &needs_redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   needs_redraw == 1U && active == 1U,
+               "indeterminate progress can run, pause, and resume"))
+    return false;
+
+  theme.base.base.reduced_motion = 1U;
+  if (!require(plainroot_ui_context_set_theme_v3(ui, &theme) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_advance_animations_v1(
+                       ui, 0.25F, &needs_redraw, &active) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   needs_redraw == 0U && active == 0U,
+               "reduced motion stops continuous progress animation"))
+    return false;
+
+  return require(plainroot_ui_progress_indicator_set_value_v1(
+                     indeterminate, 0.6F) == PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_progress_indicator_get_value_v1(
+                         indeterminate, &value, &is_determinate) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     is_determinate == 1U && near(value, 0.6F),
+                 "progress can switch to a determinate value");
 }
 
 }  // namespace
@@ -668,6 +790,8 @@ int main() {
                    accessibility_event.changes == 0U,
                "refreshing the same snackbar does not announce it twice"))
     return 1;
+
+  if (!progress_accessibility_and_motion()) return 1;
 
   std::cout << "UI widget and control tests passed\n";
   return 0;

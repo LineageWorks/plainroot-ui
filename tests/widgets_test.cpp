@@ -618,6 +618,57 @@ int main() {
                "vertical-only scrolling never keeps a horizontal offset"))
     return 1;
 
+  if (!drain_accessibility_events(ui)) return 1;
+  auto* snackbar = plainroot_ui_snackbar_create_v1(
+      ui, "File saved", 10, nullptr, 0, nullptr, nullptr);
+  if (!require(snackbar != nullptr,
+               "creates a snackbar for accessibility announcement coverage") ||
+      !drain_accessibility_events(ui) ||
+      !require(plainroot_ui_context_show_snackbar_v1(ui, snackbar) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "shows a snackbar in the UI context"))
+    return 1;
+  plainroot_ui_accessibility_info_v1 snackbar_info{};
+  snackbar_info.struct_size = sizeof(snackbar_info);
+  uint64_t snackbar_node_id = 0;
+  if (!require(plainroot_ui_widget_accessibility_v1(snackbar, &snackbar_info) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "reads the snackbar accessibility node") ||
+      !require(plainroot_ui_widget_get_accessibility_id_v1(
+                   snackbar, &snackbar_node_id) == PLAINROOT_UI_RESULT_OK,
+               "reads the snackbar node identifier"))
+    return 1;
+  const auto announcement_result =
+      plainroot_ui_context_next_accessibility_event_v1(ui, &accessibility_event);
+  const std::string announcement_text = accessibility_event.message_utf8 == nullptr
+      ? std::string{} : std::string(accessibility_event.message_utf8,
+                                    accessibility_event.message_length);
+  if (announcement_result != PLAINROOT_UI_RESULT_OK ||
+      accessibility_event.node_id != snackbar_node_id ||
+      accessibility_event.changes !=
+          PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT ||
+      accessibility_event.priority !=
+          PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE ||
+      announcement_text != "File saved") {
+    std::cerr << "snackbar event: result=" << announcement_result
+              << " id=" << accessibility_event.node_id
+              << " expected=" << snackbar_node_id
+              << " changes=" << accessibility_event.changes
+              << " priority=" << accessibility_event.priority
+              << " message='" << announcement_text << "'\n";
+    require(false,
+            "showing a snackbar queues a polite announcement with its message");
+    return 1;
+  }
+  if (!require(plainroot_ui_context_show_snackbar_v1(ui, snackbar) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "can refresh the active snackbar") ||
+      !require(plainroot_ui_context_next_accessibility_event_v1(
+                   ui, &accessibility_event) == PLAINROOT_UI_RESULT_OK &&
+                   accessibility_event.changes == 0U,
+               "refreshing the same snackbar does not announce it twice"))
+    return 1;
+
   std::cout << "UI widget and control tests passed\n";
   return 0;
 }

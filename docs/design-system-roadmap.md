@@ -162,7 +162,9 @@ surface colors, preserve the user's existing focus, and can expose one action.
 Their action, Escape, manual dismissal, or a toolkit-owned deadline removes the
 message. Persistent snackbars use a zero timeout and require an action or
 explicit dismissal. The toolkit expires each window's snackbar on its event
-loop, so the UI library does not own an application timer.
+loop, so the UI library does not own an application timer. Showing a new
+snackbar queues one polite announcement tagged with the snackbar node; refreshing
+the same visible instance does not repeat it.
 
 Date pickers can display Gregorian, Islamic Civil, or Hebrew calendar months.
 The selected value remains a Gregorian civil date; ICU supplies alternate

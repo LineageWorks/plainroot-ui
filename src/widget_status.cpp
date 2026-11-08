@@ -608,6 +608,15 @@ plainroot_ui_context_show_snackbar_v1(plainroot_ui_context *context,
       context->focus_before_snackbar = context->focused;
     context->snackbar_widget = snackbar;
     plainroot::ui::widgets::mark_dirty(context);
+    plainroot_ui_accessibility_info_v1 information{};
+    information.struct_size = sizeof(information);
+    if (plainroot_ui_widget_accessibility_v1(snackbar, &information) ==
+            PLAINROOT_UI_RESULT_OK &&
+        information.name_utf8 != nullptr && information.name_length != 0U) {
+      (void)plainroot_ui_context_announce_accessibility_v1(
+          context, snackbar, information.name_utf8, information.name_length,
+          PLAINROOT_UI_ACCESSIBILITY_ANNOUNCEMENT_POLITE);
+    }
   }
   return PLAINROOT_UI_RESULT_OK;
 }

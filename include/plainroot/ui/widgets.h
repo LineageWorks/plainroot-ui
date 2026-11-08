@@ -373,7 +373,7 @@ typedef enum plainroot_ui_accessibility_announcement_priority_v1 {
 
 typedef struct plainroot_ui_accessibility_event_v1 {
   uint32_t struct_size;
-  uint64_t node_id; /* Zero for a context-wide tree change or announcement. */
+  uint64_t node_id; /* Zero for context-wide changes or source-less announcements. */
   uint32_t changes; /* One or more plainroot_ui_accessibility_change_v1 flags. */
   uint32_t priority; /* Set for announcements; otherwise zero. */
   const char *message_utf8; /* Borrowed until the next queue read. */
@@ -1055,8 +1055,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_get_mode_v1(
     const plainroot_ui_widget *picker, uint32_t *mode);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_mode_v1(
     plainroot_ui_widget *picker, uint32_t mode);
-/* Snackbars are reusable, detached status surfaces. Show them through the UI
- * context or toolkit window API. A nonempty action label requires a callback. */
+/* Snackbars are reusable, detached status surfaces. Showing a new snackbar
+ * queues a polite accessibility announcement using its message. Show them
+ * through the UI context or toolkit window API. A nonempty action label
+ * requires a callback. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_snackbar_create_v1(
     plainroot_ui_context *context, const char *message_utf8,
     uint32_t message_length, const char *action_label_utf8,

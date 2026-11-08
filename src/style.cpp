@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "responsive_breakpoints.hpp"
 
 #include <algorithm>
 #include <array>
@@ -161,6 +162,14 @@ bool contains_class(const plainroot_ui_widget* widget,
 
 bool matches(const plainroot_ui_style_rule_data& rule,
              const plainroot_ui_widget* widget, uint32_t state) {
+  const auto* context = widget == nullptr ? nullptr : widget->owner;
+  if (rule.has_viewport_condition &&
+      (rule.viewport_condition_impossible || context == nullptr ||
+       !context->has_logical_viewport ||
+       !plainroot::ui::widgets::viewport_condition_matches_internal(
+           rule.viewport_condition, context->logical_viewport_width,
+           context->logical_viewport_height)))
+    return false;
   if (rule.widget_role != 0 && rule.widget_role != widget->role) return false;
   if ((state & rule.state_mask) != rule.state_values) return false;
   return std::all_of(rule.classes.begin(), rule.classes.end(),
@@ -298,6 +307,103 @@ plainroot_ui_style_declarations_v3 resolve_style_internal_v3(
     result.property_mask |= PLAINROOT_UI_STYLE_MARGIN_V3;
   }
   return result;
+}
+
+plainroot_ui_style_effects_internal resolve_style_effects_internal(
+    const plainroot_ui_widget* widget) {
+  plainroot_ui_style_effects_internal result;
+  if (widget == nullptr || widget->owner == nullptr) return result;
+  const uint32_t state = widget_state(widget);
+  for (const auto& rule : widget->owner->style_rules) {
+    if (!matches(rule, widget, state)) continue;
+    if (rule.has_css_typography) {
+      result.typography = rule.css_typography;
+      result.has_typography = true;
+    }
+    if (rule.has_css_opacity) {
+      result.opacity = rule.css_opacity;
+      result.has_opacity = true;
+    }
+    if (rule.has_css_transition) {
+      result.transition_duration_seconds =
+          rule.css_transition_duration_seconds;
+      result.transition_easing = rule.css_transition_easing;
+      result.has_transition = true;
+    }
+  }
+  return result;
+}
+
+uint32_t stylesheet_typography_internal(const plainroot_ui_widget* widget) {
+  const auto style = resolve_style_effects_internal(widget);
+  return style.has_typography ? style.typography : 0U;
+}
+
+void update_style_opacity_targets_internal(plainroot_ui_context* context) {
+  if (context == nullptr) return;
+  for (const auto& owned : context->widgets) {
+    auto* widget = owned.get();
+    const auto style = resolve_style_effects_internal(widget);
+    const float target = style.has_opacity ? style.opacity : 1.0F;
+    if (!widget->style_opacity_initialized) {
+      widget->style_opacity = target;
+      widget->style_opacity_target = target;
+      widget->style_opacity_from = target;
+      widget->style_opacity_to = target;
+      widget->style_opacity_initialized = true;
+      continue;
+    }
+    if (std::abs(target - widget->style_opacity_target) <= 0.0001F)
+      continue;
+
+    widget->style_opacity_target = target;
+    if (!style.has_transition || style.transition_duration_seconds <= 0.0F) {
+      widget->style_opacity = target;
+      widget->style_opacity_from = target;
+      widget->style_opacity_to = target;
+      widget->style_opacity_animating = false;
+      if (widget->style_opacity_transition.struct_size >=
+          sizeof(widget->style_opacity_transition))
+        (void)plainroot_ui_transition_cancel_v1(
+            &widget->style_opacity_transition);
+      plainroot::ui::widgets::mark_dirty(context);
+      continue;
+    }
+
+    plainroot_ui_motion_policy_v1 policy{};
+    policy.struct_size = sizeof(policy);
+    policy.motion_scale = context->theme.motion_scale;
+    policy.reduced_motion = context->theme.reduced_motion;
+    plainroot_ui_transition_options_v1 options{};
+    options.struct_size = sizeof(options);
+    options.pattern = PLAINROOT_UI_TRANSITION_FADE;
+    options.axis = PLAINROOT_UI_TRANSITION_AXIS_NONE;
+    options.direction = target >= widget->style_opacity
+        ? PLAINROOT_UI_TRANSITION_FORWARD : PLAINROOT_UI_TRANSITION_BACKWARD;
+    options.entering = 1U;
+    options.easing = style.transition_easing;
+    options.duration_seconds = style.transition_duration_seconds;
+    plainroot_ui_transition_state_v1 transition{};
+    transition.struct_size = sizeof(transition);
+    const auto result = plainroot_ui_transition_begin_v1(
+        &options, &policy, &transition);
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      widget->style_opacity = target;
+      widget->style_opacity_from = target;
+      widget->style_opacity_to = target;
+      widget->style_opacity_animating = false;
+      plainroot::ui::widgets::mark_dirty(context);
+      continue;
+    }
+    widget->style_opacity_from = widget->style_opacity;
+    widget->style_opacity_to = target;
+    widget->style_opacity_transition = transition;
+    widget->style_opacity_animating =
+        transition.status == PLAINROOT_UI_TRANSITION_RUNNING;
+    if (!widget->style_opacity_animating)
+      widget->style_opacity = target;
+    plainroot::ui::widgets::mark_dirty(context);
+  }
 }
 
 float styled_padding_internal(const plainroot_ui_widget* widget, uint32_t edge,

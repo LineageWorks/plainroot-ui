@@ -64,7 +64,7 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
                                         widget->owner->text_context, &layout,
                                         &metrics, text_direction,
                                         effective_label_text_scale_internal(widget),
-                                        widget->label_font_weight,
+                                        effective_label_font_weight_internal(widget),
                                         effective_label_letter_spacing_internal(widget),
                                         effective_label_line_height_internal(widget));
     if (result != PLAINROOT_UI_RESULT_OK) {

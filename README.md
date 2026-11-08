@@ -306,12 +306,39 @@ optional `px` or one of the `--plainroot-space-*` variables. Padding and margin
 follow the one-to-four value CSS shorthand. Spacing tokens follow a 4-unit
 base step: 0, 4, 8, 12, 16, 24, 32, and 48 logical units by default.
 
-The loader supports comments and ordinary rule blocks. It does not implement
-comma selector lists, combinators, inheritance, arbitrary CSS colors, custom
-property definitions, media queries, or SCSS. Invalid or unsupported syntax
-leaves the existing stylesheet in place. Theme updates re-resolve color and
-spacing variables from the current context. Typography, transitions, and
-per-side borders are not part of this subset.
+The loader supports comments, ordinary rule blocks, and bounded nested
+`@media` blocks. Media conditions support width and height in logical UI units,
+joined with `and`: CSS-style `(min-width: 600px)` and `(max-width: 839px)`
+features, plus relational forms such as `(width >= 840px)` and
+`(height < 480px)`. The min/max features follow CSS inclusive bounds; relational
+comparators retain their stated strict or inclusive behavior. Nested media
+depth is limited to four and a stylesheet may contain at most 4096 rules and
+1 MiB of source. Media rules use the same logical viewport matcher as
+`responsive_view`, so both respond to the current window content size without
+device detection. Use `responsive_view` when the structure must change and
+media rules when only styles change.
+
+Stylesheets can assign Material 3 typography to labels with `font-role` and a
+semantic token such as `var(--plainroot-type-title-large)`. Supported roles are
+`display-*`, `headline-*`, `title-*`, `body-*`, and `label-*`, each with its
+large, medium, or small size. `body-large` is the compatibility body role.
+Typography may vary by media query, but is rejected in state selectors so
+hover and focus cannot unexpectedly reflow content.
+
+For visual state feedback, CSS supports a per-widget `opacity` target from 0
+through 1 and one `transition` property for `opacity`. Durations use
+`--plainroot-motion-duration-short` (150 ms), `-medium` (300 ms), or `-long`
+(500 ms). Optional easing tokens are `--plainroot-motion-easing-standard`,
+`-decelerate`, `-accelerate`, and `-linear`. These target changes use the UI's
+existing transition timeline and honor theme motion scale and reduced motion.
+Only opacity is animated; layout geometry and arbitrary CSS animation are not
+supported.
+
+The subset does not implement comma selector lists, combinators, inheritance,
+arbitrary CSS colors, custom property definitions, orientation or preference
+features, general transition lists, keyframes, or SCSS. Invalid or unsupported
+syntax leaves the existing stylesheet in place. Theme updates re-resolve color
+and spacing variables from the current context.
 
 ```css
 .card {
@@ -322,6 +349,15 @@ per-side borders are not part of this subset.
 button.primary:hover {
   color: var(--plainroot-color-on-primary);
   background-color: var(--plainroot-color-primary);
+}
+label.page-title { font-role: var(--plainroot-type-title-large); }
+button.action {
+  opacity: 1;
+  transition: opacity var(--plainroot-motion-duration-short);
+}
+button.action:hover { opacity: 0.88; }
+@media (min-width: 600px) and (max-width: 839px) {
+  .card { padding: var(--plainroot-space-6); }
 }
 ```
 

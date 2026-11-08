@@ -273,7 +273,7 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
                                       &metrics,
                                       text_direction_internal(widget),
                                       effective_label_text_scale_internal(widget),
-                                      widget->label_font_weight,
+                                      effective_label_font_weight_internal(widget),
                                       effective_label_letter_spacing_internal(widget),
                                       effective_label_line_height_internal(widget));
   if (result != PLAINROOT_UI_RESULT_OK) return result;
@@ -827,7 +827,8 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
           plainroot::ui::widgets::text_direction_internal(owned.get()),
           plainroot::ui::widgets::effective_label_text_scale_internal(
               owned.get()),
-          owned->label_font_weight,
+          plainroot::ui::widgets::effective_label_font_weight_internal(
+              owned.get()),
           plainroot::ui::widgets::effective_label_letter_spacing_internal(
               owned.get()),
           plainroot::ui::widgets::effective_label_line_height_internal(

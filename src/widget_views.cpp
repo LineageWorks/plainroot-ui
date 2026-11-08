@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "material_metrics.hpp"
+#include "responsive_breakpoints.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -36,49 +37,6 @@ bool contains_indeterminate_progress(const plainroot_ui_widget* root) {
   for (const auto* child : root->children)
     if (contains_indeterminate_progress(child)) return true;
   return false;
-}
-
-uint32_t width_class_for(float width) {
-  if (width < 600.0F)
-    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
-  if (width < 840.0F)
-    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_MEDIUM;
-  if (width < 1200.0F)
-    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXPANDED;
-  if (width < 1600.0F)
-    return PLAINROOT_UI_WINDOW_WIDTH_CLASS_LARGE;
-  return PLAINROOT_UI_WINDOW_WIDTH_CLASS_EXTRA_LARGE;
-}
-
-uint32_t height_class_for(float height) {
-  if (height < 480.0F)
-    return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_COMPACT;
-  if (height < 900.0F)
-    return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_MEDIUM;
-  return PLAINROOT_UI_WINDOW_HEIGHT_CLASS_EXPANDED;
-}
-
-bool responsive_rule_matches(const plainroot_ui_responsive_rule_v1& rule,
-                             float width, float height) {
-  if (rule.width_class != PLAINROOT_UI_WINDOW_WIDTH_CLASS_ANY &&
-      rule.width_class != width_class_for(width))
-    return false;
-  if (rule.height_class != PLAINROOT_UI_WINDOW_HEIGHT_CLASS_ANY &&
-      rule.height_class != height_class_for(height))
-    return false;
-  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_WIDTH) != 0U &&
-      width < rule.min_width)
-    return false;
-  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_WIDTH) != 0U &&
-      width >= rule.max_width)
-    return false;
-  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MIN_HEIGHT) != 0U &&
-      height < rule.min_height)
-    return false;
-  if ((rule.constraint_flags & PLAINROOT_UI_RESPONSIVE_MAX_HEIGHT) != 0U &&
-      height >= rule.max_height)
-    return false;
-  return true;
 }
 
 uint32_t responsive_branch_index(const plainroot_ui_widget* responsive_view,
@@ -205,7 +163,8 @@ void resolve_responsive_tree(plainroot_ui_context* context,
   if (widget->responsive_view_enabled) {
     uint32_t selected = UINT32_MAX;
     for (const auto& entry : widget->responsive_rules) {
-      if (!responsive_rule_matches(entry.rule, width, height)) continue;
+      if (!viewport_condition_matches_internal(entry.rule, width, height))
+        continue;
       selected = responsive_branch_index(widget, entry.branch);
       if (selected != UINT32_MAX) break;
     }

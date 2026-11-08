@@ -127,6 +127,14 @@ struct plainroot_ui_widget {
   float label_letter_spacing = 0.0F;
   float label_line_height = 0.0F;
   uint32_t label_typography = 0;
+  uint32_t css_label_typography = 0;
+  float style_opacity = 1.0F;
+  float style_opacity_from = 1.0F;
+  float style_opacity_to = 1.0F;
+  float style_opacity_target = 1.0F;
+  plainroot_ui_transition_state_v1 style_opacity_transition{};
+  bool style_opacity_initialized = false;
+  bool style_opacity_animating = false;
   uint32_t surface_color_role = UINT32_MAX;
   float icon_size = 0.0F;
   float padding_left = 0.0F;
@@ -390,8 +398,28 @@ struct plainroot_ui_style_rule_data {
   plainroot_ui_style_declarations_v1 declarations{};
   plainroot_ui_style_declarations_v2 declarations_v2{};
   plainroot_ui_style_declarations_v3 declarations_v3{};
+  plainroot_ui_responsive_rule_v1 viewport_condition{};
+  uint32_t css_typography = 0;
+  uint32_t css_transition_easing = PLAINROOT_UI_TRANSITION_EASING_STANDARD;
+  float css_opacity = 1.0F;
+  float css_transition_duration_seconds = 0.0F;
   bool is_v2 = false;
   bool is_v3 = false;
+  bool has_viewport_condition = false;
+  bool viewport_condition_impossible = false;
+  bool has_css_typography = false;
+  bool has_css_opacity = false;
+  bool has_css_transition = false;
+};
+
+struct plainroot_ui_style_effects_internal {
+  uint32_t typography = 0;
+  uint32_t transition_easing = PLAINROOT_UI_TRANSITION_EASING_STANDARD;
+  float opacity = 1.0F;
+  float transition_duration_seconds = 0.0F;
+  bool has_typography = false;
+  bool has_opacity = false;
+  bool has_transition = false;
 };
 
 struct plainroot_ui_accessibility_event_data {
@@ -422,6 +450,9 @@ struct plainroot_ui_context {
   std::vector<plainroot_ui_style_rule_data> style_rules;
   std::string stylesheet_source;
   bool stylesheet_active = false;
+  float logical_viewport_width = 0.0F;
+  float logical_viewport_height = 0.0F;
+  bool has_logical_viewport = false;
   plainroot_ui_widget* hovered = nullptr;
   plainroot_ui_widget* root = nullptr;
   plainroot_ui_widget* modal_root = nullptr;
@@ -529,6 +560,9 @@ plainroot_ui_style_declarations_v2 resolve_style_internal_v2(
     const plainroot_ui_widget* widget);
 plainroot_ui_style_declarations_v3 resolve_style_internal_v3(
     const plainroot_ui_widget* widget);
+plainroot_ui_style_effects_internal resolve_style_effects_internal(
+    const plainroot_ui_widget* widget);
+void update_style_opacity_targets_internal(plainroot_ui_context* context);
 float styled_padding_internal(const plainroot_ui_widget* widget,
                               uint32_t edge, float fallback);
 float styled_gap_internal(const plainroot_ui_widget* widget, float fallback);
@@ -540,6 +574,16 @@ float effective_label_text_scale_internal(const plainroot_ui_widget* widget);
 float effective_label_letter_spacing_internal(
     const plainroot_ui_widget* widget);
 float effective_label_line_height_internal(const plainroot_ui_widget* widget);
+float effective_label_font_weight_internal(const plainroot_ui_widget* widget);
+uint32_t stylesheet_typography_internal(const plainroot_ui_widget* widget);
+struct label_typography_metrics_internal {
+  float size = 0.0F;
+  float line_height = 0.0F;
+  float weight = 400.0F;
+  float tracking = 0.0F;
+};
+label_typography_metrics_internal label_typography_metrics_for_role_internal(
+    uint32_t typography);
 float effective_rich_text_font_size_internal(
     const plainroot_ui_context* context);
 uint32_t text_direction_internal(const plainroot_ui_widget* widget);

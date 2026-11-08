@@ -808,29 +808,41 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
   if (widget == nullptr ||
       (!widget->presence_visible && !widget->presence_transition_animating))
     return true;
-  if (!widget->presence_transition_animating)
-    return emit_widget_contents(context, widget, commands);
-  const float progress = std::clamp(widget->presence_transition.progress, 0.0F, 1.0F);
-  float opacity = progress;
-  if (widget->presence_transition.pattern == PLAINROOT_UI_TRANSITION_FADE_THROUGH)
-    opacity = progress < 0.5F ? 0.0F : (progress - 0.5F) * 2.0F;
+  const bool presence_animating = widget->presence_transition_animating;
+  float opacity = widget->style_opacity;
   float x = 0.0F;
   float y = 0.0F;
-  if (widget->presence_transition.pattern == PLAINROOT_UI_TRANSITION_SHARED_AXIS) {
-    const float direction = widget->presence_transition.direction ==
-            PLAINROOT_UI_TRANSITION_BACKWARD ? -1.0F : 1.0F;
-    const float remain = widget->presence_visible ? 1.0F - progress : progress;
-    const float distance = std::max(1.0F, context->theme.spacing * 4.0F);
-    if (widget->presence_transition.axis == PLAINROOT_UI_TRANSITION_AXIS_BLOCK)
-      y = direction * distance * remain * (widget->presence_visible ? 1.0F : -1.0F);
-    else if (widget->presence_transition.axis == PLAINROOT_UI_TRANSITION_AXIS_INLINE) {
-      const float rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
-              PLAINROOT_UI_TEXT_RTL ? -1.0F : 1.0F;
-      x = direction * rtl * distance * remain *
-          (widget->presence_visible ? 1.0F : -1.0F);
+  if (presence_animating) {
+    const float progress =
+        std::clamp(widget->presence_transition.progress, 0.0F, 1.0F);
+    float presence_opacity = progress;
+    if (widget->presence_transition.pattern ==
+        PLAINROOT_UI_TRANSITION_FADE_THROUGH)
+      presence_opacity = progress < 0.5F ? 0.0F : (progress - 0.5F) * 2.0F;
+    opacity *= presence_opacity;
+    if (widget->presence_transition.pattern ==
+        PLAINROOT_UI_TRANSITION_SHARED_AXIS) {
+      const float direction = widget->presence_transition.direction ==
+              PLAINROOT_UI_TRANSITION_BACKWARD ? -1.0F : 1.0F;
+      const float remain = widget->presence_visible ? 1.0F - progress : progress;
+      const float distance = std::max(1.0F, context->theme.spacing * 4.0F);
+      if (widget->presence_transition.axis ==
+          PLAINROOT_UI_TRANSITION_AXIS_BLOCK)
+        y = direction * distance * remain *
+            (widget->presence_visible ? 1.0F : -1.0F);
+      else if (widget->presence_transition.axis ==
+               PLAINROOT_UI_TRANSITION_AXIS_INLINE) {
+        const float rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                PLAINROOT_UI_TEXT_RTL ? -1.0F : 1.0F;
+        x = direction * rtl * distance * remain *
+            (widget->presence_visible ? 1.0F : -1.0F);
+      }
     }
   }
-  if (widget->bounds.width <= 0.0F || widget->bounds.height <= 0.0F)
+  if (!presence_animating && std::abs(opacity - 1.0F) <= 0.0001F)
+    return emit_widget_contents(context, widget, commands);
+  if (opacity <= 0.0F || widget->bounds.width <= 0.0F ||
+      widget->bounds.height <= 0.0F)
     return true;
   if (context->has_active_clip) {
     const auto& clip = context->active_clip;

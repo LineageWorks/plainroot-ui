@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "responsive_breakpoints.hpp"
 #include "widget_rich_text_internal.hpp"
 
 #include "geometry.hpp"
@@ -733,7 +734,7 @@ plainroot_ui_result_v1 rebuild_compact_label_layouts(
           &replacement.metrics,
           plainroot::ui::widgets::text_direction_internal(widget),
           plainroot::ui::widgets::effective_label_text_scale_internal(widget),
-          widget->label_font_weight,
+          plainroot::ui::widgets::effective_label_font_weight_internal(widget),
           plainroot::ui::widgets::effective_label_letter_spacing_internal(widget),
           plainroot::ui::widgets::effective_label_line_height_internal(widget));
       if (result != PLAINROOT_UI_RESULT_OK) return result;
@@ -771,14 +772,39 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       context->root == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
+    context->logical_viewport_width = bounds->width;
+    context->logical_viewport_height = bounds->height;
+    context->has_logical_viewport = true;
     const bool compact_typography =
         bounds->width < kCompactTypographyMaxWidth;
-    if (context->compact_typography != compact_typography) {
-      const bool previous = context->compact_typography;
+    struct TypographyUpdate {
+      plainroot_ui_widget* widget = nullptr;
+      uint32_t previous = 0;
+      uint32_t replacement = 0;
+    };
+    std::vector<TypographyUpdate> typography_updates;
+    typography_updates.reserve(context->widgets.size());
+    for (const auto& owned : context->widgets) {
+      auto* widget = owned.get();
+      if (widget->role != PLAINROOT_UI_WIDGET_LABEL) continue;
+      const uint32_t replacement =
+          plainroot::ui::widgets::stylesheet_typography_internal(widget);
+      if (replacement != widget->css_label_typography)
+        typography_updates.push_back(
+            {widget, widget->css_label_typography, replacement});
+    }
+    const bool compact_changed =
+        context->compact_typography != compact_typography;
+    if (compact_changed || !typography_updates.empty()) {
+      const bool previous_compact = context->compact_typography;
       context->compact_typography = compact_typography;
+      for (const auto& update : typography_updates)
+        update.widget->css_label_typography = update.replacement;
       const auto result = rebuild_compact_label_layouts(context);
       if (result != PLAINROOT_UI_RESULT_OK) {
-        context->compact_typography = previous;
+        context->compact_typography = previous_compact;
+        for (const auto& update : typography_updates)
+          update.widget->css_label_typography = update.previous;
         return result;
       }
     }
@@ -787,6 +813,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     if (context->modal_root != nullptr && context->modal_root != context->root)
       plainroot::ui::widgets::resolve_responsive_views_internal(
           context, context->modal_root, bounds->width, bounds->height);
+    plainroot::ui::widgets::update_style_opacity_targets_internal(context);
     plainroot_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);

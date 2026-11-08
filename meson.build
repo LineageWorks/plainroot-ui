@@ -183,6 +183,24 @@ views_test = executable(
 )
 test('UI view switcher and tabs', views_test)
 
+style_media_test = executable(
+  'plainroot-ui-style-media-tests',
+  'tests/style_media_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI stylesheet media queries', style_media_test)
+
+style_effects_test = executable(
+  'plainroot-ui-style-effects-tests',
+  'tests/style_effects_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'), test_support],
+)
+test('UI stylesheet typography and motion effects', style_effects_test)
+
 input_handling_test = executable(
   'plainroot-ui-input-handling-tests',
   'tests/input_handling_test.cpp',

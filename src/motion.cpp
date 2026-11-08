@@ -416,6 +416,25 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
       if (finished != 0U) redraw = true;
       active = active || widget->presence_transition_animating;
     }
+    if (widget->style_opacity_animating) {
+      uint32_t finished = 0U;
+      auto next = widget->style_opacity_transition;
+      const auto result = plainroot_ui_transition_advance_v1(
+          &policy, delta_seconds, &next, &finished);
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      widget->style_opacity_transition = next;
+      const float progress = std::clamp(next.progress, 0.0F, 1.0F);
+      const float opacity = widget->style_opacity_from +
+          (widget->style_opacity_to - widget->style_opacity_from) * progress;
+      redraw = redraw || opacity != widget->style_opacity;
+      widget->style_opacity = opacity;
+      widget->style_opacity_animating = finished == 0U;
+      if (finished != 0U) {
+        widget->style_opacity = widget->style_opacity_to;
+        redraw = true;
+      }
+      active = active || widget->style_opacity_animating;
+    }
     const bool interaction_widget =
         widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
         widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||

@@ -7,6 +7,14 @@ using namespace ui_test;
 
 namespace {
 
+struct ActivationCounter {
+  uint32_t count = 0;
+};
+
+void count_activation(void* data, plainroot_ui_widget*) {
+  if (data != nullptr) ++static_cast<ActivationCounter*>(data)->count;
+}
+
 bool send(plainroot_ui_context* context, uint32_t type, float x, float y,
           uint32_t key = 0) {
   auto input = event(type, x, y, key);
@@ -388,6 +396,72 @@ bool responsive_branch_state_and_focus(plainroot_ui_context* ui) {
   return true;
 }
 
+bool responsive_branch_cancels_transient_interaction(
+    plainroot_ui_context* ui) {
+  ActivationCounter activations;
+  auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* compact = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* wide = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* compact_action = plainroot_ui_button_create_v1(
+      ui, "Compact action", 14, 0.0F, count_activation, &activations);
+  auto* wide_action = plainroot_ui_button_create_v1(
+      ui, "Wide action", 11, 0.0F, count_activation, &activations);
+  if (!require(responsive && compact && wide && compact_action && wide_action,
+               "creates responsive interaction branches") ||
+      !add(compact, compact_action) || !add(wide, wide_action) ||
+      !add(responsive, compact) || !add(responsive, wide))
+    return false;
+  plainroot_ui_responsive_rule_v1 compact_rule{};
+  compact_rule.struct_size = sizeof(compact_rule);
+  compact_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  if (!require(plainroot_ui_responsive_view_add_rule_v1(
+                   responsive, compact, &compact_rule) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_responsive_view_set_default_v1(
+                       responsive, wide) == PLAINROOT_UI_RESULT_OK,
+               "selects compact branch with a wide fallback") ||
+      plainroot_ui_context_set_root_v1(ui, responsive) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 640.0F))
+    return false;
+
+  const auto compact_bounds = bounds(compact_action);
+  if (!send(ui, PLAINROOT_UI_EVENT_POINTER_DOWN,
+            compact_bounds.x + compact_bounds.width * 0.5F,
+            compact_bounds.y + compact_bounds.height * 0.5F) ||
+      !layout(ui, 0.0F, 0.0F, 768.0F, 640.0F) ||
+      !send(ui, PLAINROOT_UI_EVENT_POINTER_UP,
+            compact_bounds.x + compact_bounds.width * 0.5F,
+            compact_bounds.y + compact_bounds.height * 0.5F) ||
+      !require(activations.count == 0,
+               "resizing away from a pressed branch cancels pointer capture"))
+    return false;
+
+  auto* menu = plainroot_ui_menu_create_v1(ui, compact_action, 0.0F);
+  auto* item = plainroot_ui_menu_item_create_v1(
+      ui, "Compact menu item", 17, 0.0F, nullptr, nullptr);
+  if (!require(menu != nullptr && item != nullptr,
+               "creates a popup anchored to the compact branch") ||
+      !add(menu, item) || !layout(ui, 0.0F, 0.0F, 390.0F, 640.0F) ||
+      !require(plainroot_ui_menu_set_open_v1(menu, 1) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "opens the compact branch menu") ||
+      !layout(ui, 0.0F, 0.0F, 390.0F, 640.0F))
+    return false;
+  uint32_t is_open = 0;
+  if (!require(plainroot_ui_menu_get_open_v1(menu, &is_open) ==
+                   PLAINROOT_UI_RESULT_OK && is_open == 1,
+               "anchored menu is open before changing branches") ||
+      !layout(ui, 0.0F, 0.0F, 768.0F, 640.0F) ||
+      !require(plainroot_ui_menu_get_open_v1(menu, &is_open) ==
+                   PLAINROOT_UI_RESULT_OK && is_open == 0,
+               "resizing away from an anchor closes its popup"))
+    return false;
+  return true;
+}
+
 bool responsive_view_without_match(plainroot_ui_context* ui) {
   auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
   auto* branch = plainroot_ui_box_create_v1(
@@ -586,6 +660,12 @@ int main() {
   if (!require(static_cast<bool>(responsive_focus_context),
                "responsive focus UI context creation") ||
       !responsive_branch_state_and_focus(responsive_focus_context.get()))
+    return 1;
+  Context responsive_lifecycle_context;
+  if (!require(static_cast<bool>(responsive_lifecycle_context),
+               "responsive lifecycle UI context creation") ||
+      !responsive_branch_cancels_transient_interaction(
+          responsive_lifecycle_context.get()))
     return 1;
   Context responsive_target_context;
   if (!require(static_cast<bool>(responsive_target_context),

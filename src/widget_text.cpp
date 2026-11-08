@@ -8,16 +8,21 @@ namespace plainroot::ui::widgets {
 
 float effective_label_text_scale_internal(
     const plainroot_ui_widget* widget) {
-  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_LABEL ||
-      widget->owner == nullptr || !widget->owner->compact_typography ||
+  if (widget == nullptr) return 1.0F;
+  const uint32_t typography = widget->css_label_typography != 0U
+      ? widget->css_label_typography : widget->label_typography;
+  const auto metrics = label_typography_metrics_for_role_internal(typography);
+  const float authored_scale = widget->css_label_typography != 0U
+      ? metrics.size / 16.0F : widget->label_text_scale;
+  if (widget->role != PLAINROOT_UI_WIDGET_LABEL || widget->owner == nullptr ||
+      !widget->owner->compact_typography ||
       widget->owner->theme.font_size > 16.0F)
-    return widget == nullptr ? 1.0F : widget->label_text_scale;
+    return authored_scale;
 
-  const float base_size =
-      widget->owner->theme.font_size * widget->label_text_scale;
-  if (base_size < 16.0F) return widget->label_text_scale;
+  const float base_size = widget->owner->theme.font_size * authored_scale;
+  if (base_size < 16.0F) return authored_scale;
   float compact_scale = 14.0F / 16.0F;
-  switch (widget->label_typography) {
+  switch (typography) {
     case PLAINROOT_UI_LABEL_DISPLAY_LARGE:
     case PLAINROOT_UI_LABEL_DISPLAY_MEDIUM:
     case PLAINROOT_UI_LABEL_DISPLAY_SMALL:
@@ -35,23 +40,44 @@ float effective_label_text_scale_internal(
   return compact_size / widget->owner->theme.font_size;
 }
 
+float effective_label_font_weight_internal(
+    const plainroot_ui_widget* widget) {
+  if (widget == nullptr) return 400.0F;
+  if (widget->css_label_typography != 0U)
+    return label_typography_metrics_for_role_internal(
+        widget->css_label_typography).weight;
+  return widget->label_font_weight;
+}
+
 float effective_label_letter_spacing_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return 0.0F;
-  const float base = widget->label_text_scale;
+  const float base = widget->css_label_typography != 0U
+      ? label_typography_metrics_for_role_internal(
+            widget->css_label_typography).size / 16.0F
+      : widget->label_text_scale;
   const float effective = effective_label_text_scale_internal(widget);
   return base > 0.0F
-      ? widget->label_letter_spacing * effective / base
+      ? (widget->css_label_typography != 0U
+             ? label_typography_metrics_for_role_internal(
+                   widget->css_label_typography).tracking
+             : widget->label_letter_spacing) * effective / base
       : widget->label_letter_spacing;
 }
 
 float effective_label_line_height_internal(
     const plainroot_ui_widget* widget) {
   if (widget == nullptr) return 0.0F;
-  const float base = widget->label_text_scale;
+  const float base = widget->css_label_typography != 0U
+      ? label_typography_metrics_for_role_internal(
+            widget->css_label_typography).size / 16.0F
+      : widget->label_text_scale;
   const float effective = effective_label_text_scale_internal(widget);
   return base > 0.0F
-      ? widget->label_line_height * effective / base
+      ? (widget->css_label_typography != 0U
+             ? label_typography_metrics_for_role_internal(
+                   widget->css_label_typography).line_height
+             : widget->label_line_height) * effective / base
       : widget->label_line_height;
 }
 

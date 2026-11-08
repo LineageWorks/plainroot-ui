@@ -105,8 +105,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v2(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v3(
     plainroot_ui_context *context, const plainroot_ui_style_rule_v3 *rules,
     size_t rule_count);
-/* Parses the supported CSS subset and replaces the context stylesheet. The
- * UTF-8 source is copied. Theme variables are resolved against this context. */
+/* Parses the supported CSS subset, including bounded nested width/height
+ * @media conditions, semantic label font roles, and opacity transitions, then
+ * replaces the context stylesheet. The UTF-8 source is copied. Theme variables
+ * resolve against this context. Unsupported syntax or failed parsing leaves
+ * the active stylesheet unchanged. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_stylesheet_v1(
     plainroot_ui_context *context, const char *css_utf8, size_t css_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_style_classes_v1(

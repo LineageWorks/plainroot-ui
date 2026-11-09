@@ -7,6 +7,14 @@ void activated(void* user_data, plainroot_ui_widget*) {
   ++*static_cast<uint32_t*>(user_data);
 }
 
+plainroot_ui_result_v1 consume_without_default(
+    void*, plainroot_ui_widget*, const plainroot_ui_event_v1*,
+    uint8_t* handled) {
+  if (handled != nullptr)
+    *handled = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 bool has_button_state_layer(plainroot_ui_context* context,
                             plainroot_ui_widget* button, float opacity) {
   const auto rect = bounds(button);
@@ -273,6 +281,22 @@ int main() {
       !send_key(PLAINROOT_UI_KEY_PASTE, PLAINROOT_UI_MODIFIER_CONTROL, 1) ||
       !send_key(PLAINROOT_UI_KEY_CHARACTER_BASE_V1 + 'x',
                 PLAINROOT_UI_MODIFIER_CONTROL, 0)) return 1;
+
+  if (!require(plainroot_ui_widget_set_input_callbacks_v1(
+                   field, consume_without_default, nullptr, nullptr, nullptr) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets an exclusive custom input callback"))
+    return 1;
+  auto copy = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0,
+                    PLAINROOT_UI_KEY_COPY);
+  copy.modifiers = PLAINROOT_UI_MODIFIER_CONTROL;
+  uint8_t exclusive_handling = PLAINROOT_UI_EVENT_UNHANDLED;
+  if (!require(plainroot_ui_context_handle_event_v2(
+                   ui, &copy, &exclusive_handling) == PLAINROOT_UI_RESULT_OK &&
+                   exclusive_handling ==
+                       PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT,
+               "preserves the request to suppress toolkit clipboard defaults"))
+    return 1;
 
   uint8_t has_modal = 99;
   if (!require(plainroot_ui_context_has_modal_v1(ui, &has_modal) ==

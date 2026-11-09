@@ -1204,7 +1204,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type < PLAINROOT_UI_EVENT_POINTER_DOWN ||
       event->type > PLAINROOT_UI_EVENT_KEY_UP)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  context->last_custom_event_handled = false;
+  context->last_custom_event_handling = PLAINROOT_UI_EVENT_UNHANDLED;
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
@@ -2350,7 +2350,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
       event->type == PLAINROOT_UI_EVENT_KEY_DOWN)
     return PLAINROOT_UI_RESULT_OK;
   if (result == PLAINROOT_UI_RESULT_OK)
-    *handled = consumed || context->last_custom_event_handled ? 1 : 0;
+    *handled = context->last_custom_event_handling ==
+                       PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
+                   ? PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
+                   : (consumed || context->last_custom_event_handling !=
+                                        PLAINROOT_UI_EVENT_UNHANDLED
+                          ? PLAINROOT_UI_EVENT_HANDLED
+                          : PLAINROOT_UI_EVENT_UNHANDLED);
   return result;
 }
 

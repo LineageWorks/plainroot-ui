@@ -112,11 +112,14 @@ Applications can compose custom controls on ordinary widgets. Install optional
 pointer/key, committed-text, and scroll callbacks with
 `plainroot_ui_widget_set_input_callbacks_v1`; widgets with input or text
 callbacks join keyboard focus traversal. A callback runs on the UI owner thread
-and returns whether it consumed the event. Unhandled key and pointer events
-continue through built-in navigation and widget behavior. Scroll deltas are
-offered from the hit widget up its parent chain before built-in scroll areas.
-The event and committed-text pointers are borrowed for the callback only, and
-the application owns the callback data lifetime. Pair this with a custom render
+and returns an event-handling result. Unhandled key and pointer events continue
+through built-in navigation and widget behavior. `HANDLED_NO_DEFAULT` consumes
+an event without allowing toolkit defaults such as clipboard routing; this is
+useful when a virtual control cannot represent its full selection in the
+currently visible widget text. Scroll deltas are offered from the hit widget up
+its parent chain before built-in scroll areas. The event and committed-text
+pointers are borrowed for the callback only, and the application owns the
+callback data lifetime. Pair this with a custom render
 callback for virtual controls such as document views. An accessibility role
 override changes only the role reported to accessibility clients; it does not
 change layout, painting, or built-in interaction.

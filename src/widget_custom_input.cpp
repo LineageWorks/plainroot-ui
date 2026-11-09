@@ -23,8 +23,12 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
   }
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
-  *handled = callback_handled != 0;
-  context->last_custom_event_handled = *handled;
+  *handled = callback_handled != PLAINROOT_UI_EVENT_UNHANDLED;
+  context->last_custom_event_handling =
+      callback_handled == PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
+          ? PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
+          : (*handled ? PLAINROOT_UI_EVENT_HANDLED
+                      : PLAINROOT_UI_EVENT_UNHANDLED);
   if (*handled)
     mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
@@ -49,7 +53,8 @@ plainroot_ui_result_v1 dispatch_custom_text_input_internal(
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
   *handled = callback_handled != 0;
-  context->last_custom_event_handled = *handled;
+  context->last_custom_event_handling =
+      *handled ? PLAINROOT_UI_EVENT_HANDLED : PLAINROOT_UI_EVENT_UNHANDLED;
   if (*handled)
     mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
@@ -75,7 +80,8 @@ dispatch_custom_scroll_internal(plainroot_ui_context *context,
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
   *handled = callback_handled != 0;
-  context->last_custom_event_handled = *handled;
+  context->last_custom_event_handling =
+      *handled ? PLAINROOT_UI_EVENT_HANDLED : PLAINROOT_UI_EVENT_UNHANDLED;
   if (*handled)
     mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;

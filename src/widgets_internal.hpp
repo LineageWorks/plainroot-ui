@@ -499,7 +499,7 @@ struct plainroot_ui_context {
   void* modal_user_data = nullptr;
   bool laid_out = false;
   bool has_layout = false;
-  bool last_custom_event_handled = false;
+  uint8_t last_custom_event_handling = PLAINROOT_UI_EVENT_UNHANDLED;
   bool has_active_clip = false;
   plainroot_ui_rect_v1 active_clip{};
   bool text_selection_dragging = false;

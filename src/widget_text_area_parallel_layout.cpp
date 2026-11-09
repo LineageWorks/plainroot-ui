@@ -28,6 +28,9 @@ plainroot_ui_result_v1 append_line_layout(
   line.length = length;
   line.metrics.struct_size = sizeof(line.metrics);
   line.source_to_display.resize(length + 1);
+  line.display_to_source.reserve(length + 1);
+  line.display_source_boundary.reserve(length + 1);
+  line.display_text.reserve(length);
   line.display_to_source.push_back(0);
   line.display_source_boundary.push_back(true);
   size_t column = 0;

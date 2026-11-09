@@ -1279,12 +1279,23 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     update_hover(context, event->x, event->y);
     auto* root = context->modal_root == nullptr ? context->root
                                                  : context->modal_root;
-    auto* target = ((event->type == PLAINROOT_UI_EVENT_POINTER_MOVE ||
-                     event->type == PLAINROOT_UI_EVENT_POINTER_UP) &&
-                    context->pressed != nullptr &&
-                    context->pressed->input_callback != nullptr)
+    auto* popup_option = context->open_dropdown == nullptr
+        ? nullptr
+        : plainroot::ui::widgets::dropdown_hit_option_internal(
+              root, event->x, event->y);
+    const bool captured_custom_input =
+        (event->type == PLAINROOT_UI_EVENT_POINTER_MOVE ||
+         event->type == PLAINROOT_UI_EVENT_POINTER_UP) &&
+        context->pressed != nullptr &&
+        context->pressed->input_callback != nullptr;
+    // Dropdown options are rendered as a popup over the ordinary widget tree.
+    // Give those rows hit-test priority over custom controls underneath them,
+    // such as an interactive graph. Preserve pointer capture for an already
+    // pressed custom control during move/up events.
+    auto* target = captured_custom_input
         ? context->pressed
-        : hit_test(root, event->x, event->y);
+        : popup_option != nullptr ? popup_option
+                                  : hit_test(root, event->x, event->y);
     if (target != nullptr && target->input_callback != nullptr) {
       bool custom_handled = false;
       const auto result = plainroot::ui::widgets::

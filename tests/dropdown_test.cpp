@@ -12,8 +12,24 @@ struct Changes {
   int count = 0;
 };
 
+struct PointerCapture {
+  int count = 0;
+};
+
 void changed(void* data, plainroot_ui_widget*) {
   ++static_cast<Changes*>(data)->count;
+}
+
+plainroot_ui_result_v1 consume_pointer(
+    void* data, plainroot_ui_widget*, const plainroot_ui_event_v1* event,
+    uint8_t* handled) {
+  if (event != nullptr &&
+      (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN ||
+       event->type == PLAINROOT_UI_EVENT_POINTER_UP))
+    ++static_cast<PointerCapture*>(data)->count;
+  if (handled != nullptr)
+    *handled = PLAINROOT_UI_EVENT_HANDLED;
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 bool click(plainroot_ui_context* context, plainroot_ui_widget* widget) {
@@ -110,6 +126,65 @@ bool long_selected_label_fits(uint32_t direction) {
   return require(fits && found_text,
                  rtl ? "RTL dropdown label stays clear of the leading arrow"
                      : "LTR dropdown label stays clear of the trailing arrow");
+}
+
+bool popup_option_takes_pointer_precedence() {
+  Context context;
+  if (!require(static_cast<bool>(context),
+               "creates popup-over-custom-input context"))
+    return false;
+  auto* ui = context.get();
+  Changes changes;
+  PointerCapture pointer_capture;
+  auto* root = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  auto* dropdown = plainroot_ui_dropdown_create_v1(
+      ui, "Choose an interface", 19, 0.0F, changed, &changes);
+  auto* first = plainroot_ui_list_box_option_create_v1(
+      ui, "Automatic", 9, 0, 0.0F);
+  auto* second = plainroot_ui_list_box_option_create_v1(
+      ui, "wlan0", 5, 1, 0.0F);
+  auto* underlying_graph = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  if (!require(root != nullptr && dropdown != nullptr && first != nullptr &&
+                   second != nullptr && underlying_graph != nullptr,
+               "creates dropdown and interactive graph underlay") ||
+      !add(dropdown, first) || !add(dropdown, second) ||
+      plainroot_ui_widget_set_minimum_size_v1(underlying_graph, 320.0F,
+                                               200.0F) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_input_callbacks_v1(
+          underlying_graph, consume_pointer, nullptr, nullptr,
+          &pointer_capture) != PLAINROOT_UI_RESULT_OK ||
+      !add(root, dropdown) || !add(root, underlying_graph) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0.0F, 0.0F, 360.0F, 280.0F) ||
+      !click(ui, dropdown) || !is_open(dropdown, 1) ||
+      !layout(ui, 0.0F, 0.0F, 360.0F, 280.0F))
+    return false;
+
+  const auto option_bounds = bounds(second);
+  const auto underlay_bounds = bounds(underlying_graph);
+  if (!require(option_bounds.y + option_bounds.height * 0.5F >=
+                   underlay_bounds.y &&
+                   option_bounds.y + option_bounds.height * 0.5F <
+                       underlay_bounds.y + underlay_bounds.height,
+               "popup option overlaps the interactive graph underlay"))
+    return false;
+  auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN,
+                    option_bounds.x + option_bounds.width * 0.5F,
+                    option_bounds.y + option_bounds.height * 0.5F);
+  auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, down.x, down.y);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &down) ==
+                   PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(ui, &up) ==
+                       PLAINROOT_UI_RESULT_OK,
+               "pointer activation over the graph underlay succeeds") ||
+      !has_value(dropdown, 1) || !is_open(dropdown, 0) || changes.count != 1 ||
+      !require(pointer_capture.count == 0,
+               "popup selection prevents the graph underlay consuming input"))
+    return false;
+  return true;
 }
 
 }  // namespace
@@ -266,7 +341,8 @@ int main() {
   }
   plainroot_render_command_list_v2_destroy(commands);
   if (!long_selected_label_fits(PLAINROOT_UI_TEXT_LTR) ||
-      !long_selected_label_fits(PLAINROOT_UI_TEXT_RTL))
+      !long_selected_label_fits(PLAINROOT_UI_TEXT_RTL) ||
+      !popup_option_takes_pointer_precedence())
     return 1;
   std::cout << "UI dropdown menu tests passed\n";
   return 0;

@@ -138,7 +138,10 @@ plainroot_ui_result_v1 make_text_layout(
     float line_height,
     const plainroot_render_text_ascii_summary_v1* ascii_summary,
     const plainroot_render_text_uniform_paragraph_summary_v1*
-        uniform_summary) {
+        uniform_summary,
+    const char* shaping_context_utf8,
+    uint32_t shaping_context_utf8_length,
+    uint32_t shaping_context_item_offset) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX ||
       (ascii_summary != nullptr && uniform_summary != nullptr))
@@ -168,13 +171,31 @@ plainroot_ui_result_v1 make_text_layout(
   options.base.language = context->language.empty() ? nullptr : context->language.c_str();
   plainroot_render_text_layout* value = nullptr;
   if (uniform_summary != nullptr) {
-    plainroot_render_text_layout_options_v4 summarized{};
-    summarized.struct_size = sizeof(summarized);
-    summarized.base = options;
-    summarized.base.base.direction = uniform_summary->direction;
-    summarized.base.base.script_tag = uniform_summary->script_tag;
-    summarized.paragraph_summary = *uniform_summary;
-    value = plainroot_render_text_layout_create_v4(text_context, &summarized);
+    if (shaping_context_utf8 != nullptr ||
+        shaping_context_utf8_length != 0 ||
+        shaping_context_item_offset != 0) {
+      plainroot_render_text_layout_options_v5 summarized{};
+      summarized.struct_size = sizeof(summarized);
+      summarized.base.struct_size = sizeof(summarized.base);
+      summarized.base.base = options;
+      summarized.base.base.base.direction = uniform_summary->direction;
+      summarized.base.base.base.script_tag = uniform_summary->script_tag;
+      summarized.base.paragraph_summary = *uniform_summary;
+      summarized.shaping_context_utf8 = shaping_context_utf8;
+      summarized.shaping_context_utf8_length = shaping_context_utf8_length;
+      summarized.shaping_context_item_offset = shaping_context_item_offset;
+      value = plainroot_render_text_layout_create_v5(text_context,
+                                                     &summarized);
+    } else {
+      plainroot_render_text_layout_options_v4 summarized{};
+      summarized.struct_size = sizeof(summarized);
+      summarized.base = options;
+      summarized.base.base.direction = uniform_summary->direction;
+      summarized.base.base.script_tag = uniform_summary->script_tag;
+      summarized.paragraph_summary = *uniform_summary;
+      value = plainroot_render_text_layout_create_v4(text_context,
+                                                     &summarized);
+    }
   } else if (ascii_summary != nullptr) {
     plainroot_render_text_layout_options_v3 summarized{};
     summarized.struct_size = sizeof(summarized);

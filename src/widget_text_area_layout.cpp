@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <new>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -210,7 +211,7 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
 
 plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
-    const plainroot_ui_text_area_paragraph_summary_v1* summaries,
+    const plainroot_ui_text_area_paragraph_summary_v2* summaries,
     size_t summary_count) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       (summary_count != 0 && summaries == nullptr) ||
@@ -218,12 +219,14 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   try {
-    std::vector<plainroot_ui_text_area_paragraph_summary_v1> next_summaries;
+    std::vector<plainroot_ui_text_area_paragraph_summary_data> next_summaries;
     next_summaries.reserve(summary_count);
     uint64_t previous_line_start = 0;
     for (size_t index = 0; index < summary_count; ++index) {
-      const auto& summary = summaries[index];
-      if (summary.struct_size != sizeof(summary) ||
+      const auto& input = summaries[index];
+      const auto& summary = input.summary;
+      if (input.struct_size != sizeof(input) ||
+          summary.struct_size != sizeof(summary) ||
           summary.line_start_utf8_byte > text.size() ||
           (index != 0 &&
            summary.line_start_utf8_byte <= previous_line_start) ||
@@ -284,8 +287,39 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       } else {
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }
+      if (input.shaping_context_utf8_length == 0) {
+        if (input.shaping_context_utf8 != nullptr ||
+            input.shaping_context_item_offset != 0)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      } else {
+        if (summary.kind !=
+                PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 ||
+            input.shaping_context_utf8 == nullptr ||
+            input.shaping_context_utf8_length >
+                PLAINROOT_RENDER_TEXT_SHAPING_CONTEXT_MAX_BYTES_V1 ||
+            input.shaping_context_item_offset >
+                input.shaping_context_utf8_length ||
+            line_length > input.shaping_context_utf8_length -
+                              input.shaping_context_item_offset ||
+            input.shaping_context_item_offset >
+                summary.paragraph.uniform.source_slice_byte_offset ||
+            std::string_view(
+                input.shaping_context_utf8 +
+                    input.shaping_context_item_offset,
+                line_length) !=
+                std::string_view(text.data() + line_start, line_length))
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      }
       previous_line_start = summary.line_start_utf8_byte;
-      next_summaries.push_back(summary);
+      plainroot_ui_text_area_paragraph_summary_data stored;
+      stored.summary = summary;
+      stored.shaping_context_item_offset =
+          input.shaping_context_item_offset;
+      if (input.shaping_context_utf8_length != 0)
+        stored.shaping_context_utf8.assign(
+            input.shaping_context_utf8,
+            input.shaping_context_utf8_length);
+      next_summaries.push_back(std::move(stored));
     }
 
     auto previous_summaries =

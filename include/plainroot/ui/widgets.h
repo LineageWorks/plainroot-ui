@@ -70,6 +70,18 @@ typedef struct plainroot_ui_text_area_paragraph_summary_v1 {
   } paragraph;
 } plainroot_ui_text_area_paragraph_summary_v1;
 
+/* V2 adds an owned-on-call UTF-8 context for shaping a visible paragraph
+ * window. The context is prefix + summary item + suffix, and item_offset is
+ * the byte offset of the exact visible line bytes within it. Context bytes
+ * must come from the same paragraph revision as summary. */
+typedef struct plainroot_ui_text_area_paragraph_summary_v2 {
+  uint32_t struct_size;
+  plainroot_ui_text_area_paragraph_summary_v1 summary;
+  const char *shaping_context_utf8;
+  uint32_t shaping_context_utf8_length;
+  uint32_t shaping_context_item_offset;
+} plainroot_ui_text_area_paragraph_summary_v2;
+
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
   PLAINROOT_UI_WIDGET_LABEL = 2,
@@ -1363,6 +1375,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v1 *summaries,
+    size_t summary_count);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v2 *summaries,
     size_t summary_count);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(

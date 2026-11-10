@@ -1493,36 +1493,6 @@ plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
   }
 }
 
-plainroot_ui_result_v1
-plainroot_ui_text_area_set_text_with_ascii_summaries_v1(
-    plainroot_ui_widget* text_area, const char* utf8, uint32_t utf8_length,
-    const plainroot_ui_text_area_ascii_summary_v1* summaries,
-    size_t summary_count) {
-  if (text_area == nullptr ||
-      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
-      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area) ||
-      (utf8_length != 0 && utf8 == nullptr) ||
-      (summary_count != 0 && summaries == nullptr))
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  try {
-    std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
-    const auto result =
-        plainroot::ui::widgets::set_text_area_with_ascii_summaries_internal(
-            text_area, std::move(text), summaries, summary_count);
-    if (result == PLAINROOT_UI_RESULT_OK) {
-      text_area->cursor = text_area->selection_anchor =
-          text_area->text.size();
-      plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(
-          text_area);
-    }
-    return result;
-  } catch (const std::bad_alloc&) {
-    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
-  } catch (...) {
-    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
-  }
-}
-
 plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_name_v1(
     plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
   if (widget == nullptr || (utf8_length != 0 && utf8 == nullptr) ||

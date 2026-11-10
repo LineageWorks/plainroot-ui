@@ -39,6 +39,37 @@ typedef struct plainroot_ui_text_area_ascii_summary_v1 {
   plainroot_render_text_ascii_summary_v1 paragraph;
 } plainroot_ui_text_area_ascii_summary_v1;
 
+#define PLAINROOT_UI_TEXT_AREA_UNIFORM_CODEPOINT_LIMIT_V1 64u
+
+typedef enum plainroot_ui_text_area_paragraph_summary_kind_v1 {
+  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1 = 1,
+  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 = 2,
+} plainroot_ui_text_area_paragraph_summary_kind_v1;
+
+typedef struct plainroot_ui_text_area_uniform_paragraph_summary_v1 {
+  uint32_t struct_size;
+  uint32_t kind;
+  uint32_t direction;
+  uint32_t script_tag;
+  uint64_t paragraph_byte_length;
+  uint64_t source_slice_byte_offset;
+  uint32_t codepoint_count;
+  uint32_t codepoints[PLAINROOT_UI_TEXT_AREA_UNIFORM_CODEPOINT_LIMIT_V1];
+} plainroot_ui_text_area_uniform_paragraph_summary_v1;
+
+/* Cached paragraph facts for a bounded text-area line. The selected payload
+ * describes the complete source paragraph while the text contains its visible
+ * slice. Summary metadata is copied and invalidated by edits. */
+typedef struct plainroot_ui_text_area_paragraph_summary_v1 {
+  uint32_t struct_size;
+  uint32_t kind;
+  uint64_t line_start_utf8_byte;
+  union {
+    plainroot_render_text_ascii_summary_v1 ascii;
+    plainroot_ui_text_area_uniform_paragraph_summary_v1 uniform;
+  } paragraph;
+} plainroot_ui_text_area_paragraph_summary_v1;
+
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
   PLAINROOT_UI_WIDGET_LABEL = 2,
@@ -1327,6 +1358,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_ascii_summaries_v1(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_ascii_summary_v1 *summaries,
+    size_t summary_count);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v1 *summaries,
     size_t summary_count);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(

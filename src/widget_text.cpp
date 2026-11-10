@@ -136,9 +136,12 @@ plainroot_ui_result_v1 make_text_layout(
     plainroot_render_text_metrics_v1* metrics, uint32_t text_direction,
     float text_scale, float font_weight, float letter_spacing,
     float line_height,
-    const plainroot_render_text_ascii_summary_v1* ascii_summary) {
+    const plainroot_render_text_ascii_summary_v1* ascii_summary,
+    const plainroot_render_text_uniform_paragraph_summary_v1*
+        uniform_summary) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
-      metrics == nullptr || text.size() > UINT32_MAX)
+      metrics == nullptr || text.size() > UINT32_MAX ||
+      (ascii_summary != nullptr && uniform_summary != nullptr))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   plainroot_render_text_layout_options_v2 options{};
@@ -164,7 +167,15 @@ plainroot_ui_result_v1 make_text_layout(
     options.base.script_tag = PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
   options.base.language = context->language.empty() ? nullptr : context->language.c_str();
   plainroot_render_text_layout* value = nullptr;
-  if (ascii_summary != nullptr) {
+  if (uniform_summary != nullptr) {
+    plainroot_render_text_layout_options_v4 summarized{};
+    summarized.struct_size = sizeof(summarized);
+    summarized.base = options;
+    summarized.base.base.direction = uniform_summary->direction;
+    summarized.base.base.script_tag = uniform_summary->script_tag;
+    summarized.paragraph_summary = *uniform_summary;
+    value = plainroot_render_text_layout_create_v4(text_context, &summarized);
+  } else if (ascii_summary != nullptr) {
     plainroot_render_text_layout_options_v3 summarized{};
     summarized.struct_size = sizeof(summarized);
     summarized.base = options;

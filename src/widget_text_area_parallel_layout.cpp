@@ -68,24 +68,47 @@ plainroot_ui_result_v1 append_line_layout(
     ++column;
     source += byte_count;
   }
-  const plainroot_render_text_ascii_summary_v1* ascii_summary = nullptr;
+  const plainroot_ui_text_area_paragraph_summary_v1* paragraph_summary = nullptr;
   const auto summary = std::lower_bound(
-      widget->text_area_ascii_summaries.begin(),
-      widget->text_area_ascii_summaries.end(), start,
-      [](const plainroot_ui_text_area_ascii_summary_v1& candidate,
+      widget->text_area_paragraph_summaries.begin(),
+      widget->text_area_paragraph_summaries.end(), start,
+      [](const plainroot_ui_text_area_paragraph_summary_v1& candidate,
          size_t line_start) {
         return candidate.line_start_utf8_byte < line_start;
       });
-  if (summary != widget->text_area_ascii_summaries.end() &&
+  if (summary != widget->text_area_paragraph_summaries.end() &&
       summary->line_start_utf8_byte == start)
-    ascii_summary = &summary->paragraph;
-  const uint32_t line_direction = ascii_summary == nullptr
-      ? PLAINROOT_UI_TEXT_DIRECTION_INHERIT
-      : PLAINROOT_UI_TEXT_LTR;
+    paragraph_summary = &*summary;
+  const plainroot_render_text_ascii_summary_v1* ascii_summary = nullptr;
+  plainroot_render_text_uniform_paragraph_summary_v1 uniform_summary{};
+  const plainroot_render_text_uniform_paragraph_summary_v1* uniform_pointer =
+      nullptr;
+  uint32_t line_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  if (paragraph_summary != nullptr &&
+      paragraph_summary->kind ==
+          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1) {
+    ascii_summary = &paragraph_summary->paragraph.ascii;
+    line_direction = PLAINROOT_UI_TEXT_LTR;
+  } else if (paragraph_summary != nullptr &&
+             paragraph_summary->kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1) {
+    const auto& cached = paragraph_summary->paragraph.uniform;
+    uniform_summary.struct_size = sizeof(uniform_summary);
+    uniform_summary.kind = cached.kind;
+    uniform_summary.direction = cached.direction;
+    uniform_summary.script_tag = cached.script_tag;
+    uniform_summary.paragraph_byte_length = cached.paragraph_byte_length;
+    uniform_summary.source_slice_byte_offset =
+        cached.source_slice_byte_offset;
+    uniform_summary.codepoints = cached.codepoints;
+    uniform_summary.codepoint_count = cached.codepoint_count;
+    uniform_pointer = &uniform_summary;
+    line_direction = cached.direction;
+  }
   const auto result = plainroot::ui::widgets::make_text_layout(
       widget->owner, line.display_text, widget->owner->text_context, &line.layout,
       &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
-      0.0F, ascii_summary);
+      0.0F, ascii_summary, uniform_pointer);
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

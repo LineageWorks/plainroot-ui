@@ -188,7 +188,7 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     if (widget->text != text)
-      widget->text_area_ascii_summaries.clear();
+      widget->text_area_paragraph_summaries.clear();
     return set_text_area_owned_internal(widget, std::string(text),
                                         force_rebuild);
   } catch (const std::bad_alloc&) {
@@ -204,13 +204,13 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (widget->text != text)
-    widget->text_area_ascii_summaries.clear();
+    widget->text_area_paragraph_summaries.clear();
   return set_text_area_owned_internal(widget, std::move(text), force_rebuild);
 }
 
-plainroot_ui_result_v1 set_text_area_with_ascii_summaries_internal(
+plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
-    const plainroot_ui_text_area_ascii_summary_v1* summaries,
+    const plainroot_ui_text_area_paragraph_summary_v1* summaries,
     size_t summary_count) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       (summary_count != 0 && summaries == nullptr) ||
@@ -218,7 +218,7 @@ plainroot_ui_result_v1 set_text_area_with_ascii_summaries_internal(
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   try {
-    std::vector<plainroot_ui_text_area_ascii_summary_v1> next_summaries;
+    std::vector<plainroot_ui_text_area_paragraph_summary_v1> next_summaries;
     next_summaries.reserve(summary_count);
     uint64_t previous_line_start = 0;
     for (size_t index = 0; index < summary_count; ++index) {
@@ -238,26 +238,63 @@ plainroot_ui_result_v1 set_text_area_with_ascii_summaries_internal(
       const size_t line_end =
           newline == std::string::npos ? text.size() : newline;
       const size_t line_length = line_end - line_start;
-      const auto& paragraph = summary.paragraph;
-      if (paragraph.struct_size != sizeof(paragraph) ||
-          paragraph.kind !=
-              PLAINROOT_RENDER_TEXT_ASCII_SUMMARY_SIMPLE_LTR_V1 ||
-          paragraph.paragraph_byte_length == 0 || line_length == 0 ||
-          paragraph.source_slice_byte_offset >
-              paragraph.paragraph_byte_length ||
-          line_length > paragraph.paragraph_byte_length -
-                            paragraph.source_slice_byte_offset)
+      if (line_length == 0)
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (summary.kind ==
+          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1) {
+        const auto& paragraph = summary.paragraph.ascii;
+        if (paragraph.struct_size != sizeof(paragraph) ||
+            paragraph.kind !=
+                PLAINROOT_RENDER_TEXT_ASCII_SUMMARY_SIMPLE_LTR_V1 ||
+            paragraph.paragraph_byte_length == 0 ||
+            paragraph.source_slice_byte_offset >
+                paragraph.paragraph_byte_length ||
+            line_length > paragraph.paragraph_byte_length -
+                              paragraph.source_slice_byte_offset)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      } else if (summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1) {
+        const auto& paragraph = summary.paragraph.uniform;
+        if (paragraph.struct_size != sizeof(paragraph) ||
+            paragraph.kind !=
+                PLAINROOT_RENDER_TEXT_UNIFORM_PARAGRAPH_SUMMARY_V1 ||
+            (paragraph.direction != PLAINROOT_RENDER_TEXT_LTR &&
+             paragraph.direction != PLAINROOT_RENDER_TEXT_RTL) ||
+            paragraph.script_tag == 0 ||
+            paragraph.paragraph_byte_length == 0 ||
+            paragraph.source_slice_byte_offset >
+                paragraph.paragraph_byte_length ||
+            line_length > paragraph.paragraph_byte_length -
+                              paragraph.source_slice_byte_offset ||
+            paragraph.codepoint_count == 0 ||
+            paragraph.codepoint_count >
+                PLAINROOT_UI_TEXT_AREA_UNIFORM_CODEPOINT_LIMIT_V1 ||
+            paragraph.codepoint_count > paragraph.paragraph_byte_length)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        uint32_t previous_codepoint = 0;
+        for (uint32_t cp_index = 0;
+             cp_index < paragraph.codepoint_count; ++cp_index) {
+          const uint32_t codepoint = paragraph.codepoints[cp_index];
+          if (codepoint > 0x10ffff ||
+              (codepoint >= 0xd800 && codepoint <= 0xdfff) ||
+              (cp_index != 0 && codepoint <= previous_codepoint))
+            return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+          previous_codepoint = codepoint;
+        }
+      } else {
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      }
       previous_line_start = summary.line_start_utf8_byte;
       next_summaries.push_back(summary);
     }
 
-    auto previous_summaries = std::move(widget->text_area_ascii_summaries);
-    widget->text_area_ascii_summaries = std::move(next_summaries);
+    auto previous_summaries =
+        std::move(widget->text_area_paragraph_summaries);
+    widget->text_area_paragraph_summaries = std::move(next_summaries);
     const auto result =
         set_text_area_owned_internal(widget, std::move(text), true);
     if (result != PLAINROOT_UI_RESULT_OK)
-      widget->text_area_ascii_summaries = std::move(previous_summaries);
+      widget->text_area_paragraph_summaries = std::move(previous_summaries);
     return result;
   } catch (const std::bad_alloc&) {
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;

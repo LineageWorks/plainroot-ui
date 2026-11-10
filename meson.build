@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.29.0',
+  version: '0.30.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -28,7 +28,7 @@ if render_source_dir != '' or render_build_dir != ''
     link_args: ['-Wl,-rpath,' + render_build_dir],
   )
 else
-  render_dep = dependency('plainroot-render', version: '>= 0.9.0')
+  render_dep = dependency('plainroot-render', version: '>= 0.10.0')
 endif
 core_dep = dependency('plainroot-core', version: '>= 0.2.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')
@@ -72,6 +72,7 @@ ui_library = library(
     'src/widget_text_selection.cpp',
     'src/widget_text_area_input.cpp',
     'src/widget_text_area_layout.cpp',
+    'src/widget_text_area_summary_api.cpp',
     'src/widget_text_area_parallel_layout.cpp',
     'src/widget_text_area_line_numbers.cpp',
     'src/widget_ellipsis.cpp',
@@ -134,7 +135,7 @@ pkg.generate(
   description: 'Retained widgets, themed layout, and scene emission for PlainrootDE',
   version: meson.project_version(),
   subdirs: '.',
-  requires: ['plainroot-render >= 0.9.0', 'plainroot-core >= 0.2.0'],
+  requires: ['plainroot-render >= 0.10.0', 'plainroot-core >= 0.2.0'],
   requires_private: ['plainroot-i18n >= 0.1.0', 'icu-i18n', 'icu-uc',
                      'jansson'],
 )
@@ -158,15 +159,15 @@ widgets_test = executable(
 )
 test('UI widgets and controls', widgets_test)
 
-text_area_ascii_summary_test = executable(
-  'plainroot-ui-text-area-ascii-summary-test',
-  'tests/text_area_ascii_summary_test.cpp',
+text_area_paragraph_summary_test = executable(
+  'plainroot-ui-text-area-paragraph-summary-test',
+  'tests/text_area_paragraph_summary_test.cpp',
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
 )
-test('UI text area uses cached ASCII paragraph summaries',
-     text_area_ascii_summary_test)
+test('UI text area uses cached paragraph summaries',
+     text_area_paragraph_summary_test)
 
 dropdown_test = executable(
   'plainroot-ui-dropdown-tests',

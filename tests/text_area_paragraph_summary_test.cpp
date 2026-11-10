@@ -8,8 +8,103 @@
 
 using namespace ui_test;
 
+namespace {
+
+bool find_glyph(plainroot_ui_context *context,
+                plainroot_render_command_list_v2 *commands,
+                std::uint32_t wanted_cluster, std::uint32_t *glyph_id) {
+  if (commands == nullptr || glyph_id == nullptr) return false;
+  plainroot_render_command_list_v2_clear(commands);
+  if (plainroot_ui_context_emit_v1(context, commands) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  for (std::size_t index = 0;
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT ||
+        command.layout == nullptr)
+      continue;
+    for (std::size_t glyph_index = 0;
+         glyph_index <
+         plainroot_render_text_layout_glyph_count(command.layout);
+         ++glyph_index) {
+      plainroot_render_text_glyph_v1 glyph{};
+      glyph.struct_size = sizeof(glyph);
+      if (!plainroot_render_text_layout_glyph_v1(command.layout, glyph_index,
+                                                 &glyph))
+        return false;
+      if (glyph.cluster == wanted_cluster) {
+        *glyph_id = glyph.glyph_id;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool arabic_context_reaches_renderer(plainroot_ui_context *context,
+                                     plainroot_ui_widget *area) {
+  constexpr std::string_view word =
+      "\xd8\xa8\xd8\xaa\xd8\xab";  // beh, teh, theh
+  constexpr std::string_view middle = word.substr(2, 2);
+  constexpr std::array<std::uint32_t, 3> codepoints{0x0628, 0x062a, 0x062b};
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind = PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1;
+  summary.summary.paragraph.uniform.struct_size =
+      sizeof(summary.summary.paragraph.uniform);
+  summary.summary.paragraph.uniform.kind =
+      PLAINROOT_RENDER_TEXT_UNIFORM_PARAGRAPH_SUMMARY_V1;
+  summary.summary.paragraph.uniform.direction = PLAINROOT_RENDER_TEXT_RTL;
+  summary.summary.paragraph.uniform.script_tag =
+      PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
+  summary.summary.paragraph.uniform.paragraph_byte_length = word.size();
+  summary.summary.paragraph.uniform.source_slice_byte_offset = 2;
+  summary.summary.paragraph.uniform.codepoint_count =
+      static_cast<std::uint32_t>(codepoints.size());
+  std::copy(codepoints.begin(), codepoints.end(),
+            summary.summary.paragraph.uniform.codepoints);
+  summary.shaping_context_utf8 = word.data();
+  summary.shaping_context_utf8_length =
+      static_cast<std::uint32_t>(word.size());
+  summary.shaping_context_item_offset = 2;
+
+  auto *commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates Arabic shaping output"))
+    return false;
+  bool ok = require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, middle.data(), static_cast<std::uint32_t>(middle.size()),
+          &summary, 1) == PLAINROOT_UI_RESULT_OK,
+      "V2 text area accepts copied summary and shaping context");
+  if (ok) ok = layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  std::uint32_t window_glyph = 0;
+  ok = ok && require(find_glyph(context, commands, 0, &window_glyph),
+                     "emits the contextual middle-slice glyph");
+
+  constexpr char full_text[] = "\xd8\xa8\xd8\xaa\xd8\xab";
+  if (ok) {
+    ok = require(plainroot_ui_widget_set_text_v1(
+                     area, full_text, sizeof(full_text) - 1) ==
+                     PLAINROOT_UI_RESULT_OK,
+                 "sets the complete Arabic reference word") &&
+         layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  }
+  std::uint32_t full_glyph = 0;
+  ok = ok && require(find_glyph(context, commands, 2, &full_glyph),
+                     "emits the complete-word middle glyph");
+  ok = ok && require(window_glyph == full_glyph,
+                     "UI context preserves the joining form at a window edge");
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
+}  // namespace
+
 int main() {
-  Context context;
+  Context context(PLAINROOT_UI_TEXT_RTL, "ar");
   if (!require(static_cast<bool>(context), "UI context creation"))
     return 1;
   constexpr std::string_view paragraph =
@@ -18,7 +113,13 @@ int main() {
   constexpr std::string_view text = paragraph.substr(slice_offset, 30);
   auto *area = plainroot_ui_text_area_create_v1(
       context.get(), "", 0, "", 0, 4096, 4, 0.0F, nullptr, nullptr);
-  if (!require(area != nullptr, "text area creation"))
+  auto *root = plainroot_ui_box_create_v1(
+      context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  if (!require(area != nullptr && root != nullptr, "text area creation") ||
+      !add(root, area) ||
+      !require(plainroot_ui_context_set_root_v1(context.get(), root) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the text area test root"))
     return 1;
 
   plainroot_ui_text_area_ascii_summary_v1 summary{};
@@ -70,6 +171,8 @@ int main() {
                    PLAINROOT_UI_RESULT_OK,
                "bounded Arabic and digit layout accepts cached Unicode facts"))
     return 1;
+
+  if (!arabic_context_reaches_renderer(context.get(), area)) return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;
   if (!require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(

@@ -141,7 +141,8 @@ plainroot_ui_result_v1 make_text_layout(
         uniform_summary,
     const char* shaping_context_utf8,
     uint32_t shaping_context_utf8_length,
-    uint32_t shaping_context_item_offset) {
+    uint32_t shaping_context_item_offset,
+    bool shaping_context_is_complete_paragraph) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX ||
       (ascii_summary != nullptr && uniform_summary != nullptr))
@@ -170,7 +171,20 @@ plainroot_ui_result_v1 make_text_layout(
     options.base.script_tag = PLAINROOT_RENDER_TEXT_TAG('A', 'r', 'a', 'b');
   options.base.language = context->language.empty() ? nullptr : context->language.c_str();
   plainroot_render_text_layout* value = nullptr;
-  if (uniform_summary != nullptr) {
+  if (shaping_context_is_complete_paragraph) {
+    if (shaping_context_utf8 == nullptr || ascii_summary != nullptr ||
+        uniform_summary != nullptr)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    plainroot_render_text_layout_options_v7 summarized{};
+    summarized.struct_size = sizeof(summarized);
+    summarized.base.struct_size = sizeof(summarized.base);
+    summarized.base = options;
+    summarized.paragraph_utf8 = shaping_context_utf8;
+    summarized.paragraph_utf8_length = shaping_context_utf8_length;
+    summarized.item_offset = shaping_context_item_offset;
+    summarized.paragraph_direction = text_direction;
+    value = plainroot_render_text_layout_create_v7(text_context, &summarized);
+  } else if (uniform_summary != nullptr) {
     if (shaping_context_utf8 != nullptr ||
         shaping_context_utf8_length != 0 ||
         shaping_context_item_offset != 0) {

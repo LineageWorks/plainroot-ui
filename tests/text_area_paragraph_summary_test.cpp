@@ -234,6 +234,86 @@ bool mixed_paragraph_window_keeps_arabic_joining(
   return ok;
 }
 
+bool complete_paragraph_context_resolves_window(plainroot_ui_context* context,
+                                                plainroot_ui_widget* area) {
+  constexpr std::string_view paragraph =
+      "abc (\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d) xyz";
+  constexpr std::string_view item = "\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d";
+  const size_t offset = paragraph.find(item);
+  if (!require(offset != std::string_view::npos,
+               "locates the complete-context item"))
+    return false;
+
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
+  summary.summary.paragraph.direction.struct_size =
+      sizeof(summary.summary.paragraph.direction);
+  summary.summary.paragraph.direction.direction =
+      PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  summary.summary.paragraph.direction.paragraph_byte_length = paragraph.size();
+  summary.summary.paragraph.direction.source_slice_byte_offset = offset;
+  summary.shaping_context_utf8 = paragraph.data();
+  summary.shaping_context_utf8_length = static_cast<uint32_t>(paragraph.size());
+  summary.shaping_context_item_offset = static_cast<uint32_t>(offset);
+
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates complete-context UI output"))
+    return false;
+  bool ok =
+      require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+                  area, item.data(), static_cast<uint32_t>(item.size()),
+                  &summary, 1) == PLAINROOT_UI_RESULT_OK,
+              "accepts a complete paragraph context for a bounded RTL item") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  std::array<float, 4> window_x{};
+  constexpr std::array<uint32_t, 4> local_clusters{0, 2, 4, 6};
+  for (size_t index = 0; ok && index < local_clusters.size(); ++index)
+    ok = require(find_glyph_x(context, commands, local_clusters[index],
+                              &window_x[index]),
+                 "emits a bounded-context Hebrew glyph");
+
+  constexpr uint32_t full_clusters[]{
+      static_cast<uint32_t>(offset), static_cast<uint32_t>(offset + 2),
+      static_cast<uint32_t>(offset + 4), static_cast<uint32_t>(offset + 6)};
+  if (ok)
+    ok = require(plainroot_ui_widget_set_text_v1(
+                     area, paragraph.data(),
+                     static_cast<uint32_t>(paragraph.size())) ==
+                     PLAINROOT_UI_RESULT_OK,
+                 "sets the complete paragraph reference") &&
+         layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  std::array<float, 4> reference_x{};
+  for (size_t index = 0; ok && index < local_clusters.size(); ++index)
+    ok = require(find_glyph_x(context, commands, full_clusters[index],
+                              &reference_x[index]),
+                 "emits a full-paragraph Hebrew reference glyph");
+  if (ok) {
+    const float window_left =
+        *std::min_element(window_x.begin(), window_x.end());
+    const float reference_left =
+        *std::min_element(reference_x.begin(), reference_x.end());
+    for (size_t index = 0; index < window_x.size(); ++index)
+      ok = require(std::abs((window_x[index] - window_left) -
+                            (reference_x[index] - reference_left)) < 0.05F,
+                   "window bidi positions match the complete paragraph");
+  }
+
+  summary.shaping_context_utf8 = item.data();
+  summary.shaping_context_utf8_length = static_cast<uint32_t>(item.size());
+  summary.shaping_context_item_offset = 0;
+  ok = ok &&
+       require(
+           plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+               area, item.data(), static_cast<uint32_t>(item.size()), &summary,
+               1) != PLAINROOT_UI_RESULT_OK,
+           "rejects a partial buffer marked as a complete paragraph context");
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -308,6 +388,8 @@ int main() {
   if (!arabic_context_reaches_renderer(context.get(), area)) return 1;
   if (!direction_summary_controls_bidi_base(context.get(), area)) return 1;
   if (!mixed_paragraph_window_keeps_arabic_joining(context.get(), area))
+    return 1;
+  if (!complete_paragraph_context_resolves_window(context.get(), area))
     return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;

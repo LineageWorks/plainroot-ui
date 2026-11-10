@@ -45,15 +45,16 @@ typedef enum plainroot_ui_text_area_paragraph_summary_kind_v1 {
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1 = 1,
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 = 2,
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 = 3,
+  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 = 4,
 } plainroot_ui_text_area_paragraph_summary_kind_v1;
 
-/* Paragraph-level base direction for a bounded text window whose full text
- * cannot use the ASCII or uniform-script summary paths. This selects the
- * first-strong bidi base direction for ordinary shaping of the visible slice;
- * it does not encode full-paragraph bidi embedding levels. */
+/* Paragraph-level direction for bounded text windows. Direction-only metadata
+ * selects the base direction for visible-slice shaping. Complete-context
+ * metadata uses AUTO, LTR, or RTL and requires V2 shaping_context_utf8 to hold
+ * the exact complete paragraph, with item_offset equal to source_slice_offset. */
 typedef struct plainroot_ui_text_area_direction_paragraph_summary_v1 {
   uint32_t struct_size;
-  uint32_t direction; /* PLAINROOT_UI_TEXT_LTR or PLAINROOT_UI_TEXT_RTL */
+  uint32_t direction; /* UI LTR/RTL, or 0 (AUTO) for complete-context kind */
   uint64_t paragraph_byte_length;
   uint64_t source_slice_byte_offset;
 } plainroot_ui_text_area_direction_paragraph_summary_v1;

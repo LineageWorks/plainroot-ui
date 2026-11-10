@@ -302,18 +302,35 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         paragraph_byte_length = paragraph.paragraph_byte_length;
         source_slice_byte_offset = paragraph.source_slice_byte_offset;
+      } else if (summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1) {
+        const auto& paragraph = summary.paragraph.direction;
+        if (paragraph.struct_size != sizeof(paragraph) ||
+            paragraph.direction > PLAINROOT_UI_TEXT_RTL ||
+            paragraph.paragraph_byte_length == 0 ||
+            paragraph.source_slice_byte_offset >
+                paragraph.paragraph_byte_length ||
+            line_length > paragraph.paragraph_byte_length -
+                              paragraph.source_slice_byte_offset)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        paragraph_byte_length = paragraph.paragraph_byte_length;
+        source_slice_byte_offset = paragraph.source_slice_byte_offset;
       } else {
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }
       if (input.shaping_context_utf8_length == 0) {
-        if (input.shaping_context_utf8 != nullptr ||
+        if (summary.kind ==
+                PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 ||
+            input.shaping_context_utf8 != nullptr ||
             input.shaping_context_item_offset != 0)
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       } else {
         if ((summary.kind !=
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 &&
              summary.kind !=
-                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1) ||
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 &&
+             summary.kind !=
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1) ||
             input.shaping_context_utf8 == nullptr ||
             input.shaping_context_utf8_length >
                 PLAINROOT_RENDER_TEXT_SHAPING_CONTEXT_MAX_BYTES_V1 ||
@@ -334,12 +351,20 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
                 line_length) !=
                 std::string_view(text.data() + line_start, line_length))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        if (summary.kind ==
+                PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 &&
+            (input.shaping_context_utf8_length != paragraph_byte_length ||
+             input.shaping_context_item_offset != source_slice_byte_offset))
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }
       previous_line_start = summary.line_start_utf8_byte;
       plainroot_ui_text_area_paragraph_summary_data stored;
       stored.summary = summary;
       stored.shaping_context_item_offset =
           input.shaping_context_item_offset;
+      stored.shaping_context_is_complete_paragraph =
+          summary.kind ==
+          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
       if (input.shaping_context_utf8_length != 0)
         stored.shaping_context_utf8.assign(
             input.shaping_context_utf8,

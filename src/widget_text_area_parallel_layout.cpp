@@ -85,9 +85,14 @@ plainroot_ui_result_v1 append_line_layout(
   const plainroot_render_text_uniform_paragraph_summary_v1* uniform_pointer =
       nullptr;
   uint32_t line_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
-  if (paragraph_summary != nullptr &&
-      paragraph_summary->summary.kind ==
-          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1) {
+  const bool complete_paragraph_context =
+      paragraph_summary != nullptr &&
+      paragraph_summary->shaping_context_is_complete_paragraph;
+  if (complete_paragraph_context) {
+    line_direction = paragraph_summary->summary.paragraph.direction.direction;
+  } else if (paragraph_summary != nullptr &&
+             paragraph_summary->summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1) {
     ascii_summary = &paragraph_summary->summary.paragraph.ascii;
     line_direction = PLAINROOT_UI_TEXT_LTR;
   } else if (paragraph_summary != nullptr &&
@@ -125,7 +130,8 @@ plainroot_ui_result_v1 append_line_layout(
           : 0,
       paragraph_summary != nullptr
           ? paragraph_summary->shaping_context_item_offset
-          : 0);
+          : 0,
+      complete_paragraph_context);
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

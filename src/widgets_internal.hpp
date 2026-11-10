@@ -41,6 +41,7 @@ struct plainroot_ui_text_area_paragraph_summary_data {
   plainroot_ui_text_area_paragraph_summary_v1 summary{};
   std::string shaping_context_utf8;
   uint32_t shaping_context_item_offset = 0;
+  bool shaping_context_is_complete_paragraph = false;
 };
 
 struct plainroot_ui_line_number_layout {
@@ -610,7 +611,8 @@ plainroot_ui_result_v1 make_text_layout(
         uniform_summary = nullptr,
     const char* shaping_context_utf8 = nullptr,
     uint32_t shaping_context_utf8_length = 0,
-    uint32_t shaping_context_item_offset = 0);
+    uint32_t shaping_context_item_offset = 0,
+    bool shaping_context_is_complete_paragraph = false);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 

@@ -196,6 +196,16 @@ plainroot_ui_result_v1 make_text_layout(
       value = plainroot_render_text_layout_create_v4(text_context,
                                                      &summarized);
     }
+  } else if (shaping_context_utf8 != nullptr ||
+             shaping_context_utf8_length != 0 ||
+             shaping_context_item_offset != 0) {
+    plainroot_render_text_layout_options_v6 summarized{};
+    summarized.struct_size = sizeof(summarized);
+    summarized.base = options;
+    summarized.shaping_context_utf8 = shaping_context_utf8;
+    summarized.shaping_context_utf8_length = shaping_context_utf8_length;
+    summarized.shaping_context_item_offset = shaping_context_item_offset;
+    value = plainroot_render_text_layout_create_v6(text_context, &summarized);
   } else if (ascii_summary != nullptr) {
     plainroot_render_text_layout_options_v3 summarized{};
     summarized.struct_size = sizeof(summarized);

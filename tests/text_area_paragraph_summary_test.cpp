@@ -182,6 +182,58 @@ bool direction_summary_controls_bidi_base(
   return ok;
 }
 
+bool mixed_paragraph_window_keeps_arabic_joining(
+    plainroot_ui_context *context, plainroot_ui_widget *area) {
+  constexpr std::string_view paragraph =
+      "\xd8\xa8\xd8\xaa\xd8\xab Latin";  // beh, teh, theh, Latin
+  constexpr std::string_view middle = paragraph.substr(2, 2);
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1;
+  summary.summary.paragraph.direction.struct_size =
+      sizeof(summary.summary.paragraph.direction);
+  summary.summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_RTL;
+  summary.summary.paragraph.direction.paragraph_byte_length = paragraph.size();
+  summary.summary.paragraph.direction.source_slice_byte_offset = 2;
+  summary.shaping_context_utf8 = paragraph.data();
+  summary.shaping_context_utf8_length =
+      static_cast<std::uint32_t>(paragraph.size());
+  summary.shaping_context_item_offset = 2;
+
+  bool ok = require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, middle.data(), static_cast<std::uint32_t>(middle.size()),
+          &summary, 1) == PLAINROOT_UI_RESULT_OK,
+      "accepts shaping context for a mixed-script paragraph window") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  auto *commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates mixed-context output"))
+    return false;
+  std::uint32_t window_glyph = 0;
+  ok = ok && require(find_glyph(context, commands, 0, &window_glyph),
+                     "emits the context-shaped Arabic window glyph");
+
+  summary.summary.paragraph.direction.source_slice_byte_offset = 0;
+  summary.shaping_context_utf8 = nullptr;
+  summary.shaping_context_utf8_length = 0;
+  summary.shaping_context_item_offset = 0;
+  ok = ok && require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, paragraph.data(), static_cast<std::uint32_t>(paragraph.size()),
+          &summary, 1) == PLAINROOT_UI_RESULT_OK,
+      "sets the complete mixed-script shaping reference") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  std::uint32_t reference_glyph = 0;
+  ok = ok && require(find_glyph(context, commands, 2, &reference_glyph),
+                     "emits the complete-paragraph Arabic glyph");
+  ok = ok && require(window_glyph == reference_glyph,
+                     "bounded mixed text preserves Arabic joining from context");
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -255,6 +307,8 @@ int main() {
 
   if (!arabic_context_reaches_renderer(context.get(), area)) return 1;
   if (!direction_summary_controls_bidi_base(context.get(), area)) return 1;
+  if (!mixed_paragraph_window_keeps_arabic_joining(context.get(), area))
+    return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;
   if (!require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(

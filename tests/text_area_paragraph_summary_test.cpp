@@ -43,6 +43,39 @@ bool find_glyph(plainroot_ui_context *context,
   return false;
 }
 
+bool find_glyph_x(plainroot_ui_context *context,
+                  plainroot_render_command_list_v2 *commands,
+                  std::uint32_t wanted_cluster, float *glyph_x) {
+  if (commands == nullptr || glyph_x == nullptr) return false;
+  plainroot_render_command_list_v2_clear(commands);
+  if (plainroot_ui_context_emit_v1(context, commands) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  for (std::size_t index = 0;
+       index < plainroot_render_command_list_v2_count(commands); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT ||
+        command.layout == nullptr)
+      continue;
+    for (std::size_t glyph_index = 0;
+         glyph_index <
+         plainroot_render_text_layout_glyph_count(command.layout);
+         ++glyph_index) {
+      plainroot_render_text_glyph_v1 glyph{};
+      glyph.struct_size = sizeof(glyph);
+      if (!plainroot_render_text_layout_glyph_v1(command.layout, glyph_index,
+                                                 &glyph))
+        return false;
+      if (glyph.cluster == wanted_cluster) {
+        *glyph_x = glyph.x;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool arabic_context_reaches_renderer(plainroot_ui_context *context,
                                      plainroot_ui_widget *area) {
   constexpr std::string_view word =
@@ -101,10 +134,58 @@ bool arabic_context_reaches_renderer(plainroot_ui_context *context,
   return ok;
 }
 
+bool direction_summary_controls_bidi_base(
+    plainroot_ui_context *context, plainroot_ui_widget *area) {
+  constexpr std::string_view mixed_text =
+      "abc \xd7\x90\xd7\x91\xd7\x92";  // abc + Hebrew alef-bet-gimel
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1;
+  summary.summary.paragraph.direction.struct_size =
+      sizeof(summary.summary.paragraph.direction);
+  summary.summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_RTL;
+  summary.summary.paragraph.direction.paragraph_byte_length = mixed_text.size();
+
+  auto *commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates direction-summary output"))
+    return false;
+  bool ok = require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, mixed_text.data(), static_cast<std::uint32_t>(mixed_text.size()),
+          &summary, 1) == PLAINROOT_UI_RESULT_OK,
+      "accepts a paragraph base-direction-only summary") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  float rtl_latin_x = 0.0F;
+  float rtl_hebrew_x = 0.0F;
+  ok = ok && require(find_glyph_x(context, commands, 0, &rtl_latin_x) &&
+                         find_glyph_x(context, commands, 4, &rtl_hebrew_x),
+                     "lays out mixed text using its supplied RTL base");
+
+  summary.summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_LTR;
+  ok = ok && require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, mixed_text.data(), static_cast<std::uint32_t>(mixed_text.size()),
+          &summary, 1) == PLAINROOT_UI_RESULT_OK,
+      "accepts an LTR base-direction summary") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  float ltr_latin_x = 0.0F;
+  float ltr_hebrew_x = 0.0F;
+  ok = ok && require(find_glyph_x(context, commands, 0, &ltr_latin_x) &&
+                         find_glyph_x(context, commands, 4, &ltr_hebrew_x),
+                     "lays out mixed text using its supplied LTR base");
+  ok = ok && require(rtl_hebrew_x < rtl_latin_x &&
+                         ltr_latin_x < ltr_hebrew_x,
+                     "base direction changes mixed-run visual placement");
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
-  Context context(PLAINROOT_UI_TEXT_RTL, "ar");
+  Context context(PLAINROOT_UI_TEXT_LTR, "en");
   if (!require(static_cast<bool>(context), "UI context creation"))
     return 1;
   constexpr std::string_view paragraph =
@@ -173,6 +254,7 @@ int main() {
     return 1;
 
   if (!arabic_context_reaches_renderer(context.get(), area)) return 1;
+  if (!direction_summary_controls_bidi_base(context.get(), area)) return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;
   if (!require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(

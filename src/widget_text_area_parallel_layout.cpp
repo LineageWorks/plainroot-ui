@@ -105,6 +105,11 @@ plainroot_ui_result_v1 append_line_layout(
     uniform_summary.codepoint_count = cached.codepoint_count;
     uniform_pointer = &uniform_summary;
     line_direction = cached.direction;
+  } else if (paragraph_summary != nullptr &&
+             paragraph_summary->summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1) {
+    line_direction =
+        paragraph_summary->summary.paragraph.direction.direction;
   }
   const auto result = plainroot::ui::widgets::make_text_layout(
       widget->owner, line.display_text, widget->owner->text_context, &line.layout,

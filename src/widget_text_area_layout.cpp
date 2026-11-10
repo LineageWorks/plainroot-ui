@@ -284,6 +284,18 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
             return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
           previous_codepoint = codepoint;
         }
+      } else if (summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1) {
+        const auto& paragraph = summary.paragraph.direction;
+        if (paragraph.struct_size != sizeof(paragraph) ||
+            (paragraph.direction != PLAINROOT_UI_TEXT_LTR &&
+             paragraph.direction != PLAINROOT_UI_TEXT_RTL) ||
+            paragraph.paragraph_byte_length == 0 ||
+            paragraph.source_slice_byte_offset >
+                paragraph.paragraph_byte_length ||
+            line_length > paragraph.paragraph_byte_length -
+                              paragraph.source_slice_byte_offset)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       } else {
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }

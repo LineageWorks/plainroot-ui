@@ -44,7 +44,19 @@ typedef struct plainroot_ui_text_area_ascii_summary_v1 {
 typedef enum plainroot_ui_text_area_paragraph_summary_kind_v1 {
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1 = 1,
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 = 2,
+  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 = 3,
 } plainroot_ui_text_area_paragraph_summary_kind_v1;
+
+/* Paragraph-level base direction for a bounded text window whose full text
+ * cannot use the ASCII or uniform-script summary paths. This selects the
+ * first-strong bidi base direction for ordinary shaping of the visible slice;
+ * it does not encode full-paragraph bidi embedding levels. */
+typedef struct plainroot_ui_text_area_direction_paragraph_summary_v1 {
+  uint32_t struct_size;
+  uint32_t direction; /* PLAINROOT_UI_TEXT_LTR or PLAINROOT_UI_TEXT_RTL */
+  uint64_t paragraph_byte_length;
+  uint64_t source_slice_byte_offset;
+} plainroot_ui_text_area_direction_paragraph_summary_v1;
 
 typedef struct plainroot_ui_text_area_uniform_paragraph_summary_v1 {
   uint32_t struct_size;
@@ -67,6 +79,7 @@ typedef struct plainroot_ui_text_area_paragraph_summary_v1 {
   union {
     plainroot_render_text_ascii_summary_v1 ascii;
     plainroot_ui_text_area_uniform_paragraph_summary_v1 uniform;
+    plainroot_ui_text_area_direction_paragraph_summary_v1 direction;
   } paragraph;
 } plainroot_ui_text_area_paragraph_summary_v1;
 

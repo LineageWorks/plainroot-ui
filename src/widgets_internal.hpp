@@ -308,6 +308,8 @@ struct plainroot_ui_widget {
   plainroot_render_text_paragraph_metrics_v1 tooltip_supporting_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
+  std::vector<plainroot_ui_text_area_ascii_summary_v1>
+      text_area_ascii_summaries;
   std::vector<plainroot_ui_line_number_layout> line_number_layouts;
   plainroot_render_text_layout* line_number_measure_layout = nullptr;
   plainroot_render_text_metrics_v1 line_number_measure_metrics{};
@@ -596,7 +598,8 @@ plainroot_ui_result_v1 make_text_layout(
     plainroot_render_text_metrics_v1* metrics,
     uint32_t text_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT,
     float text_scale = 1.0F, float font_weight = 400.0F,
-    float letter_spacing = 0.0F, float line_height = 0.0F);
+    float letter_spacing = 0.0F, float line_height = 0.0F,
+    const plainroot_render_text_ascii_summary_v1* ascii_summary = nullptr);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 
@@ -638,6 +641,10 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
 plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
                                             std::string&& text,
                                             bool force_rebuild = false);
+plainroot_ui_result_v1 set_text_area_with_ascii_summaries_internal(
+    plainroot_ui_widget* widget, std::string&& text,
+    const plainroot_ui_text_area_ascii_summary_v1* summaries,
+    size_t summary_count);
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget);
 float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
                                     size_t byte_position, size_t text_length,

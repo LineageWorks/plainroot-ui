@@ -30,6 +30,15 @@ typedef enum plainroot_ui_text_direction_v1 {
   PLAINROOT_UI_TEXT_RTL = 2,
 } plainroot_ui_text_direction_v1;
 
+/* Cached whole-paragraph facts for one bounded text-area line. Summaries are
+ * tied to the exact UTF-8 string passed with the setter and are discarded by
+ * subsequent ordinary text edits. */
+typedef struct plainroot_ui_text_area_ascii_summary_v1 {
+  uint32_t struct_size;
+  uint64_t line_start_utf8_byte;
+  plainroot_render_text_ascii_summary_v1 paragraph;
+} plainroot_ui_text_area_ascii_summary_v1;
+
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
   PLAINROOT_UI_WIDGET_LABEL = 2,
@@ -1310,6 +1319,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1
     uint32_t *uses_theme_default);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+/* Set a text area's visible text and zero or more cached summaries for its
+ * bounded lines. Each line_start_utf8_byte points to a logical line start in
+ * utf8; the summary may describe the full source line while utf8 contains only
+ * its visible slice. Summary metadata is copied and invalidated by edits. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_ascii_summaries_v1(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_ascii_summary_v1 *summaries,
+    size_t summary_count);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);

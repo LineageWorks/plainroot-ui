@@ -187,6 +187,8 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
+    if (widget->text != text)
+      widget->text_area_ascii_summaries.clear();
     return set_text_area_owned_internal(widget, std::string(text),
                                         force_rebuild);
   } catch (const std::bad_alloc&) {
@@ -201,7 +203,67 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
                                               bool force_rebuild) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->text != text)
+    widget->text_area_ascii_summaries.clear();
   return set_text_area_owned_internal(widget, std::move(text), force_rebuild);
+}
+
+plainroot_ui_result_v1 set_text_area_with_ascii_summaries_internal(
+    plainroot_ui_widget* widget, std::string&& text,
+    const plainroot_ui_text_area_ascii_summary_v1* summaries,
+    size_t summary_count) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      (summary_count != 0 && summaries == nullptr) ||
+      summary_count > text.size() + 1)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  try {
+    std::vector<plainroot_ui_text_area_ascii_summary_v1> next_summaries;
+    next_summaries.reserve(summary_count);
+    uint64_t previous_line_start = 0;
+    for (size_t index = 0; index < summary_count; ++index) {
+      const auto& summary = summaries[index];
+      if (summary.struct_size != sizeof(summary) ||
+          summary.line_start_utf8_byte > text.size() ||
+          (index != 0 &&
+           summary.line_start_utf8_byte <= previous_line_start) ||
+          (summary.line_start_utf8_byte != 0 &&
+           text[static_cast<size_t>(summary.line_start_utf8_byte) - 1] !=
+               '\n'))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+      const size_t line_start =
+          static_cast<size_t>(summary.line_start_utf8_byte);
+      const size_t newline = text.find('\n', line_start);
+      const size_t line_end =
+          newline == std::string::npos ? text.size() : newline;
+      const size_t line_length = line_end - line_start;
+      const auto& paragraph = summary.paragraph;
+      if (paragraph.struct_size != sizeof(paragraph) ||
+          paragraph.kind !=
+              PLAINROOT_RENDER_TEXT_ASCII_SUMMARY_SIMPLE_LTR_V1 ||
+          paragraph.paragraph_byte_length == 0 || line_length == 0 ||
+          paragraph.source_slice_byte_offset >
+              paragraph.paragraph_byte_length ||
+          line_length > paragraph.paragraph_byte_length -
+                            paragraph.source_slice_byte_offset)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      previous_line_start = summary.line_start_utf8_byte;
+      next_summaries.push_back(summary);
+    }
+
+    auto previous_summaries = std::move(widget->text_area_ascii_summaries);
+    widget->text_area_ascii_summaries = std::move(next_summaries);
+    const auto result =
+        set_text_area_owned_internal(widget, std::move(text), true);
+    if (result != PLAINROOT_UI_RESULT_OK)
+      widget->text_area_ascii_summaries = std::move(previous_summaries);
+    return result;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
 }
 
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {

@@ -324,6 +324,21 @@ if get_option('build_text_interaction_benchmark')
   )
 endif
 
+if get_option('build_text_analysis_cancel_benchmark')
+  executable(
+    'plainroot-ui-text-area-visual-paragraph-cancel-benchmark',
+    [
+      'benchmarks/text_area_visual_paragraph_cancel_benchmark.cpp',
+      'src/widget_text_area_visual_paragraph_cache.cpp',
+      'src/widget_text_area_visual_paragraph_worker.cpp',
+    ],
+    dependencies: [render_dep, core_dep, threads_dep],
+    include_directories: [include_directories('include', 'src'), test_support],
+    cpp_args: ['-DPLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE'],
+    install: false,
+  )
+endif
+
 presence_transition_test = executable(
   'plainroot-ui-presence-transition-tests',
   'tests/presence_transition_test.cpp',

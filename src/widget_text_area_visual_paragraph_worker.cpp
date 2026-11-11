@@ -39,17 +39,13 @@ bool same_widget(const plainroot_ui_text_area_visual_paragraph_key& key,
   return key.widget_id == widget_id;
 }
 
-int is_cancelled(void* user_data) {
-  const auto* cancellation =
-      static_cast<const std::atomic_bool*>(user_data);
-  return cancellation != nullptr &&
-         cancellation->load(std::memory_order_relaxed);
-}
-
 }  // namespace
 
 struct plainroot_ui_text_area_visual_paragraph_worker::Cancellation {
   std::atomic_bool requested = false;
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+  std::atomic<std::uint64_t> renderer_check_count = 0;
+#endif
 };
 
 struct plainroot_ui_text_area_visual_paragraph_worker::Job {
@@ -68,6 +64,16 @@ struct plainroot_ui_text_area_visual_paragraph_worker::CachedParagraph {
 plainroot_ui_text_area_visual_paragraph_worker::
     plainroot_ui_text_area_visual_paragraph_worker()
     : thread_([this] { run(); }) {}
+
+int plainroot_ui_text_area_visual_paragraph_worker::is_cancelled(
+    void* user_data) noexcept {
+  auto* cancellation = static_cast<Cancellation*>(user_data);
+  if (cancellation == nullptr) return 0;
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+  cancellation->renderer_check_count.fetch_add(1, std::memory_order_relaxed);
+#endif
+  return cancellation->requested.load(std::memory_order_relaxed);
+}
 
 plainroot_ui_text_area_visual_paragraph_worker::~
     plainroot_ui_text_area_visual_paragraph_worker() {
@@ -209,12 +215,47 @@ plainroot_ui_text_area_visual_paragraph_worker::find(
   }
 }
 
-void plainroot_ui_text_area_visual_paragraph_worker::cancel_widget(
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+bool plainroot_ui_text_area_visual_paragraph_worker::active_key_matches(
+    const plainroot_ui_text_area_visual_paragraph_key& key) noexcept {
+  std::lock_guard lock(mutex_);
+  return has_active_key_ && active_key_ != nullptr && *active_key_ == key;
+}
+
+std::uint64_t
+plainroot_ui_text_area_visual_paragraph_worker::active_renderer_check_count(
+    const plainroot_ui_text_area_visual_paragraph_key& key) noexcept {
+  std::lock_guard lock(mutex_);
+  if (!has_active_key_ || active_key_ == nullptr || *active_key_ != key ||
+      active_cancellation_ == nullptr)
+    return 0;
+  return active_cancellation_->renderer_check_count.load(
+      std::memory_order_relaxed);
+}
+
+std::uint64_t
+plainroot_ui_text_area_visual_paragraph_worker::cancelled_jobs_completed()
+    noexcept {
+  std::lock_guard lock(mutex_);
+  return cancelled_jobs_completed_;
+}
+
+std::uint64_t plainroot_ui_text_area_visual_paragraph_worker::
+    renderer_cancelled_jobs_completed() noexcept {
+  std::lock_guard lock(mutex_);
+  return renderer_cancelled_jobs_completed_;
+}
+#endif
+
+bool plainroot_ui_text_area_visual_paragraph_worker::cancel_widget(
     std::uint64_t widget_id) noexcept {
   std::lock_guard lock(mutex_);
+  bool cancelled_active = false;
   if (has_active_key_ && active_widget_id_ == widget_id &&
-      active_cancellation_ != nullptr)
+      active_cancellation_ != nullptr) {
     active_cancellation_->requested.store(true, std::memory_order_relaxed);
+    cancelled_active = true;
+  }
   for (auto item = queued_.begin(); item != queued_.end();) {
     if (item->key.widget_id == widget_id) {
       queued_source_bytes_ -= item->source_utf8->size();
@@ -232,6 +273,7 @@ void plainroot_ui_text_area_visual_paragraph_worker::cancel_widget(
       ++item;
     }
   }
+  return cancelled_active;
 }
 
 void plainroot_ui_text_area_visual_paragraph_worker::
@@ -340,7 +382,8 @@ void plainroot_ui_text_area_visual_paragraph_worker::run() noexcept {
     }
 
     auto result = plainroot_ui_text_area_visual_paragraph_cache_create(
-        job.key, job.source_utf8, job.scratch_budget_bytes, is_cancelled,
+        job.key, job.source_utf8, job.scratch_budget_bytes,
+        plainroot_ui_text_area_visual_paragraph_worker::is_cancelled,
         job.cancellation.get());
     plainroot_ui_text_analysis_wakeup_fn_v1 wakeup = nullptr;
     void* wakeup_data = nullptr;
@@ -349,6 +392,14 @@ void plainroot_ui_text_area_visual_paragraph_worker::run() noexcept {
       std::lock_guard lock(mutex_);
       const bool cancelled =
           job.cancellation->requested.load(std::memory_order_relaxed);
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+      if (cancelled) {
+        ++cancelled_jobs_completed_;
+        if (result != nullptr &&
+            result->status == PLAINROOT_RENDER_TEXT_VISUAL_WINDOW_CANCELLED)
+          ++renderer_cancelled_jobs_completed_;
+      }
+#endif
       has_active_key_ = false;
       active_key_.reset();
       active_widget_id_ = 0;

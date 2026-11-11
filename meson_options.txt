@@ -18,3 +18,10 @@ option(
   value: false,
   description: 'Build the non-installed text-area interaction benchmark',
 )
+
+option(
+  'build_text_analysis_cancel_benchmark',
+  type: 'boolean',
+  value: false,
+  description: 'Build the non-installed paragraph-worker cancellation benchmark',
+)

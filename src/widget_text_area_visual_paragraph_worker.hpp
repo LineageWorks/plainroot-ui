@@ -29,7 +29,15 @@ class plainroot_ui_text_area_visual_paragraph_worker final {
       std::uint64_t scratch_budget_bytes) noexcept;
   std::shared_ptr<plainroot_ui_text_area_visual_paragraph_cache> find(
       const plainroot_ui_text_area_visual_paragraph_key& key) noexcept;
-  void cancel_widget(std::uint64_t widget_id) noexcept;
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+  bool active_key_matches(
+      const plainroot_ui_text_area_visual_paragraph_key& key) noexcept;
+  std::uint64_t active_renderer_check_count(
+      const plainroot_ui_text_area_visual_paragraph_key& key) noexcept;
+  std::uint64_t cancelled_jobs_completed() noexcept;
+  std::uint64_t renderer_cancelled_jobs_completed() noexcept;
+#endif
+  bool cancel_widget(std::uint64_t widget_id) noexcept;
   void discard_stale_document_state(std::uint64_t widget_id,
                                     std::uint64_t document_id,
                                     std::uint64_t document_revision) noexcept;
@@ -40,6 +48,7 @@ class plainroot_ui_text_area_visual_paragraph_worker final {
   struct Job;
   struct CachedParagraph;
 
+  static int is_cancelled(void* user_data) noexcept;
   void run() noexcept;
   void cache_result(
       const plainroot_ui_text_area_visual_paragraph_key& key,
@@ -61,6 +70,10 @@ class plainroot_ui_text_area_visual_paragraph_worker final {
   void* wakeup_data_ = nullptr;
   std::size_t queued_source_bytes_ = 0;
   std::uint64_t cached_bytes_ = 0;
+#ifdef PLAINROOT_UI_TEXT_ANALYSIS_CANCEL_PROFILE
+  std::uint64_t cancelled_jobs_completed_ = 0;
+  std::uint64_t renderer_cancelled_jobs_completed_ = 0;
+#endif
   bool has_active_key_ = false;
   bool stopping_ = false;
 };

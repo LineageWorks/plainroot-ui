@@ -169,6 +169,17 @@ text_area_paragraph_summary_test = executable(
 test('UI text area uses cached paragraph summaries',
      text_area_paragraph_summary_test)
 
+text_area_compact_mapping_test = executable(
+  'plainroot-ui-text-area-compact-mapping-test',
+  'tests/text_area_compact_mapping_test.cpp',
+  link_with: ui_library,
+  dependencies: [render_dep, core_dep],
+  include_directories: [include_directories('include'),
+                        include_directories('src'), test_support],
+)
+test('UI text area avoids redundant identity offset maps',
+     text_area_compact_mapping_test)
+
 dropdown_test = executable(
   'plainroot-ui-dropdown-tests',
   'tests/dropdown_test.cpp',

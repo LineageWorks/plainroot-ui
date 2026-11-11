@@ -96,11 +96,14 @@ bool ensure_text_line_caret_map_internal(plainroot_ui_text_line* line) {
       stop.struct_size = sizeof(stop);
       if (!plainroot_render_text_layout_caret_stop_v1(line->layout, index,
                                                        &stop) ||
-          stop.utf8_offset >= line->display_to_source.size())
+          stop.utf8_offset > text_line_display_length_internal(*line))
         return false;
-      if (!line->display_source_boundary[stop.utf8_offset]) continue;
+      if (!text_line_display_boundary_internal(*line, stop.utf8_offset))
+        continue;
       stop.utf8_offset = static_cast<uint32_t>(
-          std::min(line->display_to_source[stop.utf8_offset], line->length));
+          std::min(text_line_display_to_source_internal(
+                       *line, stop.utf8_offset),
+                   line->length));
       logical_indices.push_back(visual.size());
       visual.push_back(stop);
     }

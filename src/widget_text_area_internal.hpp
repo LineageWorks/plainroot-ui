@@ -2,7 +2,41 @@
 
 #include "widgets_internal.hpp"
 
+#include <algorithm>
+
 namespace plainroot::ui::widgets {
+
+/* Lines without tabs keep source/display offsets identical and do not need
+ * byte-sized mapping tables. Tab-expanded lines retain explicit maps. */
+inline size_t text_line_display_length_internal(
+    const plainroot_ui_text_line& line) noexcept {
+  return line.source_to_display.empty() ? line.length
+                                       : line.display_text.size();
+}
+
+inline size_t text_line_source_to_display_internal(
+    const plainroot_ui_text_line& line, size_t source_offset) noexcept {
+  source_offset = std::min(source_offset, line.length);
+  return line.source_to_display.empty()
+             ? source_offset
+             : line.source_to_display[source_offset];
+}
+
+inline size_t text_line_display_to_source_internal(
+    const plainroot_ui_text_line& line, size_t display_offset) noexcept {
+  display_offset = std::min(display_offset,
+                            text_line_display_length_internal(line));
+  return line.display_to_source.empty()
+             ? display_offset
+             : line.display_to_source[display_offset];
+}
+
+inline bool text_line_display_boundary_internal(
+    const plainroot_ui_text_line& line, size_t display_offset) noexcept {
+  return line.display_source_boundary.empty() ||
+         (display_offset < line.display_source_boundary.size() &&
+          line.display_source_boundary[display_offset]);
+}
 
 bool ensure_text_line_caret_map_internal(plainroot_ui_text_line* line);
 bool text_line_caret_stop_internal(plainroot_ui_text_line* line,

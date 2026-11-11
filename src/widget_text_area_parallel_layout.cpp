@@ -27,46 +27,51 @@ plainroot_ui_result_v1 append_line_layout(
   line.start = start;
   line.length = length;
   line.metrics.struct_size = sizeof(line.metrics);
-  line.source_to_display.resize(length + 1);
-  line.display_to_source.reserve(length + 1);
-  line.display_source_boundary.reserve(length + 1);
-  line.display_text.reserve(length);
-  line.display_to_source.push_back(0);
-  line.display_source_boundary.push_back(true);
-  size_t column = 0;
-  for (size_t source = 0; source < length;) {
-    const auto byte = static_cast<unsigned char>(text[start + source]);
-    if (byte == '\t') {
-      const size_t spaces = kTextAreaTabColumns - column % kTextAreaTabColumns;
+  std::string_view layout_text(text.data() + start, length);
+  if (layout_text.find('\t') != std::string_view::npos) {
+    line.source_to_display.resize(length + 1);
+    line.display_to_source.reserve(length + 1);
+    line.display_source_boundary.reserve(length + 1);
+    line.display_text.reserve(length);
+    line.display_to_source.push_back(0);
+    line.display_source_boundary.push_back(true);
+    size_t column = 0;
+    for (size_t source = 0; source < length;) {
+      const auto byte = static_cast<unsigned char>(text[start + source]);
+      if (byte == '\t') {
+        const size_t spaces =
+            kTextAreaTabColumns - column % kTextAreaTabColumns;
+        const size_t display_start = line.display_text.size();
+        line.source_to_display[source] = display_start;
+        line.display_text.append(spaces, ' ');
+        for (size_t offset = 1; offset <= spaces; ++offset) {
+          const bool after_tab = offset * 2 > spaces;
+          line.display_to_source.push_back(after_tab ? source + 1 : source);
+          line.display_source_boundary.push_back(offset == spaces);
+        }
+        ++source;
+        line.source_to_display[source] = line.display_text.size();
+        column += spaces;
+        continue;
+      }
+
+      size_t byte_count = 1;
+      if ((byte & 0xE0u) == 0xC0u) byte_count = 2;
+      else if ((byte & 0xF0u) == 0xE0u) byte_count = 3;
+      else if ((byte & 0xF8u) == 0xF0u) byte_count = 4;
+      byte_count = std::min(byte_count, length - source);
       const size_t display_start = line.display_text.size();
       line.source_to_display[source] = display_start;
-      line.display_text.append(spaces, ' ');
-      for (size_t offset = 1; offset <= spaces; ++offset) {
-        const bool after_tab = offset * 2 > spaces;
-        line.display_to_source.push_back(after_tab ? source + 1 : source);
-        line.display_source_boundary.push_back(offset == spaces);
+      line.display_text.append(text, start + source, byte_count);
+      for (size_t offset = 1; offset <= byte_count; ++offset) {
+        line.display_to_source.push_back(source + offset);
+        line.display_source_boundary.push_back(offset == byte_count);
+        line.source_to_display[source + offset] = display_start + offset;
       }
-      ++source;
-      line.source_to_display[source] = line.display_text.size();
-      column += spaces;
-      continue;
+      ++column;
+      source += byte_count;
     }
-
-    size_t byte_count = 1;
-    if ((byte & 0xE0u) == 0xC0u) byte_count = 2;
-    else if ((byte & 0xF0u) == 0xE0u) byte_count = 3;
-    else if ((byte & 0xF8u) == 0xF0u) byte_count = 4;
-    byte_count = std::min(byte_count, length - source);
-    const size_t display_start = line.display_text.size();
-    line.source_to_display[source] = display_start;
-    line.display_text.append(text, start + source, byte_count);
-    for (size_t offset = 1; offset <= byte_count; ++offset) {
-      line.display_to_source.push_back(source + offset);
-      line.display_source_boundary.push_back(offset == byte_count);
-      line.source_to_display[source + offset] = display_start + offset;
-    }
-    ++column;
-    source += byte_count;
+    layout_text = line.display_text;
   }
   const plainroot_ui_text_area_paragraph_summary_data* paragraph_summary =
       nullptr;
@@ -117,7 +122,7 @@ plainroot_ui_result_v1 append_line_layout(
         paragraph_summary->summary.paragraph.direction.direction;
   }
   const auto result = plainroot::ui::widgets::make_text_layout(
-      widget->owner, line.display_text, widget->owner->text_context, &line.layout,
+      widget->owner, layout_text, widget->owner->text_context, &line.layout,
       &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
       0.0F, ascii_summary, uniform_pointer,
       paragraph_summary != nullptr &&

@@ -599,7 +599,7 @@ float effective_rich_text_font_size_internal(
 uint32_t text_direction_internal(const plainroot_ui_widget* widget);
 
 plainroot_ui_result_v1 make_text_layout(
-    const plainroot_ui_context* context, const std::string& text,
+    const plainroot_ui_context* context, std::string_view text,
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
     plainroot_render_text_metrics_v1* metrics,

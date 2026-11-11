@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <new>
+#include <string_view>
 
 namespace plainroot::ui::widgets {
 
@@ -101,7 +102,7 @@ bool is_arabic_script_codepoint(uint32_t codepoint) {
          (codepoint >= 0x1ee00 && codepoint <= 0x1eeff);
 }
 
-bool contains_arabic_script(const std::string& text) {
+bool contains_arabic_script(std::string_view text) {
   for (size_t offset = 0; offset < text.size();) {
     const auto first = static_cast<unsigned char>(text[offset++]);
     uint32_t codepoint = first;
@@ -130,7 +131,7 @@ bool contains_arabic_script(const std::string& text) {
 }  // namespace
 
 plainroot_ui_result_v1 make_text_layout(
-    const plainroot_ui_context* context, const std::string& text,
+    const plainroot_ui_context* context, std::string_view text,
     plainroot_render_text_context* text_context,
     plainroot_render_text_layout** layout,
     plainroot_render_text_metrics_v1* metrics, uint32_t text_direction,

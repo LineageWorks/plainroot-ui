@@ -28,7 +28,7 @@ if render_source_dir != '' or render_build_dir != ''
     link_args: ['-Wl,-rpath,' + render_build_dir],
   )
 else
-  render_dep = dependency('plainroot-render', version: '>= 0.14.0')
+  render_dep = dependency('plainroot-render', version: '>= 0.15.0')
 endif
 core_dep = dependency('plainroot-core', version: '>= 0.2.0')
 i18n_dep = dependency('plainroot-i18n', version: '>= 0.1.0')

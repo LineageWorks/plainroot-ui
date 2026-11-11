@@ -10,6 +10,7 @@ namespace {
 
 constexpr std::uint64_t kParagraphScratchBudgetBytes = 32u * 1024u * 1024u;
 constexpr std::uint64_t kRangeOutputBudgetBytes = 4u * 1024u * 1024u;
+constexpr std::uint64_t kAdditionalShapeInputBudgetBytes = 256u * 1024u;
 
 std::uint32_t render_direction(std::uint32_t direction) {
   return direction == PLAINROOT_UI_TEXT_RTL ? PLAINROOT_RENDER_TEXT_RTL
@@ -141,15 +142,17 @@ bool try_create_text_area_visual_paragraph_range_layout(
                source_slice_byte_offset))
     return false;
 
-  plainroot_render_text_visual_paragraph_range_layout_options_v1 options{};
+  plainroot_render_text_visual_paragraph_range_layout_options_v2 options{};
   options.struct_size = sizeof(options);
   options.document_byte_start =
       summary->paragraph_document_byte_base + source_slice_byte_offset;
   options.document_byte_end =
       options.document_byte_start + source_slice_byte_length;
   options.output_budget_bytes = kRangeOutputBudgetBytes;
+  options.additional_shape_input_budget_bytes =
+      kAdditionalShapeInputBudgetBytes;
   auto* range_layout =
-      plainroot_render_text_visual_paragraph_create_range_layout_v1(
+      plainroot_render_text_visual_paragraph_create_range_layout_v2(
           cache->paragraph, &options);
   if (range_layout == nullptr) return false;
 

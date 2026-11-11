@@ -167,6 +167,10 @@ plainroot_ui_result_v1 append_line_layout(
     plainroot_render_text_layout_destroy(line.layout);
     return result;
   }
+  line.direction = line_direction == PLAINROOT_UI_TEXT_DIRECTION_INHERIT
+                       ? plainroot::ui::widgets::text_direction_internal(
+                             widget)
+                       : line_direction;
   *output = std::move(line);
   return PLAINROOT_UI_RESULT_OK;
 }

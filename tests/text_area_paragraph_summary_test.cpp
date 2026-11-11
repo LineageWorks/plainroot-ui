@@ -601,6 +601,70 @@ bool revision_bound_paragraph_cache_refreshes(
   return ok;
 }
 
+bool horizontal_navigation_uses_paragraph_direction() {
+  Context context(PLAINROOT_UI_TEXT_LTR, "en");
+  if (!require(static_cast<bool>(context),
+               "creates the mixed-direction navigation context"))
+    return false;
+  auto *root = plainroot_ui_box_create_v1(
+      context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
+  auto *area = plainroot_ui_text_area_create_v1(
+      context.get(), "", 0, "", 0, 128, 3, 0.0F, nullptr, nullptr);
+  constexpr std::string_view text = "abc\n\xd7\x90\xd7\x91\xd7\x92";
+  if (!require(root != nullptr && area != nullptr,
+               "creates a mixed-direction navigation text area") ||
+      !add(root, area) ||
+      !require(plainroot_ui_context_set_root_v1(context.get(), root) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets the mixed-direction navigation root"))
+    return false;
+
+  plainroot_ui_text_area_paragraph_summary_v2 summaries[2]{};
+  for (auto &summary : summaries) {
+    summary.struct_size = sizeof(summary);
+    summary.summary.struct_size = sizeof(summary.summary);
+    summary.summary.kind =
+        PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1;
+    summary.summary.paragraph.direction.struct_size =
+        sizeof(summary.summary.paragraph.direction);
+  }
+  summaries[0].summary.line_start_utf8_byte = 0;
+  summaries[0].summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_LTR;
+  summaries[0].summary.paragraph.direction.paragraph_byte_length = 3;
+  summaries[1].summary.line_start_utf8_byte = 4;
+  summaries[1].summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_RTL;
+  summaries[1].summary.paragraph.direction.paragraph_byte_length = 6;
+  if (!require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+                  area, text.data(), static_cast<std::uint32_t>(text.size()),
+                  summaries, 2) == PLAINROOT_UI_RESULT_OK,
+              "sets lines with independent paragraph directions") ||
+      !layout(context.get(), 0.0F, 0.0F, 320.0F, 120.0F))
+    return false;
+
+  const auto area_bounds = bounds(area);
+  auto pointer = event(PLAINROOT_UI_EVENT_POINTER_DOWN,
+                       area_bounds.x + area_bounds.width / 2.0F,
+                       area_bounds.y + area_bounds.height / 2.0F);
+  if (!require(plainroot_ui_context_handle_event_v1(context.get(), &pointer) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "focuses the mixed-direction text area") ||
+      !require(plainroot_ui_text_area_set_selection_v1(area, 4, 4) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "places the caret at the RTL paragraph start"))
+    return false;
+
+  auto right = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F,
+                     PLAINROOT_UI_KEY_RIGHT);
+  std::size_t anchor = 0;
+  std::size_t cursor = 0;
+  return require(plainroot_ui_context_handle_event_v1(context.get(), &right) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_text_area_get_selection_v1(
+                         area, &anchor, &cursor) == PLAINROOT_UI_RESULT_OK &&
+                     anchor == 3 && cursor == 3,
+                 "visual Right from an RTL paragraph start enters the prior row");
+}
+
 }  // namespace
 
 int main() {
@@ -683,6 +747,7 @@ int main() {
     return 1;
   if (!revision_bound_paragraph_cache_refreshes(context.get(), area))
     return 1;
+  if (!horizontal_navigation_uses_paragraph_direction()) return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;
   if (!require(plainroot_ui_text_area_set_text_with_paragraph_summaries_v1(

@@ -26,6 +26,7 @@ using plainroot_ui_layout_stage =
 struct plainroot_ui_text_line {
   size_t start = 0;
   size_t length = 0;
+  uint32_t direction = PLAINROOT_UI_TEXT_LTR;
   std::string display_text;
   std::vector<size_t> source_to_display;
   std::vector<size_t> display_to_source;

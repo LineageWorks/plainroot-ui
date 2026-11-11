@@ -182,7 +182,9 @@ size_t text_area_line_index_for_cursor_internal(
 void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
                                         bool extend_selection) {
   if (widget == nullptr || widget->text_lines.empty()) return;
-  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+  const size_t line_index = line_index_for_cursor(widget, widget->cursor);
+  auto& line = widget->text_lines[line_index];
+  const bool rtl = line.direction == PLAINROOT_UI_TEXT_RTL;
   if (!extend_selection && widget->cursor != widget->selection_anchor) {
     const bool choose_logical_end = right != rtl;
     const size_t begin = std::min(widget->cursor, widget->selection_anchor);
@@ -199,8 +201,6 @@ void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
     return;
   }
 
-  const size_t line_index = line_index_for_cursor(widget, widget->cursor);
-  auto& line = widget->text_lines[line_index];
   size_t visual_index = 0;
   if (!current_visual_stop(&line, widget->cursor, widget->cursor_affinity,
                            &visual_index))

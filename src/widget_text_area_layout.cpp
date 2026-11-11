@@ -333,7 +333,10 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1) ||
             input.shaping_context_utf8 == nullptr ||
             input.shaping_context_utf8_length >
-                PLAINROOT_RENDER_TEXT_SHAPING_CONTEXT_MAX_BYTES_V1 ||
+                (summary.kind ==
+                         PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1
+                     ? PLAINROOT_RENDER_TEXT_COMPLETE_PARAGRAPH_MAX_BYTES_V1
+                     : PLAINROOT_RENDER_TEXT_SHAPING_CONTEXT_MAX_BYTES_V1) ||
             input.shaping_context_item_offset >
                 input.shaping_context_utf8_length ||
             line_length > input.shaping_context_utf8_length -

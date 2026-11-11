@@ -314,6 +314,49 @@ bool complete_paragraph_context_resolves_window(plainroot_ui_context* context,
   return ok;
 }
 
+bool large_complete_paragraph_context_is_accepted(
+    plainroot_ui_context* context, plainroot_ui_widget* area) {
+  constexpr std::string_view item = "\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d";
+  std::string paragraph(220 * 1024, 'a');
+  const std::size_t offset = paragraph.size() - item.size();
+  paragraph.replace(offset, item.size(), item);
+
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
+  summary.summary.paragraph.direction.struct_size =
+      sizeof(summary.summary.paragraph.direction);
+  summary.summary.paragraph.direction.direction =
+      PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  summary.summary.paragraph.direction.paragraph_byte_length = paragraph.size();
+  summary.summary.paragraph.direction.source_slice_byte_offset = offset;
+  summary.shaping_context_utf8 = paragraph.data();
+  summary.shaping_context_utf8_length =
+      static_cast<std::uint32_t>(paragraph.size());
+  summary.shaping_context_item_offset = static_cast<std::uint32_t>(offset);
+
+  bool ok = require(
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, item.data(), static_cast<std::uint32_t>(item.size()), &summary,
+          1) == PLAINROOT_UI_RESULT_OK,
+      "accepts a complete paragraph context over 160 KiB") &&
+      layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr,
+               "creates large complete-context UI output"))
+    return false;
+  constexpr std::array<std::uint32_t, 4> clusters{0, 2, 4, 6};
+  for (const auto cluster : clusters) {
+    float x = 0.0F;
+    ok = ok && require(find_glyph_x(context, commands, cluster, &x),
+                       "renders a glyph from large complete context");
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -390,6 +433,8 @@ int main() {
   if (!mixed_paragraph_window_keeps_arabic_joining(context.get(), area))
     return 1;
   if (!complete_paragraph_context_resolves_window(context.get(), area))
+    return 1;
+  if (!large_complete_paragraph_context_is_accepted(context.get(), area))
     return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;

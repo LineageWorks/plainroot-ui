@@ -228,20 +228,50 @@ plainroot_ui_result_v1 plainroot_ui_text_area_get_selection_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_text_area_get_selection_v2(
+    const plainroot_ui_widget* text_area, size_t* anchor_utf8_byte,
+    size_t* cursor_utf8_byte, uint32_t* anchor_affinity,
+    uint32_t* cursor_affinity) {
+  if (text_area == nullptr || anchor_utf8_byte == nullptr ||
+      cursor_utf8_byte == nullptr || anchor_affinity == nullptr ||
+      cursor_affinity == nullptr ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *anchor_utf8_byte = text_area->selection_anchor;
+  *cursor_utf8_byte = text_area->cursor;
+  *anchor_affinity = text_area->selection_anchor_affinity;
+  *cursor_affinity = text_area->cursor_affinity;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v1(
     plainroot_ui_widget* text_area, size_t anchor_utf8_byte,
     size_t cursor_utf8_byte) {
+  return plainroot_ui_text_area_set_selection_v2(
+      text_area, anchor_utf8_byte, cursor_utf8_byte,
+      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING,
+      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING);
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v2(
+    plainroot_ui_widget* text_area, size_t anchor_utf8_byte,
+    size_t cursor_utf8_byte, uint32_t anchor_affinity,
+    uint32_t cursor_affinity) {
   if (text_area == nullptr ||
       text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       !plainroot::ui::widgets::owns_widget(text_area->owner, text_area) ||
       !is_utf8_boundary(text_area->text, anchor_utf8_byte) ||
-      !is_utf8_boundary(text_area->text, cursor_utf8_byte))
+      !is_utf8_boundary(text_area->text, cursor_utf8_byte) ||
+      (anchor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING &&
+       anchor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING) ||
+      (cursor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING &&
+       cursor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   text_area->selection_anchor = anchor_utf8_byte;
   text_area->cursor = cursor_utf8_byte;
-  text_area->selection_anchor_affinity =
-      PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
-  text_area->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  text_area->selection_anchor_affinity = anchor_affinity;
+  text_area->cursor_affinity = cursor_affinity;
   plainroot::ui::widgets::text_area_reset_preferred_x_internal(text_area);
   plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(text_area);
   plainroot::ui::widgets::mark_dirty(text_area->owner);

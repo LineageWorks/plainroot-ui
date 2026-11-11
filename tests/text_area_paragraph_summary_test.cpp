@@ -648,6 +648,26 @@ bool horizontal_navigation_uses_paragraph_direction() {
   if (!require(plainroot_ui_context_handle_event_v1(context.get(), &pointer) ==
                    PLAINROOT_UI_RESULT_OK,
                "focuses the mixed-direction text area") ||
+      !require(plainroot_ui_text_area_set_selection_v2(
+                   area, 4, 4,
+                   PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING,
+                   PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets independent visual affinities for a text-area caret"))
+    return false;
+  std::size_t affinity_anchor = 0;
+  std::size_t affinity_cursor = 0;
+  std::uint32_t anchor_affinity = 0;
+  std::uint32_t cursor_affinity = 0;
+  if (!require(plainroot_ui_text_area_get_selection_v2(
+                   area, &affinity_anchor, &affinity_cursor, &anchor_affinity,
+                   &cursor_affinity) == PLAINROOT_UI_RESULT_OK &&
+                   affinity_anchor == 4 && affinity_cursor == 4 &&
+                   anchor_affinity ==
+                       PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING &&
+                   cursor_affinity ==
+                       PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING,
+               "returns both stored visual caret affinities") ||
       !require(plainroot_ui_text_area_set_selection_v1(area, 4, 4) ==
                    PLAINROOT_UI_RESULT_OK,
                "places the caret at the RTL paragraph start"))

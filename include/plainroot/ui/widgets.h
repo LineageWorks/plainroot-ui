@@ -1478,6 +1478,18 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_selection_v1(
     plainroot_ui_widget *text_area, size_t anchor_utf8_byte,
     size_t cursor_utf8_byte);
+/* V2 preserves the visual caret side at ambiguous bidirectional boundaries.
+ * Affinities use plainroot_render_text_caret_affinity_v1 values. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_get_selection_v2(
+    const plainroot_ui_widget *text_area, size_t *anchor_utf8_byte,
+    size_t *cursor_utf8_byte, uint32_t *anchor_affinity,
+    uint32_t *cursor_affinity);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_selection_v2(
+    plainroot_ui_widget *text_area, size_t anchor_utf8_byte,
+    size_t cursor_utf8_byte, uint32_t anchor_affinity,
+    uint32_t cursor_affinity);
 /* Optional, one-based line-number gutter. Disabled by default. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_get_line_numbers_v1(

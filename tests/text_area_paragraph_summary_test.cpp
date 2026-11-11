@@ -357,6 +357,146 @@ bool large_complete_paragraph_context_is_accepted(
   return ok;
 }
 
+bool revision_bound_paragraph_cache_refreshes(
+    plainroot_ui_context* context, plainroot_ui_widget* area) {
+  const std::string first =
+      "abc (\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d) xyz";
+  const std::string second =
+      "abc (\xd7\xa2\xd7\x95\xd7\x9c\xd7\x9d) xyz";
+  const std::size_t first_offset = first.find('\xd7');
+  const std::size_t second_offset = second.find('\xd7');
+  constexpr std::array<std::uint32_t, 4> clusters{0, 2, 4, 6};
+  if (!require(first.size() == second.size() &&
+                   first_offset != std::string::npos &&
+                   second_offset == first_offset,
+               "builds equal-length complete paragraphs for cache invalidation"))
+    return false;
+
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates revision-bound cache output"))
+    return false;
+
+  const auto set_v3 = [&](const std::string& paragraph,
+                          std::uint64_t document_id,
+                          std::uint64_t revision) {
+    plainroot_ui_text_area_paragraph_summary_v3 summary{};
+    summary.struct_size = sizeof(summary);
+    summary.base.struct_size = sizeof(summary.base);
+    summary.base.summary.struct_size = sizeof(summary.base.summary);
+    summary.base.summary.kind =
+        PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
+    summary.base.summary.paragraph.direction.struct_size =
+        sizeof(summary.base.summary.paragraph.direction);
+    summary.base.summary.paragraph.direction.direction =
+        PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+    summary.base.summary.paragraph.direction.paragraph_byte_length =
+        paragraph.size();
+    summary.base.summary.paragraph.direction.source_slice_byte_offset =
+        first_offset;
+    summary.base.shaping_context_utf8 = paragraph.data();
+    summary.base.shaping_context_utf8_length =
+        static_cast<std::uint32_t>(paragraph.size());
+    summary.base.shaping_context_item_offset =
+        static_cast<std::uint32_t>(first_offset);
+    summary.document_id = document_id;
+    summary.document_revision = revision;
+    summary.paragraph_document_byte_base = 4096;
+    const std::string_view item(paragraph.data() + first_offset,
+                                paragraph.size() - first_offset - 5);
+    summary.base.summary.line_start_utf8_byte = 0;
+    return plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
+        area, item.data(), static_cast<std::uint32_t>(item.size()), &summary,
+        1);
+  };
+
+  const auto set_v2_reference = [&](const std::string& paragraph) {
+    plainroot_ui_text_area_paragraph_summary_v2 summary{};
+    summary.struct_size = sizeof(summary);
+    summary.summary.struct_size = sizeof(summary.summary);
+    summary.summary.kind =
+        PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
+    summary.summary.paragraph.direction.struct_size =
+        sizeof(summary.summary.paragraph.direction);
+    summary.summary.paragraph.direction.direction =
+        PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+    summary.summary.paragraph.direction.paragraph_byte_length =
+        paragraph.size();
+    summary.summary.paragraph.direction.source_slice_byte_offset =
+        first_offset;
+    summary.shaping_context_utf8 = paragraph.data();
+    summary.shaping_context_utf8_length =
+        static_cast<std::uint32_t>(paragraph.size());
+    summary.shaping_context_item_offset =
+        static_cast<std::uint32_t>(first_offset);
+    const std::string_view item(paragraph.data() + first_offset,
+                                paragraph.size() - first_offset - 5);
+    summary.summary.line_start_utf8_byte = 0;
+    return plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+        area, item.data(), static_cast<std::uint32_t>(item.size()), &summary,
+        1);
+  };
+
+  const auto collect = [&](std::array<std::uint32_t, 4>* glyphs,
+                           std::array<float, 4>* positions) {
+    if (glyphs == nullptr || positions == nullptr ||
+        !layout(context, 0.0F, 0.0F, 320.0F, 100.0F))
+      return false;
+    for (std::size_t index = 0; index < clusters.size(); ++index) {
+      if (!find_glyph(context, commands, clusters[index], &(*glyphs)[index]) ||
+          !find_glyph_x(context, commands, clusters[index],
+                        &(*positions)[index]))
+        return false;
+    }
+    return true;
+  };
+
+  bool ok = require(set_v3(first, 501, 7) == PLAINROOT_UI_RESULT_OK,
+                    "accepts the first revision-bound complete paragraph");
+  std::array<std::uint32_t, 4> first_glyphs{};
+  std::array<float, 4> first_positions{};
+  ok = ok && require(collect(&first_glyphs, &first_positions),
+                     "lays out and caches its visible paragraph range");
+
+  std::array<std::uint32_t, 4> actual_glyphs{};
+  std::array<float, 4> actual_positions{};
+  std::array<std::uint32_t, 4> expected_glyphs{};
+  std::array<float, 4> expected_positions{};
+  ok = ok && require(set_v3(second, 501, 8) == PLAINROOT_UI_RESULT_OK,
+                     "accepts a new revision for edited paragraph bytes") &&
+       require(collect(&actual_glyphs, &actual_positions),
+               "lays out the edited paragraph after revision change") &&
+       require(set_v2_reference(second) == PLAINROOT_UI_RESULT_OK,
+               "sets the V2 full-paragraph reference for edited bytes") &&
+       require(collect(&expected_glyphs, &expected_positions),
+               "lays out the edited paragraph reference");
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(actual_glyphs[index] == expected_glyphs[index] &&
+                     std::abs(actual_positions[index] -
+                              expected_positions[index]) < 0.05F,
+                 "revision change rebuilds the cached paragraph analysis");
+
+  ok = ok && require(set_v3(second, 501, 8) == PLAINROOT_UI_RESULT_OK,
+                     "restores the cached identity before switching documents") &&
+       require(collect(&actual_glyphs, &actual_positions),
+               "lays out the cached paragraph before document switch") &&
+       require(set_v3(first, 502, 8) == PLAINROOT_UI_RESULT_OK,
+                     "accepts a new document identity at the same revision") &&
+       require(collect(&actual_glyphs, &actual_positions),
+               "lays out the new document's paragraph") &&
+       require(set_v2_reference(first) == PLAINROOT_UI_RESULT_OK,
+               "sets the V2 reference for the new document") &&
+       require(collect(&expected_glyphs, &expected_positions),
+               "lays out the new-document paragraph reference");
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(actual_glyphs[index] == expected_glyphs[index] &&
+                     std::abs(actual_positions[index] -
+                              expected_positions[index]) < 0.05F,
+                 "document identity change rebuilds cached analysis");
+
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -435,6 +575,8 @@ int main() {
   if (!complete_paragraph_context_resolves_window(context.get(), area))
     return 1;
   if (!large_complete_paragraph_context_is_accepted(context.get(), area))
+    return 1;
+  if (!revision_bound_paragraph_cache_refreshes(context.get(), area))
     return 1;
 
   uniform.paragraph.uniform.codepoints[8] = 0x0646;

@@ -143,7 +143,8 @@ plainroot_ui_result_v1 make_text_layout(
     const char* shaping_context_utf8,
     uint32_t shaping_context_utf8_length,
     uint32_t shaping_context_item_offset,
-    bool shaping_context_is_complete_paragraph) {
+    bool shaping_context_is_complete_paragraph,
+    bool use_shaping_context_for_bidi) {
   if (context == nullptr || text_context == nullptr || layout == nullptr ||
       metrics == nullptr || text.size() > UINT32_MAX ||
       (ascii_summary != nullptr && uniform_summary != nullptr))
@@ -185,6 +186,23 @@ plainroot_ui_result_v1 make_text_layout(
     summarized.item_offset = shaping_context_item_offset;
     summarized.paragraph_direction = text_direction;
     value = plainroot_render_text_layout_create_v7(text_context, &summarized);
+  } else if (use_shaping_context_for_bidi &&
+             (shaping_context_utf8 != nullptr ||
+              shaping_context_utf8_length != 0 ||
+              shaping_context_item_offset != 0)) {
+    plainroot_render_text_layout_options_v8 summarized{};
+    summarized.struct_size = sizeof(summarized);
+    summarized.base = options;
+    summarized.bidi_context_utf8 = shaping_context_utf8;
+    summarized.bidi_context_utf8_length = shaping_context_utf8_length;
+    summarized.item_offset = shaping_context_item_offset;
+    summarized.paragraph_direction =
+        text_direction == PLAINROOT_UI_TEXT_RTL
+            ? PLAINROOT_RENDER_TEXT_PARAGRAPH_DIRECTION_RTL
+            : text_direction == PLAINROOT_UI_TEXT_LTR
+                  ? PLAINROOT_RENDER_TEXT_PARAGRAPH_DIRECTION_LTR
+                  : PLAINROOT_RENDER_TEXT_PARAGRAPH_DIRECTION_AUTO;
+    value = plainroot_render_text_layout_create_v8(text_context, &summarized);
   } else if (uniform_summary != nullptr) {
     if (shaping_context_utf8 != nullptr ||
         shaping_context_utf8_length != 0 ||

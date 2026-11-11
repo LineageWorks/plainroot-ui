@@ -314,6 +314,76 @@ bool complete_paragraph_context_resolves_window(plainroot_ui_context* context,
   return ok;
 }
 
+bool bounded_bidi_context_reaches_renderer(plainroot_ui_context* context,
+                                           plainroot_ui_widget* area) {
+  constexpr std::string_view paragraph =
+      "A\xd7\x90" "123 (\xd7\x91\xd7\x92\xd7\x93)";
+  constexpr std::string_view item = paragraph.substr(3);
+  constexpr std::size_t item_offset = 3;
+  constexpr std::array<std::uint32_t, 9> clusters{
+      0, 1, 2, 3, 4, 5, 7, 9, 11};
+  std::array<std::uint32_t, clusters.size()> reference_glyphs{};
+  std::array<float, clusters.size()> reference_positions{};
+  std::array<std::uint32_t, clusters.size()> context_glyphs{};
+  std::array<float, clusters.size()> context_positions{};
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!require(commands != nullptr, "creates bounded-bidi UI output"))
+    return false;
+
+  plainroot_ui_text_area_paragraph_summary_v2 summary{};
+  summary.struct_size = sizeof(summary);
+  summary.summary.struct_size = sizeof(summary.summary);
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
+  summary.summary.paragraph.direction.struct_size =
+      sizeof(summary.summary.paragraph.direction);
+  summary.summary.paragraph.direction.direction = PLAINROOT_UI_TEXT_LTR;
+  summary.summary.paragraph.direction.paragraph_byte_length = paragraph.size();
+  summary.summary.paragraph.direction.source_slice_byte_offset = item_offset;
+  summary.shaping_context_utf8 = paragraph.data();
+  summary.shaping_context_utf8_length =
+      static_cast<std::uint32_t>(paragraph.size());
+  summary.shaping_context_item_offset = item_offset;
+
+  bool ok = require(
+                plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+                    area, item.data(), static_cast<std::uint32_t>(item.size()),
+                    &summary, 1) == PLAINROOT_UI_RESULT_OK,
+                "sets the complete-context UAX #9 reference") &&
+            layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(find_glyph(context, commands, clusters[index],
+                            &reference_glyphs[index]) &&
+                     find_glyph_x(context, commands, clusters[index],
+                                  &reference_positions[index]),
+                 "collects complete-context mixed-direction glyphs");
+
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1;
+  ok = ok && require(
+                 plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+                     area, item.data(),
+                     static_cast<std::uint32_t>(item.size()), &summary, 1) ==
+                     PLAINROOT_UI_RESULT_OK,
+                 "sets a bounded mixed-direction bidi context") &&
+       layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(find_glyph(context, commands, clusters[index],
+                            &context_glyphs[index]) &&
+                     find_glyph_x(context, commands, clusters[index],
+                                  &context_positions[index]),
+                 "collects bounded-context mixed-direction glyphs");
+
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(context_glyphs[index] == reference_glyphs[index] &&
+                     std::abs(context_positions[index] -
+                              reference_positions[index]) < 0.05F,
+                 "UI bounded-context bidi layout matches full-paragraph reference");
+
+  plainroot_render_command_list_v2_destroy(commands);
+  return ok;
+}
+
 bool large_complete_paragraph_context_is_accepted(
     plainroot_ui_context* context, plainroot_ui_widget* area) {
   constexpr std::string_view item = "\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d";
@@ -608,6 +678,7 @@ int main() {
     return 1;
   if (!complete_paragraph_context_resolves_window(context.get(), area))
     return 1;
+  if (!bounded_bidi_context_reaches_renderer(context.get(), area)) return 1;
   if (!large_complete_paragraph_context_is_accepted(context.get(), area))
     return 1;
   if (!revision_bound_paragraph_cache_refreshes(context.get(), area))

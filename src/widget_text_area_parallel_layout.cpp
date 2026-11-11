@@ -158,7 +158,11 @@ plainroot_ui_result_v1 append_line_layout(
             paragraph_summary != nullptr
                 ? paragraph_summary->shaping_context_item_offset
                 : 0,
-            complete_paragraph_context);
+            complete_paragraph_context,
+            !complete_paragraph_context && paragraph_summary != nullptr &&
+                paragraph_summary->summary.kind ==
+                    PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 &&
+                shaping_context_utf8 != nullptr);
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

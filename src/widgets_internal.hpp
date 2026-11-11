@@ -620,7 +620,8 @@ plainroot_ui_result_v1 make_text_layout(
     const char* shaping_context_utf8 = nullptr,
     uint32_t shaping_context_utf8_length = 0,
     uint32_t shaping_context_item_offset = 0,
-    bool shaping_context_is_complete_paragraph = false);
+    bool shaping_context_is_complete_paragraph = false,
+    bool use_shaping_context_for_bidi = false);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 

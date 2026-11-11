@@ -37,11 +37,19 @@ struct plainroot_ui_text_line {
   std::vector<size_t> logical_caret_stop_indices;
 };
 
+struct plainroot_ui_text_area_visual_paragraph_cache;
+
 struct plainroot_ui_text_area_paragraph_summary_data {
   plainroot_ui_text_area_paragraph_summary_v1 summary{};
   std::string shaping_context_utf8;
   uint32_t shaping_context_item_offset = 0;
   bool shaping_context_is_complete_paragraph = false;
+  uint64_t document_id = 0;
+  uint64_t document_revision = 0;
+  uint64_t paragraph_document_byte_base = 0;
+  std::shared_ptr<const std::string> complete_paragraph_utf8;
+  std::shared_ptr<plainroot_ui_text_area_visual_paragraph_cache>
+      visual_paragraph_cache;
 };
 
 struct plainroot_ui_line_number_layout {
@@ -657,7 +665,14 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
 plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
-    size_t summary_count);
+    size_t summary_count,
+    const plainroot_ui_text_area_paragraph_summary_v3* identities = nullptr);
+bool try_create_text_area_visual_paragraph_range_layout(
+    plainroot_ui_widget* widget,
+    plainroot_ui_text_area_paragraph_summary_data* summary,
+    size_t source_slice_byte_offset, size_t source_slice_byte_length,
+    plainroot_render_text_layout** layout,
+    plainroot_render_text_metrics_v1* metrics);
 void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget);
 float text_layout_cursor_x_internal(plainroot_render_text_layout* layout,
                                     size_t byte_position, size_t text_length,

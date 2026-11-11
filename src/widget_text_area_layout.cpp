@@ -212,7 +212,8 @@ plainroot_ui_result_v1 set_text_area_internal(plainroot_ui_widget* widget,
 plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
-    size_t summary_count) {
+    size_t summary_count,
+    const plainroot_ui_text_area_paragraph_summary_v3* identities) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       (summary_count != 0 && summaries == nullptr) ||
       summary_count > text.size() + 1)
@@ -224,8 +225,14 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     uint64_t previous_line_start = 0;
     for (size_t index = 0; index < summary_count; ++index) {
       const auto& input = summaries[index];
+      const auto* identity =
+          identities == nullptr ? nullptr : &identities[index];
       const auto& summary = input.summary;
       if (input.struct_size != sizeof(input) ||
+          (identity != nullptr &&
+           (identity->struct_size != sizeof(*identity) ||
+            identity->reserved != 0 || identity->document_id == 0 ||
+            identity->document_revision == 0)) ||
           summary.struct_size != sizeof(summary) ||
           summary.line_start_utf8_byte > text.size() ||
           (index != 0 &&
@@ -357,7 +364,10 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
         if (summary.kind ==
                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 &&
             (input.shaping_context_utf8_length != paragraph_byte_length ||
-             input.shaping_context_item_offset != source_slice_byte_offset))
+             input.shaping_context_item_offset != source_slice_byte_offset ||
+             (identity != nullptr &&
+              identity->paragraph_document_byte_base >
+                  UINT64_MAX - paragraph_byte_length)))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }
       previous_line_start = summary.line_start_utf8_byte;
@@ -368,10 +378,50 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       stored.shaping_context_is_complete_paragraph =
           summary.kind ==
           PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1;
-      if (input.shaping_context_utf8_length != 0)
-        stored.shaping_context_utf8.assign(
-            input.shaping_context_utf8,
-            input.shaping_context_utf8_length);
+      if (identity != nullptr) {
+        stored.document_id = identity->document_id;
+        stored.document_revision = identity->document_revision;
+        stored.paragraph_document_byte_base =
+            identity->paragraph_document_byte_base;
+      }
+      if (input.shaping_context_utf8_length != 0) {
+        bool reused_paragraph = false;
+        if (identity != nullptr &&
+            stored.shaping_context_is_complete_paragraph) {
+          const auto previous = std::find_if(
+              widget->text_area_paragraph_summaries.begin(),
+              widget->text_area_paragraph_summaries.end(),
+              [&](const plainroot_ui_text_area_paragraph_summary_data& item) {
+                return item.shaping_context_is_complete_paragraph &&
+                       item.document_id == stored.document_id &&
+                       item.document_revision == stored.document_revision &&
+                       item.paragraph_document_byte_base ==
+                           stored.paragraph_document_byte_base &&
+                       item.complete_paragraph_utf8 != nullptr &&
+                       item.complete_paragraph_utf8->size() ==
+                           input.shaping_context_utf8_length;
+              });
+          if (previous != widget->text_area_paragraph_summaries.end()) {
+            stored.complete_paragraph_utf8 =
+                previous->complete_paragraph_utf8;
+            stored.visual_paragraph_cache =
+                previous->visual_paragraph_cache;
+            reused_paragraph = true;
+          }
+        }
+        if (stored.shaping_context_is_complete_paragraph &&
+            identity != nullptr) {
+          if (!reused_paragraph)
+            stored.complete_paragraph_utf8 =
+                std::make_shared<const std::string>(
+                    input.shaping_context_utf8,
+                    input.shaping_context_utf8_length);
+        } else {
+          stored.shaping_context_utf8.assign(
+              input.shaping_context_utf8,
+              input.shaping_context_utf8_length);
+        }
+      }
       next_summaries.push_back(std::move(stored));
     }
 

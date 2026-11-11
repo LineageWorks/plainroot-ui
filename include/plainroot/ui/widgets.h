@@ -96,6 +96,21 @@ typedef struct plainroot_ui_text_area_paragraph_summary_v2 {
   uint32_t shaping_context_item_offset;
 } plainroot_ui_text_area_paragraph_summary_v2;
 
+/* V3 adds caller-owned document identity for safe reuse of complete paragraph
+ * analysis across successive viewport windows. Reusing document_id and
+ * document_revision promises that the paragraph bytes at
+ * paragraph_document_byte_base are unchanged. A new document or any edit
+ * affecting that paragraph must use a different identity or revision. The
+ * paragraph byte base is absolute in the document and may be zero. */
+typedef struct plainroot_ui_text_area_paragraph_summary_v3 {
+  uint32_t struct_size;
+  uint32_t reserved;
+  plainroot_ui_text_area_paragraph_summary_v2 base;
+  uint64_t document_id;
+  uint64_t document_revision;
+  uint64_t paragraph_document_byte_base;
+} plainroot_ui_text_area_paragraph_summary_v3;
+
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
   PLAINROOT_UI_WIDGET_LABEL = 2,
@@ -1394,6 +1409,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v2 *summaries,
+    size_t summary_count);
+/* V3 preserves the V2 summary contract and associates each entry with a
+ * document identity. This enables cached full-paragraph bidi/script analysis
+ * and bounded range shaping while a large paragraph is viewed incrementally. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v3 *summaries,
     size_t summary_count);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(

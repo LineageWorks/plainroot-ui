@@ -1,4 +1,5 @@
 #include "widget_text_area_parallel_layout.hpp"
+#include "widget_text_area_visual_paragraph_cache.hpp"
 
 #include <plainroot/ui/widgets.h>
 
@@ -28,7 +29,8 @@ plainroot_ui_result_v1 append_line_layout(
   line.length = length;
   line.metrics.struct_size = sizeof(line.metrics);
   std::string_view layout_text(text.data() + start, length);
-  if (layout_text.find('\t') != std::string_view::npos) {
+  const bool has_tabs = layout_text.find('\t') != std::string_view::npos;
+  if (has_tabs) {
     line.source_to_display.resize(length + 1);
     line.display_to_source.reserve(length + 1);
     line.display_source_boundary.reserve(length + 1);
@@ -73,7 +75,7 @@ plainroot_ui_result_v1 append_line_layout(
     }
     layout_text = line.display_text;
   }
-  const plainroot_ui_text_area_paragraph_summary_data* paragraph_summary =
+  plainroot_ui_text_area_paragraph_summary_data* paragraph_summary =
       nullptr;
   const auto summary = std::lower_bound(
       widget->text_area_paragraph_summaries.begin(),
@@ -121,22 +123,42 @@ plainroot_ui_result_v1 append_line_layout(
     line_direction =
         paragraph_summary->summary.paragraph.direction.direction;
   }
-  const auto result = plainroot::ui::widgets::make_text_layout(
-      widget->owner, layout_text, widget->owner->text_context, &line.layout,
-      &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
-      0.0F, ascii_summary, uniform_pointer,
-      paragraph_summary != nullptr &&
-              !paragraph_summary->shaping_context_utf8.empty()
-          ? paragraph_summary->shaping_context_utf8.data()
-          : nullptr,
-      paragraph_summary != nullptr
-          ? static_cast<uint32_t>(
-                paragraph_summary->shaping_context_utf8.size())
-          : 0,
-      paragraph_summary != nullptr
-          ? paragraph_summary->shaping_context_item_offset
-          : 0,
-      complete_paragraph_context);
+  bool range_layout_created = false;
+  if (complete_paragraph_context && !has_tabs &&
+      paragraph_summary != nullptr) {
+    const std::uint64_t source_offset =
+        paragraph_summary->summary.paragraph.direction
+            .source_slice_byte_offset;
+    range_layout_created =
+        plainroot::ui::widgets::try_create_text_area_visual_paragraph_range_layout(
+            widget, paragraph_summary, static_cast<size_t>(source_offset),
+            length, &line.layout, &line.metrics);
+  }
+  const char* shaping_context_utf8 = nullptr;
+  uint32_t shaping_context_utf8_length = 0;
+  if (paragraph_summary != nullptr) {
+    if (paragraph_summary->complete_paragraph_utf8 != nullptr) {
+      shaping_context_utf8 =
+          paragraph_summary->complete_paragraph_utf8->data();
+      shaping_context_utf8_length = static_cast<uint32_t>(
+          paragraph_summary->complete_paragraph_utf8->size());
+    } else if (!paragraph_summary->shaping_context_utf8.empty()) {
+      shaping_context_utf8 = paragraph_summary->shaping_context_utf8.data();
+      shaping_context_utf8_length = static_cast<uint32_t>(
+          paragraph_summary->shaping_context_utf8.size());
+    }
+  }
+  const auto result = range_layout_created
+      ? PLAINROOT_UI_RESULT_OK
+      : plainroot::ui::widgets::make_text_layout(
+            widget->owner, layout_text, widget->owner->text_context,
+            &line.layout, &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
+            0.0F, ascii_summary, uniform_pointer, shaping_context_utf8,
+            shaping_context_utf8_length,
+            paragraph_summary != nullptr
+                ? paragraph_summary->shaping_context_item_offset
+                : 0,
+            complete_paragraph_context);
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

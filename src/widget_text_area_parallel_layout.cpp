@@ -137,6 +137,10 @@ plainroot_ui_result_v1 append_line_layout(
   const bool async_paragraph_fallback =
       complete_paragraph_context && !range_layout_created &&
       !has_tabs && widget->async_paragraph_analysis;
+  const uint32_t layout_context_item_offset =
+      paragraph_summary != nullptr && !async_paragraph_fallback
+          ? paragraph_summary->shaping_context_item_offset
+          : 0;
   const char* shaping_context_utf8 = nullptr;
   uint32_t shaping_context_utf8_length = 0;
   if (paragraph_summary != nullptr && !async_paragraph_fallback) {
@@ -158,9 +162,7 @@ plainroot_ui_result_v1 append_line_layout(
             &line.layout, &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
             0.0F, ascii_summary, uniform_pointer, shaping_context_utf8,
             shaping_context_utf8_length,
-            paragraph_summary != nullptr
-                ? paragraph_summary->shaping_context_item_offset
-                : 0,
+            layout_context_item_offset,
             complete_paragraph_context && !async_paragraph_fallback,
             !complete_paragraph_context && paragraph_summary != nullptr &&
                 paragraph_summary->summary.kind ==

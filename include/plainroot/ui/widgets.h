@@ -5,6 +5,7 @@
 #include <plainroot/ui/theme.h>
 #include <plainroot/core/datetime.h>
 #include <plainroot/render/text.h>
+#include <plainroot/render/text_bidi_source_prototype.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,6 +52,7 @@ typedef enum plainroot_ui_text_area_paragraph_summary_kind_v1 {
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 = 2,
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 = 3,
   PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 = 4,
+  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 = 5,
 } plainroot_ui_text_area_paragraph_summary_kind_v1;
 
 /* Paragraph-level direction for bounded text windows. Direction-only metadata
@@ -115,6 +117,21 @@ typedef struct plainroot_ui_text_area_paragraph_summary_v3 {
   uint64_t document_revision;
   uint64_t paragraph_document_byte_base;
 } plainroot_ui_text_area_paragraph_summary_v3;
+
+/* V4 adds a caller-owned source-resolved visual-run list for one bounded
+ * paragraph window. The text-area copies these runs during the call. The
+ * source window byte offset must match the direction summary's slice offset;
+ * runs must describe the visible text in paragraph coordinates. Unsupported
+ * or incomplete run metadata falls back to ordinary bounded-context shaping. */
+typedef struct plainroot_ui_text_area_paragraph_summary_v4 {
+  uint32_t struct_size;
+  uint32_t reserved;
+  plainroot_ui_text_area_paragraph_summary_v3 base;
+  uint64_t source_window_byte_offset;
+  const plainroot_render_text_bidi_source_visual_run_v1 *visual_runs;
+  size_t visual_run_count;
+  uint64_t output_budget_bytes;
+} plainroot_ui_text_area_paragraph_summary_v4;
 
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
@@ -1435,6 +1452,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v3 *summaries,
+    size_t summary_count);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v4(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v4 *summaries,
     size_t summary_count);
 /* Opt a text area into background analysis for complete paragraph summaries.
  * Until analysis is ready, the visible line is shaped from its own text. A

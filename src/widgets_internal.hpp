@@ -49,6 +49,10 @@ struct plainroot_ui_text_area_paragraph_summary_data {
   uint64_t document_id = 0;
   uint64_t document_revision = 0;
   uint64_t paragraph_document_byte_base = 0;
+  uint64_t source_window_byte_offset = 0;
+  uint64_t source_visual_output_budget_bytes = 0;
+  std::vector<plainroot_render_text_bidi_source_visual_run_v1>
+      source_visual_runs;
   std::shared_ptr<const std::string> complete_paragraph_utf8;
   std::shared_ptr<plainroot_ui_text_area_visual_paragraph_cache>
       visual_paragraph_cache;
@@ -675,7 +679,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
     size_t summary_count,
-    const plainroot_ui_text_area_paragraph_summary_v3* identities = nullptr);
+    const plainroot_ui_text_area_paragraph_summary_v3* identities = nullptr,
+    const plainroot_ui_text_area_paragraph_summary_v4* source_runs = nullptr);
 bool try_create_text_area_visual_paragraph_range_layout(
     plainroot_ui_widget* widget,
     plainroot_ui_text_area_paragraph_summary_data* summary,

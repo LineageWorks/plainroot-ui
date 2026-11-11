@@ -21,12 +21,14 @@ plainroot_ui_result_v1 set_text_with_summaries(
     plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
     size_t summary_count,
-    const plainroot_ui_text_area_paragraph_summary_v3* identities = nullptr) {
+    const plainroot_ui_text_area_paragraph_summary_v3* identities = nullptr,
+    const plainroot_ui_text_area_paragraph_summary_v4* source_runs = nullptr) {
   try {
     std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
     const auto result =
         plainroot::ui::widgets::set_text_area_with_paragraph_summaries_internal(
-            widget, std::move(text), summaries, summary_count, identities);
+            widget, std::move(text), summaries, summary_count, identities,
+            source_runs);
     if (result == PLAINROOT_UI_RESULT_OK) {
       widget->cursor = widget->selection_anchor = widget->text.size();
       plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(widget);
@@ -130,6 +132,38 @@ plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
     return set_text_with_summaries(text_area, utf8, utf8_length,
                                    converted.data(), converted.size(),
                                    summaries);
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v4(
+    plainroot_ui_widget* text_area, const char* utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v4* summaries,
+    size_t summary_count) {
+  if (!valid_text_area(text_area, utf8, utf8_length, summaries, summary_count))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::vector<plainroot_ui_text_area_paragraph_summary_v2> converted;
+    std::vector<plainroot_ui_text_area_paragraph_summary_v3> identities;
+    converted.reserve(summary_count);
+    identities.reserve(summary_count);
+    for (size_t index = 0; index < summary_count; ++index) {
+      const auto& source = summaries[index];
+      if (source.struct_size != sizeof(source) || source.reserved != 0 ||
+          source.base.struct_size != sizeof(source.base) ||
+          source.base.reserved != 0 || source.base.document_id == 0 ||
+          source.base.document_revision == 0)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      converted.push_back(source.base.base);
+      identities.push_back(source.base);
+    }
+    return set_text_with_summaries(
+        text_area, utf8, utf8_length, converted.data(), converted.size(),
+        identities.data(), summaries);
   } catch (const std::bad_alloc&) {
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
   } catch (...) {

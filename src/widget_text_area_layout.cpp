@@ -218,7 +218,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     plainroot_ui_widget* widget, std::string&& text,
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
     size_t summary_count,
-    const plainroot_ui_text_area_paragraph_summary_v3* identities) {
+    const plainroot_ui_text_area_paragraph_summary_v3* identities,
+    const plainroot_ui_text_area_paragraph_summary_v4* source_runs) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       (summary_count != 0 && summaries == nullptr) ||
       summary_count > text.size() + 1)
@@ -232,6 +233,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       const auto& input = summaries[index];
       const auto* identity =
           identities == nullptr ? nullptr : &identities[index];
+      const auto* source_run_summary =
+          source_runs == nullptr ? nullptr : &source_runs[index];
       const auto& summary = input.summary;
       if (input.struct_size != sizeof(input) ||
           (identity != nullptr &&
@@ -245,6 +248,10 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
           (summary.line_start_utf8_byte != 0 &&
            text[static_cast<size_t>(summary.line_start_utf8_byte) - 1] !=
                '\n'))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (source_run_summary != nullptr &&
+          (source_run_summary->struct_size != sizeof(*source_run_summary) ||
+           source_run_summary->reserved != 0))
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       if (identity != nullptr && index != 0 &&
           (identity->document_id != identities[0].document_id ||
@@ -332,9 +339,44 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         paragraph_byte_length = paragraph.paragraph_byte_length;
         source_slice_byte_offset = paragraph.source_slice_byte_offset;
+      } else if (summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1) {
+        const auto& paragraph = summary.paragraph.direction;
+        if (paragraph.struct_size != sizeof(paragraph) ||
+            (paragraph.direction != PLAINROOT_UI_TEXT_LTR &&
+             paragraph.direction != PLAINROOT_UI_TEXT_RTL) ||
+            paragraph.paragraph_byte_length == 0 ||
+            paragraph.source_slice_byte_offset >
+                paragraph.paragraph_byte_length ||
+            line_length > paragraph.paragraph_byte_length -
+                              paragraph.source_slice_byte_offset ||
+            source_run_summary == nullptr ||
+            source_run_summary->source_window_byte_offset !=
+                paragraph.source_slice_byte_offset ||
+            source_run_summary->visual_runs == nullptr ||
+            source_run_summary->visual_run_count == 0 ||
+            source_run_summary->visual_run_count > line_length ||
+            source_run_summary->output_budget_bytes == 0 ||
+            source_run_summary->output_budget_bytes >
+                PLAINROOT_RENDER_TEXT_BIDI_SOURCE_LAYOUT_MAX_OUTPUT_BYTES_V1)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+        paragraph_byte_length = paragraph.paragraph_byte_length;
+        source_slice_byte_offset = paragraph.source_slice_byte_offset;
       } else {
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       }
+      if (source_run_summary != nullptr &&
+          summary.kind !=
+              PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
+          (source_run_summary->source_window_byte_offset != 0 ||
+           source_run_summary->visual_runs != nullptr ||
+           source_run_summary->visual_run_count != 0 ||
+           source_run_summary->output_budget_bytes != 0))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (summary.kind ==
+              PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
+          source_run_summary == nullptr)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       if (input.shaping_context_utf8_length == 0) {
         if (summary.kind ==
                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1 ||
@@ -346,6 +388,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_UNIFORM_V1 &&
              summary.kind !=
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 &&
+             summary.kind !=
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
              summary.kind !=
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_COMPLETE_CONTEXT_V1) ||
             input.shaping_context_utf8 == nullptr ||
@@ -393,6 +437,28 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
         stored.document_revision = identity->document_revision;
         stored.paragraph_document_byte_base =
             identity->paragraph_document_byte_base;
+      }
+      if (source_run_summary != nullptr) {
+        stored.source_window_byte_offset =
+            source_run_summary->source_window_byte_offset;
+        stored.source_visual_output_budget_bytes =
+            source_run_summary->output_budget_bytes;
+        stored.source_visual_runs.reserve(
+            source_run_summary->visual_run_count);
+        const std::uint64_t window_end = source_slice_byte_offset + line_length;
+        for (size_t run_index = 0;
+             run_index < source_run_summary->visual_run_count; ++run_index) {
+          const auto& run = source_run_summary->visual_runs[run_index];
+          if (run.struct_size != sizeof(run) || run.resolved_level > 125 ||
+              (run.direction != PLAINROOT_RENDER_TEXT_LTR &&
+               run.direction != PLAINROOT_RENDER_TEXT_RTL) ||
+              ((run.resolved_level & 1U) != 0) !=
+                  (run.direction == PLAINROOT_RENDER_TEXT_RTL) ||
+              run.byte_start < source_slice_byte_offset ||
+              run.byte_end > window_end || run.byte_start >= run.byte_end)
+            return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+          stored.source_visual_runs.push_back(run);
+        }
       }
       if (input.shaping_context_utf8_length != 0) {
         bool reused_paragraph = false;

@@ -337,22 +337,56 @@ bool large_complete_paragraph_context_is_accepted(
       static_cast<std::uint32_t>(paragraph.size());
   summary.shaping_context_item_offset = static_cast<std::uint32_t>(offset);
 
+  plainroot_ui_text_area_paragraph_summary_v3 identified{};
+  identified.struct_size = sizeof(identified);
+  identified.base = summary;
+  identified.document_id = 701;
+  identified.document_revision = 3;
+  identified.paragraph_document_byte_base = 32768;
+
   bool ok = require(
-      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
-          area, item.data(), static_cast<std::uint32_t>(item.size()), &summary,
-          1) == PLAINROOT_UI_RESULT_OK,
-      "accepts a complete paragraph context over 160 KiB") &&
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
+          area, item.data(), static_cast<std::uint32_t>(item.size()),
+          &identified, 1) == PLAINROOT_UI_RESULT_OK,
+      "accepts a revision-bound complete paragraph context at 220 KiB") &&
       layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
   auto* commands = plainroot_render_command_list_v2_create();
   if (!require(commands != nullptr,
                "creates large complete-context UI output"))
     return false;
   constexpr std::array<std::uint32_t, 4> clusters{0, 2, 4, 6};
-  for (const auto cluster : clusters) {
-    float x = 0.0F;
-    ok = ok && require(find_glyph_x(context, commands, cluster, &x),
-                       "renders a glyph from large complete context");
+  std::array<std::uint32_t, 4> range_glyphs{};
+  std::array<float, 4> range_positions{};
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index) {
+    ok = require(find_glyph(context, commands, clusters[index],
+                             &range_glyphs[index]) &&
+                     find_glyph_x(context, commands, clusters[index],
+                                  &range_positions[index]),
+                 "renders a glyph from the cached large paragraph range");
   }
+
+  ok = ok && require(
+                   plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+                       area, item.data(),
+                       static_cast<std::uint32_t>(item.size()), &summary, 1) ==
+                       PLAINROOT_UI_RESULT_OK,
+                   "sets the V2 reference for the large paragraph") &&
+       layout(context, 0.0F, 0.0F, 320.0F, 100.0F);
+  std::array<std::uint32_t, 4> reference_glyphs{};
+  std::array<float, 4> reference_positions{};
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index) {
+    ok = require(find_glyph(context, commands, clusters[index],
+                            &reference_glyphs[index]) &&
+                     find_glyph_x(context, commands, clusters[index],
+                                  &reference_positions[index]),
+                 "renders a glyph from the full-context reference");
+  }
+  for (std::size_t index = 0; ok && index < clusters.size(); ++index)
+    ok = require(range_glyphs[index] == reference_glyphs[index] &&
+                     std::abs(range_positions[index] -
+                              reference_positions[index]) < 0.05F,
+                 "cached large-paragraph range matches full-context layout");
+
   plainroot_render_command_list_v2_destroy(commands);
   return ok;
 }

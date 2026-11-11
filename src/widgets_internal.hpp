@@ -39,6 +39,7 @@ struct plainroot_ui_text_line {
 };
 
 struct plainroot_ui_text_area_visual_paragraph_cache;
+class plainroot_ui_text_area_visual_paragraph_worker;
 
 struct plainroot_ui_text_area_paragraph_summary_data {
   plainroot_ui_text_area_paragraph_summary_v1 summary{};
@@ -51,6 +52,8 @@ struct plainroot_ui_text_area_paragraph_summary_data {
   std::shared_ptr<const std::string> complete_paragraph_utf8;
   std::shared_ptr<plainroot_ui_text_area_visual_paragraph_cache>
       visual_paragraph_cache;
+  std::weak_ptr<plainroot_ui_text_area_visual_paragraph_cache>
+      async_visual_paragraph_cache;
 };
 
 struct plainroot_ui_line_number_layout {
@@ -331,6 +334,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_metrics_v1 line_number_measure_metrics{};
   uint32_t line_number_measure_digits = 0;
   bool text_area_line_numbers = false;
+  bool async_paragraph_analysis = false;
   uint32_t visible_lines = 1;
   size_t first_visible_line = 0;
   size_t cursor = 0;
@@ -460,6 +464,10 @@ struct plainroot_ui_context {
   std::string selected_text;
   uint32_t text_direction = PLAINROOT_UI_TEXT_LTR;
   std::vector<std::unique_ptr<plainroot_ui_widget>> widgets;
+  std::unique_ptr<plainroot_ui_text_area_visual_paragraph_worker>
+      visual_paragraph_worker;
+  plainroot_ui_text_analysis_wakeup_fn_v1 text_analysis_wakeup = nullptr;
+  void* text_analysis_wakeup_data = nullptr;
   uint64_t next_accessibility_id = 1;
   std::deque<plainroot_ui_accessibility_event_data> accessibility_events;
   std::string last_accessibility_message;
@@ -535,15 +543,14 @@ struct plainroot_ui_context {
   float last_text_click_y = 0.0F;
   std::chrono::steady_clock::time_point last_text_click_time{};
 
-  ~plainroot_ui_context() {
-    widgets.clear();
-    plainroot_render_text_context_destroy(text_context);
-  }
+  ~plainroot_ui_context();
 };
 
 namespace plainroot::ui::widgets {
 
 void flush_deferred_widget_destruction_internal(
+    plainroot_ui_context* context) noexcept;
+void cancel_visual_paragraph_analysis_internal(
     plainroot_ui_context* context) noexcept;
 
 struct context_operation_scope {

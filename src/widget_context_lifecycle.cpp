@@ -1,0 +1,8 @@
+#include "widgets_internal.hpp"
+#include "widget_text_area_visual_paragraph_worker.hpp"
+
+plainroot_ui_context::~plainroot_ui_context() {
+  visual_paragraph_worker.reset();
+  widgets.clear();
+  plainroot_render_text_context_destroy(text_context);
+}

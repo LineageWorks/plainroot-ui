@@ -77,6 +77,30 @@ through the Wayland clipboard. Dead-key composition and IME remain future input
 capabilities. Carets and selection highlights follow shaped text direction,
 including RTL text.
 
+### Asynchronous complete-paragraph analysis
+
+Large virtual text views can opt a text area into background analysis for V3
+complete-paragraph summaries. Install
+`plainroot_ui_context_set_text_analysis_wakeup_v1` before requesting those
+summaries. Its callback runs on the analysis worker thread and should only post
+or signal work to the UI owner's event loop. On that owner thread, call
+`plainroot_ui_context_dispatch_text_analysis_v1` before requesting a redraw.
+Until analysis finishes, the text area lays out its visible line independently;
+dispatch replaces that provisional layout with the reusable paragraph-range
+layout. Analysis results are keyed to the text area's document identity and
+revision, paragraph byte base, and shaping context. Edits, document replacement,
+widget removal, and context shutdown cancel or discard stale work.
+
+Each UI context uses one analysis worker. It accepts at most four queued jobs
+and one MiB of queued paragraph source, gives an active renderer analysis up to
+32 MiB of modeled scratch, and retains up to 33 MiB of analysis cache. The
+renderer currently limits a complete paragraph summary to 256 KiB. These are
+per-context worker limits, not a bound on total process memory; font data,
+allocator overhead, UI/source storage, and in-flight ICU work are outside those
+figures. An ICU operation already underway cannot be interrupted. Keep viewport
+and process-memory measurements in the consuming application before using this
+path to justify a larger document-open limit.
+
 Dropdowns reuse list-box options and values. They open below the control,
 support pointer selection, arrow-key navigation, Enter/Space activation, Escape,
 and outside-click dismissal. A context keeps at most one dropdown open, and the

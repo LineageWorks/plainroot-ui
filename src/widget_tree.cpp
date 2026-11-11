@@ -1,6 +1,7 @@
 #include "widgets_internal.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_tree_view_internal.hpp"
+#include "widget_text_area_visual_paragraph_worker.hpp"
 
 #include <plainroot/ui/style.h>
 
@@ -152,7 +153,13 @@ void destroy_subtree_now(plainroot_ui_context* context,
     root->parent = nullptr;
   }
   std::erase_if(context->widgets, [&](const auto& owned) {
-    return destroyed(owned.get());
+    auto* widget = owned.get();
+    if (!destroyed(widget)) return false;
+    if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
+        context->visual_paragraph_worker != nullptr)
+      context->visual_paragraph_worker->cancel_widget(
+          widget->accessibility_id);
+    return true;
   });
   plainroot::ui::widgets::queue_accessibility_change_internal(
       context, removed_node_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
@@ -705,6 +712,7 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   }
   context->clear_pending = false;
   const bool had_accessibility_tree = context->root != nullptr;
+  plainroot::ui::widgets::cancel_visual_paragraph_analysis_internal(context);
   context->widgets.clear();
   context->accessibility_events.clear();
   context->last_accessibility_message.clear();

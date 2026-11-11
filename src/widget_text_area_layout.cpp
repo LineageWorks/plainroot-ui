@@ -1,5 +1,6 @@
 #include "widget_text_area_internal.hpp"
 #include "widget_text_area_parallel_layout.hpp"
+#include "widget_text_area_visual_paragraph_worker.hpp"
 #include "widgets_internal.hpp"
 
 #include <algorithm>
@@ -44,6 +45,10 @@ namespace {
 
 plainroot_ui_result_v1 set_text_area_owned_internal(
     plainroot_ui_widget* widget, std::string owned_text, bool force_rebuild) {
+  if (widget->text != owned_text && widget->owner != nullptr &&
+      widget->owner->visual_paragraph_worker != nullptr)
+    widget->owner->visual_paragraph_worker->cancel_widget(
+        widget->accessibility_id);
   if (force_rebuild)
     reset_text_area_line_number_layouts_internal(widget);
   std::vector<plainroot_ui_text_line> rebuilt_lines;
@@ -241,6 +246,11 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
            text[static_cast<size_t>(summary.line_start_utf8_byte) - 1] !=
                '\n'))
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (identity != nullptr && index != 0 &&
+          (identity->document_id != identities[0].document_id ||
+           identity->document_revision !=
+               identities[0].document_revision))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
       const size_t line_start =
           static_cast<size_t>(summary.line_start_utf8_byte);
@@ -423,6 +433,19 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
         }
       }
       next_summaries.push_back(std::move(stored));
+    }
+
+    if (widget->owner != nullptr &&
+        widget->owner->visual_paragraph_worker != nullptr) {
+      if (identities != nullptr && summary_count != 0) {
+        widget->owner->visual_paragraph_worker->
+            discard_stale_document_state(
+                widget->accessibility_id, identities[0].document_id,
+                identities[0].document_revision);
+      } else {
+        widget->owner->visual_paragraph_worker->cancel_widget(
+            widget->accessibility_id);
+      }
     }
 
     auto previous_summaries =

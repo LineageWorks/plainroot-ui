@@ -13,6 +13,11 @@ extern "C" {
 typedef struct plainroot_ui_context plainroot_ui_context;
 typedef struct plainroot_ui_widget plainroot_ui_widget;
 
+/* Called from a text-analysis worker after an async paragraph result is ready.
+ * Use it only to wake or post work to the UI's owner event loop. user_data
+ * remains caller-owned and must outlive the UI context. */
+typedef void (*plainroot_ui_text_analysis_wakeup_fn_v1)(void *user_data);
+
 /* Custom retained drawing hook. The callback runs during UI emission on the
  * UI thread and appends commands to a temporary list owned by UI. Do not retain
  * the list. UI intersects each command's clip with the assigned widget bounds
@@ -613,6 +618,17 @@ PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v6(
 PLAINROOT_UI_API plainroot_ui_context *plainroot_ui_context_create_v7(
     const plainroot_ui_context_options_v7 *options);
 PLAINROOT_UI_API void plainroot_ui_context_destroy(plainroot_ui_context *context);
+/* Installs the event-loop wakeup used by opted-in text areas. Set this before
+ * async analysis work begins. The callback runs on a worker thread. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_set_text_analysis_wakeup_v1(
+    plainroot_ui_context *context,
+    plainroot_ui_text_analysis_wakeup_fn_v1 callback, void *user_data);
+/* Apply newly completed async paragraph analyses to opted-in text areas.
+ * Call on the UI thread from the wakeup task before requesting a redraw. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_dispatch_text_analysis_v1(
+    plainroot_ui_context *context);
 /* Clears all widgets. When called from a UI callback during dispatch,
  * animation advancement, or emission, the clear runs after that operation. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_clear(
@@ -1411,13 +1427,22 @@ plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
     const plainroot_ui_text_area_paragraph_summary_v2 *summaries,
     size_t summary_count);
 /* V3 preserves the V2 summary contract and associates each entry with a
- * document identity. This enables cached full-paragraph bidi/script analysis
- * and bounded range shaping while a large paragraph is viewed incrementally. */
+ * document identity. All entries in one update describe the same document
+ * revision. Changing identity or revision discards stale async analysis. This
+ * enables cached full-paragraph bidi/script analysis and bounded range
+ * shaping while a large paragraph is viewed incrementally. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_paragraph_summaries_v3(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v3 *summaries,
     size_t summary_count);
+/* Opt a text area into background analysis for complete paragraph summaries.
+ * Until analysis is ready, the visible line is shaped from its own text. A
+ * context wakeup callback should be installed so the owner can schedule a
+ * redraw when full paragraph analysis completes. Disabled by default. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_async_paragraph_analysis_v1(
+    plainroot_ui_widget *text_area, uint32_t enabled);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessible_name_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);

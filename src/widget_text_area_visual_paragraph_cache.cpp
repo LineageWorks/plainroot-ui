@@ -1,4 +1,5 @@
 #include "widget_text_area_visual_paragraph_cache.hpp"
+#include "widget_text_area_visual_paragraph_worker.hpp"
 
 #include "widgets_internal.hpp"
 
@@ -27,17 +28,10 @@ std::uint32_t render_paragraph_direction(std::uint32_t direction) {
 
 bool cache_matches(
     const plainroot_ui_text_area_visual_paragraph_cache& cache,
-    const plainroot_ui_text_area_paragraph_summary_data& summary,
-    const plainroot_ui_context& context, std::uint32_t paragraph_direction) {
+    const plainroot_ui_text_area_visual_paragraph_key& key) {
   return cache.paragraph != nullptr &&
-         cache.document_id == summary.document_id &&
-         cache.document_revision == summary.document_revision &&
-         cache.document_byte_base == summary.paragraph_document_byte_base &&
-         cache.text_context == context.text_context &&
-         cache.font_size == context.theme.font_size &&
-         cache.fallback_direction == render_direction(context.text_direction) &&
-         cache.paragraph_direction == paragraph_direction &&
-         cache.language == context.language;
+         cache.key == key &&
+         cache.status == PLAINROOT_RENDER_TEXT_VISUAL_WINDOW_OK;
 }
 
 bool create_or_reuse_paragraph(
@@ -59,49 +53,40 @@ bool create_or_reuse_paragraph(
         context.theme.font_size <= 0.0F)
       return false;
 
-    const auto paragraph_direction = render_paragraph_direction(
-        summary->summary.paragraph.direction.direction);
+    const plainroot_ui_text_area_visual_paragraph_key key{
+        context.text_context,
+        widget->accessibility_id,
+        summary->document_id,
+        summary->document_revision,
+        summary->paragraph_document_byte_base,
+        context.theme.font_size,
+        render_direction(context.text_direction),
+        render_paragraph_direction(
+            summary->summary.paragraph.direction.direction),
+        context.language};
     auto cache = summary->visual_paragraph_cache;
-    if (cache == nullptr ||
-        !cache_matches(*cache, *summary, context, paragraph_direction)) {
-      auto next =
-          std::make_shared<plainroot_ui_text_area_visual_paragraph_cache>();
-      next->source_utf8 = summary->complete_paragraph_utf8;
-      next->text_context = context.text_context;
-      next->document_id = summary->document_id;
-      next->document_revision = summary->document_revision;
-      next->document_byte_base = summary->paragraph_document_byte_base;
-      next->font_size = context.theme.font_size;
-      next->fallback_direction = render_direction(context.text_direction);
-      next->paragraph_direction = paragraph_direction;
-      next->language = context.language;
-
-      plainroot_render_text_visual_paragraph_options_v2 options{};
-      options.struct_size = sizeof(options);
-      options.base.struct_size = sizeof(options.base);
-      options.base.paragraph.struct_size = sizeof(options.base.paragraph);
-      options.base.paragraph.utf8 = next->source_utf8->data();
-      options.base.paragraph.utf8_length = static_cast<std::uint32_t>(
-          next->source_utf8->size());
-      options.base.paragraph.font_size = next->font_size;
-      options.base.paragraph.direction = next->fallback_direction;
-      options.base.paragraph.language = next->language.empty()
-                                            ? nullptr
-                                            : next->language.c_str();
-      options.base.document_byte_base = next->document_byte_base;
-      options.base.scratch_budget_bytes = kParagraphScratchBudgetBytes;
-      options.paragraph_direction = paragraph_direction;
-      next->paragraph = plainroot_render_text_visual_paragraph_create_v2(
-          next->text_context, &options);
-      if (next->paragraph != nullptr) {
-        plainroot_render_text_visual_paragraph_metrics_v1 metrics{};
-        metrics.struct_size = sizeof(metrics);
-        if (plainroot_render_text_visual_paragraph_get_metrics_v1(
-                next->paragraph, &metrics))
-          next->status = metrics.status;
+    if ((cache == nullptr || !cache_matches(*cache, key)) &&
+        widget->async_paragraph_analysis) {
+      cache = summary->async_visual_paragraph_cache.lock();
+      if (cache != nullptr && !cache_matches(*cache, key)) cache.reset();
+    }
+    if (cache == nullptr || !cache_matches(*cache, key)) {
+      if (widget->async_paragraph_analysis) {
+        auto* worker = context.visual_paragraph_worker.get();
+        if (worker == nullptr) return false;
+        cache = worker->find(key);
+        if (cache == nullptr) {
+          (void)worker->request(key, summary->complete_paragraph_utf8,
+                                kParagraphScratchBudgetBytes);
+          return false;
+        }
+        summary->async_visual_paragraph_cache = cache;
+      } else {
+        cache = plainroot_ui_text_area_visual_paragraph_cache_create(
+            key, summary->complete_paragraph_utf8,
+            kParagraphScratchBudgetBytes);
+        summary->visual_paragraph_cache = cache;
       }
-      summary->visual_paragraph_cache = std::move(next);
-      cache = summary->visual_paragraph_cache;
     }
     *output = std::move(cache);
     return (*output)->status == PLAINROOT_RENDER_TEXT_VISUAL_WINDOW_OK;
@@ -111,6 +96,54 @@ bool create_or_reuse_paragraph(
 }
 
 }  // namespace
+
+std::shared_ptr<plainroot_ui_text_area_visual_paragraph_cache>
+plainroot_ui_text_area_visual_paragraph_cache_create(
+    const plainroot_ui_text_area_visual_paragraph_key& key,
+    std::shared_ptr<const std::string> source_utf8,
+    std::uint64_t scratch_budget_bytes,
+    plainroot_render_text_cancel_requested_fn_v1 cancel_requested,
+    void* cancel_user_data) {
+  try {
+    if (key.text_context == nullptr || source_utf8 == nullptr ||
+        source_utf8->empty() || source_utf8->size() > UINT32_MAX ||
+        scratch_budget_bytes == 0)
+      return {};
+    auto cache =
+        std::make_shared<plainroot_ui_text_area_visual_paragraph_cache>();
+    cache->source_utf8 = std::move(source_utf8);
+    cache->key = key;
+
+    plainroot_render_text_visual_paragraph_options_v2 options{};
+    options.struct_size = sizeof(options);
+    options.base.struct_size = sizeof(options.base);
+    options.base.paragraph.struct_size = sizeof(options.base.paragraph);
+    options.base.paragraph.utf8 = cache->source_utf8->data();
+    options.base.paragraph.utf8_length =
+        static_cast<std::uint32_t>(cache->source_utf8->size());
+    options.base.paragraph.font_size = key.font_size;
+    options.base.paragraph.direction = key.fallback_direction;
+    options.base.paragraph.language =
+        key.language.empty() ? nullptr : key.language.c_str();
+    options.base.document_byte_base = key.document_byte_base;
+    options.base.scratch_budget_bytes = scratch_budget_bytes;
+    options.paragraph_direction = key.paragraph_direction;
+    cache->paragraph = plainroot_render_text_visual_paragraph_create_v3(
+        key.text_context, &options, cancel_requested, cancel_user_data);
+    if (cache->paragraph != nullptr) {
+      plainroot_render_text_visual_paragraph_metrics_v1 metrics{};
+      metrics.struct_size = sizeof(metrics);
+      if (plainroot_render_text_visual_paragraph_get_metrics_v1(
+              cache->paragraph, &metrics)) {
+        cache->status = metrics.status;
+        cache->retained_scratch_bytes = metrics.retained_scratch_bytes;
+      }
+    }
+    return cache;
+  } catch (...) {
+    return {};
+  }
+}
 
 plainroot_ui_text_area_visual_paragraph_cache::
     ~plainroot_ui_text_area_visual_paragraph_cache() {

@@ -182,6 +182,18 @@ text_area_async_analysis_test = executable(
 )
 test('UI text area async paragraph analysis', text_area_async_analysis_test)
 
+text_area_visual_paragraph_worker_test = executable(
+  'plainroot-ui-text-area-visual-paragraph-worker-test',
+  [
+    'tests/text_area_visual_paragraph_worker_test.cpp',
+    'src/widget_text_area_visual_paragraph_worker.cpp',
+  ],
+  dependencies: [render_dep, core_dep, threads_dep],
+  include_directories: [include_directories('include', 'src'), test_support],
+)
+test('UI text area visual paragraph worker cancellation',
+     text_area_visual_paragraph_worker_test)
+
 text_area_compact_mapping_test = executable(
   'plainroot-ui-text-area-compact-mapping-test',
   'tests/text_area_compact_mapping_test.cpp',

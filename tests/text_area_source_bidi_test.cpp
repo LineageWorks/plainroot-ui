@@ -35,6 +35,7 @@ struct Source {
   std::string_view text;
   std::uint64_t identity = 11;
   std::uint64_t revision = 2;
+  std::size_t max_read = 5;
 };
 
 struct GlyphPosition {
@@ -55,7 +56,8 @@ std::uint32_t read_at(void* user_data, std::uint64_t identity,
       offset >= source->text.size())
     return PLAINROOT_RENDER_TEXT_BIDI_SOURCE_READ_ERROR;
   const auto amount = std::min<std::size_t>(
-      {requested, 5, source->text.size() - static_cast<std::size_t>(offset)});
+      {requested, source->max_read,
+       source->text.size() - static_cast<std::size_t>(offset)});
   std::memcpy(destination, source->text.data() + offset, amount);
   *bytes_read = amount;
   return PLAINROOT_RENDER_TEXT_BIDI_SOURCE_READ_OK;
@@ -90,9 +92,12 @@ std::vector<plainroot_render_text_bidi_source_visual_run_v1> get_runs(
 
 bool capture_text(plainroot_ui_context* context,
                   plainroot_render_command_list_v2* commands,
-                  std::vector<GlyphPosition>* glyphs, float* advance) {
+                  std::vector<GlyphPosition>* glyphs, float* advance,
+                  std::vector<std::pair<std::uint32_t, std::uint32_t>>*
+                      carets = nullptr) {
   glyphs->clear();
   *advance = 0.0F;
+  if (carets != nullptr) carets->clear();
   plainroot_render_command_list_v2_clear(commands);
   if (plainroot_ui_context_emit_v1(context, commands) != PLAINROOT_UI_RESULT_OK)
     return false;
@@ -111,6 +116,19 @@ bool capture_text(plainroot_ui_context* context,
     if (!plainroot_render_text_layout_metrics_v1(command.layout, &metrics))
       return false;
     *advance = metrics.advance_x;
+    if (carets != nullptr) {
+      const auto caret_count =
+          plainroot_render_text_layout_caret_stop_count_v1(command.layout);
+      for (std::size_t caret_index = 0; caret_index < caret_count;
+           ++caret_index) {
+        plainroot_render_text_caret_stop_v1 caret{};
+        caret.struct_size = sizeof(caret);
+        if (!plainroot_render_text_layout_caret_stop_v1(
+                command.layout, caret_index, &caret))
+          return false;
+        carets->emplace_back(caret.utf8_offset, caret.affinity);
+      }
+    }
     for (std::size_t glyph_index = 0;
          glyph_index < plainroot_render_text_layout_glyph_count(command.layout);
          ++glyph_index) {
@@ -251,6 +269,105 @@ int main() {
                              std::abs(expected[index].x - actual[index].x) <
                                  0.05F,
                          "V4 matches glyph IDs, source clusters, and x positions");
+    }
+  }
+
+  const std::string large_paragraph = std::string("אabc") +
+      std::string(256 * 1024, 'x');
+  Source large_source{large_paragraph};
+  large_source.max_read = 64 * 1024;
+  Analysis large_analysis = analyze(&large_source);
+  ok = ok && require(large_analysis != nullptr,
+                     "creates a streaming-index bidi source") &&
+       require(large_analysis != nullptr &&
+                   plainroot_render_text_bidi_source_analysis_get_metrics_v1(
+                       large_analysis.get(), &analysis_metrics) != 0 &&
+                   analysis_metrics.status ==
+                       PLAINROOT_RENDER_TEXT_BIDI_SOURCE_OK &&
+                   analysis_metrics.n0_status !=
+                       PLAINROOT_RENDER_TEXT_BIDI_SOURCE_N0_NOT_AVAILABLE,
+               "indexes a paragraph larger than the full fallback limit");
+  if (large_analysis != nullptr) {
+    constexpr std::uint64_t clipped_start = 2;
+    constexpr std::uint32_t clipped_length = 3;
+    Window clipped_window(
+        plainroot_render_text_bidi_source_analysis_resolve_window_v1(
+            large_analysis.get(), large_source.identity,
+            large_source.revision, clipped_start, clipped_length));
+    ok = ok && require(clipped_window != nullptr,
+                       "resolves a small window in a large paragraph");
+    if (clipped_window != nullptr) {
+      const auto clipped_runs = get_runs(clipped_window.get());
+      plainroot_render_text_bidi_source_window_edges_v1 edges{};
+      edges.struct_size = sizeof(edges);
+      ok = ok && require(
+                     plainroot_render_text_bidi_source_analysis_resolve_window_edges_v1(
+                         large_analysis.get(), large_source.identity,
+                         large_source.revision, clipped_start, clipped_length,
+                         &edges) != 0 &&
+                         edges.status ==
+                             PLAINROOT_RENDER_TEXT_BIDI_SOURCE_OK &&
+                         edges.has_preceding_level != 0 &&
+                         ((edges.preceding_resolved_level ^
+                           clipped_runs.front().resolved_level) &
+                          1U) != 0,
+                     "provides the preceding opposite-direction level");
+
+      const std::string visible_text = "abc";
+      const std::string shaping_context = "אabc";
+      plainroot_ui_text_area_paragraph_summary_v5 source_summary{};
+      source_summary.struct_size = sizeof(source_summary);
+      source_summary.base.struct_size = sizeof(source_summary.base);
+      source_summary.base.base.struct_size =
+          sizeof(source_summary.base.base);
+      source_summary.base.base.base.struct_size =
+          sizeof(source_summary.base.base.base);
+      source_summary.base.base.base.summary.struct_size =
+          sizeof(source_summary.base.base.base.summary);
+      source_summary.base.base.base.summary.kind =
+          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1;
+      auto& direction = source_summary.base.base.base.summary.paragraph.direction;
+      direction.struct_size = sizeof(direction);
+      direction.direction = PLAINROOT_UI_TEXT_RTL;
+      direction.paragraph_byte_length = large_paragraph.size();
+      direction.source_slice_byte_offset = clipped_start;
+      source_summary.base.base.base.shaping_context_utf8 =
+          shaping_context.data();
+      source_summary.base.base.base.shaping_context_utf8_length =
+          static_cast<std::uint32_t>(shaping_context.size());
+      source_summary.base.base.base.shaping_context_item_offset =
+          static_cast<std::uint32_t>(clipped_start);
+      source_summary.base.base.document_id = 29;
+      source_summary.base.base.document_revision = 1;
+      source_summary.base.base.paragraph_document_byte_base = 8192;
+      source_summary.base.source_window_byte_offset = clipped_start;
+      source_summary.base.visual_runs = clipped_runs.data();
+      source_summary.base.visual_run_count = clipped_runs.size();
+      source_summary.base.output_budget_bytes = 2 * 1024 * 1024;
+      source_summary.has_preceding_level = edges.has_preceding_level;
+      source_summary.preceding_resolved_level =
+          edges.preceding_resolved_level;
+      ok = ok && require(
+                     plainroot_ui_text_area_set_text_with_paragraph_summaries_v5(
+                         area, visible_text.data(),
+                         static_cast<std::uint32_t>(visible_text.size()),
+                         &source_summary, 1) == PLAINROOT_UI_RESULT_OK,
+                     "sets V5 source-window edge metadata") &&
+           require(layout(context.get(), 0.0F, 0.0F, 600.0F, 120.0F),
+                   "lays out V5 source-window metadata");
+      std::vector<std::pair<std::uint32_t, std::uint32_t>> clipped_carets;
+      ok = ok && require(capture_text(context.get(), commands, &actual,
+                                      &actual_advance, &clipped_carets),
+                         "captures source-window caret affinities") &&
+           require(std::find(clipped_carets.begin(), clipped_carets.end(),
+                             std::pair<std::uint32_t, std::uint32_t>{
+                                 0, PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING}) !=
+                       clipped_carets.end() &&
+                       std::find(clipped_carets.begin(), clipped_carets.end(),
+                                 std::pair<std::uint32_t, std::uint32_t>{
+                                     0, PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING}) !=
+                           clipped_carets.end(),
+                   "UI passes both caret affinities at the clipped edge");
     }
   }
 

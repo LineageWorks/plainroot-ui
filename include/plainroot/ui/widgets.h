@@ -133,6 +133,20 @@ typedef struct plainroot_ui_text_area_paragraph_summary_v4 {
   uint64_t output_budget_bytes;
 } plainroot_ui_text_area_paragraph_summary_v4;
 
+/* V5 carries resolved bidi levels for the logical codepoints immediately
+ * outside a source-backed paragraph window. This lets the renderer preserve
+ * alternate caret affinity at a clipped direction change without requiring
+ * whole-paragraph text in the UI layer. */
+typedef struct plainroot_ui_text_area_paragraph_summary_v5 {
+  uint32_t struct_size;
+  uint32_t reserved;
+  plainroot_ui_text_area_paragraph_summary_v4 base;
+  uint32_t has_preceding_level;
+  uint32_t preceding_resolved_level;
+  uint32_t has_following_level;
+  uint32_t following_resolved_level;
+} plainroot_ui_text_area_paragraph_summary_v5;
+
 typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CONTAINER = 1,
   PLAINROOT_UI_WIDGET_LABEL = 2,
@@ -1457,6 +1471,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_text_with_paragraph_summaries_v4(
     plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
     const plainroot_ui_text_area_paragraph_summary_v4 *summaries,
+    size_t summary_count);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_text_area_set_text_with_paragraph_summaries_v5(
+    plainroot_ui_widget *text_area, const char *utf8, uint32_t utf8_length,
+    const plainroot_ui_text_area_paragraph_summary_v5 *summaries,
     size_t summary_count);
 /* Opt a text area into background analysis for complete paragraph summaries.
  * Until analysis is ready, the visible line is shaped from its own text. A

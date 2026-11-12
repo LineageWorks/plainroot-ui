@@ -164,36 +164,47 @@ plainroot_ui_result_v1 append_line_layout(
       paragraph_summary->summary.kind ==
           PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
       !paragraph_summary->source_visual_runs.empty()) {
-    plainroot_render_text_bidi_source_layout_options_v1 source_options{};
+    plainroot_render_text_bidi_source_layout_options_v2 source_options{};
     source_options.struct_size = sizeof(source_options);
     source_options.base.struct_size = sizeof(source_options.base);
     source_options.base.base.struct_size = sizeof(source_options.base.base);
-    source_options.base.base.utf8 = layout_text.data();
-    source_options.base.base.utf8_length =
+    source_options.base.base.base.struct_size =
+        sizeof(source_options.base.base.base);
+    source_options.base.base.base.utf8 = layout_text.data();
+    source_options.base.base.base.utf8_length =
         static_cast<std::uint32_t>(layout_text.size());
-    source_options.base.base.font_size = widget->owner->theme.font_size;
-    source_options.base.base.direction =
+    source_options.base.base.base.font_size = widget->owner->theme.font_size;
+    source_options.base.base.base.direction =
         line_direction == PLAINROOT_UI_TEXT_RTL ? PLAINROOT_RENDER_TEXT_RTL
                                                 : PLAINROOT_RENDER_TEXT_LTR;
-    source_options.base.base.language = widget->owner->language.empty()
-                                            ? nullptr
-                                            : widget->owner->language.c_str();
-    source_options.base.font_weight = 400.0F;
-    source_options.base.letter_spacing = 0.0F;
-    source_options.base.line_height = 0.0F;
-    source_options.source_window_byte_offset =
+    source_options.base.base.base.language =
+        widget->owner->language.empty() ? nullptr
+                                        : widget->owner->language.c_str();
+    source_options.base.base.font_weight = 400.0F;
+    source_options.base.base.letter_spacing = 0.0F;
+    source_options.base.base.line_height = 0.0F;
+    source_options.base.source_window_byte_offset =
         paragraph_summary->source_window_byte_offset;
-    source_options.visual_runs =
+    source_options.base.visual_runs =
         paragraph_summary->source_visual_runs.data();
-    source_options.visual_run_count =
+    source_options.base.visual_run_count =
         paragraph_summary->source_visual_runs.size();
-    source_options.shaping_context_utf8 = shaping_context_utf8;
-    source_options.shaping_context_utf8_length =
+    source_options.base.shaping_context_utf8 = shaping_context_utf8;
+    source_options.base.shaping_context_utf8_length =
         shaping_context_utf8_length;
-    source_options.shaping_context_item_offset = layout_context_item_offset;
-    source_options.output_budget_bytes =
+    source_options.base.shaping_context_item_offset =
+        layout_context_item_offset;
+    source_options.base.output_budget_bytes =
         paragraph_summary->source_visual_output_budget_bytes;
-    line.layout = plainroot_render_text_layout_create_bidi_source_window_v1(
+    source_options.has_preceding_level =
+        paragraph_summary->source_has_preceding_level;
+    source_options.preceding_resolved_level =
+        paragraph_summary->source_preceding_resolved_level;
+    source_options.has_following_level =
+        paragraph_summary->source_has_following_level;
+    source_options.following_resolved_level =
+        paragraph_summary->source_following_resolved_level;
+    line.layout = plainroot_render_text_layout_create_bidi_source_window_v2(
         widget->owner->text_context, &source_options);
     if (line.layout != nullptr &&
         plainroot_render_text_layout_metrics_v1(line.layout, &line.metrics)) {

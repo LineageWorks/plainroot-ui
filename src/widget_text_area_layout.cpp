@@ -219,7 +219,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     const plainroot_ui_text_area_paragraph_summary_v2* summaries,
     size_t summary_count,
     const plainroot_ui_text_area_paragraph_summary_v3* identities,
-    const plainroot_ui_text_area_paragraph_summary_v4* source_runs) {
+    const plainroot_ui_text_area_paragraph_summary_v4* source_runs,
+    const plainroot_ui_text_area_paragraph_summary_v5* source_edges) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
       (summary_count != 0 && summaries == nullptr) ||
       summary_count > text.size() + 1)
@@ -235,6 +236,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
           identities == nullptr ? nullptr : &identities[index];
       const auto* source_run_summary =
           source_runs == nullptr ? nullptr : &source_runs[index];
+      const auto* source_edge_summary =
+          source_edges == nullptr ? nullptr : &source_edges[index];
       const auto& summary = input.summary;
       if (input.struct_size != sizeof(input) ||
           (identity != nullptr &&
@@ -252,6 +255,20 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       if (source_run_summary != nullptr &&
           (source_run_summary->struct_size != sizeof(*source_run_summary) ||
            source_run_summary->reserved != 0))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (source_edge_summary != nullptr &&
+          (source_edge_summary->struct_size != sizeof(*source_edge_summary) ||
+           source_edge_summary->reserved != 0 ||
+           source_edge_summary->has_preceding_level > 1 ||
+           source_edge_summary->has_following_level > 1 ||
+           (source_edge_summary->has_preceding_level == 0 &&
+            source_edge_summary->preceding_resolved_level != 0) ||
+           (source_edge_summary->has_following_level == 0 &&
+            source_edge_summary->following_resolved_level != 0) ||
+           (source_edge_summary->has_preceding_level != 0 &&
+            source_edge_summary->preceding_resolved_level > 125) ||
+           (source_edge_summary->has_following_level != 0 &&
+            source_edge_summary->following_resolved_level > 125)))
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       if (identity != nullptr && index != 0 &&
           (identity->document_id != identities[0].document_id ||
@@ -373,6 +390,14 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
            source_run_summary->visual_run_count != 0 ||
            source_run_summary->output_budget_bytes != 0))
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      if (source_edge_summary != nullptr &&
+          summary.kind !=
+              PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
+          (source_edge_summary->has_preceding_level != 0 ||
+           source_edge_summary->preceding_resolved_level != 0 ||
+           source_edge_summary->has_following_level != 0 ||
+           source_edge_summary->following_resolved_level != 0))
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
       if (summary.kind ==
               PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
           source_run_summary == nullptr)
@@ -459,6 +484,16 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
             return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
           stored.source_visual_runs.push_back(run);
         }
+      }
+      if (source_edge_summary != nullptr) {
+        stored.source_has_preceding_level =
+            source_edge_summary->has_preceding_level;
+        stored.source_preceding_resolved_level =
+            source_edge_summary->preceding_resolved_level;
+        stored.source_has_following_level =
+            source_edge_summary->has_following_level;
+        stored.source_following_resolved_level =
+            source_edge_summary->following_resolved_level;
       }
       if (input.shaping_context_utf8_length != 0) {
         bool reused_paragraph = false;

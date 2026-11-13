@@ -356,6 +356,15 @@ int main() {
       !check_role(image, PLAINROOT_UI_WIDGET_IMAGE, "Preview") ||
       !check_role(form_input, PLAINROOT_UI_WIDGET_TEXT_FIELD, "Email")) return 1;
 
+  plainroot_ui_accessibility_info_v1 slider_accessibility{};
+  slider_accessibility.struct_size = sizeof(slider_accessibility);
+  if (!require(plainroot_ui_widget_accessibility_v1(
+                   slider, &slider_accessibility) == PLAINROOT_UI_RESULT_OK &&
+                   slider_accessibility.has_value != 0U &&
+                   near(slider_accessibility.value, 4.0F),
+               "slider exposes its current numeric accessibility value"))
+    return 1;
+
   uint32_t checked = 99;
   if (!require(plainroot_ui_checkbox_get_checked_v1(checkbox, &checked) ==
                    PLAINROOT_UI_RESULT_OK && checked == 0,
@@ -390,6 +399,11 @@ int main() {
       plainroot_ui_slider_get_value_v1(slider, &number) != PLAINROOT_UI_RESULT_OK ||
       !require(std::abs(number - 8.0) < 0.001,
                "slider clamps and snaps to step") ||
+      plainroot_ui_widget_accessibility_v1(slider, &slider_accessibility) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !require(slider_accessibility.has_value != 0U &&
+                   near(slider_accessibility.value, 8.0F),
+               "slider accessibility value follows control changes") ||
       plainroot_ui_slider_set_value_v1(slider, 50) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_slider_get_value_v1(slider, &number) != PLAINROOT_UI_RESULT_OK ||
       !require(std::abs(number - 10.0) < 0.001, "slider clamps maximum") ||
@@ -399,6 +413,15 @@ int main() {
           PLAINROOT_UI_RESULT_OK ||
       !require(std::abs(number - 5.0) < 0.001,
                "numeric stepper reads and writes its value")) return 1;
+  plainroot_ui_accessibility_info_v1 stepper_accessibility{};
+  stepper_accessibility.struct_size = sizeof(stepper_accessibility);
+  if (!require(plainroot_ui_widget_accessibility_v1(
+                   stepper, &stepper_accessibility) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   stepper_accessibility.has_value != 0U &&
+                   near(stepper_accessibility.value, 5.0F),
+               "numeric stepper exposes its current accessibility value"))
+    return 1;
 
   if (plainroot_ui_form_field_set_error_v1(form, "Required", 8) !=
           PLAINROOT_UI_RESULT_OK ||
@@ -446,6 +469,11 @@ int main() {
                        PLAINROOT_UI_RESULT_OK &&
                    std::abs(number - 8.0) < 0.001,
                "accessible decrement adjusts a range control") ||
+      plainroot_ui_widget_accessibility_v1(slider, &slider_accessibility) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !require(slider_accessibility.has_value != 0U &&
+                   near(slider_accessibility.value, 8.0F),
+               "accessible slider value updates after keyboard adjustment") ||
       !require(plainroot_ui_widget_accessibility_perform_action_v1(
                    root, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) ==
                    PLAINROOT_UI_RESULT_INVALID_ARGUMENT,

@@ -464,7 +464,9 @@ typedef struct plainroot_ui_accessibility_info_v1 {
   uint32_t state;
   const char *name_utf8; /* Borrowed until the accessible name changes. */
   uint32_t name_length;
-  /* Available when struct_size includes these appended V2 fields. */
+  /* Available when struct_size includes these appended V2 fields. Exposed for
+   * controls with a scalar value, including sliders, number steppers,
+   * determinate progress indicators, and time pickers. */
   float value;
   uint32_t has_value;
   /* V3 exposes a localized or machine-readable textual value for controls

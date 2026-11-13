@@ -1912,6 +1912,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     information->value = widget->role ==
                                  PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR
                              ? widget->progress_value
+                             : (widget->role == PLAINROOT_UI_WIDGET_SLIDER ||
+                                widget->role ==
+                                    PLAINROOT_UI_WIDGET_NUMBER_STEPPER)
+                                 ? static_cast<float>(widget->range_value)
                              : widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER
                                  ? static_cast<float>(widget->picker_hour * 60U +
                                                       widget->picker_minute)
@@ -1919,6 +1923,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     information->has_value =
         (widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR &&
          widget->progress_determinate) ||
+                widget->role == PLAINROOT_UI_WIDGET_SLIDER ||
+                widget->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER ||
                 widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
                 (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER &&
                  !widget->accessibility_value.empty())

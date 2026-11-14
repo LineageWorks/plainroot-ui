@@ -252,33 +252,82 @@ int main() {
             require(capture_text(context.get(), commands, &expected,
                                  &expected_advance),
                     "captures the reference glyph positions");
-  ok = ok && require(set_source_runs(area, text, runs),
-                     "sets V4 source-resolved visual runs") &&
+  ok = ok &&
+       require(set_source_runs(area, text, runs),
+               "sets V4 source-resolved visual runs") &&
        require(layout(context.get(), 0.0F, 0.0F, 600.0F, 120.0F),
                "lays out source-resolved visual runs") &&
        require(capture_text(context.get(), commands, &actual, &actual_advance),
                "captures source-resolved glyph positions");
-  ok = ok && require(expected.size() == actual.size(),
-                     "V4 keeps the reference glyph count") &&
+  ok = ok &&
+       require(expected.size() == actual.size(),
+               "V4 keeps the reference glyph count") &&
        require(std::abs(expected_advance - actual_advance) < 0.05F,
                "V4 keeps the reference visual advance");
   if (expected.size() == actual.size()) {
     for (std::size_t index = 0; index < expected.size(); ++index) {
-      ok = ok && require(expected[index].glyph == actual[index].glyph &&
-                             expected[index].cluster == actual[index].cluster &&
-                             std::abs(expected[index].x - actual[index].x) <
-                                 0.05F,
-                         "V4 matches glyph IDs, source clusters, and x positions");
+      ok = ok &&
+           require(expected[index].glyph == actual[index].glyph &&
+                       expected[index].cluster == actual[index].cluster &&
+                       std::abs(expected[index].x - actual[index].x) < 0.05F,
+                   "V4 matches glyph IDs, source clusters, and x positions");
     }
   }
 
-  const std::string large_paragraph = std::string("אabc") +
-      std::string(256 * 1024, 'x');
+  std::string tabbed_text;
+  for (std::size_t index = 0; index < 64; ++index)
+    tabbed_text.append("abc\tمرحبا Plainroot 123 ");
+  Source tabbed_source{tabbed_text};
+  Analysis tabbed_analysis = analyze(&tabbed_source);
+  Window tabbed_window;
+  std::vector<plainroot_render_text_bidi_source_visual_run_v1> tabbed_runs;
+  if (tabbed_analysis != nullptr) {
+    tabbed_window =
+        Window(plainroot_render_text_bidi_source_analysis_resolve_window_v1(
+            tabbed_analysis.get(), tabbed_source.identity,
+            tabbed_source.revision, 0, tabbed_text.size()));
+    if (tabbed_window != nullptr)
+      tabbed_runs = get_runs(tabbed_window.get());
+  }
+  ok = ok &&
+       require(tabbed_analysis != nullptr && tabbed_window != nullptr &&
+                   !tabbed_runs.empty(),
+               "resolves mixed-script source runs around tab characters") &&
+       require(set_complete_reference(area, tabbed_text),
+               "sets a full-paragraph tab expansion reference") &&
+       require(layout(context.get(), 0.0F, 0.0F, 600.0F, 120.0F),
+               "lays out the full-paragraph tab expansion reference") &&
+       require(
+           capture_text(context.get(), commands, &expected, &expected_advance),
+           "captures the full-paragraph tab expansion reference") &&
+       require(set_source_runs(area, tabbed_text, tabbed_runs),
+               "sets source-resolved runs for a tabbed paragraph") &&
+       require(layout(context.get(), 0.0F, 0.0F, 600.0F, 120.0F),
+               "lays out translated source runs around expanded tabs") &&
+       require(capture_text(context.get(), commands, &actual, &actual_advance),
+               "captures the source-resolved tabbed layout") &&
+       require(expected.size() == actual.size(),
+               "tab expansion keeps the reference glyph count") &&
+       require(std::abs(expected_advance - actual_advance) < 0.05F,
+               "tab expansion keeps the reference visual advance");
+  if (expected.size() == actual.size()) {
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+      ok = ok &&
+           require(expected[index].glyph == actual[index].glyph &&
+                       expected[index].cluster == actual[index].cluster &&
+                       std::abs(expected[index].x - actual[index].x) < 0.05F,
+                   "tabbed source layout matches full-context glyphs");
+    }
+  }
+
+  const std::string large_paragraph =
+      std::string("אabc") + std::string(256 * 1024, 'x');
   Source large_source{large_paragraph};
   large_source.max_read = 64 * 1024;
   Analysis large_analysis = analyze(&large_source);
-  ok = ok && require(large_analysis != nullptr,
-                     "creates a streaming-index bidi source") &&
+  ok = ok &&
+       require(large_analysis != nullptr,
+               "creates a streaming-index bidi source") &&
        require(large_analysis != nullptr &&
                    plainroot_render_text_bidi_source_analysis_get_metrics_v1(
                        large_analysis.get(), &analysis_metrics) != 0 &&

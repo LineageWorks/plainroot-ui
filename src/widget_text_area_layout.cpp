@@ -4,7 +4,10 @@
 #include "widgets_internal.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <new>
 #include <string_view>
 #include <utility>
@@ -35,6 +38,11 @@ void destroy_lines(std::vector<plainroot_ui_text_line>& lines) noexcept {
   for (const auto& line : lines)
     plainroot_render_text_layout_destroy(line.layout);
   lines.clear();
+}
+
+bool text_area_profile_enabled() noexcept {
+  const char* value = std::getenv("PLAINROOT_PROFILE_RENDER");
+  return value != nullptr && value[0] != '\0' && value[0] != '0';
 }
 
 }  // namespace
@@ -139,8 +147,20 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
         break;
       }
     }
+    const bool profile_text_area =
+        owned_text.size() >= 1024 && text_area_profile_enabled();
+    const auto append_started = std::chrono::steady_clock::now();
     const auto layout_result = append_text_area_line_layouts(
         widget, owned_text, line_ranges, rebuilt_lines);
+    if (profile_text_area) {
+      const double append_ms = std::chrono::duration<double, std::milli>(
+          std::chrono::steady_clock::now() - append_started).count();
+      std::fprintf(stderr,
+                   "plainroot-ui-profile op=text-area-layout bytes=%zu "
+                   "line_ranges=%zu shaped_lines=%zu append_ms=%.3f\n",
+                   owned_text.size(), line_ranges.size(), rebuilt_lines.size(),
+                   append_ms);
+    }
     if (layout_result != PLAINROOT_UI_RESULT_OK) {
       destroy_lines(rebuilt_lines);
       return layout_result;
@@ -226,6 +246,11 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       summary_count > text.size() + 1)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
+  const bool profile_text_area =
+      text.size() >= 1024 && text_area_profile_enabled();
+  const auto profile_started = std::chrono::steady_clock::now();
+  std::size_t profile_visual_run_count = 0;
+  std::size_t profile_shaping_context_bytes = 0;
   try {
     std::vector<plainroot_ui_text_area_paragraph_summary_data> next_summaries;
     next_summaries.reserve(summary_count);
@@ -464,6 +489,7 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
             identity->paragraph_document_byte_base;
       }
       if (source_run_summary != nullptr) {
+        profile_visual_run_count += source_run_summary->visual_run_count;
         stored.source_window_byte_offset =
             source_run_summary->source_window_byte_offset;
         stored.source_visual_output_budget_bytes =
@@ -495,6 +521,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
         stored.source_following_resolved_level =
             source_edge_summary->following_resolved_level;
       }
+      profile_shaping_context_bytes +=
+          input.shaping_context_utf8_length;
       if (input.shaping_context_utf8_length != 0) {
         bool reused_paragraph = false;
         if (identity != nullptr &&
@@ -552,8 +580,23 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
     auto previous_summaries =
         std::move(widget->text_area_paragraph_summaries);
     widget->text_area_paragraph_summaries = std::move(next_summaries);
+    const auto text_layout_started = std::chrono::steady_clock::now();
     const auto result =
         set_text_area_owned_internal(widget, std::move(text), true);
+    if (profile_text_area) {
+      const auto finished = std::chrono::steady_clock::now();
+      const double layout_ms = std::chrono::duration<double, std::milli>(
+          finished - text_layout_started).count();
+      const double total_ms = std::chrono::duration<double, std::milli>(
+          finished - profile_started).count();
+      std::fprintf(stderr,
+                   "plainroot-ui-profile op=text-area-summary bytes=%zu "
+                   "summaries=%zu visual_runs=%zu shaping_context_bytes=%zu "
+                   "layout_ms=%.3f total_ms=%.3f result=%u\n",
+                   widget->text.size(), summary_count,
+                   profile_visual_run_count, profile_shaping_context_bytes,
+                   layout_ms, total_ms, static_cast<unsigned>(result));
+    }
     if (result != PLAINROOT_UI_RESULT_OK)
       widget->text_area_paragraph_summaries = std::move(previous_summaries);
     return result;

@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <new>
 #include <thread>
@@ -18,11 +21,22 @@ constexpr size_t kTextAreaTabColumns = 4;
 constexpr size_t kParallelTextLayoutThresholdBytes = 32 * 1024;
 constexpr size_t kMaximumParallelTextLayoutWorkers = 4;
 
+bool text_area_profile_enabled() noexcept {
+  const char* value = std::getenv("PLAINROOT_PROFILE_RENDER");
+  return value != nullptr && value[0] != '\0' && value[0] != '0';
+}
+
 static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
 
 plainroot_ui_result_v1 append_line_layout(
     plainroot_ui_widget* widget, const std::string& text, size_t start,
     size_t length, plainroot_ui_text_line* output) {
+  using Clock = std::chrono::steady_clock;
+  const bool profile = length >= 1024 && text_area_profile_enabled();
+  double source_window_ms = 0.0;
+  double fallback_layout_ms = 0.0;
+  bool source_window_attempted = false;
+  bool source_window_created = false;
   if (output == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   plainroot_ui_text_line line{};
   line.start = start;
@@ -215,63 +229,129 @@ plainroot_ui_result_v1 append_line_layout(
     shaping_context_utf8_length = static_cast<uint32_t>(
         expanded_shaping_context.size());
   }
-  if (!range_layout_created && !has_tabs && paragraph_summary != nullptr &&
+  if (!range_layout_created && paragraph_summary != nullptr &&
       paragraph_summary->summary.kind ==
           PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1 &&
       !paragraph_summary->source_visual_runs.empty()) {
-    plainroot_render_text_bidi_source_layout_options_v2 source_options{};
-    source_options.struct_size = sizeof(source_options);
-    source_options.base.struct_size = sizeof(source_options.base);
-    source_options.base.base.struct_size = sizeof(source_options.base.base);
-    source_options.base.base.base.struct_size =
-        sizeof(source_options.base.base.base);
-    source_options.base.base.base.utf8 = layout_text.data();
-    source_options.base.base.base.utf8_length =
-        static_cast<std::uint32_t>(layout_text.size());
-    source_options.base.base.base.font_size = widget->owner->theme.font_size;
-    source_options.base.base.base.direction =
-        line_direction == PLAINROOT_UI_TEXT_RTL ? PLAINROOT_RENDER_TEXT_RTL
-                                                : PLAINROOT_RENDER_TEXT_LTR;
-    source_options.base.base.base.language =
-        widget->owner->language.empty() ? nullptr
-                                        : widget->owner->language.c_str();
-    source_options.base.base.font_weight = 400.0F;
-    source_options.base.base.letter_spacing = 0.0F;
-    source_options.base.base.line_height = 0.0F;
-    source_options.base.source_window_byte_offset =
-        paragraph_summary->source_window_byte_offset;
-    source_options.base.visual_runs =
+    std::vector<plainroot_render_text_bidi_source_visual_run_v1>
+        translated_source_visual_runs;
+    const auto *source_visual_runs =
         paragraph_summary->source_visual_runs.data();
-    source_options.base.visual_run_count =
+    const std::size_t source_visual_run_count =
         paragraph_summary->source_visual_runs.size();
-    source_options.base.shaping_context_utf8 = shaping_context_utf8;
-    source_options.base.shaping_context_utf8_length =
-        shaping_context_utf8_length;
-    source_options.base.shaping_context_item_offset =
-        layout_context_item_offset;
-    source_options.base.output_budget_bytes =
-        paragraph_summary->source_visual_output_budget_bytes;
-    source_options.has_preceding_level =
-        paragraph_summary->source_has_preceding_level;
-    source_options.preceding_resolved_level =
-        paragraph_summary->source_preceding_resolved_level;
-    source_options.has_following_level =
-        paragraph_summary->source_has_following_level;
-    source_options.following_resolved_level =
-        paragraph_summary->source_following_resolved_level;
-    line.layout = plainroot_render_text_layout_create_bidi_source_window_v2(
-        widget->owner->text_context, &source_options);
-    if (line.layout != nullptr &&
-        plainroot_render_text_layout_metrics_v1(line.layout, &line.metrics)) {
-      range_layout_created = true;
-    } else {
-      plainroot_render_text_layout_destroy(line.layout);
-      line.layout = nullptr;
+    std::uint64_t source_window_byte_offset =
+        paragraph_summary->source_window_byte_offset;
+    bool source_runs_layout_compatible = true;
+    if (has_tabs) {
+      source_runs_layout_compatible =
+          line.source_to_display.size() == length + 1 &&
+          line.display_text.size() == layout_text.size();
+      if (source_runs_layout_compatible) {
+        try {
+          translated_source_visual_runs.reserve(source_visual_run_count);
+          for (const auto &source_run : paragraph_summary->source_visual_runs) {
+            if (source_run.byte_start < source_window_byte_offset ||
+                source_run.byte_end <= source_run.byte_start) {
+              source_runs_layout_compatible = false;
+              break;
+            }
+            const std::uint64_t local_start_u64 =
+                source_run.byte_start - source_window_byte_offset;
+            const std::uint64_t local_end_u64 =
+                source_run.byte_end - source_window_byte_offset;
+            if (local_end_u64 > length || local_start_u64 >= local_end_u64) {
+              source_runs_layout_compatible = false;
+              break;
+            }
+            const auto local_start = static_cast<std::size_t>(local_start_u64);
+            const auto local_end = static_cast<std::size_t>(local_end_u64);
+            auto display_run = source_run;
+            display_run.byte_start = line.source_to_display[local_start];
+            display_run.byte_end = line.source_to_display[local_end];
+            if (display_run.byte_start >= display_run.byte_end) {
+              source_runs_layout_compatible = false;
+              break;
+            }
+            translated_source_visual_runs.push_back(display_run);
+          }
+        } catch (const std::bad_alloc &) {
+          return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+        } catch (...) {
+          return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+        }
+      }
+      if (source_runs_layout_compatible &&
+          translated_source_visual_runs.size() == source_visual_run_count) {
+        source_visual_runs = translated_source_visual_runs.data();
+        // Tab expansion creates a display-space coordinate system for this
+        // bounded line. The text layout only needs window-local run offsets;
+        // the text area retains the source/display caret mapping separately.
+        source_window_byte_offset = 0;
+      } else {
+        source_runs_layout_compatible = false;
+      }
+    }
+    if (source_runs_layout_compatible) {
+      source_window_attempted = true;
+      plainroot_render_text_bidi_source_layout_options_v2 source_options{};
+      source_options.struct_size = sizeof(source_options);
+      source_options.base.struct_size = sizeof(source_options.base);
+      source_options.base.base.struct_size = sizeof(source_options.base.base);
+      source_options.base.base.base.struct_size =
+          sizeof(source_options.base.base.base);
+      source_options.base.base.base.utf8 = layout_text.data();
+      source_options.base.base.base.utf8_length =
+          static_cast<std::uint32_t>(layout_text.size());
+      source_options.base.base.base.font_size = widget->owner->theme.font_size;
+      source_options.base.base.base.direction =
+          line_direction == PLAINROOT_UI_TEXT_RTL ? PLAINROOT_RENDER_TEXT_RTL
+                                                  : PLAINROOT_RENDER_TEXT_LTR;
+      source_options.base.base.base.language =
+          widget->owner->language.empty() ? nullptr
+                                          : widget->owner->language.c_str();
+      source_options.base.base.font_weight = 400.0F;
+      source_options.base.base.letter_spacing = 0.0F;
+      source_options.base.base.line_height = 0.0F;
+      source_options.base.source_window_byte_offset = source_window_byte_offset;
+      source_options.base.visual_runs = source_visual_runs;
+      source_options.base.visual_run_count = source_visual_run_count;
+      source_options.base.shaping_context_utf8 = shaping_context_utf8;
+      source_options.base.shaping_context_utf8_length =
+          shaping_context_utf8_length;
+      source_options.base.shaping_context_item_offset =
+          layout_context_item_offset;
+      source_options.base.output_budget_bytes =
+          paragraph_summary->source_visual_output_budget_bytes;
+      source_options.has_preceding_level =
+          paragraph_summary->source_has_preceding_level;
+      source_options.preceding_resolved_level =
+          paragraph_summary->source_preceding_resolved_level;
+      source_options.has_following_level =
+          paragraph_summary->source_has_following_level;
+      source_options.following_resolved_level =
+          paragraph_summary->source_following_resolved_level;
+      const auto source_window_started =
+          profile ? Clock::now() : Clock::time_point{};
+      line.layout = plainroot_render_text_layout_create_bidi_source_window_v2(
+          widget->owner->text_context, &source_options);
+      if (line.layout != nullptr &&
+          plainroot_render_text_layout_metrics_v1(line.layout, &line.metrics)) {
+        range_layout_created = true;
+      } else {
+        plainroot_render_text_layout_destroy(line.layout);
+        line.layout = nullptr;
+      }
+      source_window_created = range_layout_created;
+      if (profile)
+        source_window_ms = std::chrono::duration<double, std::milli>(
+                               Clock::now() - source_window_started)
+                               .count();
     }
   }
-  const auto result = range_layout_created
-      ? PLAINROOT_UI_RESULT_OK
-      : plainroot::ui::widgets::make_text_layout(
+  plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_OK;
+  if (!range_layout_created) {
+    const auto fallback_started = profile ? Clock::now() : Clock::time_point{};
+    result = plainroot::ui::widgets::make_text_layout(
             widget->owner, layout_text, widget->owner->text_context,
             &line.layout, &line.metrics, line_direction, 1.0F, 400.0F, 0.0F,
             0.0F, ascii_summary, uniform_pointer, shaping_context_utf8,
@@ -285,6 +365,23 @@ plainroot_ui_result_v1 append_line_layout(
                      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 ||
                  paragraph_summary->summary.kind ==
                      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1));
+    if (profile)
+      fallback_layout_ms = std::chrono::duration<double, std::milli>(
+                               Clock::now() - fallback_started)
+                               .count();
+  }
+  if (profile && paragraph_summary != nullptr &&
+      paragraph_summary->summary.kind ==
+          PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1) {
+    std::fprintf(stderr,
+                 "plainroot-ui-profile op=text-area-source-window "
+                 "start=%zu bytes=%zu runs=%zu attempted=%u created=%u "
+                 "source_window_ms=%.3f fallback_ms=%.3f result=%u\n",
+                 start, length, paragraph_summary->source_visual_runs.size(),
+                 source_window_attempted ? 1U : 0U,
+                 source_window_created ? 1U : 0U, source_window_ms,
+                 fallback_layout_ms, static_cast<unsigned>(result));
+  }
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

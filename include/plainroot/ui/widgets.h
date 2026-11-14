@@ -433,11 +433,14 @@ typedef struct plainroot_ui_event_v1 {
 
 /* Custom input callback results. HANDLED suppresses built-in widget behavior
  * while preserving the toolkit's normal clipboard handling. HANDLED_NO_DEFAULT
- * also suppresses toolkit defaults for the event, including clipboard I/O. */
+ * also suppresses toolkit defaults for the event, including clipboard I/O.
+ * HANDLED_NO_DEFAULT_NO_REDRAW is for an asynchronous action that will request
+ * a refresh after its visible state is ready; it avoids drawing stale state. */
 enum {
   PLAINROOT_UI_EVENT_UNHANDLED = 0,
   PLAINROOT_UI_EVENT_HANDLED = 1,
   PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT = 2,
+  PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW = 3,
 };
 
 /* Input extensions let an application implement a composite or virtual
@@ -446,8 +449,10 @@ enum {
  * PLAINROOT_UI_EVENT_UNHANDLED when built-in focus/navigation may continue,
  * PLAINROOT_UI_EVENT_HANDLED when the callback consumes the event but allows
  * toolkit clipboard handling, or PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT to
- * consume it without toolkit default handling. The user data is borrowed until
- * callbacks are replaced. */
+ * consume it without toolkit default handling. Use
+ * PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW when the callback will
+ * request a refresh after asynchronous visible state is ready. The user data
+ * is borrowed until callbacks are replaced. */
 typedef plainroot_ui_result_v1 (*plainroot_ui_widget_input_fn)(
     void *user_data, plainroot_ui_widget *widget,
     const plainroot_ui_event_v1 *event, uint8_t *handled);
@@ -1633,9 +1638,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     plainroot_ui_context *context, const plainroot_ui_event_v1 *event);
 /* V2 reports event handling: zero is unhandled, one is handled with normal
- * toolkit defaults, and PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT is handled with
- * toolkit defaults suppressed. An unhandled key event allows toolkit
- * shortcuts to run after focused controls have first refusal. */
+ * toolkit defaults, PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT is handled with
+ * toolkit defaults suppressed, and PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW
+ * is handled without an immediate refresh. An unhandled key event allows
+ * toolkit shortcuts to run after focused controls have first refusal. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
     plainroot_ui_context *context, const plainroot_ui_event_v1 *event,
     uint8_t *handled);

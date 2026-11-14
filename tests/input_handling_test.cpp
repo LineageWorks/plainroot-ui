@@ -15,6 +15,14 @@ plainroot_ui_result_v1 consume_without_default(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 consume_and_defer_redraw(
+    void*, plainroot_ui_widget*, const plainroot_ui_event_v1*,
+    uint8_t* handled) {
+  if (handled != nullptr)
+    *handled = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 bool has_button_state_layer(plainroot_ui_context* context,
                             plainroot_ui_widget* button, float opacity) {
   const auto rect = bounds(button);
@@ -296,6 +304,22 @@ int main() {
                    exclusive_handling ==
                        PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT,
                "preserves the request to suppress toolkit clipboard defaults"))
+    return 1;
+
+  if (!require(plainroot_ui_widget_set_input_callbacks_v1(
+                   field, consume_and_defer_redraw, nullptr, nullptr, nullptr) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "sets a callback that defers its refresh"))
+    return 1;
+  auto deferred = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0,
+                        PLAINROOT_UI_KEY_RIGHT);
+  uint8_t deferred_handling = PLAINROOT_UI_EVENT_UNHANDLED;
+  if (!require(plainroot_ui_context_handle_event_v2(
+                   ui, &deferred, &deferred_handling) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   deferred_handling ==
+                       PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW,
+               "preserves the asynchronous no-immediate-redraw result"))
     return 1;
 
   uint8_t has_modal = 99;

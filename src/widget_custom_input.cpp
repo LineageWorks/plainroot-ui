@@ -24,12 +24,18 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
   *handled = callback_handled != PLAINROOT_UI_EVENT_UNHANDLED;
+  const bool defer_refresh =
+      callback_handled ==
+      PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+  const uint8_t normalized_handling =
+      *handled ? static_cast<uint8_t>(PLAINROOT_UI_EVENT_HANDLED)
+               : static_cast<uint8_t>(PLAINROOT_UI_EVENT_UNHANDLED);
   context->last_custom_event_handling =
-      callback_handled == PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
-          ? PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT
-          : (*handled ? PLAINROOT_UI_EVENT_HANDLED
-                      : PLAINROOT_UI_EVENT_UNHANDLED);
-  if (*handled)
+      callback_handled == PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT ||
+              defer_refresh
+          ? callback_handled
+          : normalized_handling;
+  if (*handled && !defer_refresh)
     mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }

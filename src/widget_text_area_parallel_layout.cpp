@@ -142,7 +142,7 @@ plainroot_ui_result_v1 append_line_layout(
   const bool async_paragraph_fallback =
       complete_paragraph_context && !range_layout_created &&
       !has_tabs && widget->async_paragraph_analysis;
-  const uint32_t layout_context_item_offset =
+  uint32_t layout_context_item_offset =
       paragraph_summary != nullptr && !async_paragraph_fallback
           ? paragraph_summary->shaping_context_item_offset
           : 0;
@@ -159,6 +159,61 @@ plainroot_ui_result_v1 append_line_layout(
       shaping_context_utf8_length = static_cast<uint32_t>(
           paragraph_summary->shaping_context_utf8.size());
     }
+  }
+  std::string expanded_shaping_context;
+  if (has_tabs && shaping_context_utf8 != nullptr &&
+      shaping_context_utf8_length != 0) {
+    const size_t source_context_offset = layout_context_item_offset;
+    if (source_context_offset > shaping_context_utf8_length ||
+        length > shaping_context_utf8_length - source_context_offset ||
+        line.display_text.size() < length ||
+        std::string_view(shaping_context_utf8 + source_context_offset,
+                         length) !=
+            std::string_view(text.data() + start, length))
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    try {
+      const size_t suffix_offset = source_context_offset + length;
+      const size_t maximum_context_bytes =
+          complete_paragraph_context
+              ? PLAINROOT_RENDER_TEXT_COMPLETE_PARAGRAPH_MAX_BYTES_V1
+              : PLAINROOT_RENDER_TEXT_SHAPING_CONTEXT_MAX_BYTES_V1;
+      if (source_context_offset > maximum_context_bytes ||
+          line.display_text.size() >
+              maximum_context_bytes - source_context_offset)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      const size_t prefix_and_display =
+          source_context_offset + line.display_text.size();
+      size_t suffix_length = shaping_context_utf8_length - suffix_offset;
+      if (complete_paragraph_context) {
+        if (suffix_length > maximum_context_bytes - prefix_and_display)
+          return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      } else {
+        suffix_length = std::min(
+            maximum_context_bytes - prefix_and_display, suffix_length);
+        while (suffix_length > 0 &&
+               suffix_offset + suffix_length < shaping_context_utf8_length &&
+               (static_cast<unsigned char>(
+                    shaping_context_utf8[suffix_offset + suffix_length]) &
+                0xc0U) == 0x80U)
+          --suffix_length;
+      }
+      expanded_shaping_context.reserve(prefix_and_display + suffix_length);
+      expanded_shaping_context.append(shaping_context_utf8,
+                                     source_context_offset);
+      expanded_shaping_context.append(line.display_text);
+      expanded_shaping_context.append(
+          shaping_context_utf8 + suffix_offset,
+          suffix_length);
+    } catch (const std::bad_alloc&) {
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    } catch (...) {
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+    }
+    if (expanded_shaping_context.size() > UINT32_MAX)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    shaping_context_utf8 = expanded_shaping_context.data();
+    shaping_context_utf8_length = static_cast<uint32_t>(
+        expanded_shaping_context.size());
   }
   if (!range_layout_created && !has_tabs && paragraph_summary != nullptr &&
       paragraph_summary->summary.kind ==
@@ -223,12 +278,13 @@ plainroot_ui_result_v1 append_line_layout(
             shaping_context_utf8_length,
             layout_context_item_offset,
             complete_paragraph_context && !async_paragraph_fallback,
-            !complete_paragraph_context && paragraph_summary != nullptr &&
+            !complete_paragraph_context &&
+                shaping_context_utf8 != nullptr &&
+                paragraph_summary != nullptr &&
                 (paragraph_summary->summary.kind ==
                      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1 ||
                  paragraph_summary->summary.kind ==
-                     PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1) &&
-                shaping_context_utf8 != nullptr);
+                     PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1));
   if (result != PLAINROOT_UI_RESULT_OK) {
     plainroot_render_text_layout_destroy(line.layout);
     return result;

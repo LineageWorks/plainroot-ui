@@ -138,6 +138,11 @@ plainroot_ui_result_v1 append_line_layout(
         paragraph_summary->summary.paragraph.direction.direction;
   } else if (paragraph_summary != nullptr &&
              paragraph_summary->summary.kind ==
+                 PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_LOCAL_BIDI_V1) {
+    line_direction =
+        paragraph_summary->summary.paragraph.direction.direction;
+  } else if (paragraph_summary != nullptr &&
+             paragraph_summary->summary.kind ==
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_BIDI_SOURCE_WINDOW_V1) {
     line_direction =
         paragraph_summary->summary.paragraph.direction.direction;

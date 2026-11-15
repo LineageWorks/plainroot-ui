@@ -215,6 +215,25 @@ bool mixed_paragraph_window_keeps_arabic_joining(
   ok = ok && require(find_glyph(context, commands, 0, &window_glyph),
                      "emits the context-shaped Arabic window glyph");
 
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_LOCAL_BIDI_V1;
+  const auto local_bidi_result =
+      plainroot_ui_text_area_set_text_with_paragraph_summaries_v2(
+          area, middle.data(), static_cast<std::uint32_t>(middle.size()),
+          &summary, 1);
+  ok = ok && require(local_bidi_result == PLAINROOT_UI_RESULT_OK,
+                     "accepts local-Bidi direction with HarfBuzz shaping context");
+  if (local_bidi_result == PLAINROOT_UI_RESULT_OK)
+    ok = ok && require(layout(context, 0.0F, 0.0F, 320.0F, 100.0F),
+                       "lays out the locally resolved Arabic window");
+  std::uint32_t local_bidi_glyph = 0;
+  ok = ok && require(find_glyph(context, commands, 0, &local_bidi_glyph),
+                     "emits the locally resolved Arabic window glyph") &&
+      require(local_bidi_glyph == window_glyph,
+              "local Bidi resolution preserves Arabic joining context");
+
+  summary.summary.kind =
+      PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_DIRECTION_V1;
   summary.summary.paragraph.direction.source_slice_byte_offset = 0;
   summary.shaping_context_utf8 = nullptr;
   summary.shaping_context_utf8_length = 0;

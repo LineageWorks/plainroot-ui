@@ -1308,7 +1308,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->pressed = target;
         context->pressed_link_run = static_cast<size_t>(-1);
         context->pointer_modality = true;
-        plainroot::ui::widgets::mark_dirty(context);
+        if (context->last_custom_event_handling !=
+            PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW)
+          plainroot::ui::widgets::mark_dirty(context);
         return PLAINROOT_UI_RESULT_OK;
       }
       if (event->type == PLAINROOT_UI_EVENT_POINTER_UP &&

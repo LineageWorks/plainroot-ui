@@ -15,6 +15,7 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
     return PLAINROOT_UI_RESULT_OK;
   uint8_t callback_handled = 0;
   plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  const bool layout_was_current = context->laid_out;
   try {
     result = widget->input_callback(widget->input_callback_data, widget, event,
                                     &callback_handled);
@@ -27,6 +28,11 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
   const bool defer_refresh =
       callback_handled ==
       PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+  if (defer_refresh)
+    // UI mutations made by the callback may have invalidated layout. The
+    // caller explicitly deferred this event's redraw, so keep the prior
+    // layout state until it schedules the later refresh.
+    context->laid_out = layout_was_current;
   const uint8_t normalized_handling =
       *handled ? static_cast<uint8_t>(PLAINROOT_UI_EVENT_HANDLED)
                : static_cast<uint8_t>(PLAINROOT_UI_EVENT_UNHANDLED);

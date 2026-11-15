@@ -23,6 +23,18 @@ plainroot_ui_result_v1 consume_and_defer_redraw(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 update_slider_and_defer_redraw(
+    void*, plainroot_ui_widget* slider, const plainroot_ui_event_v1* event,
+    uint8_t* handled) {
+  if (handled != nullptr)
+    *handled = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+  if (slider == nullptr || event == nullptr || handled == nullptr)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN)
+    return plainroot_ui_slider_set_value_v1(slider, 0.75);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 bool has_button_state_layer(plainroot_ui_context* context,
                             plainroot_ui_widget* button, float opacity) {
   const auto rect = bounds(button);
@@ -320,6 +332,32 @@ int main() {
                    deferred_handling ==
                        PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW,
                "preserves the asynchronous no-immediate-redraw result"))
+    return 1;
+
+  auto* slider = plainroot_ui_slider_create_v1(
+      ui, "Position", 8, 0.0, 1.0, 0.0, 0.0, 0.0F, nullptr, nullptr);
+  if (!require(slider != nullptr && add(root, slider) &&
+                   layout(ui, 0, 0, 240, 200) &&
+                   plainroot_ui_widget_set_input_callbacks_v1(
+                       slider, update_slider_and_defer_redraw,
+                       nullptr, nullptr, nullptr) == PLAINROOT_UI_RESULT_OK,
+               "sets up a custom slider that updates before deferring redraw"))
+    return 1;
+  const auto slider_rect = bounds(slider);
+  auto slider_down = event(
+      PLAINROOT_UI_EVENT_POINTER_DOWN,
+      slider_rect.x + slider_rect.width / 2.0F,
+      slider_rect.y + slider_rect.height / 2.0F);
+  uint8_t slider_handling = PLAINROOT_UI_EVENT_UNHANDLED;
+  double slider_value = 0.0;
+  if (!require(plainroot_ui_context_handle_event_v2(
+                   ui, &slider_down, &slider_handling) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   slider_handling ==
+                       PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW &&
+                   plainroot_ui_slider_get_value_v1(slider, &slider_value) ==
+                       PLAINROOT_UI_RESULT_OK && near(slider_value, 0.75),
+               "slider mutation preserves a callback's deferred-redraw result"))
     return 1;
 
   uint8_t has_modal = 99;

@@ -18,7 +18,8 @@
 namespace {
 
 constexpr size_t kTextAreaTabColumns = 4;
-constexpr size_t kParallelTextLayoutThresholdBytes = 32 * 1024;
+// Four complex rows can benefit from parallel shaping below 32 KiB.
+constexpr size_t kParallelTextLayoutThresholdBytes = 4 * 1024;
 constexpr size_t kMaximumParallelTextLayoutWorkers = 4;
 
 bool text_area_profile_enabled() noexcept {

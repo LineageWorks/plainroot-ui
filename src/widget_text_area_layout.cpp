@@ -41,8 +41,12 @@ void destroy_lines(std::vector<plainroot_ui_text_line>& lines) noexcept {
 }
 
 bool text_area_profile_enabled() noexcept {
-  const char* value = std::getenv("PLAINROOT_PROFILE_RENDER");
-  return value != nullptr && value[0] != '\0' && value[0] != '0';
+  const auto enabled = [](const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr && value[0] != '\0' && value[0] != '0';
+  };
+  return enabled("PLAINROOT_PROFILE_TEXT_AREA") ||
+         enabled("PLAINROOT_PROFILE_RENDER");
 }
 
 }  // namespace

@@ -18,13 +18,17 @@
 namespace {
 
 constexpr size_t kTextAreaTabColumns = 4;
-// Four complex rows can benefit from parallel shaping below 32 KiB.
+// Four complex rows can benefit from parallel shaping on smaller viewports.
 constexpr size_t kParallelTextLayoutThresholdBytes = 4 * 1024;
 constexpr size_t kMaximumParallelTextLayoutWorkers = 4;
 
 bool text_area_profile_enabled() noexcept {
-  const char* value = std::getenv("PLAINROOT_PROFILE_RENDER");
-  return value != nullptr && value[0] != '\0' && value[0] != '0';
+  const auto enabled = [](const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr && value[0] != '\0' && value[0] != '0';
+  };
+  return enabled("PLAINROOT_PROFILE_TEXT_AREA") ||
+         enabled("PLAINROOT_PROFILE_RENDER");
 }
 
 static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
@@ -34,6 +38,7 @@ plainroot_ui_result_v1 append_line_layout(
     size_t length, plainroot_ui_text_line* output) {
   using Clock = std::chrono::steady_clock;
   const bool profile = length >= 1024 && text_area_profile_enabled();
+  const auto line_started = profile ? Clock::now() : Clock::time_point{};
   double source_window_ms = 0.0;
   double fallback_layout_ms = 0.0;
   bool source_window_attempted = false;
@@ -396,6 +401,17 @@ plainroot_ui_result_v1 append_line_layout(
                        ? plainroot::ui::widgets::text_direction_internal(
                              widget)
                        : line_direction;
+  if (profile) {
+    const double total_ms = std::chrono::duration<double, std::milli>(
+                                Clock::now() - line_started)
+                                .count();
+    std::fprintf(stderr,
+                 "plainroot-ui-profile op=text-area-line-layout start=%zu "
+                 "bytes=%zu path=%s renderer_ms=%.3f total_ms=%.3f\n",
+                 start, length,
+                 range_layout_created ? "paragraph-range" : "text-layout",
+                 fallback_layout_ms, total_ms);
+  }
   *output = std::move(line);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -409,6 +425,7 @@ plainroot_ui_result_v1 append_text_area_line_layouts(
     const std::vector<TextLineRange>& ranges,
     std::vector<plainroot_ui_text_line>& lines) {
   lines.resize(ranges.size());
+  const auto layout_started = std::chrono::steady_clock::now();
   size_t total_bytes = 0;
   for (const auto& range : ranges) {
     if (range.length > std::numeric_limits<size_t>::max() - total_bytes)
@@ -429,6 +446,17 @@ plainroot_ui_result_v1 append_text_area_line_layouts(
       const auto result = append_line_layout(
           widget, text, range.start, range.length, &lines[index]);
       if (result != PLAINROOT_UI_RESULT_OK) return result;
+    }
+    if (total_bytes >= 1024 && text_area_profile_enabled()) {
+      const double total_ms = std::chrono::duration<double, std::milli>(
+                                  std::chrono::steady_clock::now() -
+                                  layout_started)
+                                  .count();
+      std::fprintf(stderr,
+                   "plainroot-ui-profile op=text-area-layout-workers "
+                   "workers=1 lines=%zu bytes=%zu thread_create_ms=0 "
+                   "total_ms=%.3f\n",
+                   ranges.size(), total_bytes, total_ms);
     }
     return PLAINROOT_UI_RESULT_OK;
   }
@@ -473,10 +501,27 @@ plainroot_ui_result_v1 append_text_area_line_layouts(
 
   std::vector<std::jthread> threads;
   threads.reserve(workers - 1);
+  const auto thread_creation_started = std::chrono::steady_clock::now();
   for (size_t index = 1; index < workers; ++index)
     threads.emplace_back(worker);
+  const double thread_creation_ms = std::chrono::duration<double, std::milli>(
+                                       std::chrono::steady_clock::now() -
+                                       thread_creation_started)
+                                       .count();
   worker();
   for (auto& thread : threads) thread.join();
+  if (total_bytes >= 1024 && text_area_profile_enabled()) {
+    const double total_ms = std::chrono::duration<double, std::milli>(
+                                std::chrono::steady_clock::now() -
+                                layout_started)
+                                .count();
+    std::fprintf(stderr,
+                 "plainroot-ui-profile op=text-area-layout-workers "
+                 "workers=%zu lines=%zu bytes=%zu thread_create_ms=%.3f "
+                 "total_ms=%.3f\n",
+                 workers, ranges.size(), total_bytes, thread_creation_ms,
+                 total_ms);
+  }
   return static_cast<plainroot_ui_result_v1>(
       first_error.load(std::memory_order_acquire));
 }

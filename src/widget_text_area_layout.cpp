@@ -1,5 +1,6 @@
 #include "widget_text_area_internal.hpp"
 #include "widget_text_area_parallel_layout.hpp"
+#include "widget_text_area_summary_equality.hpp"
 #include "widget_text_area_visual_paragraph_worker.hpp"
 #include "widgets_internal.hpp"
 
@@ -9,7 +10,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <new>
-#include <string_view>
 #include <utility>
 
 namespace {
@@ -593,6 +593,27 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       }
     }
 
+    if (widget->text == text &&
+        text_area_paragraph_summaries_equal_internal(
+            widget->text_area_paragraph_summaries, next_summaries)) {
+      mark_dirty(widget->owner);
+      if (profile_text_area) {
+        const auto finished = std::chrono::steady_clock::now();
+        const double total_ms = std::chrono::duration<double, std::milli>(
+            finished - profile_started).count();
+        std::fprintf(stderr,
+                     "plainroot-ui-profile op=text-area-summary bytes=%zu "
+                     "summaries=%zu visual_runs=%zu "
+                     "shaping_context_bytes=%zu layout_ms=0.000 "
+                     "total_ms=%.3f result=%u layout_reused=1\n",
+                     widget->text.size(), summary_count,
+                     profile_visual_run_count, profile_shaping_context_bytes,
+                     total_ms,
+                     static_cast<unsigned>(PLAINROOT_UI_RESULT_OK));
+      }
+      return PLAINROOT_UI_RESULT_OK;
+    }
+
     auto previous_summaries =
         std::move(widget->text_area_paragraph_summaries);
     widget->text_area_paragraph_summaries = std::move(next_summaries);
@@ -608,7 +629,8 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
       std::fprintf(stderr,
                    "plainroot-ui-profile op=text-area-summary bytes=%zu "
                    "summaries=%zu visual_runs=%zu shaping_context_bytes=%zu "
-                   "layout_ms=%.3f total_ms=%.3f result=%u\n",
+                   "layout_ms=%.3f total_ms=%.3f result=%u "
+                   "layout_reused=0\n",
                    widget->text.size(), summary_count,
                    profile_visual_run_count, profile_shaping_context_bytes,
                    layout_ms, total_ms, static_cast<unsigned>(result));

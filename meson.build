@@ -72,6 +72,7 @@ ui_library = library(
     'src/widget_text_selection.cpp',
     'src/widget_text_area_input.cpp',
     'src/widget_text_area_layout.cpp',
+    'src/widget_text_area_summary_equality.cpp',
     'src/widget_text_area_summary_api.cpp',
     'src/widget_text_area_parallel_layout.cpp',
     'src/widget_text_area_visual_paragraph_cache.cpp',

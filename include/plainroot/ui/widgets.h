@@ -445,6 +445,9 @@ enum {
   PLAINROOT_UI_EVENT_HANDLED = 1,
   PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT = 2,
   PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW = 3,
+  /* Let the built-in control process the event but defer the immediate frame
+   * refresh. The caller remains responsible for requesting a later refresh. */
+  PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW = 4,
 };
 
 /* Input extensions let an application implement a composite or virtual
@@ -455,8 +458,10 @@ enum {
  * toolkit clipboard handling, or PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT to
  * consume it without toolkit default handling. Use
  * PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW when the callback will
- * request a refresh after asynchronous visible state is ready. The user data
- * is borrowed until callbacks are replaced. */
+ * request a refresh after asynchronous visible state is ready. Use
+ * PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW when the built-in widget should
+ * process the event without an immediate refresh; the caller must arrange a
+ * later refresh. The user data is borrowed until callbacks are replaced. */
 typedef plainroot_ui_result_v1 (*plainroot_ui_widget_input_fn)(
     void *user_data, plainroot_ui_widget *widget,
     const plainroot_ui_event_v1 *event, uint8_t *handled);
@@ -1644,8 +1649,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
 /* V2 reports event handling: zero is unhandled, one is handled with normal
  * toolkit defaults, PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT is handled with
  * toolkit defaults suppressed, and PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW
- * is handled without an immediate refresh. An unhandled key event allows
- * toolkit shortcuts to run after focused controls have first refusal. */
+ * is handled without an immediate refresh. A custom callback may return
+ * PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW to let the built-in widget process
+ * the event while deferring the caller's immediate refresh. An unhandled key
+ * event allows toolkit shortcuts to run after focused controls have first
+ * refusal. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
     plainroot_ui_context *context, const plainroot_ui_event_v1 *event,
     uint8_t *handled);

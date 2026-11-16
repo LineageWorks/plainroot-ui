@@ -24,10 +24,14 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
   }
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
-  *handled = callback_handled != PLAINROOT_UI_EVENT_UNHANDLED;
+  const bool pass_through_deferred_redraw =
+      callback_handled == PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW;
+  *handled = callback_handled != PLAINROOT_UI_EVENT_UNHANDLED &&
+             !pass_through_deferred_redraw;
   const bool defer_refresh =
       callback_handled ==
-      PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW;
+          PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW ||
+      pass_through_deferred_redraw;
   if (defer_refresh)
     // UI mutations made by the callback may have invalidated layout. The
     // caller explicitly deferred this event's redraw, so keep the prior
@@ -38,9 +42,10 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
                : static_cast<uint8_t>(PLAINROOT_UI_EVENT_UNHANDLED);
   context->last_custom_event_handling =
       callback_handled == PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT ||
-              defer_refresh
-          ? callback_handled
-          : normalized_handling;
+              callback_handled ==
+                  PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW ||
+              pass_through_deferred_redraw
+          ? callback_handled : normalized_handling;
   if (*handled && !defer_refresh)
     mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;

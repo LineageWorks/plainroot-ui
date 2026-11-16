@@ -23,6 +23,15 @@ plainroot_ui_result_v1 consume_and_defer_redraw(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 pass_through_and_defer_redraw(
+    void*, plainroot_ui_widget*, const plainroot_ui_event_v1* event,
+    uint8_t* handled) {
+  if (handled != nullptr && event != nullptr &&
+      event->type == PLAINROOT_UI_EVENT_POINTER_DOWN)
+    *handled = PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 update_slider_and_defer_redraw(
     void*, plainroot_ui_widget* slider, const plainroot_ui_event_v1* event,
     uint8_t* handled) {
@@ -358,6 +367,43 @@ int main() {
                    plainroot_ui_slider_get_value_v1(slider, &slider_value) ==
                        PLAINROOT_UI_RESULT_OK && near(slider_value, 0.75),
                "slider mutation preserves a callback's deferred-redraw result"))
+    return 1;
+
+  Context pass_through_context;
+  auto* pass_through_ui = pass_through_context.get();
+  auto* pass_through_root = plainroot_ui_box_create_v1(
+      pass_through_ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* pass_through_area = plainroot_ui_text_area_create_v1(
+      pass_through_ui, "seed", 4, nullptr, 0, 32, 2, 0.0F, nullptr, nullptr);
+  if (!require(pass_through_root != nullptr && pass_through_area != nullptr &&
+                   add(pass_through_root, pass_through_area) &&
+                   plainroot_ui_context_set_root_v1(
+                       pass_through_ui, pass_through_root) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   layout(pass_through_ui, 0, 0, 240, 120) &&
+                   plainroot_ui_widget_set_input_callbacks_v1(
+                       pass_through_area, pass_through_and_defer_redraw,
+                       nullptr, nullptr, nullptr) == PLAINROOT_UI_RESULT_OK,
+               "sets up a text area with pass-through deferred redraw"))
+    return 1;
+  const auto pass_through_rect = bounds(pass_through_area);
+  auto pass_through_down = event(
+      PLAINROOT_UI_EVENT_POINTER_DOWN,
+      pass_through_rect.x + pass_through_rect.width - 2.0F,
+      pass_through_rect.y + pass_through_rect.height / 2.0F);
+  uint8_t pass_through_handling = PLAINROOT_UI_EVENT_HANDLED;
+  size_t pointer_anchor = 0;
+  size_t pointer_cursor = 0;
+  if (!require(plainroot_ui_context_handle_event_v2(
+                   pass_through_ui, &pass_through_down,
+                   &pass_through_handling) == PLAINROOT_UI_RESULT_OK &&
+                   pass_through_handling ==
+                       PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW &&
+                   plainroot_ui_text_area_get_selection_v1(
+                       pass_through_area, &pointer_anchor, &pointer_cursor) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   pointer_anchor == pointer_cursor && pointer_cursor > 0,
+               "deferred refresh still runs the built-in text-area pointer behavior"))
     return 1;
 
   uint8_t has_modal = 99;

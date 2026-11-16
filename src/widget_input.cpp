@@ -2366,7 +2366,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
     if (context->last_custom_event_handling ==
             PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT ||
         context->last_custom_event_handling ==
-            PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW) {
+            PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT_NO_REDRAW ||
+        context->last_custom_event_handling ==
+            PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW) {
       *handled = context->last_custom_event_handling;
     } else {
       *handled = consumed || context->last_custom_event_handling !=

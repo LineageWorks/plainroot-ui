@@ -945,14 +945,26 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
            plainroot::ui::widgets::emit_badge_internal(context, widget,
                                                        commands);
   if (widget->role == PLAINROOT_UI_WIDGET_LIST) {
-    for (size_t index = 0; index + 1 < widget->children.size(); ++index) {
-      const auto& item = widget->children[index]->bounds;
-      plainroot_ui_rect_v1 divider{sizeof(divider), item.x + 16.0F,
-          item.y + item.height - 1.0F,
-          std::max(0.0F, item.width - 32.0F), 1.0F};
+    size_t previous_visible = widget->children.size();
+    for (size_t index = 0; index < widget->children.size(); ++index) {
+      const auto* item_widget = widget->children[index];
+      const auto& item = item_widget->bounds;
+      if (!item_widget->presence_visible || item.width <= 32.0F ||
+          item.height <= 0.0F)
+        continue;
+      if (previous_visible == widget->children.size()) {
+        previous_visible = index;
+        continue;
+      }
+
+      const auto& previous = widget->children[previous_visible]->bounds;
+      plainroot_ui_rect_v1 divider{sizeof(divider), previous.x + 16.0F,
+          previous.y + previous.height - 1.0F,
+          previous.width - 32.0F, 1.0F};
       if (!emit_rectangle(context, commands,
                           PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3, divider, 0.0F))
         return false;
+      previous_visible = index;
     }
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {

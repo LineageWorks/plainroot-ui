@@ -31,9 +31,27 @@ void destroy_during_dismiss(void* data, uint32_t) {
   state->result = plainroot_ui_widget_destroy_subtree_v1(state->target);
 }
 
+bool overlay_surface_is_optional() {
+  Context context;
+  auto* ui = context.get();
+  if (ui == nullptr) return false;
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  if (!root || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 64, 64)) return false;
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!commands) return false;
+  const bool transparent = plainroot_ui_context_emit_v2(ui, commands, PLAINROOT_UI_EMIT_NO_SURFACE) ==
+      PLAINROOT_UI_RESULT_OK && plainroot_render_command_list_v2_count(commands) == 0;
+  const bool opaque = plainroot_ui_context_emit_v1(ui, commands) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_render_command_list_v2_count(commands) == 1;
+  plainroot_render_command_list_v2_destroy(commands);
+  return transparent && opaque;
+}
+
 }  // namespace
 
 int main() {
+  if (!require(overlay_surface_is_optional(), "transparent overlays omit the default surface")) return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();

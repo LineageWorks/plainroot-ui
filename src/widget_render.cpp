@@ -2878,14 +2878,22 @@ bool emit_tree_row_internal(plainroot_ui_context* context,
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
     plainroot_ui_context* context, plainroot_render_command_list_v2* commands) {
-  if (context == nullptr || commands == nullptr || context->root == nullptr)
+  return plainroot_ui_context_emit_v2(context, commands, 0);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v2(
+    plainroot_ui_context* context, plainroot_render_command_list_v2* commands,
+    uint32_t flags) {
+  if (context == nullptr || commands == nullptr || context->root == nullptr ||
+      (flags & ~static_cast<uint32_t>(PLAINROOT_UI_EMIT_NO_SURFACE)) != 0)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   plainroot::ui::widgets::context_operation_scope operation(context);
   if (!context->laid_out) return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
   context->has_active_clip = false;
   try {
-    if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_V3,
-                        context->root->bounds, 0.0F) ||
+    if (((flags & PLAINROOT_UI_EMIT_NO_SURFACE) == 0 &&
+         !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_V3,
+                         context->root->bounds, 0.0F)) ||
         !emit_widget(context, context->root, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (context->modal_root != nullptr &&

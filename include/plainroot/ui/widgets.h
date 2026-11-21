@@ -1644,6 +1644,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     plainroot_ui_context *context, const plainroot_ui_rect_v1 *bounds);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_emit_v1(
     plainroot_ui_context *context, plainroot_render_command_list_v2 *commands);
+/* Omit the default surface behind the root for composited overlays. Widgets,
+ * modals and popups still render according to the context's theme. */
+enum { PLAINROOT_UI_EMIT_NO_SURFACE = 1u << 0 };
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_emit_v2(
+    plainroot_ui_context *context, plainroot_render_command_list_v2 *commands,
+    uint32_t flags);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     plainroot_ui_context *context, const plainroot_ui_event_v1 *event);
 /* V2 reports event handling: zero is unhandled, one is handled with normal

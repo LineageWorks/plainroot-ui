@@ -34,6 +34,8 @@ plainroot_ui_widget* modal_dropdown_option_at(plainroot_ui_context* context,
 bool focusable(const plainroot_ui_widget* widget) {
   return widget != nullptr &&
          (widget->input_callback != nullptr ||
+          (widget->role == PLAINROOT_UI_WIDGET_TABLE &&
+           widget->table_sort_changed != nullptr) ||
           widget->text_input_callback != nullptr ||
           widget->role == PLAINROOT_UI_WIDGET_BUTTON ||
           widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON ||
@@ -56,6 +58,13 @@ bool focusable(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
           widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
           widget->role == PLAINROOT_UI_WIDGET_TREE);
+}
+
+bool has_input_handler(const plainroot_ui_widget* widget) {
+  return widget != nullptr &&
+      (widget->input_callback != nullptr ||
+       (widget->role == PLAINROOT_UI_WIDGET_TABLE &&
+        widget->table_sort_changed != nullptr));
 }
 
 bool input_chip_removal_key(const plainroot_ui_widget* widget, uint32_t key) {
@@ -226,6 +235,7 @@ plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
 }
 
 void update_hover(plainroot_ui_context* context, float x, float y) {
+  plainroot::ui::widgets::update_table_header_hover_internal(context, x, y);
   auto* previous = context->hovered;
   const bool modality_changed = !context->pointer_modality;
   context->pointer_modality = true;
@@ -971,6 +981,11 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_TABS &&
       (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT))
     return true;
+  if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_TABLE &&
+      focused->table_sort_changed != nullptr &&
+      (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT ||
+       key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE))
+    return true;
   if (input_chip_removal_key(focused, key)) return true;
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_RICH_TEXT &&
       (key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE ||
@@ -1208,8 +1223,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
-    if (context->focused != nullptr &&
-        context->focused->input_callback != nullptr) {
+    if (has_input_handler(context->focused)) {
       bool ignored = false;
       (void)plainroot::ui::widgets::dispatch_custom_input_internal(
           context, context->focused, event, &ignored);
@@ -1286,8 +1300,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     const bool captured_custom_input =
         (event->type == PLAINROOT_UI_EVENT_POINTER_MOVE ||
          event->type == PLAINROOT_UI_EVENT_POINTER_UP) &&
-        context->pressed != nullptr &&
-        context->pressed->input_callback != nullptr;
+        has_input_handler(context->pressed);
     // Dropdown options are rendered as a popup over the ordinary widget tree.
     // Give those rows hit-test priority over custom controls underneath them,
     // such as an interactive graph. Preserve pointer capture for an already
@@ -1296,7 +1309,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         ? context->pressed
         : popup_option != nullptr ? popup_option
                                   : hit_test(root, event->x, event->y);
-    if (target != nullptr && target->input_callback != nullptr) {
+    if (has_input_handler(target)) {
       bool custom_handled = false;
       const auto result = plainroot::ui::widgets::
           dispatch_custom_input_internal(context, target, event,
@@ -1324,8 +1337,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
 
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
-      if (context->focused != nullptr &&
-          context->focused->input_callback != nullptr) {
+      if (has_input_handler(context->focused)) {
         bool custom_handled = false;
         const auto result = plainroot::ui::widgets::
             dispatch_custom_input_internal(context, context->focused, event,
@@ -1812,7 +1824,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;
         auto* focused = context->focused;
-        if (focused != nullptr && focused->input_callback != nullptr) {
+        if (has_input_handler(focused)) {
           bool custom_handled = false;
           const auto result = plainroot::ui::widgets::
               dispatch_custom_input_internal(context, focused, event,

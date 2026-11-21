@@ -106,6 +106,8 @@ struct plainroot_ui_table_row_data {
   std::vector<plainroot_ui_table_text_data> cells;
 };
 
+constexpr uint32_t kTableNoColumn = static_cast<uint32_t>(-1);
+
 struct plainroot_ui_responsive_rule_data {
   plainroot_ui_widget* branch = nullptr;
   plainroot_ui_responsive_rule_v1 rule{};
@@ -182,6 +184,17 @@ struct plainroot_ui_widget {
   uint32_t list_item_variant = PLAINROOT_UI_LIST_ITEM_ONE_LINE;
   std::vector<plainroot_ui_table_column_data> table_columns;
   std::vector<plainroot_ui_table_row_data> table_rows;
+  plainroot_ui_table_text_data table_sort_ascending_text;
+  plainroot_ui_table_text_data table_sort_descending_text;
+  plainroot_ui_table_sort_changed_fn table_sort_changed = nullptr;
+  void* table_sort_user_data = nullptr;
+  uint32_t table_sort_column = kTableNoColumn;
+  uint32_t table_sort_direction = PLAINROOT_UI_TABLE_SORT_ASCENDING;
+  uint32_t table_hover_column = kTableNoColumn;
+  uint32_t table_keyboard_column = 0;
+  uint32_t table_keyboard_pressed_key = 0;
+  uint32_t table_pressed_column = kTableNoColumn;
+  bool table_pressed_sort_chip = false;
   uint32_t pagination_page_index = 0;
   uint32_t pagination_page_count = 0;
   plainroot_ui_widget* pagination_previous_button = nullptr;
@@ -413,6 +426,8 @@ struct plainroot_ui_widget {
     plainroot_render_text_layout_destroy(line_number_measure_layout);
     for (const auto& column : table_columns)
       plainroot_render_text_layout_destroy(column.header.layout);
+    plainroot_render_text_layout_destroy(table_sort_ascending_text.layout);
+    plainroot_render_text_layout_destroy(table_sort_descending_text.layout);
     for (const auto& row : table_rows)
       for (const auto& cell : row.cells)
         plainroot_render_text_layout_destroy(cell.layout);
@@ -756,6 +771,17 @@ plainroot_ui_result_v1 ensure_table_text_direction_internal(
 float table_row_height_internal(const plainroot_ui_widget* table);
 std::vector<float> table_column_widths_internal(
     const plainroot_ui_widget* table, float available_width);
+plainroot_ui_rect_v1 table_column_bounds_internal(
+    const plainroot_ui_widget* table, uint32_t column);
+uint32_t table_column_at_internal(const plainroot_ui_widget* table,
+                                  float x, float y);
+bool table_sort_chip_contains_internal(const plainroot_ui_widget* table,
+                                       uint32_t column, float x, float y);
+void update_table_header_hover_internal(plainroot_ui_context* context,
+                                        float x, float y);
+bool table_handle_input_internal(plainroot_ui_context* context,
+                                 plainroot_ui_widget* table,
+                                 const plainroot_ui_event_v1* event);
 std::string format_number_internal(const plainroot_ui_context* context,
                                    double value,
                                    uint32_t minimum_integer_digits,

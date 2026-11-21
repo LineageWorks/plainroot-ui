@@ -27,7 +27,8 @@ bool emit_rectangle(plainroot_ui_context* context,
                     plainroot_ui_widget* table,
                     plainroot_render_command_list_v2* commands,
                     uint32_t color_role,
-                    const plainroot_ui_rect_v1& bounds) {
+                    const plainroot_ui_rect_v1& bounds,
+                    float corner_radius = 0.0F) {
   if (bounds.width <= 0.0F || bounds.height <= 0.0F) return true;
   plainroot_render_command_v2 command{};
   command.struct_size = sizeof(command);
@@ -39,6 +40,7 @@ bool emit_rectangle(plainroot_ui_context* context,
   command.base.y = bounds.y;
   command.base.width = bounds.width;
   command.base.height = bounds.height;
+  command.base.corner_radius = corner_radius;
   command.base.has_clip = 1;
   command.base.clip_x = table->bounds.x;
   command.base.clip_y = table->bounds.y;
@@ -64,7 +66,8 @@ bool emit_cell_text(plainroot_ui_context* context,
                     plainroot_render_command_list_v2* commands,
                     const plainroot_ui_table_text_data& text,
                     const plainroot_ui_rect_v1& cell_bounds,
-                    uint32_t color_role) {
+                    uint32_t color_role,
+                    float logical_end_inset = 0.0F) {
   if (text.layout == nullptr || text.text.empty()) return true;
   const float horizontal_padding =
       plainroot::ui::widgets::spacing_token_internal(
@@ -89,8 +92,11 @@ bool emit_cell_text(plainroot_ui_context* context,
   command.base.y = cell_bounds.y + (cell_bounds.height - text_height) * 0.5F +
                    text.metrics.ascent;
   command.layout = text.layout;
-  const float clip_left = cell_bounds.x + horizontal_padding;
-  const float clip_right = cell_bounds.x + cell_bounds.width - horizontal_padding;
+  const float clip_left = cell_bounds.x + horizontal_padding +
+                          (rtl ? logical_end_inset : 0.0F);
+  const float clip_right = cell_bounds.x + cell_bounds.width -
+                           horizontal_padding -
+                           (rtl ? 0.0F : logical_end_inset);
   plainroot_ui_rect_v1 clip{sizeof(plainroot_ui_rect_v1), clip_left,
       cell_bounds.y, std::max(0.0F, clip_right - clip_left), cell_bounds.height};
   clip = intersect(clip,
@@ -104,6 +110,66 @@ bool emit_cell_text(plainroot_ui_context* context,
   command.base.clip_y = clip.y;
   command.base.clip_width = clip.width;
   command.base.clip_height = clip.height;
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
+bool emit_sort_chip(plainroot_ui_context* context,
+                    plainroot_ui_widget* table,
+                    plainroot_render_command_list_v2* commands,
+                    uint32_t column,
+                    const plainroot_ui_rect_v1& cell_bounds) {
+  const float size = std::min(28.0F, cell_bounds.height - 8.0F);
+  if (size <= 0.0F) return true;
+  const float inset = plainroot::ui::widgets::spacing_token_internal(
+      context, PLAINROOT_UI_SPACE_3);
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(table) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  const plainroot_ui_rect_v1 chip_bounds{
+      sizeof(plainroot_ui_rect_v1),
+      rtl ? cell_bounds.x + inset
+          : cell_bounds.x + cell_bounds.width - inset - size,
+      cell_bounds.y + (cell_bounds.height - size) * 0.5F, size, size};
+  const bool selected = column == table->table_sort_column;
+  const uint32_t chip_color = selected
+      ? PLAINROOT_UI_COLOR_PRIMARY_CONTAINER_V3
+      : PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3;
+  const uint32_t arrow_color = selected
+      ? PLAINROOT_UI_COLOR_ON_PRIMARY_CONTAINER_V3
+      : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+  if (!emit_rectangle(context, table, commands, chip_color, chip_bounds,
+                      std::min(8.0F, size * 0.3F)))
+    return false;
+
+  const auto& arrow = table->table_sort_column == column &&
+                              table->table_sort_direction ==
+                                  PLAINROOT_UI_TABLE_SORT_DESCENDING
+      ? table->table_sort_descending_text
+      : table->table_sort_ascending_text;
+  if (arrow.layout == nullptr || arrow.text.empty()) return true;
+  const float text_height = arrow.metrics.ascent + arrow.metrics.descent;
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT;
+  std::copy(context->semantic_colors[arrow_color].begin(),
+            context->semantic_colors[arrow_color].end(), command.base.color);
+  command.base.x = chip_bounds.x + (chip_bounds.width - arrow.metrics.advance_x) *
+                                     0.5F;
+  command.base.y = chip_bounds.y + (chip_bounds.height - text_height) * 0.5F +
+                   arrow.metrics.ascent;
+  auto clip = intersect(
+      chip_bounds,
+      plainroot_ui_rect_v1{sizeof(plainroot_ui_rect_v1), table->bounds.x,
+                           table->bounds.y, table->bounds.width,
+                           table->bounds.height});
+  if (context->has_active_clip) clip = intersect(clip, context->active_clip);
+  if (clip.width <= 0.0F || clip.height <= 0.0F) return true;
+  command.base.has_clip = 1;
+  command.base.clip_x = clip.x;
+  command.base.clip_y = clip.y;
+  command.base.clip_width = clip.width;
+  command.base.clip_height = clip.height;
+  command.layout = arrow.layout;
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
@@ -132,6 +198,12 @@ std::vector<float> table_column_widths_internal(
     for (const auto& row : table->table_rows)
       width = std::max(width, row.cells[widths.size()].metrics.advance_x);
     width = std::max(0.0F, width) + horizontal_padding;
+    if (table->table_sort_changed != nullptr) {
+      const float chip_reserve = std::min(
+          28.0F, table_row_height_internal(table) - 8.0F);
+      width += chip_reserve + spacing_token_internal(
+          table->owner, PLAINROOT_UI_SPACE_2);
+    }
     widths.push_back(width);
     natural_total += width;
     total_weight += column.width_weight;
@@ -191,10 +263,40 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
     if (rtl) x -= width;
     const plainroot_ui_rect_v1 cell{sizeof(plainroot_ui_rect_v1), x,
         table->bounds.y, width, row_height};
+    const bool hovered = table->table_hover_column == column;
+    const bool keyboard_focused = table->owner->focused == table &&
+        !table->owner->pointer_modality &&
+        table->table_keyboard_column == column;
+    const bool show_chip = table->table_sort_changed != nullptr &&
+                           (hovered || keyboard_focused);
+    if (hovered && !emit_rectangle(
+            context, table, commands,
+            PLAINROOT_UI_COLOR_SURFACE_CONTAINER_HIGHEST_V3, cell))
+      return false;
+    const float chip_reserve = show_chip
+        ? std::min(28.0F, row_height - 8.0F) + spacing_token_internal(
+              context, PLAINROOT_UI_SPACE_2)
+        : 0.0F;
+    const uint32_t header_color =
+        column == table->table_sort_column || keyboard_focused
+            ? PLAINROOT_UI_COLOR_PRIMARY_V3
+            : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
     if (!emit_cell_text(context, table, commands,
                         table->table_columns[column].header, cell,
-                        PLAINROOT_UI_COLOR_ON_SURFACE_V3))
+                        header_color, chip_reserve))
       return false;
+    if (show_chip && !emit_sort_chip(
+            context, table, commands, static_cast<uint32_t>(column), cell))
+      return false;
+    if (column == table->table_sort_column || keyboard_focused) {
+      const float indicator_height = 2.0F;
+      if (!emit_rectangle(
+              context, table, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+              plainroot_ui_rect_v1{sizeof(plainroot_ui_rect_v1), cell.x,
+                                   cell.y + cell.height - indicator_height,
+                                   cell.width, indicator_height}))
+        return false;
+    }
     if (!rtl) x += width;
     if (column + 1 < widths.size()) {
       const float rule_x = rtl

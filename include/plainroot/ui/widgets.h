@@ -552,6 +552,15 @@ typedef struct plainroot_ui_table_cell_v1 {
   uint32_t utf8_length;
 } plainroot_ui_table_cell_v1;
 
+typedef enum plainroot_ui_table_sort_direction_v1 {
+  PLAINROOT_UI_TABLE_SORT_ASCENDING = 1,
+  PLAINROOT_UI_TABLE_SORT_DESCENDING = 2,
+} plainroot_ui_table_sort_direction_v1;
+
+typedef void (*plainroot_ui_table_sort_changed_fn)(
+    void *user_data, plainroot_ui_widget *table, uint32_t column,
+    uint32_t direction);
+
 typedef enum plainroot_ui_modal_dismiss_reason_v1 {
   PLAINROOT_UI_MODAL_DISMISS_PROGRAMMATIC = 1,
   PLAINROOT_UI_MODAL_DISMISS_ESCAPE = 2,
@@ -766,6 +775,18 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_header_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_get_cell_v1(
     const plainroot_ui_widget *table, uint32_t row, uint32_t column,
     const char **utf8, uint32_t *utf8_length);
+/* Enables sortable table headers. Clicking a header selects its column;
+ * clicking its hover-only direction chip toggles ascending/descending. New
+ * columns begin in ascending order. When focused, Left/Right moves between
+ * headers, Enter selects the current column, and Space toggles its direction.
+ * Sort data in the application and update rows with table_set_rows(). The
+ * callback and user data are borrowed until replaced. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_table_set_sort_callback_v1(
+    plainroot_ui_widget *table,
+    plainroot_ui_table_sort_changed_fn callback, void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_table_set_sort_state_v1(
+    plainroot_ui_widget *table, uint32_t column, uint32_t direction);
 /* Overlay draws children in insertion order in the same bounds; later
  * children appear above earlier ones. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_overlay_create_v1(

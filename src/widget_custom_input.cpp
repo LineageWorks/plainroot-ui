@@ -11,19 +11,31 @@ plainroot_ui_result_v1 dispatch_custom_input_internal(
     *handled = false;
   if (context == nullptr || widget == nullptr || event == nullptr ||
       handled == nullptr || widget->owner != context ||
-      widget->input_callback == nullptr)
+      (widget->input_callback == nullptr &&
+       (widget->role != PLAINROOT_UI_WIDGET_TABLE ||
+        widget->table_sort_changed == nullptr)))
     return PLAINROOT_UI_RESULT_OK;
   uint8_t callback_handled = 0;
   plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   const bool layout_was_current = context->laid_out;
-  try {
-    result = widget->input_callback(widget->input_callback_data, widget, event,
-                                    &callback_handled);
-  } catch (...) {
-    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  if (widget->input_callback != nullptr) {
+    try {
+      result = widget->input_callback(widget->input_callback_data, widget,
+                                      event, &callback_handled);
+    } catch (...) {
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+    }
+  } else {
+    result = PLAINROOT_UI_RESULT_OK;
   }
   if (result != PLAINROOT_UI_RESULT_OK)
     return result;
+  if ((callback_handled == PLAINROOT_UI_EVENT_UNHANDLED ||
+       callback_handled == PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW) &&
+      widget->role == PLAINROOT_UI_WIDGET_TABLE &&
+      plainroot::ui::widgets::table_handle_input_internal(context, widget,
+                                                          event))
+    callback_handled = PLAINROOT_UI_EVENT_HANDLED;
   const bool pass_through_deferred_redraw =
       callback_handled == PLAINROOT_UI_EVENT_UNHANDLED_NO_REDRAW;
   *handled = callback_handled != PLAINROOT_UI_EVENT_UNHANDLED &&

@@ -111,6 +111,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_label_set_overflow_tooltip_v1(
 }
 
 extern "C" plainroot_ui_result_v1
+plainroot_ui_label_get_overflow_tooltip_needed_v1(
+    const plainroot_ui_widget* label, uint32_t* needed) {
+  if (label == nullptr || label->role != PLAINROOT_UI_WIDGET_LABEL ||
+      needed == nullptr ||
+      !plainroot::ui::widgets::owns_widget(label->owner, label))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *needed = plainroot::ui::widgets::overflow_tooltip_needed(label);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
 plainroot_ui_context_set_overflow_tooltip_callback_v1(
     plainroot_ui_context* context, plainroot_ui_overflow_tooltip_fn callback,
     void* user_data) {

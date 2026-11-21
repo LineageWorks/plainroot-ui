@@ -2466,6 +2466,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     context->focused = widget;
     context->focused_link_run = static_cast<size_t>(-1);
     context->pointer_modality = false;
+    context->has_active_animations = true;
     context->tooltip_refresh_pending = true;
     if (context->has_layout)
       plainroot::ui::widgets::scroll_area_keep_visible_internal(context,

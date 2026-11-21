@@ -871,6 +871,11 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_label_set_overflow_tooltip_v1(plainroot_ui_widget *label,
                                            uint32_t enabled);
+/* Reports whether the label's current layout has an enabled tooltip for
+ * clipped text. Check after layout when offering keyboard entry to a view. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_label_get_overflow_tooltip_needed_v1(
+    const plainroot_ui_widget *label, uint32_t *needed);
 /* The host receives the current tooltip during successful command emission.
  * A null label clears it. A label with null text is a pointer target still
  * in its hover delay. Arguments are borrowed for the callback. Schedule

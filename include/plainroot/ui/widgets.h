@@ -943,6 +943,12 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_button_create_v1(
     const char *accessible_name_utf8, uint32_t accessible_name_length,
     float flex_weight, plainroot_ui_button_activated_fn activated,
     void *user_data);
+/* Replaces the glyph with a contained runtime image at the same visual size.
+ * The caller owns the image resource. Pass zero to restore the glyph. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_icon_button_set_image_v1(
+    plainroot_ui_widget *button, plainroot_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height);
+
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_toggle_icon_button_create_v1(
     plainroot_ui_context *context, uint32_t icon,
     const char *accessible_name_utf8, uint32_t accessible_name_length,

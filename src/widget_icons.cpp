@@ -250,6 +250,25 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
                             flex_weight, 24.0F, activated, nullptr, user_data);
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_icon_button_set_image_v1(
+    plainroot_ui_widget* button, plainroot_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height) {
+  if (button == nullptr || !button->icon_button ||
+      !plainroot::ui::widgets::owns_widget(button->owner, button) ||
+      (image_id != 0 && (source_width == 0 || source_height == 0)))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (button->image_id != image_id ||
+      button->image_source_width != source_width ||
+      button->image_source_height != source_height) {
+    button->image_id = image_id;
+    button->image_source_width = source_width;
+    button->image_source_height = source_height;
+    button->image_fit = PLAINROOT_UI_IMAGE_FIT_CONTAIN;
+    plainroot::ui::widgets::mark_dirty(button->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_toggle_icon_button_create_v1(
     plainroot_ui_context* context, uint32_t icon, const char* name,
     uint32_t name_length, uint32_t checked, float flex_weight,

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 
 using namespace ui_test;
 
@@ -130,6 +131,48 @@ bool drain_accessibility_events(plainroot_ui_context* context) {
       return false;
     if (pending.changes == 0) return true;
   }
+}
+
+bool icon_button_with_runtime_image() {
+  Context context;
+  if (!context) return false;
+  auto* ui = context.get();
+  CallbackState state{};
+  auto* button = plainroot_ui_icon_button_create_v1(
+      ui, PLAINROOT_UI_ICON_INFO, "Application", 11, 0, button_activated, &state);
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  if (!root || !button || !add(root, button) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_icon_button_set_image_v1(button, 93, 32, 16) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 10, 20, 40, 40))
+    return false;
+
+  const std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)> commands(
+      plainroot_render_command_list_v2_create(),
+      plainroot_render_command_list_v2_destroy);
+  if (!commands || plainroot_ui_context_emit_v1(ui, commands.get()) !=
+                       PLAINROOT_UI_RESULT_OK)
+    return false;
+  bool centered = false;
+  const size_t count = plainroot_render_command_list_v2_count(commands.get());
+  for (size_t i = 0; i < count; ++i) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(commands.get(), i, &command) ||
+        command.base.type != PLAINROOT_RENDER_COMMAND_IMAGE ||
+        command.image_id != 93)
+      continue;
+    centered = near(command.base.x, 18) && near(command.base.y, 34) &&
+               near(command.base.width, 24) && near(command.base.height, 12);
+  }
+  return require(centered, "icon button emits a centered, contained image") &&
+         require(click(ui, button) && state.button_activations == 1,
+                 "image icon button retains pointer activation") &&
+         check_role(button, PLAINROOT_UI_WIDGET_BUTTON, "Application") &&
+         plainroot_ui_icon_button_set_image_v1(button, 0, 0, 0) ==
+             PLAINROOT_UI_RESULT_OK;
 }
 
 bool progress_accessibility_and_motion() {
@@ -866,7 +909,8 @@ int main() {
                "activating the snackbar action invokes its callback"))
     return 1;
 
-  if (!progress_accessibility_and_motion()) return 1;
+  if (!progress_accessibility_and_motion() || !icon_button_with_runtime_image())
+    return 1;
 
   std::cout << "UI widget and control tests passed\n";
   return 0;

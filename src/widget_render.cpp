@@ -432,12 +432,13 @@ bool emit_scrim(plainroot_ui_context* context,
 
 bool emit_image(plainroot_ui_context* context,
                 plainroot_render_command_list_v2* commands,
-                const plainroot_ui_widget* widget) {
+                const plainroot_ui_widget* widget,
+                const plainroot_ui_rect_v1& viewport, float opacity = 1.0F) {
   if (active_clip_is_empty(context) || widget->image_id == 0 ||
-      widget->bounds.width <= 0.0F ||
-      widget->bounds.height <= 0.0F)
+      viewport.width <= 0.0F ||
+      viewport.height <= 0.0F)
     return true;
-  plainroot_ui_rect_v1 destination = widget->bounds;
+  plainroot_ui_rect_v1 destination = viewport;
   float u0 = 0.0F;
   float v0 = 0.0F;
   float u1 = 1.0F;
@@ -449,10 +450,10 @@ bool emit_image(plainroot_ui_context* context,
   if (widget->image_fit == PLAINROOT_UI_IMAGE_FIT_CONTAIN) {
     if (source_ratio > viewport_ratio) {
       destination.height = destination.width / source_ratio;
-      destination.y += (widget->bounds.height - destination.height) * 0.5F;
+      destination.y += (viewport.height - destination.height) * 0.5F;
     } else {
       destination.width = destination.height * source_ratio;
-      destination.x += (widget->bounds.width - destination.width) * 0.5F;
+      destination.x += (viewport.width - destination.width) * 0.5F;
     }
   } else if (widget->image_fit == PLAINROOT_UI_IMAGE_FIT_COVER) {
     if (source_ratio > viewport_ratio) {
@@ -475,6 +476,7 @@ bool emit_image(plainroot_ui_context* context,
   command.base.width = destination.width;
   command.base.height = destination.height;
   std::fill_n(command.base.color, 4, 1.0F);
+  command.base.color[3] = opacity;
   apply_active_clip(context, command);
   command.image_id = widget->image_id;
   command.uv[0] = u0;
@@ -1542,13 +1544,22 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                  face_radius))
           return false;
       }
-      const float x_offset = std::max(
-          0.0F, (widget->bounds.width - widget->text_metrics.advance_x) *
-                    0.5F);
-      if (!emit_text_layout(context, widget, commands, foreground,
-                            widget->text_layout, widget->text_metrics,
-                            x_offset, false, widget->enabled ? 1.0F : 0.38F))
-        return false;
+      const float icon_opacity = widget->enabled ? 1.0F : 0.38F;
+      if (widget->image_id != 0) {
+        const float size = std::min({widget->icon_size, face.width, face.height});
+        const plainroot_ui_rect_v1 viewport{
+            sizeof(viewport), face.x + (face.width - size) * 0.5F,
+            face.y + (face.height - size) * 0.5F, size, size};
+        if (!emit_image(context, commands, widget, viewport, icon_opacity))
+          return false;
+      } else {
+        const float x_offset = std::max(
+            0.0F, (widget->bounds.width - widget->text_metrics.advance_x) * 0.5F);
+        if (!emit_text_layout(context, widget, commands, foreground,
+                              widget->text_layout, widget->text_metrics,
+                              x_offset, false, icon_opacity))
+          return false;
+      }
     } else {
     const bool text_button =
         widget->button_style == PLAINROOT_UI_BUTTON_STYLE_FLAT;
@@ -1720,7 +1731,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
   } else if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
     if (!emit_rich_text(context, widget, commands)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_IMAGE) {
-    if (!emit_image(context, commands, widget)) return false;
+    if (!emit_image(context, commands, widget, widget->bounds)) return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD) {
     const bool invalid = widget->parent != nullptr &&
         widget->parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&

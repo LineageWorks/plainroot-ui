@@ -711,6 +711,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_spacing_v2(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_box_create_v1(
     plainroot_ui_context *context, uint32_t axis, float spacing,
     float flex_weight);
+/* Horizontal row with three child slots in logical start, center, end
+ * order. Keep empty containers as placeholders for unused slots. The center
+ * uses the full row's midpoint when it fits and is then constrained to the
+ * space between the side children. Placement mirrors in RTL. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_centered_row_create_v1(
+    plainroot_ui_context *context, float spacing, float flex_weight);
 /* Adaptive boxes use compact_axis when their allocated logical width is less
  * than compact_max_width, and expanded_axis at or above that width. Children
  * remain attached to one box as it changes layout, preserving their state. */

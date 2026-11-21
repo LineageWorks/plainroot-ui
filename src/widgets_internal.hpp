@@ -136,6 +136,7 @@ struct plainroot_ui_widget {
   float compact_max_width = 0.0F;
   float flex_weight = 0.0F;
   bool adaptive_axis_enabled = false;
+  bool centered_row = false;
   float corner_radius_override = -1.0F;
   plainroot_ui_rect_v1 bounds{};
   plainroot_ui_rect_v1 viewport_bounds{};
@@ -678,6 +679,8 @@ uint32_t grid_columns_for_width_internal(const plainroot_ui_widget* widget,
                                          float width);
 float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
                                     float width);
+std::array<plainroot_ui_rect_v1, 3> centered_row_bounds_internal(
+    const plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds);
 void stage_layout_internal(plainroot_ui_widget* widget,
                            const plainroot_ui_rect_v1& bounds,
                            plainroot_ui_layout_stage& staged);

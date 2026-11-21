@@ -1080,6 +1080,14 @@ plainroot_ui_widget* plainroot_ui_adaptive_box_create_v1(
   return widget;
 }
 
+plainroot_ui_widget* plainroot_ui_centered_row_create_v1(
+    plainroot_ui_context* context, float spacing, float flex_weight) {
+  auto* widget = plainroot_ui_box_create_v1(
+      context, PLAINROOT_UI_AXIS_HORIZONTAL, spacing, flex_weight);
+  if (widget != nullptr) widget->centered_row = true;
+  return widget;
+}
+
 plainroot_ui_widget* plainroot_ui_label_create_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight) {
@@ -1100,6 +1108,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
     plainroot_ui_widget* parent, plainroot_ui_widget* child) {
   if (parent == nullptr || child == nullptr || parent == child ||
       !plainroot::ui::widgets::is_container(parent) ||
+      (parent->centered_row && parent->children.size() >= 3) ||
       (parent->role == PLAINROOT_UI_WIDGET_RADIO_GROUP &&
        child->role != PLAINROOT_UI_WIDGET_RADIO_BUTTON) ||
       (parent->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP &&

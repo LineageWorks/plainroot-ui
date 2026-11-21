@@ -972,6 +972,16 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
   }
   if (widget->role == PLAINROOT_UI_WIDGET_CONTAINER &&
       !widget->children.empty()) {
+    if (widget->centered_row) {
+      plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, width, 0};
+      const auto regions = centered_row_bounds_internal(widget, bounds);
+      float height = 0;
+      for (size_t index = 0; index < widget->children.size(); ++index)
+        height = std::max(height, wrap_height_for_width_internal(
+                                      widget->children[index],
+                                      regions[index].width));
+      return height;
+    }
     const uint32_t axis =
         plainroot::ui::widgets::layout_axis_for_width_internal(widget, width);
     const bool horizontal = axis == PLAINROOT_UI_AXIS_HORIZONTAL;

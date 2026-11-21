@@ -8,6 +8,43 @@ namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
 
+bool check_centered_row(plainroot_ui_context* context, bool rtl) {
+  auto* row = plainroot_ui_centered_row_create_v1(context, 8.0F, 0.0F);
+  std::array<plainroot_ui_widget*, 3> regions{};
+  constexpr std::array<float, 3> widths{48.0F, 120.0F, 144.0F};
+  for (size_t index = 0; index < regions.size(); ++index) {
+    regions[index] = plainroot_ui_box_create_v1(
+        context, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+    if (!add(row, regions[index]) ||
+        plainroot_ui_widget_set_minimum_size_v1(
+            regions[index], widths[index], 20) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
+  if (plainroot_ui_context_set_root_v1(context, row) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 768, 36))
+    return false;
+  const auto center = bounds(regions[1]);
+  if (!require(near(center.x + center.width * 0.5F, 384),
+               "centered row uses the whole row's midpoint"))
+    return false;
+
+  if (!layout(context, 0, 0, 390, 36)) return false;
+  const auto start = bounds(regions[0]);
+  const auto title = bounds(regions[1]);
+  const auto end = bounds(regions[2]);
+  if (!require(rtl ? near(start.x + start.width, 390) && near(end.x, 0)
+                   : near(start.x, 0) && near(end.x + end.width, 390),
+               "side slots follow logical direction") ||
+      !require(rtl ? near(title.x, end.x + end.width + 8)
+                   : near(title.x + title.width, end.x - 8),
+               "the center shifts enough to clear the wider side"))
+    return false;
+
+  if (!layout(context, 0, 0, 100, 36)) return false;
+  return require(near(bounds(regions[1]).width, 0),
+                 "side regions retain the available room under pressure");
+}
+
 bool check_independent_split_scroll(plainroot_ui_context* context,
                                     uint32_t direction) {
   auto* split = plainroot_ui_split_pane_create_v1(
@@ -415,7 +452,9 @@ int main() {
 
   if (!check_independent_split_scroll(ui, PLAINROOT_UI_TEXT_LTR) ||
       !check_independent_split_scroll(rtl_context.get(),
-                                      PLAINROOT_UI_TEXT_RTL))
+                                      PLAINROOT_UI_TEXT_RTL) ||
+      !check_centered_row(ui, false) ||
+      !check_centered_row(rtl_context.get(), true))
     return 1;
 
   plainroot_render_command_list_v2* commands =

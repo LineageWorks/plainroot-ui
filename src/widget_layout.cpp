@@ -219,6 +219,40 @@ void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
 
 namespace plainroot::ui::widgets {
 
+std::array<plainroot_ui_rect_v1, 3> centered_row_bounds_internal(
+    const plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds) {
+  std::array<float, 3> wanted{};
+  for (size_t index = 0; index < widget->children.size(); ++index)
+    wanted[index] = natural_size_internal(widget->children[index]).width;
+
+  const float width = bounds.width;
+  const float gap = std::min(width * 0.5F,
+      styled_gap_internal(widget, widget->spacing));
+  const float start_gap =
+      wanted[0] > 0 && (wanted[1] > 0 || wanted[2] > 0) ? gap : 0;
+  const float end_gap = wanted[1] > 0 && wanted[2] > 0 ? gap : 0;
+  const float side_space = std::max(0.0F, width - start_gap - end_gap);
+  const float total_side_width = wanted[0] + wanted[2];
+  const float side_scale =
+      total_side_width > side_space ? side_space / total_side_width : 1.0F;
+  const float start_width = wanted[0] * side_scale;
+  const float end_width = wanted[2] * side_scale;
+  const float center_minimum_x = start_width + start_gap;
+  const float center_space =
+      std::max(0.0F, width - end_width - end_gap - center_minimum_x);
+  const float center_width = std::min(wanted[1], center_space);
+  const float center_x = std::clamp((width - center_width) * 0.5F,
+      center_minimum_x, center_minimum_x + (center_space - center_width));
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+  const auto rect = [&](float x, float child_width) {
+    const float visual_x = rtl ? width - x - child_width : x;
+    return child_rect(bounds.x + visual_x, bounds.y, child_width,
+                      bounds.height);
+  };
+  return {rect(0.0F, start_width), rect(center_x, center_width),
+          rect(width - end_width, end_width)};
+}
+
 plainroot_ui_rect_v1 split_divider_bounds_internal(
     const plainroot_ui_widget* widget) {
   plainroot_ui_rect_v1 empty{};
@@ -668,6 +702,12 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
     stage_split_pane(widget, bounds, staged);
+    return;
+  }
+  if (widget->centered_row) {
+    const auto regions = centered_row_bounds_internal(widget, bounds);
+    for (size_t index = 0; index < widget->children.size(); ++index)
+      stage_layout_internal(widget->children[index], regions[index], staged);
     return;
   }
   if (!is_container(widget) || widget->children.empty()) return;

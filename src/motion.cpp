@@ -545,8 +545,9 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
                           ? nullptr
                           : context->pointer_modality ? context->hovered
                                                       : context->focused;
-    if (candidate == nullptr || candidate->tooltip_text.empty() ||
-        candidate->tooltip_layout == nullptr)
+    if (candidate == nullptr ||
+        (!plainroot::ui::widgets::overflow_tooltip_needed(candidate) &&
+         (candidate->tooltip_text.empty() || candidate->tooltip_layout == nullptr)))
       candidate = nullptr;
     if (candidate != context->tooltip_target) {
       redraw = redraw || context->tooltip_visible != nullptr;
@@ -562,7 +563,7 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
         context->tooltip_visible = context->tooltip_target;
         redraw = true;
       }
-    } else {
+    } else if (context->tooltip_show_at != std::chrono::steady_clock::time_point::max()) {
       active = true;
     }
   } else if (context->tooltip_visible != nullptr) {

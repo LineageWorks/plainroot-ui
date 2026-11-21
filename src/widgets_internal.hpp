@@ -328,6 +328,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_layout* ellipsis_layout = nullptr;
   const plainroot_render_text_layout* ellipsis_source_layout = nullptr;
   float ellipsis_width = -1.0F;
+  bool overflow_tooltip = false;
   plainroot_render_text_layout* placeholder_layout = nullptr;
   plainroot_render_text_layout* display_layout = nullptr;
   plainroot_render_text_layout* form_error_layout = nullptr;
@@ -516,6 +517,8 @@ struct plainroot_ui_context {
   plainroot_ui_widget* menu_focus_before = nullptr;
   plainroot_ui_widget* tooltip_target = nullptr;
   plainroot_ui_widget* tooltip_visible = nullptr;
+  plainroot_ui_overflow_tooltip_fn overflow_tooltip_callback = nullptr;
+  void* overflow_tooltip_data = nullptr;
   std::chrono::steady_clock::time_point tooltip_show_at{};
   bool pointer_modality = false;
   bool tab_navigation_pending = false;
@@ -654,6 +657,7 @@ plainroot_ui_result_v1 make_text_layout(
     uint32_t shaping_context_item_offset = 0,
     bool shaping_context_is_complete_paragraph = false,
     bool use_shaping_context_for_bidi = false);
+bool overflow_tooltip_needed(const plainroot_ui_widget* widget);
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width);
 

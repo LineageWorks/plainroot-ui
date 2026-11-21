@@ -1721,6 +1721,10 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_LABEL) {
     if (!emit_label_text(context, widget, commands)) return false;
+    if (context->focused == widget && !context->pointer_modality &&
+        plainroot::ui::widgets::overflow_tooltip_needed(widget) &&
+        !emit_button_focus_ring(context, commands, widget->bounds, 4.0F, 2.0F))
+      return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_ICON) {
     const float x_offset = std::max(
         0.0F, (widget->bounds.width - widget->text_metrics.advance_x) * 0.5F);
@@ -2760,6 +2764,7 @@ bool emit_open_menu_popup(plainroot_ui_context* context,
 bool emit_context_tooltip(plainroot_ui_context* context,
                           plainroot_render_command_list_v2* commands) {
   auto* widget = context->tooltip_visible;
+  if (plainroot::ui::widgets::overflow_tooltip_needed(widget)) return true;
   if (widget == nullptr || widget->tooltip_layout == nullptr ||
       widget->tooltip_text.empty())
     return true;
@@ -2940,6 +2945,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v2(
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (!emit_context_tooltip(context, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (context->overflow_tooltip_callback != nullptr) {
+      const auto* visible = context->tooltip_visible;
+      if (!plainroot::ui::widgets::overflow_tooltip_needed(visible)) visible = nullptr;
+      const auto* target = context->pointer_modality && context->open_menu == nullptr
+          ? context->hovered : nullptr;
+      if (!plainroot::ui::widgets::overflow_tooltip_needed(target)) target = nullptr;
+      const auto* label = visible == nullptr ? target : visible;
+      context->overflow_tooltip_callback(context->overflow_tooltip_data, label,
+          visible == nullptr ? nullptr : visible->text.data(),
+          visible == nullptr ? 0U : static_cast<uint32_t>(visible->text.size()),
+          context->pointer_modality ? 1U : 0U);
+    }
     return PLAINROOT_UI_RESULT_OK;
   } catch (...) {
     return PLAINROOT_UI_RESULT_INTERNAL_ERROR;

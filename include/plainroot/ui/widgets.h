@@ -865,6 +865,23 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_label_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     uint32_t text_color_role, float flex_weight);
+/* A label with this option can receive focus while truncated. The context
+ * reports a delayed tooltip on hover or keyboard focus to the host, which
+ * can present the complete text outside the UI surface. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_label_set_overflow_tooltip_v1(plainroot_ui_widget *label,
+                                           uint32_t enabled);
+/* The host receives the current tooltip during successful command emission.
+ * A null label clears it. A label with null text is a pointer target still
+ * in its hover delay. Arguments are borrowed for the callback. Schedule
+ * native surface changes after emission returns. */
+typedef void (*plainroot_ui_overflow_tooltip_fn)(
+    void *user_data, const plainroot_ui_widget *label, const char *utf8,
+    uint32_t utf8_length, uint32_t pointer_triggered);
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_context_set_overflow_tooltip_callback_v1(
+    plainroot_ui_context *context, plainroot_ui_overflow_tooltip_fn callback,
+    void *user_data);
 typedef enum plainroot_ui_label_typography_v1 {
   PLAINROOT_UI_LABEL_BODY = 1,
   /* Kept at value 2 for source and binary compatibility. */

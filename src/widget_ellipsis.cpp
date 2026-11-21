@@ -5,6 +5,13 @@
 
 namespace plainroot::ui::widgets {
 
+bool overflow_tooltip_needed(const plainroot_ui_widget* widget) {
+  return widget != nullptr && widget->overflow_tooltip &&
+         widget->owner->overflow_tooltip_callback != nullptr &&
+         widget->bounds.width > 0.0F &&
+         widget->text_metrics.advance_x > widget->bounds.width;
+}
+
 plainroot_ui_result_v1 update_label_ellipsis_internal(
     plainroot_ui_widget* widget, float available_width) {
   if (widget == nullptr ||
@@ -25,6 +32,10 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
   widget->ellipsis_layout = nullptr;
   widget->ellipsis_source_layout = widget->text_layout;
   widget->ellipsis_width = available_width;
+  if (widget->overflow_tooltip) {
+    widget->owner->tooltip_refresh_pending = true;
+    widget->owner->has_active_animations = true;
+  }
   if (widget->text_layout == nullptr || widget->text.empty() ||
       available_width <= 0.0F ||
       widget->text_metrics.advance_x <= available_width)
@@ -87,3 +98,27 @@ plainroot_ui_result_v1 update_label_ellipsis_internal(
 }
 
 } // namespace plainroot::ui::widgets
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_label_set_overflow_tooltip_v1(
+    plainroot_ui_widget* label, uint32_t enabled) {
+  if (label == nullptr || label->role != PLAINROOT_UI_WIDGET_LABEL || enabled > 1)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  label->overflow_tooltip = enabled != 0;
+  label->owner->tooltip_refresh_pending = true;
+  label->owner->has_active_animations = true;
+  plainroot::ui::widgets::mark_dirty(label->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_context_set_overflow_tooltip_callback_v1(
+    plainroot_ui_context* context, plainroot_ui_overflow_tooltip_fn callback,
+    void* user_data) {
+  if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  context->overflow_tooltip_callback = callback;
+  context->overflow_tooltip_data = user_data;
+  context->tooltip_refresh_pending = true;
+  context->has_active_animations = true;
+  plainroot::ui::widgets::mark_dirty(context);
+  return PLAINROOT_UI_RESULT_OK;
+}

@@ -34,6 +34,7 @@ plainroot_ui_widget* modal_dropdown_option_at(plainroot_ui_context* context,
 bool focusable(const plainroot_ui_widget* widget) {
   return widget != nullptr &&
          (widget->input_callback != nullptr ||
+          plainroot::ui::widgets::overflow_tooltip_needed(widget) ||
           (widget->role == PLAINROOT_UI_WIDGET_TABLE &&
            widget->table_sort_changed != nullptr) ||
           widget->text_input_callback != nullptr ||
@@ -995,8 +996,9 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        key == PLAINROOT_UI_KEY_SELECT_ALL))
     return true;
   if (key == PLAINROOT_UI_KEY_ESCAPE)
-    return context->modal_root != nullptr &&
-           context->modal_options.dismiss_on_escape != 0;
+    return plainroot::ui::widgets::overflow_tooltip_needed(context->tooltip_visible) ||
+           (context->modal_root != nullptr &&
+            context->modal_options.dismiss_on_escape != 0);
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_CONTAINER &&
       (focused->input_callback != nullptr ||
        focused->text_input_callback != nullptr))
@@ -1984,6 +1986,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (event->key == PLAINROOT_UI_KEY_ESCAPE) {
+          if (plainroot::ui::widgets::overflow_tooltip_needed(context->tooltip_visible)) {
+            context->tooltip_visible = nullptr;
+            context->tooltip_show_at = std::chrono::steady_clock::time_point::max();
+            context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT;
+            plainroot::ui::widgets::mark_dirty(context);
+            return PLAINROOT_UI_RESULT_OK;
+          }
           if (context->modal_root != nullptr &&
               context->modal_options.dismiss_on_escape != 0)
             return plainroot::ui::widgets::dismiss_modal(

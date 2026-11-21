@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.34.4',
+  version: '0.34.5',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',

@@ -1157,6 +1157,12 @@ plainroot_ui_menu_radio_item_get_selected_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_menu_radio_item_set_selected_v1(
     plainroot_ui_widget *item, uint32_t selected);
+/* A checked menu item toggles independently and reports its state to
+ * accessibility. Activating it closes the menu and invokes the callback. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_check_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t checked, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_menu_separator_create_v1(
     plainroot_ui_context *context, float flex_weight);
 /* A submenu is another detached menu. The parent item must already belong to

@@ -1793,7 +1793,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
        widget->role == PLAINROOT_UI_WIDGET_SWITCH ||
        (widget->role == PLAINROOT_UI_WIDGET_CHIP &&
         widget->chip_type == PLAINROOT_UI_CHIP_FILTER) ||
-       widget->toggle_icon_button) && widget->checked)
+       widget->toggle_icon_button || widget->menu_item_check) && widget->checked)
     information->state |= PLAINROOT_UI_WIDGET_STATE_CHECKED;
   if (widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
       !widget->form_error.empty())

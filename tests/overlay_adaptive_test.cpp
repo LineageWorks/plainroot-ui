@@ -36,6 +36,53 @@ bool disable_motion(plainroot_ui_context* context) {
          PLAINROOT_UI_RESULT_OK;
 }
 
+bool check_menu_toggle(uint32_t direction) {
+  Context context(direction);
+  if (!context || !disable_motion(context.get())) return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* menu = plainroot_ui_menu_create_v1(ui, nullptr, 0);
+  unsigned calls = 0;
+  auto* item = plainroot_ui_menu_check_item_create_v1(ui, "Enabled", 7, 1, 0,
+      [](void* data, plainroot_ui_widget*) { ++*static_cast<unsigned*>(data); }, &calls);
+  auto* other = plainroot_ui_menu_check_item_create_v1(
+      ui, "Also enabled", 12, 1, 0, nullptr, nullptr);
+  if (!add(menu, item) || !add(menu, other) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_open_v1(menu, 1) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 844))
+    return false;
+  const auto checked = [](plainroot_ui_widget* widget) {
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return plainroot_ui_widget_accessibility_v1(widget, &info) == PLAINROOT_UI_RESULT_OK &&
+           (info.state & PLAINROOT_UI_WIDGET_STATE_CHECKED) != 0;
+  };
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (commands == nullptr) return false;
+  const bool emitted = plainroot_ui_context_emit_v1(ui, commands) == PLAINROOT_UI_RESULT_OK;
+  unsigned marks = 0;
+  for (size_t i = 0; emitted && i < plainroot_render_command_list_v2_count(commands); ++i) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (plainroot_render_command_list_v2_get(commands, i, &command) &&
+        command.base.type == PLAINROOT_RENDER_COMMAND_POLYLINE)
+      ++marks;
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  if (!require(emitted && marks == 2 && checked(item) && checked(other),
+               "checked menu items draw marks and expose checked state"))
+    return false;
+  const auto press = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
+  const auto release = event(PLAINROOT_UI_EVENT_KEY_UP, 0, 0, PLAINROOT_UI_KEY_ENTER);
+  uint32_t open = 1;
+  return require(plainroot_ui_context_handle_event_v1(ui, &press) == PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_context_handle_event_v1(ui, &release) == PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_menu_get_open_v1(menu, &open) == PLAINROOT_UI_RESULT_OK &&
+                     open == 0 && calls == 1 && !checked(item) && checked(other),
+                 "Enter independently toggles the focused check item and dismisses its menu");
+}
+
 bool check_menu_size(float width, float height, uint32_t direction) {
   Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
   if (!require(static_cast<bool>(context) && disable_motion(context.get()),
@@ -390,7 +437,8 @@ int main() {
 
   for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
                                PLAINROOT_UI_TEXT_RTL}) {
-    if (!check_anchored_menu_flips_at_logical_edge(direction)) return 1;
+    if (!check_menu_toggle(direction) ||
+        !check_anchored_menu_flips_at_logical_edge(direction)) return 1;
   }
 
   for (const auto& viewport :

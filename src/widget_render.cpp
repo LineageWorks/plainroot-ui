@@ -134,6 +134,28 @@ bool emit_menu_chevron(plainroot_ui_context* context,
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_menu_checkmark(plainroot_ui_context* context,
+                         plainroot_render_command_list_v2* commands,
+                         float x, float y, bool enabled) {
+  if (active_clip_is_empty(context)) return true;
+  plainroot_render_command_v1 common{};
+  common.struct_size = sizeof(common);
+  common.x = x - 6.0F;
+  common.y = y - 5.0F;
+  common.width = 12.0F;
+  common.height = 10.0F;
+  auto color = context->semantic_colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3];
+  if (!enabled) color[3] *= 0.38F;
+  const std::array<plainroot::render::PolylinePoint, 3> points{
+      {{1.0F, 5.0F, color}, {4.5F, 8.5F, color}, {11.0F, 1.5F, color}}};
+  plainroot_render_command_v2 command{};
+  std::vector<double> packed_points;
+  if (!plainroot::render::make_polyline(common, 2.0F, points, &command, packed_points))
+    return false;
+  apply_active_clip(context, command);
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_style_border(plainroot_ui_context* context,
                        plainroot_render_command_list_v2* commands,
                        const plainroot_ui_widget* widget,
@@ -2218,13 +2240,15 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                widget_corner_radius(widget)))
         return false;
     }
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float center_x = rtl ? widget->bounds.x + widget->bounds.width - 20.0F
+                               : widget->bounds.x + 20.0F;
+    const float center_y = widget->bounds.y + widget->bounds.height * 0.5F;
+    if (widget->menu_item_check && widget->checked &&
+        !emit_menu_checkmark(context, commands, center_x, center_y, widget->enabled))
+      return false;
     if (widget->menu_item_radio) {
-      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
-                       PLAINROOT_UI_TEXT_RTL;
-      const float center_x = rtl
-          ? widget->bounds.x + widget->bounds.width - 20.0F
-          : widget->bounds.x + 20.0F;
-      const float center_y = widget->bounds.y + widget->bounds.height * 0.5F;
       const plainroot_ui_rect_v1 outer{
           sizeof(outer), center_x - 8.0F, center_y - 8.0F, 16.0F, 16.0F};
       if (!emit_rectangle(context, commands,
@@ -2252,10 +2276,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
             widget->enabled ? 1.0F : 0.38F))
       return false;
     if (widget->menu_submenu != nullptr &&
-        !emit_menu_chevron(
-            context, commands, widget,
-            plainroot::ui::widgets::text_direction_internal(widget) ==
-                PLAINROOT_UI_TEXT_RTL))
+        !emit_menu_chevron(context, commands, widget, rtl))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR) {
     plainroot_ui_rect_v1 line{sizeof(line), widget->bounds.x + 8.0F,

@@ -753,6 +753,11 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
     }
     if (widget->menu_item_radio)
       plainroot::ui::widgets::set_menu_radio_selection_internal(widget, true);
+    if (widget->menu_item_check) {
+      widget->checked = !widget->checked;
+      plainroot::ui::widgets::queue_accessibility_change_internal(
+          context, widget->accessibility_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE);
+    }
     auto callback = widget->callback;
     void* user_data = widget->callback_data;
     plainroot::ui::widgets::menu_close_internal(context, true);

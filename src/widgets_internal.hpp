@@ -381,6 +381,7 @@ struct plainroot_ui_widget {
   bool menu_open = false;
   bool menu_has_pointer_position = false;
   bool menu_item_radio = false;
+  bool menu_item_check = false;
   bool menu_item_selected = false;
   float menu_pointer_x = 0.0F;
   float menu_pointer_y = 0.0F;

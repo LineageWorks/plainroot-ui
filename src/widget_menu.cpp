@@ -166,6 +166,21 @@ extern "C" plainroot_ui_widget *plainroot_ui_menu_item_create_v1(
 }
 
 extern "C" plainroot_ui_widget *
+plainroot_ui_menu_check_item_create_v1(
+    plainroot_ui_context *context, const char *label_utf8,
+    uint32_t label_length, uint32_t checked, float flex_weight,
+    plainroot_ui_button_activated_fn activated, void *user_data) {
+  if (checked > 1) return nullptr;
+  auto *item = plainroot_ui_menu_item_create_v1(
+      context, label_utf8, label_length, flex_weight, activated, user_data);
+  if (item == nullptr) return nullptr;
+  item->menu_item_check = true;
+  item->checked = checked != 0;
+  item->padding_left = 40.0F;
+  return item;
+}
+
+extern "C" plainroot_ui_widget *
 plainroot_ui_menu_radio_item_create_v1(
     plainroot_ui_context *context, const char *label_utf8,
     uint32_t label_length, uint32_t selected, float flex_weight,

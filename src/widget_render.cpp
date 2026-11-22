@@ -1385,7 +1385,8 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         widget, 0, 12.0F);
     const float pad_right = plainroot::ui::widgets::styled_padding_internal(
         widget, 2, 12.0F);
-    const float leading = selected ? 26.0F : 0.0F;
+    const bool show_check = selected && widget->chip_check_layout != nullptr;
+    const float leading = show_check ? 26.0F : 0.0F;
     const float trailing = input ? 28.0F : 0.0F;
     const float text_inset = (rtl ? pad_right : pad_left) + leading + outer;
     const bool previous_has_clip = context->has_active_clip;
@@ -1419,7 +1420,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     context->active_clip = previous_clip;
     if (!text_emitted)
       return false;
-    if (selected && widget->chip_check_layout != nullptr) {
+    if (show_check) {
       const float check_inset = (rtl ? pad_right : pad_left) + outer;
       if (!emit_text_layout(context, widget, commands,
                             PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3,

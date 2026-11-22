@@ -926,6 +926,14 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_chip_create_v1(
     plainroot_ui_context *context, uint32_t type, const char *label_utf8,
     uint32_t label_length, uint32_t selected, float flex_weight,
     plainroot_ui_button_activated_fn activated, void *user_data);
+/* V2 lets filter chips omit the selected checkmark and its layout space.
+ * show_selection_indicator must be 0 for assist and suggestion chips.
+ * Selection still controls styling, input, and accessibility state. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_chip_create_v2(
+    plainroot_ui_context *context, uint32_t type, const char *label_utf8,
+    uint32_t label_length, uint32_t selected, uint32_t show_selection_indicator,
+    float flex_weight, plainroot_ui_button_activated_fn activated,
+    void *user_data);
 /* Input chips represent committed values. Clicking their trailing close
  * target or activating a focused chip with Enter, Space, Backspace, or Delete
  * invokes `removed`. The callback requests removal; the consumer updates its

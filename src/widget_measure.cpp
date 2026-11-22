@@ -421,7 +421,8 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget, 2, horizontal_padding);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, vertical_padding);
-    const float chip_leading = chip && widget->checked ? 26.0F : 0.0F;
+    const float chip_leading =
+        chip && widget->checked && widget->chip_check_layout != nullptr ? 26.0F : 0.0F;
     const float chip_trailing =
         chip && widget->chip_type == PLAINROOT_UI_CHIP_INPUT ? 28.0F : 0.0F;
     const float text_width = chip

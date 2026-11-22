@@ -82,9 +82,19 @@ extern "C" plainroot_ui_widget *plainroot_ui_chip_create_v1(
     plainroot_ui_context *context, uint32_t type, const char *label_utf8,
     uint32_t label_length, uint32_t selected, float flex_weight,
     plainroot_ui_button_activated_fn activated, void *user_data) {
+  return plainroot_ui_chip_create_v2(
+      context, type, label_utf8, label_length, selected,
+      type == PLAINROOT_UI_CHIP_FILTER, flex_weight, activated, user_data);
+}
+
+extern "C" plainroot_ui_widget *plainroot_ui_chip_create_v2(
+    plainroot_ui_context *context, uint32_t type, const char *label_utf8,
+    uint32_t label_length, uint32_t selected, uint32_t show_selection_indicator,
+    float flex_weight, plainroot_ui_button_activated_fn activated,
+    void *user_data) {
   if (context == nullptr || !valid_chip_type(type) || label_utf8 == nullptr ||
-      label_length == 0 || selected > 1 ||
-      (type != PLAINROOT_UI_CHIP_FILTER && selected != 0) ||
+      label_length == 0 || selected > 1 || show_selection_indicator > 1 ||
+      (type != PLAINROOT_UI_CHIP_FILTER && (selected != 0 || show_selection_indicator != 0)) ||
       !std::isfinite(flex_weight) || flex_weight < 0.0F)
     return nullptr;
   try {
@@ -102,7 +112,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_chip_create_v1(
             chip, std::string(label_utf8, label_length)) !=
         PLAINROOT_UI_RESULT_OK)
       return nullptr;
-    if (type == PLAINROOT_UI_CHIP_FILTER && !create_check_layout(context, chip))
+    if (show_selection_indicator && !create_check_layout(context, chip))
       return nullptr;
     return chip;
   } catch (...) {

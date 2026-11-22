@@ -12,7 +12,9 @@ struct RenderDestruction {
 
 struct DismissDestruction {
   plainroot_ui_widget* target = nullptr;
+  plainroot_ui_widget* separate_target = nullptr;
   plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  plainroot_ui_result_v1 separate_result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
   uint32_t calls = 0;
 };
 
@@ -29,6 +31,7 @@ void destroy_during_dismiss(void* data, uint32_t) {
   auto* state = static_cast<DismissDestruction*>(data);
   ++state->calls;
   state->result = plainroot_ui_widget_destroy_subtree_v1(state->target);
+  state->separate_result = plainroot_ui_widget_destroy_subtree_v1(state->separate_target);
 }
 
 bool overlay_surface_is_optional() {
@@ -94,11 +97,15 @@ int main() {
       !layout(ui, 0.0F, 0.0F, 320.0F, 180.0F))
     return 1;
 
+  auto* temporary = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* temporary_label = plainroot_ui_label_create_v1(
+      ui, "Temporary", 9, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  if (!add(root, temporary) || !add(temporary, temporary_label)) return 1;
   auto* modal = plainroot_ui_box_create_v1(
       ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 0.0F);
   auto* modal_label = plainroot_ui_label_create_v1(
       ui, "Modal", 5, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
-  DismissDestruction modal_destruction{modal};
+  DismissDestruction modal_destruction{modal, temporary};
   plainroot_ui_modal_options_v1 modal_options{};
   modal_options.struct_size = sizeof(modal_options);
   modal_options.dismiss_on_escape = 1;
@@ -115,14 +122,19 @@ int main() {
   auto escape = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0,
                       PLAINROOT_UI_KEY_ESCAPE);
   uint8_t has_modal = 0;
+  size_t remaining_children = 0;
   if (!require(plainroot_ui_context_handle_event_v1(ui, &escape) ==
                        PLAINROOT_UI_RESULT_OK &&
                    modal_destruction.calls == 1 &&
                    modal_destruction.result == PLAINROOT_UI_RESULT_OK &&
+                   modal_destruction.separate_result == PLAINROOT_UI_RESULT_OK &&
                    plainroot_ui_context_has_modal_v1(ui, &has_modal) ==
                        PLAINROOT_UI_RESULT_OK &&
                    has_modal == 0,
-               "defers modal subtree destruction through event dismissal") ||
+               "defers both subtree destructions through modal dismissal") ||
+      !require(plainroot_ui_widget_accessibility_child_count_v1(root, &remaining_children) ==
+                       PLAINROOT_UI_RESULT_OK && remaining_children == 1,
+               "detaches each destroyed subtree from its parent") ||
       !layout(ui, 0.0F, 0.0F, 320.0F, 180.0F))
     return 1;
 

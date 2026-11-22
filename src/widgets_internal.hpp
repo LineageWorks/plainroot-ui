@@ -303,6 +303,7 @@ struct plainroot_ui_widget {
   uint64_t tree_action_id = 0;
   std::shared_ptr<plainroot_ui_tree_state> tree_state;
   bool pending_destroy = false;
+  bool destroying = false;
   std::string text;
   std::string tooltip_text;
   std::string tooltip_supporting_text;

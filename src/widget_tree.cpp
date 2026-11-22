@@ -33,12 +33,12 @@ bool modal_intersects_subtree(const plainroot_ui_context* context,
 
 void mark_destroy_subtree(plainroot_ui_widget* root) noexcept {
   if (root == nullptr) return;
-  root->pending_destroy = true;
+  root->destroying = true;
   for (auto* child : root->children) mark_destroy_subtree(child);
 }
 
 void clear_if_destroyed(plainroot_ui_widget*& widget) noexcept {
-  if (widget != nullptr && widget->pending_destroy) widget = nullptr;
+  if (widget != nullptr && widget->destroying) widget = nullptr;
 }
 
 void destroy_subtree_now(plainroot_ui_context* context,
@@ -48,9 +48,10 @@ void destroy_subtree_now(plainroot_ui_context* context,
     return;
 
   const uint64_t removed_node_id = root->accessibility_id;
+  // Other queued subtrees retain their nodes until their own detach pass.
   mark_destroy_subtree(root);
   const auto destroyed = [](const plainroot_ui_widget* widget) {
-    return widget != nullptr && widget->pending_destroy;
+    return widget != nullptr && widget->destroying;
   };
 
   for (auto& owned : context->widgets) {

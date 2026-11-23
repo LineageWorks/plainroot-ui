@@ -501,13 +501,14 @@ plainroot_ui_natural_size natural_content_size_internal(
           widget, 0, horizontal_padding);
       const float pad_right = plainroot::ui::widgets::styled_padding_internal(
           widget, 2, horizontal_padding);
-      const float icon_width = widget->navigation_drawer_icon_layout == nullptr
+      const float icon_width = widget->leading_icon_layout == nullptr
           ? 0.0F : 24.0F + 12.0F;
       return {widget->text_metrics.advance_x + pad_left + pad_right + icon_width,
               std::max(56.0F, text_height + 16.0F)};
     }
+    const bool has_icon = widget->leading_icon_layout != nullptr;
     const float horizontal_padding = plainroot::ui::widgets::spacing_token_internal(
-        widget->owner, PLAINROOT_UI_SPACE_4);
+        widget->owner, has_icon ? PLAINROOT_UI_SPACE_2 : PLAINROOT_UI_SPACE_4);
     const float vertical_padding = plainroot::ui::widgets::spacing_token_internal(
         widget->owner, PLAINROOT_UI_SPACE_3);
     const float pad_left = plainroot::ui::widgets::styled_padding_internal(
@@ -518,8 +519,11 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget, 2, horizontal_padding);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, vertical_padding);
-    return {widget->text_metrics.advance_x + pad_left + pad_right,
-            std::max(plainroot::ui::material::kListItemHeight,
+    const float icon_width = has_icon ? widget->leading_icon_metrics.advance_x +
+                                           horizontal_padding : 0.0F;
+    return {widget->text_metrics.advance_x + pad_left + pad_right + icon_width,
+            std::max(has_icon ? plainroot::ui::material::kIconButtonSize
+                              : plainroot::ui::material::kListItemHeight,
                      text_height + pad_top + pad_bottom)};
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SLIDER)

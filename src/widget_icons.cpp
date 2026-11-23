@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "material_metrics.hpp"
 
 #include <cmath>
 
@@ -31,6 +32,8 @@ uint32_t icon_codepoint(uint32_t icon) {
     case PLAINROOT_UI_ICON_END_PANEL: return 0xf704;
     case PLAINROOT_UI_ICON_ARROW_UP: return 0xe5d8;
     case PLAINROOT_UI_ICON_ARROW_DOWN: return 0xe5db;
+    case PLAINROOT_UI_ICON_VISIBILITY: return 0xe8f4;
+    case PLAINROOT_UI_ICON_CODE: return 0xe86f;
     default: return 0;
   }
 }
@@ -245,11 +248,25 @@ extern "C" plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v2(
   auto* widget = plainroot_ui_navigation_drawer_item_create_v1(
       context, label_utf8, label_length, value, flex_weight);
   if (widget == nullptr || icon == 0) return widget;
-  widget->navigation_drawer_icon = icon;
-  widget->navigation_drawer_icon_layout = create_icon_layout(
-      context, icon, 24.0F, &widget->navigation_drawer_icon_metrics);
-  if (widget->navigation_drawer_icon_layout == nullptr) return nullptr;
+  widget->leading_icon_layout = create_icon_layout(
+      context, icon, 24.0F, &widget->leading_icon_metrics);
+  if (widget->leading_icon_layout == nullptr) return nullptr;
   return widget;
+}
+
+extern "C" plainroot_ui_widget* plainroot_ui_button_group_option_create_v2(
+    plainroot_ui_context* context, const char* label_utf8,
+    uint32_t label_length, int32_t value, uint32_t icon, float flex_weight) {
+  if (icon != 0 && (icon_codepoint(icon) == 0 || label_length == 0)) return nullptr;
+  auto* option = plainroot_ui_button_group_option_create_v1(
+      context, label_utf8, label_length, value, flex_weight);
+  if (option == nullptr || icon == 0) return option;
+  option->leading_icon_layout = create_icon_layout(
+      context, icon, plainroot::ui::material::kButtonGroupIconSize,
+      &option->leading_icon_metrics);
+  if (option->leading_icon_layout != nullptr) return option;
+  (void)plainroot_ui_widget_destroy_subtree_v1(option);
+  return nullptr;
 }
 
 extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(

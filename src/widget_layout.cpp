@@ -205,7 +205,9 @@ void stage_wrap(plainroot_ui_widget* widget, const plainroot_ui_rect_v1& bounds,
       has_child = false;
     }
     if (has_child) row_width += column_gap;
-    const float child_x = bounds.x + (rtl ? bounds.width - row_width - width : row_width);
+    const float logical_x = widget->toolbar_end_slot && child == widget->children.back()
+        ? bounds.width - width : row_width;
+    const float child_x = bounds.x + (rtl ? bounds.width - logical_x - width : logical_x);
     plainroot::ui::widgets::stage_layout_internal(child,
         child_rect(child_x, y, width,
                    std::min(height, std::max(0.0F,

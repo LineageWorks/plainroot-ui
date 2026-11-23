@@ -2240,13 +2240,22 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                widget_corner_radius(widget))) {
       return false;
     }
-    if (!emit_text(context, widget, commands,
-                   selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                             : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
-                   plainroot::ui::widgets::styled_padding_internal(
-                       widget, 0,
-                       plainroot::ui::widgets::spacing_token_internal(
-                           context, PLAINROOT_UI_SPACE_4)), true))
+    const uint32_t foreground = selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                                         : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+    const bool has_icon = widget->leading_icon_layout != nullptr;
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float spacing = plainroot::ui::widgets::spacing_token_internal(
+        context, has_icon ? PLAINROOT_UI_SPACE_2 : PLAINROOT_UI_SPACE_4);
+    const float padding = plainroot::ui::widgets::styled_padding_internal(
+        widget, has_icon && rtl ? 2 : 0, spacing);
+    const float label_offset = has_icon
+        ? widget->leading_icon_metrics.advance_x + spacing : 0.0F;
+    if (has_icon && !emit_text_layout(context, widget, commands, foreground,
+                            widget->leading_icon_layout, widget->leading_icon_metrics,
+                            padding, true))
+      return false;
+    if (!emit_text(context, widget, commands, foreground, padding + label_offset, true))
       return false;
   } else if (widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM) {
     const bool hovered = context->hovered == widget;
@@ -2365,10 +2374,10 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     const float drawer_padding = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, 16.0F);
     if (compact_navigation) {
-      if (widget->navigation_drawer_icon_layout != nullptr &&
+      if (widget->leading_icon_layout != nullptr &&
           !emit_text_layout(context, widget, commands, foreground,
-                            widget->navigation_drawer_icon_layout,
-                            widget->navigation_drawer_icon_metrics,
+                            widget->leading_icon_layout,
+                            widget->leading_icon_metrics,
                             (widget->bounds.width - 24.0F) * 0.5F, false,
                             1.0F, -16.0F))
         return false;
@@ -2397,12 +2406,12 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       if (!emitted_label) return false;
       return true;
     }
-    const float label_offset = widget->navigation_drawer_icon_layout != nullptr
+    const float label_offset = widget->leading_icon_layout != nullptr
         ? drawer_padding + 36.0F : drawer_padding;
-    if (widget->navigation_drawer_icon_layout != nullptr &&
+    if (widget->leading_icon_layout != nullptr &&
         !emit_text_layout(context, widget, commands, foreground,
-                          widget->navigation_drawer_icon_layout,
-                          widget->navigation_drawer_icon_metrics,
+                          widget->leading_icon_layout,
+                          widget->leading_icon_metrics,
                           drawer_padding, true))
       return false;
     if (!emit_text(context, widget, commands, foreground,

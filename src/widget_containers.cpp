@@ -146,6 +146,16 @@ extern "C" plainroot_ui_widget* plainroot_ui_toolbar_create_v1(
   return widget;
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_toolbar_set_end_slot_v1(
+    plainroot_ui_widget* toolbar, uint32_t enabled) {
+  if (toolbar == nullptr || toolbar->role != PLAINROOT_UI_WIDGET_TOOLBAR ||
+      enabled > 1)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  toolbar->toolbar_end_slot = enabled != 0;
+  plainroot::ui::widgets::mark_dirty(toolbar->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_split_pane_create_v1(
     plainroot_ui_context* context, uint32_t axis, float ratio,
     float first_minimum, float second_minimum, float divider_size,

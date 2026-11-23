@@ -262,6 +262,8 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_END_PANEL = 23,
   PLAINROOT_UI_ICON_ARROW_UP = 24,
   PLAINROOT_UI_ICON_ARROW_DOWN = 25,
+  PLAINROOT_UI_ICON_VISIBILITY = 26,
+  PLAINROOT_UI_ICON_CODE = 27,
 } plainroot_ui_icon_v1;
 
 typedef enum plainroot_ui_fab_size_v1 {
@@ -817,6 +819,10 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_wrap_create_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_toolbar_create_v1(
     plainroot_ui_context *context, const char *accessible_name_utf8,
     uint32_t accessible_name_length, float flex_weight);
+/* Align the final child to the logical end of its row. Add a container as
+ * the final child to keep multiple trailing controls together when wrapping. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_toolbar_set_end_slot_v1(
+    plainroot_ui_widget *toolbar, uint32_t enabled);
 /* Split pane has two children and a keyboard- and pointer-adjustable divider.
  * Ratio is the requested first-child share after the divider. A horizontal
  * pane places the first child at logical start (right in RTL). Each pane's
@@ -1101,6 +1107,11 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_group_create_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_group_option_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     int32_t value, float flex_weight);
+/* V2 can put a decorative Material Symbols icon before the label. Pass zero
+ * for the V1 text-only appearance. The label names the entire option. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_group_option_create_v2(
+    plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
+    int32_t value, uint32_t icon, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_group_get_value_v1(
     const plainroot_ui_widget *group, int32_t *value, uint32_t *has_value);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_group_set_value_v1(
@@ -1391,7 +1402,8 @@ typedef struct plainroot_ui_responsive_rule_v1 {
 } plainroot_ui_responsive_rule_v1;
 
 /* View switchers retain several child trees and expose only the active child
- * to layout, rendering, input, and focus traversal. Indices are zero-based. */
+ * to layout, rendering, input, focus, and accessibility traversal. Indices
+ * are zero-based. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_view_switcher_create_v1(
     plainroot_ui_context *context, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_view_switcher_get_active_v1(

@@ -1594,7 +1594,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
   if (widget == nullptr || child_count == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (widget->responsive_view_enabled) {
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     const bool active_branch_visible =
         widget->active_index < widget->children.size() &&
         widget->children[widget->active_index]->presence_visible &&
@@ -1642,7 +1642,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   if (widget == nullptr || child == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (widget->responsive_view_enabled) {
+  if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     if (index != 0 || widget->active_index >= widget->children.size())
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     if (!widget->children[widget->active_index]->presence_visible ||

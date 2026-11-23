@@ -179,6 +179,7 @@ struct plainroot_ui_widget {
   float padding_bottom = 0.0F;
   float column_spacing = 0.0F;
   float row_spacing = 0.0F;
+  bool toolbar_end_slot = false;
   float grid_min_column_width = 0.0F;
   float split_ratio = 0.5F;
   float split_first_minimum = 0.0F;
@@ -290,9 +291,8 @@ struct plainroot_ui_widget {
   bool navigation_drawer = false;
   bool navigation_drawer_compact = false;
   bool navigation_drawer_item = false;
-  uint32_t navigation_drawer_icon = 0;
-  plainroot_render_text_layout* navigation_drawer_icon_layout = nullptr;
-  plainroot_render_text_metrics_v1 navigation_drawer_icon_metrics{};
+  plainroot_render_text_layout* leading_icon_layout = nullptr;
+  plainroot_render_text_metrics_v1 leading_icon_metrics{};
   bool toggle_icon_button = false;
   bool fab_button = false;
   bool extended_fab = false;
@@ -419,7 +419,7 @@ struct plainroot_ui_widget {
 
   ~plainroot_ui_widget() {
     plainroot_render_text_layout_destroy(text_layout);
-    plainroot_render_text_layout_destroy(navigation_drawer_icon_layout);
+    plainroot_render_text_layout_destroy(leading_icon_layout);
     plainroot_render_text_layout_destroy(ellipsis_layout);
     plainroot_render_text_layout_destroy(placeholder_layout);
     plainroot_render_text_layout_destroy(display_layout);

@@ -115,8 +115,10 @@ Grid placement follows the active layout direction while child and keyboard
 traversal order stays in insertion order. Wrap children follow the inline
 direction and form additional rows within the available width. A toolbar
 groups related controls on a padded Material surface and uses the same
-wrapping behavior. Give the toolbar an accessible name and label its icon
-buttons with their actions. Overlay children
+wrapping behavior. The optional end slot aligns the final child to the logical
+end of its row. Add a container there to keep related controls together. Give
+the toolbar an accessible name and label its icon buttons with their actions.
+Overlay children
 share the container bounds and later children paint above earlier ones. Padding
 and alignment each contain one child. Split panes contain two children and keep
 their requested ratio subject to the configured minimum sizes when space

@@ -140,6 +140,8 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
         switcher->tab_indicator_animating;
   }
   switcher->active_index = index;
+  if (switcher->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER)
+    switcher->owner->accessibility_tree_changed = true;
   if (contains_indeterminate_progress(switcher->children[index]))
     switcher->owner->has_active_animations = true;
   if (switcher->role == PLAINROOT_UI_WIDGET_TABS &&

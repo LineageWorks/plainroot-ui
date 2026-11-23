@@ -45,6 +45,15 @@ bool check_toolbar(plainroot_ui_context* context, bool rtl) {
   if (!require(bounds(buttons.back()).y > bounds(buttons.front()).y,
                "toolbar wraps actions when available width shrinks"))
     return false;
+  if (plainroot_ui_toolbar_set_end_slot_v1(toolbar, 1) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 108, 116))
+    return false;
+  const auto aligned_last = bounds(buttons.back());
+  if (!require(aligned_last.y > bounds(buttons.front()).y &&
+                   (rtl ? near(aligned_last.x, 8)
+                        : near(aligned_last.x + aligned_last.width, 100)),
+               "toolbar keeps its end slot at the logical end even when it wraps"))
+    return false;
 
   plainroot_ui_theme_v1 theme{};
   theme.struct_size = sizeof(theme);

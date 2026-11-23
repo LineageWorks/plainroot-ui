@@ -173,6 +173,7 @@ plainroot_ui_widget* hit_test(plainroot_ui_widget* widget, float x, float y) {
     if (widget->active_index < widget->children.size())
       return hit_test(widget->children[widget->active_index], x, y);
   } else {
+    plainroot::ui::widgets::scroll_unproject_point_internal(widget, x, y);
     for (auto child = widget->children.rbegin();
          child != widget->children.rend(); ++child) {
       if (auto* hit = hit_test(*child, x, y)) return hit;
@@ -227,6 +228,7 @@ plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
         return child;
     }
   } else {
+    plainroot::ui::widgets::scroll_unproject_point_internal(widget, x, y);
     for (auto child = widget->children.rbegin();
          child != widget->children.rend(); ++child) {
       if (auto* hit = hover_test(*child, x, y)) return hit;
@@ -1470,13 +1472,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                      context, event->x, event->y))
           hit = hit_test(context->snackbar_widget, event->x, event->y);
         else hit = hit_test(hit, event->x, event->y);
+        const auto local_event = plainroot::ui::widgets::local_pointer_event_internal(hit, *event);
         if (hit == nullptr || hit->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) {
           context->focused = hit;
           context->focused_link_run = static_cast<size_t>(-1);
           if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
             const auto link =
                 plainroot::ui::widgets::rich_text_link_at_internal(
-                    hit, event->x, event->y);
+                    hit, local_event.x, local_event.y);
             if (link != static_cast<size_t>(-1)) {
               context->focused_link_run = link;
               hit->active_link_run = link;
@@ -1490,25 +1493,25 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           const float horizontal_thumb_width =
               plainroot::ui::widgets::scroll_area_thumb_width_internal(hit);
           if (horizontal_thumb_width > 0.0F &&
-              event->y >= hit->viewport_bounds.y +
+              local_event.y >= hit->viewport_bounds.y +
                               hit->viewport_bounds.height &&
-              event->x >= hit->viewport_bounds.x &&
-              event->x < hit->viewport_bounds.x +
+              local_event.x >= hit->viewport_bounds.x &&
+              local_event.x < hit->viewport_bounds.x +
                              hit->viewport_bounds.width) {
             const float thumb_left =
                 plainroot::ui::widgets::scroll_area_thumb_left_internal(hit);
             context->scroll_drag_widget = hit;
             context->scroll_drag_horizontal = true;
             context->scroll_drag_grab_offset =
-                event->x >= thumb_left &&
-                        event->x <= thumb_left + horizontal_thumb_width
-                    ? event->x - thumb_left : horizontal_thumb_width * 0.5F;
+                local_event.x >= thumb_left &&
+                        local_event.x <= thumb_left + horizontal_thumb_width
+                    ? local_event.x - thumb_left : horizontal_thumb_width * 0.5F;
             plainroot::ui::widgets::scroll_area_set_from_pointer_internal(
-                context, event->x, event->y);
-          } else if ((rtl ? event->x < hit->viewport_bounds.x
-                          : event->x >= hit->viewport_bounds.x +
+                context, local_event.x, local_event.y);
+          } else if ((rtl ? local_event.x < hit->viewport_bounds.x
+                          : local_event.x >= hit->viewport_bounds.x +
                                 hit->viewport_bounds.width) &&
-              event->y < hit->viewport_bounds.y +
+              local_event.y < hit->viewport_bounds.y +
                              hit->viewport_bounds.height &&
               plainroot::ui::widgets::scroll_area_thumb_height_internal(hit) >
                   0.0F) {
@@ -1519,19 +1522,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             context->scroll_drag_widget = hit;
             context->scroll_drag_horizontal = false;
             context->scroll_drag_grab_offset =
-                event->y >= thumb_top && event->y <= thumb_top + thumb_height
-                    ? event->y - thumb_top
+                local_event.y >= thumb_top && local_event.y <= thumb_top + thumb_height
+                    ? local_event.y - thumb_top
                     : thumb_height * 0.5F;
             plainroot::ui::widgets::scroll_area_set_from_pointer_internal(
-                context, event->x, event->y);
+                context, local_event.x, local_event.y);
           }
         }
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
             (plainroot::ui::widgets::text_direction_internal(hit) ==
                      PLAINROOT_UI_TEXT_RTL
-                 ? event->x < hit->bounds.x +
+                 ? local_event.x < hit->bounds.x +
                        plainroot::ui::widgets::kTextAreaScrollBarGutter
-                 : event->x >= hit->bounds.x + hit->bounds.width -
+                 : local_event.x >= hit->bounds.x + hit->bounds.width -
                        plainroot::ui::widgets::kTextAreaScrollBarGutter)) {
           const float thumb_height =
               plainroot::ui::widgets::text_area_thumb_height_internal(hit);
@@ -1541,29 +1544,29 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             context->scroll_drag_widget = hit;
             context->scroll_drag_horizontal = false;
             context->scroll_drag_grab_offset =
-                event->y >= thumb_top && event->y <= thumb_top + thumb_height
-                    ? event->y - thumb_top
+                local_event.y >= thumb_top && local_event.y <= thumb_top + thumb_height
+                    ? local_event.y - thumb_top
                     : thumb_height * 0.5F;
             plainroot::ui::widgets::scroll_area_set_from_pointer_internal(
-                context, event->x, event->y);
+                context, local_event.x, local_event.y);
           }
         }
         context->pressed =
             hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_CHIP &&
                     hit->chip_type == PLAINROOT_UI_CHIP_INPUT &&
                     !plainroot::ui::widgets::input_chip_remove_hit_internal(
-                        hit, event->x, event->y)
+                        hit, local_event.x, local_event.y)
                 ? nullptr
                 : hit;
         context->pressed_link_run =
             hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_RICH_TEXT
                 ? plainroot::ui::widgets::rich_text_link_at_internal(
-                      hit, event->x, event->y)
+                      hit, local_event.x, local_event.y)
                 : static_cast<size_t>(-1);
         context->has_active_animations = true;
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_SPLIT_PANE)
-          set_split_from_pointer(hit, event->x, event->y);
-        set_slider_from_pointer(hit, event->x);
+          set_split_from_pointer(hit, local_event.x, local_event.y);
+        set_slider_from_pointer(hit, local_event.x);
         context->text_selection_dragging =
             context->scroll_drag_widget == nullptr &&
             hit != nullptr &&
@@ -1573,7 +1576,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (context->text_selection_dragging) {
           uint32_t affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
           hit->cursor = hit->selection_anchor =
-              cursor_from_xy(hit, event->x, event->y, &affinity);
+              cursor_from_xy(hit, local_event.x, local_event.y, &affinity);
           hit->cursor_affinity = hit->selection_anchor_affinity = affinity;
           plainroot::ui::widgets::text_area_reset_preferred_x_internal(hit);
           const auto now = std::chrono::steady_clock::now();
@@ -1581,8 +1584,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           const bool is_consecutive_click =
               context->last_text_click_widget == hit &&
               elapsed <= std::chrono::milliseconds(500) &&
-              std::abs(event->x - context->last_text_click_x) <= 8.0F &&
-              std::abs(event->y - context->last_text_click_y) <= 8.0F;
+              std::abs(local_event.x - context->last_text_click_x) <= 8.0F &&
+              std::abs(local_event.y - context->last_text_click_y) <= 8.0F;
           context->text_click_count = is_consecutive_click
               ? context->text_click_count + 1
               : 1;
@@ -1598,7 +1601,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             if (hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
               context->text_drag_line_index =
                   plainroot::ui::widgets::text_area_line_at_y_internal(
-                      hit, event->y);
+                      hit, local_event.y);
               plainroot::ui::widgets::text_area_line_bounds_internal(
                   hit, context->text_drag_line_index,
                   &context->text_drag_line_start,
@@ -1615,8 +1618,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             hit->cursor_affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
           }
           context->last_text_click_widget = hit;
-          context->last_text_click_x = event->x;
-          context->last_text_click_y = event->y;
+          context->last_text_click_x = local_event.x;
+          context->last_text_click_y = local_event.y;
           context->last_text_click_time = now;
         } else {
           context->last_text_click_widget = nullptr;
@@ -1675,6 +1678,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                      context, event->x, event->y))
           hit = hit_test(context->snackbar_widget, event->x, event->y);
         else hit = hit_test(hit, event->x, event->y);
+        const auto local_event = plainroot::ui::widgets::local_pointer_event_internal(hit, *event);
         auto* activated = context->pressed == hit ? hit : nullptr;
         const bool split_button_rtl = activated != nullptr &&
             activated->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON &&
@@ -1688,8 +1692,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         const bool activate_secondary = activated != nullptr &&
             activated->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON &&
             (split_button_rtl
-                 ? event->x <= activated->bounds.x + split_button_secondary_width
-                 : event->x >= activated->bounds.x + activated->bounds.width -
+                 ? local_event.x <= activated->bounds.x + split_button_secondary_width
+                 : local_event.x >= activated->bounds.x + activated->bounds.width -
                                    split_button_secondary_width);
         const size_t pressed_link_run = context->pressed_link_run;
         context->pressed = nullptr;
@@ -1700,18 +1704,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         context->text_selection_dragging = false;
         if (activated != nullptr &&
             activated->role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) {
-          const double direction = event->x < activated->bounds.x +
+          const double direction = local_event.x < activated->bounds.x +
                   activated->bounds.width * 0.5F ? -1.0 : 1.0;
           adjust_range(activated, direction);
         } else if (activated != nullptr &&
                    activated->role == PLAINROOT_UI_WIDGET_TABS) {
           plainroot::ui::widgets::tabs_select_pointer_internal(activated,
-                                                              event->x);
+                                                              local_event.x);
         } else if (activated != nullptr &&
                    activated->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
           const auto link =
               plainroot::ui::widgets::rich_text_link_at_internal(
-                  activated, event->x, event->y);
+                  activated, local_event.x, local_event.y);
           if (link != static_cast<size_t>(-1) && link == pressed_link_run)
             (void)plainroot::ui::widgets::rich_text_activate_link_internal(
                 activated, link);
@@ -1719,12 +1723,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                    (activated->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
                     activated->role == PLAINROOT_UI_WIDGET_TIME_PICKER)) {
           (void)plainroot::ui::widgets::date_time_picker_pointer_internal(
-              context, activated, event->type, event->x, event->y);
+              context, activated, event->type, local_event.x, local_event.y);
         } else if (activated != nullptr &&
                    activated->role == PLAINROOT_UI_WIDGET_CHIP &&
                    activated->chip_type == PLAINROOT_UI_CHIP_INPUT) {
           if (plainroot::ui::widgets::input_chip_remove_hit_internal(
-                  activated, event->x, event->y))
+                  activated, local_event.x, local_event.y))
             activate(activated);
         } else {
           activate(activated, activate_secondary);
@@ -1760,35 +1764,42 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         if (context->hovered != nullptr &&
             (context->hovered->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
-             context->hovered->role == PLAINROOT_UI_WIDGET_TIME_PICKER))
+             context->hovered->role == PLAINROOT_UI_WIDGET_TIME_PICKER)) {
+          const auto local = plainroot::ui::widgets::local_pointer_event_internal(context->hovered, *event);
           (void)plainroot::ui::widgets::date_time_picker_pointer_internal(
-              context, context->hovered, event->type, event->x, event->y);
+              context, context->hovered, event->type, local.x, local.y);
+        }
         plainroot::ui::widgets::mark_dirty(context);
-        if (context->pressed != nullptr &&
-            context->pressed->role == PLAINROOT_UI_WIDGET_SLIDER)
-          set_slider_from_pointer(context->pressed, event->x);
-        if (context->pressed != nullptr &&
-            context->pressed->role == PLAINROOT_UI_WIDGET_SPLIT_PANE)
-          set_split_from_pointer(context->pressed, event->x, event->y);
-        if (context->scroll_drag_widget != nullptr)
+        if (context->pressed != nullptr) {
+          const auto local = plainroot::ui::widgets::local_pointer_event_internal(context->pressed, *event);
+          if (context->pressed->role == PLAINROOT_UI_WIDGET_SLIDER)
+            set_slider_from_pointer(context->pressed, local.x);
+          if (context->pressed->role == PLAINROOT_UI_WIDGET_SPLIT_PANE)
+            set_split_from_pointer(context->pressed, local.x, local.y);
+        }
+        if (context->scroll_drag_widget != nullptr) {
+          const auto local = plainroot::ui::widgets::local_pointer_event_internal(
+              context->scroll_drag_widget, *event);
           plainroot::ui::widgets::scroll_area_set_from_pointer_internal(
-              context, event->x, event->y);
+              context, local.x, local.y);
+        }
         if (context->text_selection_dragging && context->focused != nullptr &&
             (context->focused->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
              context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA ||
              context->focused->role == PLAINROOT_UI_WIDGET_RICH_TEXT)) {
+          const auto local = plainroot::ui::widgets::local_pointer_event_internal(context->focused, *event);
           if (context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
             plainroot::ui::widgets::text_area_auto_scroll_internal(
-                context->focused, event->y);
+                context->focused, local.y);
           if (context->text_drag_mode == 2) {
             extend_word_selection(
-                context->focused, event->x, event->y,
+                context->focused, local.x, local.y,
                 context->text_drag_word_start, context->text_drag_word_end);
           } else if (context->text_drag_mode == 3 &&
                      context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
             const size_t hover_line =
                 plainroot::ui::widgets::text_area_line_at_y_internal(
-                    context->focused, event->y);
+                    context->focused, local.y);
             size_t hover_start = 0;
             size_t hover_end = 0;
             plainroot::ui::widgets::text_area_line_bounds_internal(
@@ -1818,7 +1829,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           } else {
             uint32_t affinity = PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
             context->focused->cursor = cursor_from_xy(
-                context->focused, event->x, event->y, &affinity);
+                context->focused, local.x, local.y, &affinity);
             context->focused->cursor_affinity = affinity;
           }
           plainroot::ui::widgets::text_area_reset_preferred_x_internal(

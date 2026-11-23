@@ -908,6 +908,59 @@ bool emit_widget(plainroot_ui_context* context, plainroot_ui_widget* widget,
                                      0.0F, 0.0F, 0.0F, nullptr);
 }
 
+bool emit_scroll_content(plainroot_ui_context* context, plainroot_ui_widget* area,
+                         plainroot_render_command_list_v2* commands) {
+  if (area->children.empty()) return true;
+  auto* child = area->children.front();
+  const float scale = area->content_scale;
+  if (scale == 1.0F) return emit_widget(context, child, commands);
+
+  using CommandList = std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)>;
+  CommandList local{plainroot_render_command_list_v2_create(),
+                    plainroot_render_command_list_v2_destroy};
+  if (!local) return false;
+  // The child lays out and clips in its logical coordinates. Render-layer
+  // offsets and command clips use target coordinates, even inside a transform.
+  const auto clip = context->active_clip;
+  auto& local_clip = context->active_clip;
+  plainroot::ui::widgets::scroll_unproject_point_internal(area, local_clip.x, local_clip.y);
+  local_clip.width /= scale;
+  local_clip.height /= scale;
+  const bool emitted = emit_widget(context, child, local.get());
+  context->active_clip = clip;
+  if (!emitted) return false;
+
+  const auto& origin = child->bounds;
+  const auto push = plainroot::render::make_push_transform({}, {
+      scale, 0, 0, scale, origin.x * (1.0F - scale), origin.y * (1.0F - scale)});
+  if (!plainroot_render_command_list_v2_emit(commands, &push)) return false;
+  const size_t count = plainroot_render_command_list_v2_count(local.get());
+  for (size_t index = 0; index < count; ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(local.get(), index, &command))
+      return false;
+    auto& base = command.base;
+    if (base.has_clip) {
+      plainroot_ui_rect_v1 projected{sizeof(projected), base.clip_x, base.clip_y,
+          base.clip_width, base.clip_height};
+      plainroot::ui::widgets::scroll_project_rect_internal(area, projected);
+      base.clip_x = projected.x;
+      base.clip_y = projected.y;
+      base.clip_width = projected.width;
+      base.clip_height = projected.height;
+    }
+    if (base.type == PLAINROOT_RENDER_COMMAND_PUSH_LAYER) {
+      base.x *= scale;
+      base.y *= scale;
+    }
+    if (!plainroot_render_command_list_v2_emit(commands, &command)) return false;
+  }
+  const auto pop = plainroot::render::make_pop_transform({});
+  return plainroot_render_command_list_v2_emit(commands, &pop) != 0;
+}
+
 bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* widget,
                           plainroot_render_command_list_v2* commands) {
   if (widget->bounds.width <= 0.0F || widget->bounds.height <= 0.0F)
@@ -1034,14 +1087,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           std::max(0.0F, right - left), std::max(0.0F, bottom - top)};
     }
     context->has_active_clip = true;
-    bool result = emit_custom_render();
-    for (auto* child : widget->children) {
-      if (!result) break;
-      if (!emit_widget(context, child, commands)) {
-        result = false;
-        break;
-      }
-    }
+    bool result = emit_custom_render() && emit_scroll_content(context, widget, commands);
     context->active_clip = previous_clip;
     context->has_active_clip = had_previous_clip;
     const float thumb_height =

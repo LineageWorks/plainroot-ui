@@ -150,6 +150,8 @@ struct plainroot_ui_widget {
   float preferred_viewport_width = 0.0F;
   float preferred_viewport_height = 0.0F;
   float fixed_content_width = 0.0F;
+  float fixed_content_scale = 1.0F;
+  float content_scale = 1.0F;
   float fixed_content_height = 0.0F;
   bool vertical_scroll_only = false;
   bool horizontal_scroll_only = false;
@@ -741,6 +743,12 @@ std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
     size_t end);
 void scroll_area_keep_visible_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget);
+void scroll_project_rect_internal(const plainroot_ui_widget* area,
+                                  plainroot_ui_rect_v1& rect);
+void scroll_unproject_point_internal(const plainroot_ui_widget* area,
+                                     float& x, float& y);
+plainroot_ui_event_v1 local_pointer_event_internal(
+    const plainroot_ui_widget* widget, const plainroot_ui_event_v1& event);
 void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy);
 void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
                                            float pointer_x, float pointer_y);

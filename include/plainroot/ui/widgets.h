@@ -264,6 +264,7 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_ARROW_DOWN = 25,
   PLAINROOT_UI_ICON_VISIBILITY = 26,
   PLAINROOT_UI_ICON_CODE = 27,
+  PLAINROOT_UI_ICON_ZOOM_IN = 28,
 } plainroot_ui_icon_v1;
 
 typedef enum plainroot_ui_fab_size_v1 {
@@ -866,6 +867,13 @@ plainroot_ui_scroll_area_set_viewport_width_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_content_size_v1(
     plainroot_ui_widget *scroll_area, float width, float height);
+/* Scale fixed-size content after layout. Set the logical content size first.
+ * Use 0 to shrink the content to fit the viewport, 1 for actual size, or a
+ * factor between 0.0625 and 4. Scroll offsets remain in window units.
+ * Custom input callbacks receive window coordinates as usual. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_scroll_area_set_content_scale_v1(
+    plainroot_ui_widget *scroll_area, float scale);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget *scroll_area, float x, float y);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
@@ -1719,6 +1727,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_radio_group_get_value_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_radio_group_set_value_v1(
     plainroot_ui_widget *group, int32_t value);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
+    const plainroot_ui_widget *widget, plainroot_ui_rect_v1 *bounds);
+/* Window-space bounds after applying ancestor scroll content scales. The
+ * rectangle is unclipped. The regular bounds query reports layout geometry. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_visual_bounds_v1(
     const plainroot_ui_widget *widget, plainroot_ui_rect_v1 *bounds);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     const plainroot_ui_widget *widget,

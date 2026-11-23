@@ -16,6 +16,10 @@ bool contains(const plainroot_ui_rect_v1& bounds, float x, float y) {
 plainroot_ui_widget* deepest_widget_at(plainroot_ui_widget* widget,
                                      float x, float y) {
   if (widget == nullptr || !contains(widget->bounds, x, y)) return nullptr;
+  if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
+      !contains(widget->viewport_bounds, x, y))
+    return widget;
+  plainroot::ui::widgets::scroll_unproject_point_internal(widget, x, y);
   for (auto child = widget->children.rbegin(); child != widget->children.rend();
        ++child) {
     if (auto* hit = deepest_widget_at(*child, x, y)) return hit;
@@ -31,6 +35,32 @@ float clamp_scroll(float offset, float content_extent, float viewport_extent) {
 }  // namespace
 
 namespace plainroot::ui::widgets {
+
+void scroll_project_rect_internal(const plainroot_ui_widget* area,
+                                  plainroot_ui_rect_v1& rect) {
+  if (area->content_scale == 1.0F || area->children.empty()) return;
+  const auto& origin = area->children.front()->bounds;
+  rect.x = origin.x + (rect.x - origin.x) * area->content_scale;
+  rect.y = origin.y + (rect.y - origin.y) * area->content_scale;
+  rect.width *= area->content_scale;
+  rect.height *= area->content_scale;
+}
+
+void scroll_unproject_point_internal(const plainroot_ui_widget* area,
+                                     float& x, float& y) {
+  if (area->content_scale == 1.0F || area->children.empty()) return;
+  const auto& origin = area->children.front()->bounds;
+  x = origin.x + (x - origin.x) / area->content_scale;
+  y = origin.y + (y - origin.y) / area->content_scale;
+}
+
+plainroot_ui_event_v1 local_pointer_event_internal(
+    const plainroot_ui_widget* widget, const plainroot_ui_event_v1& event) {
+  if (widget == nullptr || widget->parent == nullptr) return event;
+  auto local = local_pointer_event_internal(widget->parent, event);
+  scroll_unproject_point_internal(widget->parent, local.x, local.y);
+  return local;
+}
 
 void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA)
@@ -57,6 +87,7 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
   for (auto* parent = widget->parent; parent != nullptr;
        parent = parent->parent) {
     if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
+    scroll_project_rect_internal(parent, target_bounds);
     float dx = 0.0F;
     float dy = 0.0F;
     if (target_bounds.x < parent->viewport_bounds.x)
@@ -325,15 +356,39 @@ plainroot_ui_result_v1 plainroot_ui_scroll_area_set_content_size_v1(
       !plainroot::ui::widgets::owns_widget(area->owner, area) ||
       area->vertical_scroll_only || area->horizontal_scroll_only ||
       !std::isfinite(width) || !std::isfinite(height) ||
+      !std::isfinite(width * area->fixed_content_scale) ||
+      !std::isfinite(height * area->fixed_content_scale) ||
       width < 0.0F || height < 0.0F || (width == 0.0F) != (height == 0.0F))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (area->fixed_content_width == width && area->fixed_content_height == height)
     return PLAINROOT_UI_RESULT_OK;
   area->fixed_content_width = width;
   area->fixed_content_height = height;
+  if (width == 0.0F) area->fixed_content_scale = 1.0F;
   area->scroll_x = 0.0F;
   area->scroll_y = 0.0F;
   plainroot::ui::widgets::mark_dirty(area->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_scroll_area_set_content_scale_v1(
+    plainroot_ui_widget* area, float scale) {
+  if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area) ||
+      area->fixed_content_width <= 0.0F || !std::isfinite(scale) ||
+      (scale != 0.0F && (scale < 0.0625F || scale > 4.0F)) ||
+      !std::isfinite(area->fixed_content_width * scale) ||
+      !std::isfinite(area->fixed_content_height * scale))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (area->fixed_content_scale != scale) {
+    const float previous = area->owner->laid_out ? area->content_scale
+        : area->fixed_content_scale;
+    const float ratio = previous > 0.0F ? scale / previous : 0.0F;
+    area->scroll_x *= ratio;
+    area->scroll_y *= ratio;
+    area->fixed_content_scale = scale;
+    plainroot::ui::widgets::mark_dirty(area->owner);
+  }
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -415,24 +470,15 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
     }
   }
   for (auto* ancestor = hit; ancestor != nullptr; ancestor = ancestor->parent) {
-    if (ancestor->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
-      if (ancestor->vertical_scroll_only) {
-        plainroot::ui::widgets::scroll_area_by_internal(
-            ancestor, 0.0F, delta_y);
-        delta_y = 0.0F;
-        if (delta_x != 0.0F) continue;
-        break;
-      }
-      if (ancestor->horizontal_scroll_only) {
-        plainroot::ui::widgets::scroll_area_by_internal(
-            ancestor, delta_x, 0.0F);
-        delta_x = 0.0F;
-        if (delta_y != 0.0F) continue;
-        break;
-      }
-      plainroot::ui::widgets::scroll_area_by_internal(ancestor, delta_x, delta_y);
-      break;
-    }
+    if (ancestor->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
+    const float old_x = ancestor->scroll_x;
+    const float old_y = ancestor->scroll_y;
+    plainroot::ui::widgets::scroll_area_by_internal(
+        ancestor, ancestor->vertical_scroll_only ? 0.0F : delta_x,
+        ancestor->horizontal_scroll_only ? 0.0F : delta_y);
+    if (ancestor->scroll_x != old_x) delta_x = 0.0F;
+    if (ancestor->scroll_y != old_y) delta_y = 0.0F;
+    if (delta_x == 0.0F && delta_y == 0.0F) break;
   }
   return PLAINROOT_UI_RESULT_OK;
 }

@@ -12,6 +12,75 @@ namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
 
+bool check_fixed_scroll_scale(plainroot_ui_context* context) {
+  auto* outer = plainroot_ui_scroll_area_create_v1(context, 0, 0, 0);
+  auto* page = plainroot_ui_vertical_scroll_area_create_v1(context, 0, 0, 0);
+  int activations = 0;
+  auto* button = plainroot_ui_button_create_v1(context, "Select", 6, 0,
+      [](void* data, plainroot_ui_widget*) { ++*static_cast<int*>(data); }, &activations);
+  if (!add(outer, page) || !add(page, button) ||
+      plainroot_ui_context_set_root_v1(context, outer) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_set_content_size_v1(outer, 600, 400) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_set_content_scale_v1(outer, 0.5F) !=
+          PLAINROOT_UI_RESULT_OK || !layout(context, 20, 10, 360, 260))
+    return false;
+  plainroot_ui_rect_v1 visual{};
+  visual.struct_size = sizeof(visual);
+  if (!require(plainroot_ui_widget_visual_bounds_v1(page, &visual) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   near(bounds(page).width, 600) && near(visual.width, 300) &&
+                   near(visual.height, 200) && near(visual.x, 50),
+               "fixed scroll zoom preserves layout while centering scaled content"))
+    return false;
+  const auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, 60, 15);
+  const auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, 60, 15);
+  const auto outside = event(PLAINROOT_UI_EVENT_POINTER_DOWN, 365, 15);
+  const auto outside_up = event(PLAINROOT_UI_EVENT_POINTER_UP, 365, 15);
+  if (!require(plainroot_ui_context_handle_event_v1(context, &down) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(context, &up) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(context, &outside) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_context_handle_event_v1(context, &outside_up) == PLAINROOT_UI_RESULT_OK &&
+                   activations == 1,
+               "only the projected button is clickable"))
+    return false;
+
+  float scroll_x = 0.0F;
+  float scroll_y = 0.0F;
+  if (plainroot_ui_scroll_area_set_content_scale_v1(outer, 2.0F) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 20, 10, 360, 260) ||
+      plainroot_ui_context_handle_scroll_v1(context, 60, 40, 0, 48) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_get_offset_v1(outer, &scroll_x, &scroll_y) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !require(near(scroll_y, 48), "wheel scrolling reaches the enlarged preview"))
+    return false;
+
+  if (plainroot_ui_scroll_area_set_content_scale_v1(outer, 0) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 40, 30, 240, 200) ||
+      plainroot_ui_widget_visual_bounds_v1(page, &visual) != PLAINROOT_UI_RESULT_OK ||
+      !require(near(visual.width, 240) && near(visual.height, 160),
+               "fit scale follows the available viewport"))
+    return false;
+
+  const std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)> commands(
+      plainroot_render_command_list_v2_create(),
+      plainroot_render_command_list_v2_destroy);
+  if (!commands || plainroot_ui_context_emit_v1(context, commands.get()) != PLAINROOT_UI_RESULT_OK ||
+      !plainroot_render_command_list_v2_validate(commands.get()))
+    return false;
+  bool scaled = false;
+  for (size_t index = 0; index < plainroot_render_command_list_v2_count(commands.get()); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(commands.get(), index, &command))
+      return false;
+    if (command.base.type == PLAINROOT_RENDER_COMMAND_PUSH_TRANSFORM)
+      scaled = near(command.uv[0], 0.4F) && near(command.uv[3], 0.4F);
+  }
+  return require(scaled, "the fixed page paints through a scale transform");
+}
+
 bool check_toolbar(plainroot_ui_context* context, bool rtl) {
   constexpr std::string_view name = "Viewport actions";
   auto* toolbar = plainroot_ui_toolbar_create_v1(
@@ -561,7 +630,8 @@ int main() {
                                       PLAINROOT_UI_TEXT_RTL) ||
       !check_centered_row(ui, false) ||
       !check_centered_row(rtl_context.get(), true) ||
-      !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true))
+      !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
+      !check_fixed_scroll_scale(ui))
     return 1;
 
   plainroot_render_command_list_v2* commands =

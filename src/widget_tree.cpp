@@ -1571,6 +1571,15 @@ plainroot_ui_result_v1 plainroot_ui_widget_bounds_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_widget_visual_bounds_v1(
+    const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
+  const auto result = plainroot_ui_widget_bounds_v1(widget, bounds);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  for (auto* parent = widget->parent; parent != nullptr; parent = parent->parent)
+    plainroot::ui::widgets::scroll_project_rect_internal(parent, *bounds);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_context_get_accessibility_root_v1(
     const plainroot_ui_context* context, const plainroot_ui_widget** root) {
   if (context == nullptr || root == nullptr)

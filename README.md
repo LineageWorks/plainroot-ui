@@ -329,6 +329,10 @@ on a two-axis scroll area. Its child retains the requested logical dimensions
 as the host window resizes. The centered child scrolls when it exceeds the
 available bounds. Descendant responsive views and CSS media conditions use
 the fixed size. Pass zero for both dimensions to restore natural sizing.
+Use `plainroot_ui_scroll_area_set_content_scale_v1` to zoom the fixed content
+without changing its layout. A scale of zero fits it inside the available
+viewport up to actual size. For overlays and drag targets that use window
+coordinates, query `plainroot_ui_widget_visual_bounds_v1`.
 
 `plainroot_ui_context_set_stylesheet_v1` accepts a small CSS subset and maps it
 onto the same versioned rules. It supports a single role selector, `*`, any

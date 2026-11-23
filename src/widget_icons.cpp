@@ -34,6 +34,7 @@ uint32_t icon_codepoint(uint32_t icon) {
     case PLAINROOT_UI_ICON_ARROW_DOWN: return 0xe5db;
     case PLAINROOT_UI_ICON_VISIBILITY: return 0xe8f4;
     case PLAINROOT_UI_ICON_CODE: return 0xe86f;
+    case PLAINROOT_UI_ICON_ZOOM_IN: return 0xe8ff;
     default: return 0;
   }
 }

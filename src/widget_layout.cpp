@@ -319,6 +319,21 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     const bool fixed = widget->fixed_content_width > 0.0F;
     Size size = fixed ? Size{widget->fixed_content_width, widget->fixed_content_height}
                       : natural_size_internal(widget->children.front());
+    const Size logical = size;
+    widget->content_scale = fixed ? widget->fixed_content_scale : 1.0F;
+    if (fixed) {
+      const bool fit = widget->content_scale == 0.0F;
+      if (fit)
+        widget->content_scale = bounds.width > 0.0F && bounds.height > 0.0F
+            ? std::min({1.0F, bounds.width / size.width, bounds.height / size.height})
+            : 1.0F;
+      size.width *= widget->content_scale;
+      size.height *= widget->content_scale;
+      if (fit) {
+        size.width = std::min(size.width, bounds.width);
+        size.height = std::min(size.height, bounds.height);
+      }
+    }
     const bool reflow_width = !fixed && needs_width_aware_height(widget->children.front());
     const auto width_for_viewport = [&](float viewport_width) {
       if (fixed) return size.width;
@@ -377,7 +392,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     stage_layout_internal(widget->children.front(),
         child_rect(content_x,
                    widget->viewport_bounds.y - widget->scroll_y,
-                   content_width, content_height),
+                   fixed ? logical.width : content_width,
+                   fixed ? logical.height : content_height),
         staged);
     return;
   }

@@ -452,6 +452,31 @@ bool emit_scrim(plainroot_ui_context* context,
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_image_quad(plainroot_ui_context* context,
+                     plainroot_render_command_list_v2* commands,
+                     plainroot_render_image_id image_id,
+                     const plainroot_ui_rect_v1& destination, float opacity,
+                     float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1) {
+  if (active_clip_is_empty(context) || image_id == 0) return true;
+  plainroot_render_command_v2 command{};
+  command.struct_size = sizeof(command);
+  command.base.struct_size = sizeof(command.base);
+  command.base.type = PLAINROOT_RENDER_COMMAND_IMAGE;
+  command.base.x = destination.x;
+  command.base.y = destination.y;
+  command.base.width = destination.width;
+  command.base.height = destination.height;
+  std::fill_n(command.base.color, 4, 1.0F);
+  command.base.color[3] = opacity;
+  apply_active_clip(context, command);
+  command.image_id = image_id;
+  command.uv[0] = u0;
+  command.uv[1] = v0;
+  command.uv[2] = u1;
+  command.uv[3] = v1;
+  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+}
+
 bool emit_image(plainroot_ui_context* context,
                 plainroot_render_command_list_v2* commands,
                 const plainroot_ui_widget* widget,
@@ -489,23 +514,8 @@ bool emit_image(plainroot_ui_context* context,
     }
   }
 
-  plainroot_render_command_v2 command{};
-  command.struct_size = sizeof(command);
-  command.base.struct_size = sizeof(command.base);
-  command.base.type = PLAINROOT_RENDER_COMMAND_IMAGE;
-  command.base.x = destination.x;
-  command.base.y = destination.y;
-  command.base.width = destination.width;
-  command.base.height = destination.height;
-  std::fill_n(command.base.color, 4, 1.0F);
-  command.base.color[3] = opacity;
-  apply_active_clip(context, command);
-  command.image_id = widget->image_id;
-  command.uv[0] = u0;
-  command.uv[1] = v0;
-  command.uv[2] = u1;
-  command.uv[3] = v1;
-  return plainroot_render_command_list_v2_emit(commands, &command) != 0;
+  return emit_image_quad(context, commands, widget->image_id, destination,
+                         opacity, u0, v0, u1, v1);
 }
 
 bool emit_text_at(plainroot_ui_context* context, plainroot_ui_widget* widget,
@@ -653,13 +663,26 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
   const bool has_selection = selection_begin != selection_end;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    plainroot_render_text_paragraph_fragment_v1 fragment{};
-    fragment.struct_size = sizeof(fragment);
-    if (!plainroot_render_text_paragraph_layout_fragment_v1(
-            widget->paragraph_layout, index, &fragment) ||
+    plainroot_render_text_paragraph_fragment_v2 item{};
+    item.struct_size = sizeof(item);
+    item.base.struct_size = sizeof(item.base);
+    const auto& fragment = item.base;
+    if (!plainroot_render_text_paragraph_layout_fragment_v2(
+            widget->paragraph_layout, index, &item) ||
         fragment.run_index >= widget->rich_text_runs.size())
       continue;
     const auto& run = widget->rich_text_runs[fragment.run_index];
+    if (item.object_width > 0) {
+      const plainroot_ui_rect_v1 destination{sizeof(destination),
+          widget->bounds.x + fragment.x,
+          widget->bounds.y + fragment.baseline - item.object_height,
+          item.object_width, item.object_height};
+      const bool selected = has_selection && selection_begin < run.text_offset + run.text.size() &&
+                            selection_end > run.text_offset;
+      if (!emit_image_quad(context, commands, run.image_id, destination, selected ? 0.65F : 1.0F))
+        return false;
+      continue;
+    }
     plainroot_render_text_metrics_v1 metrics{};
     metrics.struct_size = sizeof(metrics);
     if (!plainroot_render_text_layout_metrics_v1(fragment.layout, &metrics))
@@ -727,21 +750,19 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
     const bool link = run.activated != nullptr && !run.link_uri.empty();
     const uint32_t color = selected
         ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_ON_PRIMARY_V3)
-        : link ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_PRIMARY_V3)
-               : run.color_role;
+        : link && (run.decorations & PLAINROOT_UI_RICH_TEXT_LINK_CUSTOM_COLOR) == 0
+            ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_PRIMARY_V3) : run.color_role;
     if (!emit_text_at(context, widget, commands, fragment.layout, metrics, color, x,
                       top))
       return false;
     if (link || (run.decorations & PLAINROOT_UI_RICH_TEXT_UNDERLINE) != 0) {
-      const float thickness = std::max(1.0F, context->theme.focus_width);
+      const bool focused = link && context->focused == widget &&
+                           context->focused_link_run == run.link_start;
+      const float thickness = std::max(1.0F, context->theme.focus_width) + (focused ? 1.0F : 0.0F);
       plainroot_ui_rect_v1 underline{sizeof(underline), x,
           widget->bounds.y + fragment.baseline + metrics.descent * 0.35F,
           std::max(1.0F, metrics.advance_x), thickness};
-      if (!emit_rectangle(context, commands,
-              context->focused == widget &&
-                      context->focused_link_run == fragment.run_index
-                  ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_PRIMARY_V3) : color,
-              underline, 0.0F))
+      if (!emit_rectangle(context, commands, color, underline, 0.0F))
         return false;
     }
     if ((run.decorations & PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH) != 0) {

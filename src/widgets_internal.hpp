@@ -78,6 +78,10 @@ struct plainroot_ui_rich_text_run {
   uint32_t decorations = 0;
   plainroot_ui_link_activated_fn activated = nullptr;
   void* user_data = nullptr;
+  size_t link_start = static_cast<size_t>(-1);
+  plainroot_render_image_id image_id = 0;
+  float image_width = 0;
+  float image_height = 0;
 };
 
 struct plainroot_ui_rich_text_layout_cache_entry {

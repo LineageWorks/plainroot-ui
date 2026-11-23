@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <new>
+#include <type_traits>
 
 namespace {
 
@@ -98,14 +99,16 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
       }
     }
 
-    std::vector<plainroot_render_text_run_v2> runs(widget->rich_text_runs.size());
+    std::vector<plainroot_render_text_run_v3> runs(widget->rich_text_runs.size());
     for (size_t i = 0; i < runs.size(); ++i) {
       const auto& source = widget->rich_text_runs[i];
       const auto style = source.decorations & emphasis;
       runs[i] = {sizeof(runs[i]),
-          {sizeof(runs[i].base), source.text.data(), static_cast<uint32_t>(source.text.size())},
-          style == 0 ? nullptr : context.rich_text_faces[face_slot(style)],
-          style & PLAINROOT_UI_RICH_TEXT_BOLD ? 700.0F : 0.0F};
+          {sizeof(runs[i].base),
+           {sizeof(runs[i].base.base), source.text.data(), static_cast<uint32_t>(source.text.size())},
+           style == 0 ? nullptr : context.rich_text_faces[face_slot(style)],
+           style & PLAINROOT_UI_RICH_TEXT_BOLD ? 700.0F : 0.0F},
+          source.image_width, source.image_height};
     }
     plainroot_render_text_paragraph_options_v2 options{};
     options.struct_size = sizeof(options);
@@ -122,7 +125,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
     entry.font_size = font_size;
     entry.direction = direction;
     entry.language = language;
-    auto* next = plainroot_render_text_paragraph_layout_create_v3(
+    auto* next = plainroot_render_text_paragraph_layout_create_v4(
         widget->owner->text_context, &options, runs.data(), runs.size());
     if (next == nullptr) return PLAINROOT_UI_RESULT_RENDER_ERROR;
     plainroot_render_text_paragraph_metrics_v1 metrics{};
@@ -202,10 +205,12 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
   bool has_fragment = false;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    plainroot_render_text_paragraph_fragment_v1 fragment{};
-    fragment.struct_size = sizeof(fragment);
-    if (!plainroot_render_text_paragraph_layout_fragment_v1(
-            widget->paragraph_layout, index, &fragment) ||
+    plainroot_render_text_paragraph_fragment_v2 item{};
+    item.struct_size = sizeof(item);
+    item.base.struct_size = sizeof(item.base);
+    const auto& fragment = item.base;
+    if (!plainroot_render_text_paragraph_layout_fragment_v2(
+            widget->paragraph_layout, index, &item) ||
         fragment.line_index != selected_line)
       continue;
     const size_t begin = global_fragment_begin(widget, fragment);
@@ -214,7 +219,8 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
     logical_end = std::max(logical_end, end);
     has_fragment = true;
     plainroot_render_text_metrics_v1 metrics{};
-    if (!fragment_metrics(fragment, &metrics)) continue;
+    if (item.object_width > 0) metrics.advance_x = item.object_width;
+    else if (!fragment_metrics(fragment, &metrics)) continue;
     const float fragment_left = std::min(fragment.x,
                                          fragment.x + metrics.advance_x);
     const float fragment_right = std::max(fragment.x,
@@ -295,7 +301,7 @@ size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
     const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
     if (x >= left && x <= left + metrics.advance_x && y >= top &&
         y <= top + metrics.ascent + metrics.descent)
-      return fragment.run_index;
+      return run.link_start;
   }
   return std::numeric_limits<size_t>::max();
 }
@@ -368,11 +374,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
   return plainroot_ui_rich_text_append_spans_v1(widget, &span, 1);
 }
 
-extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
-    plainroot_ui_widget* widget, const plainroot_ui_rich_text_span_v1* spans,
-    size_t count) {
+template<class Span>
+static plainroot_ui_result_v1 append_spans(
+    plainroot_ui_widget* widget, const Span* spans, size_t count) {
   constexpr uint32_t supported = PLAINROOT_UI_RICH_TEXT_UNDERLINE |
-      PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH | PLAINROOT_UI_RICH_TEXT_CODE | emphasis;
+      PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH | PLAINROOT_UI_RICH_TEXT_CODE |
+      PLAINROOT_UI_RICH_TEXT_LINK_CUSTOM_COLOR | emphasis;
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       (count != 0 && spans == nullptr))
@@ -385,9 +392,29 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
     const size_t old_count = widget->rich_text_runs.size();
     const uint64_t old_revision = widget->rich_text_revision;
     size_t length = old_length;
+    uint32_t previous_group = 0;
     for (size_t index = 0; index < count; ++index) {
-      const auto& span = spans[index];
+      const auto& input = spans[index];
+      if (input.struct_size != sizeof(input)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      plainroot_ui_rich_text_run run;
+      uint32_t group = 0;
+      const auto& span = [&]() -> const plainroot_ui_rich_text_span_v1& {
+        if constexpr (std::is_same_v<Span, plainroot_ui_rich_text_span_v2>) {
+          run.image_id = input.image_id;
+          run.image_width = input.image_width;
+          run.image_height = input.image_height;
+          group = input.link_group;
+          return input.base;
+        } else {
+          return input;
+        }
+      }();
+      const bool image = run.image_width > 0;
       if (span.struct_size != sizeof(span) ||
+          (run.image_width == 0) != (run.image_height == 0) ||
+          !std::isfinite(run.image_width) || run.image_width < 0 || run.image_width > 16384 ||
+          !std::isfinite(run.image_height) || run.image_height < 0 || run.image_height > 16384 ||
+          (!image && run.image_id != 0) || (image && span.activated != nullptr) ||
           (span.utf8_length != 0 && span.utf8 == nullptr) ||
           (span.link_uri_length != 0 && span.link_uri_utf8 == nullptr) ||
           span.color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
@@ -395,7 +422,6 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
           ((span.activated == nullptr) != (span.link_uri_length == 0)) ||
           span.utf8_length > widget->text.max_size() - length)
         return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-      plainroot_ui_rich_text_run run;
       run.text.assign(span.utf8 == nullptr ? "" : span.utf8, span.utf8_length);
       run.link_uri.assign(span.link_uri_utf8 == nullptr ? "" : span.link_uri_utf8,
                           span.link_uri_length);
@@ -404,7 +430,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
       run.decorations = span.decorations;
       run.activated = span.activated;
       run.user_data = span.user_data;
-      length += span.utf8_length;
+      if (image && run.text.empty()) run.text = "\xef\xbf\xbc";
+      if (link_run(run)) {
+        run.link_start = old_count + index;
+        if (group != 0 && group == previous_group && !additions.empty()) {
+          const auto& previous = additions.back();
+          if (previous.link_uri == run.link_uri && previous.activated == run.activated &&
+              previous.user_data == run.user_data)
+            run.link_start = previous.link_start;
+        }
+      }
+      previous_group = group;
+      if (run.text.size() > widget->text.max_size() - length)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      length += run.text.size();
       additions.push_back(std::move(run));
     }
     if (count > widget->rich_text_runs.max_size() - old_count)
@@ -434,6 +473,18 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
   }
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
+    plainroot_ui_widget* widget, const plainroot_ui_rich_text_span_v1* spans,
+    size_t count) {
+  return append_spans(widget, spans, count);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v2(
+    plainroot_ui_widget* widget, const plainroot_ui_rich_text_span_v2* spans,
+    size_t count) {
+  return append_spans(widget, spans, count);
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
     plainroot_ui_widget* widget) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT)
@@ -445,6 +496,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
   ++widget->rich_text_revision;
   widget->cursor = widget->selection_anchor = 0;
   widget->active_link_run = 0;
+  if (widget->owner->focused == widget)
+    widget->owner->focused_link_run = static_cast<size_t>(-1);
+  if (widget->owner->pressed == widget)
+    widget->owner->pressed_link_run = static_cast<size_t>(-1);
   const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
       widget, widget->preferred_text_width > 0.0F
           ? widget->preferred_text_width : 480.0F);

@@ -303,7 +303,7 @@ void collect_focusable(plainroot_ui_widget* widget,
     bool has_links = false;
     for (size_t index = 0; index < widget->rich_text_runs.size(); ++index) {
       const auto& run = widget->rich_text_runs[index];
-      if (run.activated != nullptr && !run.link_uri.empty()) {
+      if (run.link_start == index) {
         output.push_back({widget, index});
         has_links = true;
       }
@@ -1333,7 +1333,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           plainroot::ui::widgets::mark_dirty(context);
         return PLAINROOT_UI_RESULT_OK;
       }
-      if (event->type == PLAINROOT_UI_EVENT_POINTER_UP &&
+      if (custom_handled && event->type == PLAINROOT_UI_EVENT_POINTER_UP &&
           context->pressed == target) {
         context->pressed = nullptr;
         context->pressed_link_run = static_cast<size_t>(-1);

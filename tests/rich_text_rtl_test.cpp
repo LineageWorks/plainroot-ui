@@ -2,6 +2,8 @@
 
 #include <plainroot/ui/content.h>
 
+#include <array>
+#include <cmath>
 #include <cstring>
 
 using namespace ui_test;
@@ -82,6 +84,104 @@ bool test_rtl_text(const char* language, const char* sample,
   return true;
 }
 
+bool test_inline_content(uint32_t direction) {
+  Context context(direction);
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  const auto span = [](const char* value) {
+    return plainroot_ui_rich_text_span_v2{sizeof(plainroot_ui_rich_text_span_v2),
+        {sizeof(plainroot_ui_rich_text_span_v1), value, static_cast<uint32_t>(std::strlen(value)),
+         PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0, nullptr, 0, nullptr, nullptr}, 0, 0, 0, 0};
+  };
+  const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
+  const char* prefix = rtl ? "אב" : "AB";
+  const char* suffix = rtl ? "גד" : "CD";
+  auto image = span("Alternative text");
+  image.image_id = 42;
+  image.image_width = 100;
+  image.image_height = 50;
+  const std::array runs{span(prefix), image, span(suffix)};
+  if (!require(plainroot_ui_rich_text_append_spans_v2(text, runs.data(), runs.size()) ==
+                  PLAINROOT_UI_RESULT_OK && add(root, text) &&
+               plainroot_ui_context_set_root_v1(ui, root) == PLAINROOT_UI_RESULT_OK,
+               "attaches an inline image between two spans"))
+    return false;
+  auto emit = [&](float width, float expected_image_width) {
+    if (!layout(ui, 0, 0, width, 200)) return false;
+    auto* commands = plainroot_render_command_list_v2_create();
+    if (commands == nullptr) return false;
+    const auto status = plainroot_ui_context_emit_v1(ui, commands);
+    std::vector<float> text_x;
+    float image_x = -1;
+    const size_t count = plainroot_render_command_list_v2_count(commands);
+    for (size_t index = 0; index < count; ++index) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (!plainroot_render_command_list_v2_get(commands, index, &command)) continue;
+      if (command.base.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT)
+        text_x.push_back(command.base.x);
+      if (command.base.type == PLAINROOT_RENDER_COMMAND_IMAGE && command.image_id == 42 &&
+          std::abs(command.base.width - expected_image_width) < 0.01F &&
+          std::abs(command.base.height - expected_image_width * 0.5F) < 0.01F)
+        image_x = command.base.x;
+    }
+    plainroot_render_command_list_v2_destroy(commands);
+    if (status != PLAINROOT_UI_RESULT_OK || image_x < 0 || text_x.size() != 2) return false;
+    return width < 100 || (text_x[0] < image_x && text_x[1] > image_x);
+  };
+  return require(emit(220, 100), "image appears inline in visual text order") &&
+         require(emit(56, 56), "image wraps and fits a narrow paragraph");
+}
+
+bool test_link_group() {
+  Context context;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  std::vector<std::string> activations;
+  auto link = [&](const char* label, const char* uri, uint32_t group, uint32_t style) {
+    return plainroot_ui_rich_text_span_v2{sizeof(plainroot_ui_rich_text_span_v2),
+        {sizeof(plainroot_ui_rich_text_span_v1), label, static_cast<uint32_t>(std::strlen(label)),
+         PLAINROOT_UI_COLOR_TEXT_PRIMARY, style, uri, static_cast<uint32_t>(std::strlen(uri)),
+         [](void* data, const char* value, uint32_t length) {
+           static_cast<std::vector<std::string>*>(data)->emplace_back(value, length);
+         }, &activations}, 0, 0, 0, group};
+  };
+  const std::array runs{link("One", "https://example.test/1", 1, PLAINROOT_UI_RICH_TEXT_BOLD),
+      link(" link ", "https://example.test/1", 1, 0),
+      link("Two", "https://example.test/2", 2, 0)};
+  if (plainroot_ui_rich_text_append_spans_v2(text, runs.data(), runs.size()) != PLAINROOT_UI_RESULT_OK ||
+      !add(root, text) || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 200, 80))
+    return false;
+  for (int index = 0; index < 2; ++index) {
+    auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_TAB);
+    auto up = event(PLAINROOT_UI_EVENT_KEY_UP, 0, 0, PLAINROOT_UI_KEY_TAB);
+    auto enter = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
+    if (plainroot_ui_context_handle_event_v1(ui, &down) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_context_handle_event_v1(ui, &up) != PLAINROOT_UI_RESULT_OK ||
+        plainroot_ui_context_handle_event_v1(ui, &enter) != PLAINROOT_UI_RESULT_OK)
+      return false;
+  }
+  const std::vector<std::string> expected{"https://example.test/1", "https://example.test/2"};
+  if (!require(activations == expected, "styled parts of one hyperlink have one tab stop"))
+    return false;
+  if (plainroot_ui_widget_set_input_callbacks_v1(text,
+          [](void*, plainroot_ui_widget*, const plainroot_ui_event_v1*, uint8_t*) {
+            return PLAINROOT_UI_RESULT_OK;
+          }, nullptr, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  const auto rect = bounds(text);
+  auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, rect.x + 4, rect.y + rect.height / 2);
+  auto up = down;
+  up.type = PLAINROOT_UI_EVENT_POINTER_UP;
+  return plainroot_ui_context_handle_event_v1(ui, &down) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_context_handle_event_v1(ui, &up) == PLAINROOT_UI_RESULT_OK &&
+         require(activations.size() == 3 && activations.back() == expected.front(),
+                 "a passive pointer observer preserves the built-in link click");
+}
+
 }  // namespace
 
 int main() {
@@ -89,5 +189,6 @@ int main() {
       test_rtl_text("ar-EG", "ابج", "ا");
   const bool hebrew =
       test_rtl_text("he-IL", "אבג", "א");
-  return arabic && hebrew ? 0 : 1;
+  return arabic && hebrew && test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
+      test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() ? 0 : 1;
 }

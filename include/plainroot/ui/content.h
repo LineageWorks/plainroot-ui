@@ -16,6 +16,7 @@ typedef enum plainroot_ui_rich_text_decoration_v1 {
   PLAINROOT_UI_RICH_TEXT_CODE = 1u << 2,
   PLAINROOT_UI_RICH_TEXT_BOLD = 1u << 3,
   PLAINROOT_UI_RICH_TEXT_ITALIC = 1u << 4,
+  PLAINROOT_UI_RICH_TEXT_LINK_CUSTOM_COLOR = 1u << 5,
 } plainroot_ui_rich_text_decoration_v1;
 
 typedef struct plainroot_ui_rich_text_span_v1 {
@@ -29,6 +30,20 @@ typedef struct plainroot_ui_rich_text_span_v1 {
   plainroot_ui_link_activated_fn activated;
   void *user_data;
 } plainroot_ui_rich_text_span_v1;
+
+/* Two positive image dimensions reserve an inline image box. The base text
+ * is its alternative text for selection, and the image ID is borrowed.
+ * A zero ID reserves space without drawing. Images cannot be hyperlinks.
+ * Adjacent spans in the same batch with the same nonzero link_group and
+ * link destination form one keyboard stop. */
+typedef struct plainroot_ui_rich_text_span_v2 {
+  uint32_t struct_size;
+  plainroot_ui_rich_text_span_v1 base;
+  plainroot_render_image_id image_id;
+  float image_width;
+  float image_height;
+  uint32_t link_group;
+} plainroot_ui_rich_text_span_v2;
 
 /* Supply an ordered font set for bold, italic, or their combination before
  * creating widgets. The context copies the face data. Without a matching
@@ -52,6 +67,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
  * are copied and link user_data remains borrowed. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
     plainroot_ui_widget *rich_text, const plainroot_ui_rich_text_span_v1 *spans,
+    size_t count);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v2(
+    plainroot_ui_widget *rich_text, const plainroot_ui_rich_text_span_v2 *spans,
     size_t count);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
     plainroot_ui_widget *rich_text);

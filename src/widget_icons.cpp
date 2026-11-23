@@ -25,6 +25,12 @@ uint32_t icon_codepoint(uint32_t icon) {
     case PLAINROOT_UI_ICON_EXPAND_MORE: return 0xe5cf;
     case PLAINROOT_UI_ICON_FOLDER: return 0xe2c7;
     case PLAINROOT_UI_ICON_INSERT_DRIVE_FILE: return 0xe24d;
+    case PLAINROOT_UI_ICON_DEVICES: return 0xe326;
+    case PLAINROOT_UI_ICON_SCREEN_ROTATION: return 0xf2d5;
+    case PLAINROOT_UI_ICON_START_PANEL: return 0xf716;
+    case PLAINROOT_UI_ICON_END_PANEL: return 0xf704;
+    case PLAINROOT_UI_ICON_ARROW_UP: return 0xe5d8;
+    case PLAINROOT_UI_ICON_ARROW_DOWN: return 0xe5db;
     default: return 0;
   }
 }
@@ -58,6 +64,10 @@ uint32_t rendered_icon_codepoint(const plainroot_ui_context* context,
       return icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_RIGHT);
     case PLAINROOT_UI_ICON_CHEVRON_RIGHT:
       return icon_codepoint(PLAINROOT_UI_ICON_CHEVRON_LEFT);
+    case PLAINROOT_UI_ICON_START_PANEL:
+      return icon_codepoint(PLAINROOT_UI_ICON_END_PANEL);
+    case PLAINROOT_UI_ICON_END_PANEL:
+      return icon_codepoint(PLAINROOT_UI_ICON_START_PANEL);
     default:
       return codepoint;
   }
@@ -76,7 +86,7 @@ plainroot_render_text_layout* create_icon_layout(
       ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
   options.language = context->language.empty() ? nullptr : context->language.c_str();
   auto* layout = plainroot_render_text_layout_create_v1(
-      context->text_context, &options);
+      context->icon_context, &options);
   if (layout == nullptr) return nullptr;
   metrics->struct_size = sizeof(*metrics);
   if (!plainroot_render_text_layout_metrics_v1(layout, metrics)) {
@@ -122,7 +132,7 @@ plainroot_ui_widget* create_icon_widget(
     options.language = context->language.empty()
         ? nullptr : context->language.c_str();
     widget->text_layout = plainroot_render_text_layout_create_v1(
-        context->text_context, &options);
+        context->icon_context, &options);
     if (widget->text_layout == nullptr) return nullptr;
     widget->text_metrics.struct_size = sizeof(widget->text_metrics);
     if (!plainroot_render_text_layout_metrics_v1(
@@ -170,7 +180,7 @@ plainroot_ui_widget* create_icon_button(
     options.language = context->language.empty()
         ? nullptr : context->language.c_str();
     widget->text_layout = plainroot_render_text_layout_create_v1(
-        context->text_context, &options);
+        context->icon_context, &options);
     if (widget->text_layout == nullptr) return nullptr;
     widget->text_metrics.struct_size = sizeof(widget->text_metrics);
     if (!plainroot_render_text_layout_metrics_v1(

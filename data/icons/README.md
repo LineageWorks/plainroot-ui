@@ -14,6 +14,6 @@ Upstream: `google/material-design-icons`,
 The source font downloaded for this subset had SHA-256
 `f7837ba8573d9a7a74931618ced8307bc81f96d49af296bf6c8052c772ed5282`.
 The checked-in subset has SHA-256
-`231706bb03f33ff8ee1e192a169d786c33382ac156856fb8f45dca5fbe5f43c1`.
+`c2518ce0adf113e9fd0675fc04a3ed185e38d0f25e2bdf2b80bbe752ea455b65`.
 It was produced with HarfBuzz `hb-subset`, retaining the font's default
 Outlined style and variable axes.

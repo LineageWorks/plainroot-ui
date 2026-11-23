@@ -139,7 +139,7 @@ plainroot_ui_widget_set_accessibility_role_v1(plainroot_ui_widget *widget,
   if (widget == nullptr || widget->owner == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
       (role != 0 && (role < PLAINROOT_UI_WIDGET_CONTAINER ||
-                     role > PLAINROOT_UI_WIDGET_CAROUSEL)) ||
+                     role > PLAINROOT_UI_WIDGET_TOOLBAR)) ||
       (widget->role != PLAINROOT_UI_WIDGET_CONTAINER &&
        widget->input_callback == nullptr &&
        widget->text_input_callback == nullptr))

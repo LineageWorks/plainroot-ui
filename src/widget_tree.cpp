@@ -227,6 +227,7 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_GRID ||
           widget->role == PLAINROOT_UI_WIDGET_OVERLAY ||
           widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+          widget->role == PLAINROOT_UI_WIDGET_TOOLBAR ||
           widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
           widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
           widget->role == PLAINROOT_UI_WIDGET_TABS ||
@@ -565,6 +566,11 @@ plainroot_ui_context* create_context(
     context->text_context =
         plainroot_render_text_context_create_v3(&text_options);
     if (context->text_context == nullptr) return nullptr;
+    // User text fonts can occupy the same private-use codepoints as the icons.
+    text_options.fonts = &icon_source;
+    text_options.font_count = 1;
+    context->icon_context = plainroot_render_text_context_create_v3(&text_options);
+    if (context->icon_context == nullptr) return nullptr;
     return context.release();
   } catch (...) {
     return nullptr;
@@ -796,6 +802,9 @@ plainroot_ui_result_v1 plainroot_ui_context_set_theme_v1(
     for (const auto& owned : context->widgets) {
       if (plainroot::ui::widgets::is_container(owned.get()) &&
           owned->role != PLAINROOT_UI_WIDGET_DISCLOSURE)
+        continue;
+      if (owned->role == PLAINROOT_UI_WIDGET_ICON || owned->icon_button ||
+          (owned->fab_button && !owned->extended_fab))
         continue;
       if (owned->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
         const auto result =

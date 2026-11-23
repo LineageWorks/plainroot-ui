@@ -497,6 +497,7 @@ struct plainroot_ui_context {
       semantic_colors{};
   std::array<float, PLAINROOT_UI_SPACING_COUNT_V2> spacing_tokens{};
   plainroot_render_text_context* text_context = nullptr;
+  plainroot_render_text_context* icon_context = nullptr;
   std::array<plainroot_render_text_context*, 3> rich_text_faces{};
   std::string language;
   std::string selected_text;

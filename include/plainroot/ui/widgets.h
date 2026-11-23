@@ -207,6 +207,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_TREE_ROW = 53,
   PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP = 54,
   PLAINROOT_UI_WIDGET_CAROUSEL = 55,
+  PLAINROOT_UI_WIDGET_TOOLBAR = 56,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -255,6 +256,12 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_EXPAND_MORE = 17,
   PLAINROOT_UI_ICON_FOLDER = 18,
   PLAINROOT_UI_ICON_INSERT_DRIVE_FILE = 19,
+  PLAINROOT_UI_ICON_DEVICES = 20,
+  PLAINROOT_UI_ICON_SCREEN_ROTATION = 21,
+  PLAINROOT_UI_ICON_START_PANEL = 22,
+  PLAINROOT_UI_ICON_END_PANEL = 23,
+  PLAINROOT_UI_ICON_ARROW_UP = 24,
+  PLAINROOT_UI_ICON_ARROW_DOWN = 25,
 } plainroot_ui_icon_v1;
 
 typedef enum plainroot_ui_fab_size_v1 {
@@ -803,6 +810,13 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_overlay_create_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_wrap_create_v1(
     plainroot_ui_context *context, float column_spacing, float row_spacing,
     float flex_weight);
+/* A docked action surface. Add ordinary UI controls as children. It wraps
+ * actions onto additional rows as space narrows, mirrors placement in RTL,
+ * and preserves insertion order for keyboard and accessibility traversal.
+ * The localized accessible name is required and copied by the toolbar. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_toolbar_create_v1(
+    plainroot_ui_context *context, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, float flex_weight);
 /* Split pane has two children and a keyboard- and pointer-adjustable divider.
  * Ratio is the requested first-child share after the divider. A horizontal
  * pane places the first child at logical start (right in RTL). Each pane's

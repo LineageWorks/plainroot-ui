@@ -125,6 +125,27 @@ extern "C" plainroot_ui_widget* plainroot_ui_wrap_create_v1(
   return widget;
 }
 
+extern "C" plainroot_ui_widget* plainroot_ui_toolbar_create_v1(
+    plainroot_ui_context* context, const char* accessible_name,
+    uint32_t accessible_name_length, float flex_weight) {
+  if (accessible_name == nullptr || accessible_name_length == 0) return nullptr;
+  auto* widget = create_layout(context, PLAINROOT_UI_WIDGET_TOOLBAR, flex_weight);
+  if (widget == nullptr) return nullptr;
+  if (plainroot_ui_widget_set_accessible_name_v1(widget, accessible_name,
+          accessible_name_length) != PLAINROOT_UI_RESULT_OK) {
+    (void)plainroot_ui_widget_destroy_subtree_v1(widget);
+    return nullptr;
+  }
+  const float inset = plainroot::ui::widgets::spacing_token_internal(context, PLAINROOT_UI_SPACE_2);
+  const float gap = plainroot::ui::widgets::spacing_token_internal(context, PLAINROOT_UI_SPACE_1);
+  widget->padding_left = widget->padding_right = inset;
+  widget->padding_top = widget->padding_bottom = gap;
+  widget->column_spacing = widget->row_spacing = gap;
+  widget->corner_radius_override = 12.0F;
+  widget->surface_color_role = PLAINROOT_UI_COLOR_SURFACE_CONTAINER_V3;
+  return widget;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_split_pane_create_v1(
     plainroot_ui_context* context, uint32_t axis, float ratio,
     float first_minimum, float second_minimum, float divider_size,

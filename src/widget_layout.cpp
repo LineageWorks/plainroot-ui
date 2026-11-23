@@ -24,6 +24,7 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
     return widget->horizontal_scroll_only;
   if (widget->adaptive_axis_enabled) return true;
   if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+      widget->role == PLAINROOT_UI_WIDGET_TOOLBAR ||
       widget->role == PLAINROOT_UI_WIDGET_GRID ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||
       widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
@@ -639,6 +640,15 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   }
   if (widget->role == PLAINROOT_UI_WIDGET_WRAP) {
     stage_wrap(widget, bounds, staged);
+    return;
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_TOOLBAR) {
+    const float left = styled_padding_internal(widget, 0, widget->padding_left);
+    const float top = styled_padding_internal(widget, 1, widget->padding_top);
+    const float right = styled_padding_internal(widget, 2, widget->padding_right);
+    const float bottom = styled_padding_internal(widget, 3, widget->padding_bottom);
+    stage_wrap(widget, child_rect(bounds.x + left, bounds.y + top,
+        bounds.width - left - right, bounds.height - top - bottom), staged);
     return;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM) {

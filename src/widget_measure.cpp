@@ -131,7 +131,7 @@ Size measure_layout(const plainroot_ui_widget* widget) {
     for (float value : heights) height += value;
     return {width, height};
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_WRAP) {
+  if (widget->role == PLAINROOT_UI_WIDGET_WRAP || widget->role == PLAINROOT_UI_WIDGET_TOOLBAR) {
     float width = 0.0F;
     float height = 0.0F;
     for (size_t index = 0; index < widget->children.size(); ++index) {
@@ -141,6 +141,12 @@ Size measure_layout(const plainroot_ui_widget* widget) {
           widget, widget->column_spacing);
       width += size.width;
       height = std::max(height, size.height);
+    }
+    if (widget->role == PLAINROOT_UI_WIDGET_TOOLBAR) {
+      width += plainroot::ui::widgets::styled_padding_internal(widget, 0, widget->padding_left) +
+               plainroot::ui::widgets::styled_padding_internal(widget, 2, widget->padding_right);
+      height += plainroot::ui::widgets::styled_padding_internal(widget, 1, widget->padding_top) +
+                plainroot::ui::widgets::styled_padding_internal(widget, 3, widget->padding_bottom);
     }
     return {width, height};
   }
@@ -656,6 +662,11 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
     case PLAINROOT_UI_WIDGET_WRAP:
       content_width = std::max(content_width, maximum_child_width());
       break;
+    case PLAINROOT_UI_WIDGET_TOOLBAR:
+      content_width = std::max(content_width, maximum_child_width() +
+          styled_padding_internal(widget, 0, widget->padding_left) +
+          styled_padding_internal(widget, 2, widget->padding_right));
+      break;
     case PLAINROOT_UI_WIDGET_GRID:
       if (widget->adaptive_grid_enabled)
         content_width = std::max(
@@ -944,19 +955,24 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
       height = std::max(height, wrap_height_for_width_internal(child, width));
     return height;
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_WRAP && !widget->children.empty()) {
+  if ((widget->role == PLAINROOT_UI_WIDGET_WRAP || widget->role == PLAINROOT_UI_WIDGET_TOOLBAR) &&
+      !widget->children.empty()) {
+    const bool toolbar = widget->role == PLAINROOT_UI_WIDGET_TOOLBAR;
+    const float available_width = toolbar ? std::max(0.0F, width -
+        styled_padding_internal(widget, 0, widget->padding_left) -
+        styled_padding_internal(widget, 2, widget->padding_right)) : width;
     float row_width = 0.0F;
     double row_height = 0.0;
     double total_height = 0.0;
     bool has_row = false;
     for (const auto* child : widget->children) {
       const Size size = natural_size_internal(child);
-      const float child_width = std::min(size.width, width);
+      const float child_width = std::min(size.width, available_width);
       const float column_gap = plainroot::ui::widgets::styled_gap_internal(
           widget, widget->column_spacing);
       const float row_gap = plainroot::ui::widgets::styled_gap_internal(
           widget, widget->row_spacing);
-      if (has_row && row_width + column_gap + child_width > width) {
+      if (has_row && row_width + column_gap + child_width > available_width) {
         total_height += row_height + row_gap;
         row_width = 0.0F;
         row_height = 0.0F;
@@ -969,7 +985,9 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
                           wrap_height_for_width_internal(child, child_width)));
       has_row = true;
     }
-    return rounded_up_height(total_height + row_height);
+    const float inset = toolbar ? styled_padding_internal(widget, 1, widget->padding_top) +
+        styled_padding_internal(widget, 3, widget->padding_bottom) : 0.0F;
+    return rounded_up_height(total_height + row_height + inset);
   }
   if (widget->role == PLAINROOT_UI_WIDGET_CONTAINER &&
       !widget->children.empty()) {

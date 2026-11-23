@@ -1,12 +1,91 @@
 #include "test_support.hpp"
 
+#include <plainroot/render/text.h>
+
 #include <array>
+#include <memory>
+#include <string_view>
 
 using namespace ui_test;
 
 namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
+
+bool check_toolbar(plainroot_ui_context* context, bool rtl) {
+  constexpr std::string_view name = "Viewport actions";
+  auto* toolbar = plainroot_ui_toolbar_create_v1(
+      context, name.data(), name.size(), 0);
+  constexpr std::array icons{PLAINROOT_UI_ICON_DEVICES,
+                             PLAINROOT_UI_ICON_SCREEN_ROTATION,
+                             PLAINROOT_UI_ICON_END_PANEL};
+  std::array<plainroot_ui_widget*, icons.size()> buttons{};
+  for (size_t index = 0; index < buttons.size(); ++index) {
+    buttons[index] = plainroot_ui_icon_button_create_v1(
+        context, icons[index], "Action", 6, 0, ignore_button_activation, nullptr);
+    if (!add(toolbar, buttons[index])) return false;
+  }
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_context_set_root_v1(context, toolbar) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_accessibility_v1(toolbar, &info) ==
+                       PLAINROOT_UI_RESULT_OK &&
+                   info.role == PLAINROOT_UI_WIDGET_TOOLBAR && info.name_utf8 &&
+                   std::string_view(info.name_utf8, info.name_length) == name,
+               "toolbar exposes its role and accessible group name") ||
+      !layout(context, 0, 0, 260, 116))
+    return false;
+  const auto first = bounds(buttons.front());
+  const auto last = bounds(buttons.back());
+  if (!require(near(first.y, last.y) && (rtl ? first.x > last.x : first.x < last.x),
+               "toolbar displays actions in one row in logical order") ||
+      !layout(context, 0, 0, 108, 116))
+    return false;
+  if (!require(bounds(buttons.back()).y > bounds(buttons.front()).y,
+               "toolbar wraps actions when available width shrinks"))
+    return false;
+
+  plainroot_ui_theme_v1 theme{};
+  theme.struct_size = sizeof(theme);
+  const std::unique_ptr<plainroot_render_command_list_v2,
+      decltype(&plainroot_render_command_list_v2_destroy)> commands(
+      plainroot_render_command_list_v2_create(),
+      plainroot_render_command_list_v2_destroy);
+  if (!commands ||
+      plainroot_ui_theme_default_v1(PLAINROOT_UI_THEME_LIGHT, &theme) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_theme_v1(context, &theme) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 260, 116) ||
+      plainroot_ui_context_emit_v1(context, commands.get()) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  uint64_t icon_font = 0;
+  size_t icon_count = 0;
+  for (size_t index = 0; index < plainroot_render_command_list_v2_count(commands.get()); ++index) {
+    plainroot_render_command_v2 command{};
+    command.struct_size = sizeof(command);
+    if (!plainroot_render_command_list_v2_get(commands.get(), index, &command))
+      return false;
+    if (command.base.type != PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT) continue;
+    plainroot_render_text_glyph_v1 glyph{};
+    glyph.struct_size = sizeof(glyph);
+    plainroot_render_text_font_v2 font{};
+    font.struct_size = sizeof(font);
+    plainroot_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    if (!require(plainroot_render_text_layout_glyph_v1(command.layout, 0, &glyph) &&
+                     glyph.glyph_id != 0 &&
+                     plainroot_render_text_layout_glyph_font_v2(command.layout, 0, &font) &&
+                     (icon_font == 0 || font.font_id == icon_font) &&
+                     plainroot_render_text_layout_metrics_v1(command.layout, &metrics) &&
+                     near(metrics.font_size, 24),
+                 "toolbar icons keep their symbol face and size after a theme change"))
+      return false;
+    icon_font = font.font_id;
+    ++icon_count;
+  }
+  return require(icon_count == buttons.size(), "toolbar renders every icon");
+}
 
 bool check_centered_row(plainroot_ui_context* context, bool rtl) {
   auto* row = plainroot_ui_centered_row_create_v1(context, 8.0F, 0.0F);
@@ -472,7 +551,8 @@ int main() {
       !check_independent_split_scroll(rtl_context.get(),
                                       PLAINROOT_UI_TEXT_RTL) ||
       !check_centered_row(ui, false) ||
-      !check_centered_row(rtl_context.get(), true))
+      !check_centered_row(rtl_context.get(), true) ||
+      !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true))
     return 1;
 
   plainroot_render_command_list_v2* commands =

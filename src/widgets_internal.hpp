@@ -149,6 +149,8 @@ struct plainroot_ui_widget {
   float scroll_y = 0.0F;
   float preferred_viewport_width = 0.0F;
   float preferred_viewport_height = 0.0F;
+  float fixed_content_width = 0.0F;
+  float fixed_content_height = 0.0F;
   bool vertical_scroll_only = false;
   bool horizontal_scroll_only = false;
   float preferred_image_width = 0.0F;

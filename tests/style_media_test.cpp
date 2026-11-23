@@ -124,5 +124,26 @@ int main() {
                      "unsupported replacement leaves the previous sheet active"))
     return 1;
 
+  Context preview;
+  auto* stage = plainroot_ui_scroll_area_create_v1(preview.get(), 0, 0, 1);
+  auto* page = plainroot_ui_card_create_v1(preview.get(), PLAINROOT_UI_CARD_FILLED, 1);
+  auto* page_label = plainroot_ui_label_create_v1(preview.get(), "Preview", 7,
+      PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  if (!require(preview && stage && page && page_label, "creates scoped style widgets") ||
+      !add(stage, page) || !add(page, page_label) ||
+      plainroot_ui_widget_set_style_classes_v1(page, style_class, sizeof(style_class) - 1) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(preview.get(), stage) != PLAINROOT_UI_RESULT_OK ||
+      !set_stylesheet(preview.get(), css))
+    return 1;
+  const auto scoped_padding = [&](float width, float height, float expected) {
+    return plainroot_ui_scroll_area_set_content_size_v1(stage, width, height) == PLAINROOT_UI_RESULT_OK &&
+        layout(preview.get(), 0, 0, 1366, 768) &&
+        near(bounds(page_label).x - bounds(page).x, expected);
+  };
+  if (!require(scoped_padding(390, 844, 8) && scoped_padding(844, 390, 4),
+               "descendant media queries use the fixed viewport instead of the window"))
+    return 1;
+
   return 0;
 }

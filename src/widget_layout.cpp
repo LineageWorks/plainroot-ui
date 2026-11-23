@@ -312,7 +312,17 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       widget->content_bounds = bounds;
       return;
     }
-    Size size = natural_size_internal(widget->children.front());
+    const bool fixed = widget->fixed_content_width > 0.0F;
+    Size size = fixed ? Size{widget->fixed_content_width, widget->fixed_content_height}
+                      : natural_size_internal(widget->children.front());
+    const bool reflow_width = !fixed && needs_width_aware_height(widget->children.front());
+    const auto width_for_viewport = [&](float viewport_width) {
+      if (fixed) return size.width;
+      if (vertical_only) return viewport_width;
+      const float required_width = reflow_width && !horizontal_only
+          ? minimum_reflow_width_internal(widget->children.front()) : size.width;
+      return std::max(viewport_width, required_width);
+    };
     for (size_t pass = 0; pass < 3; ++pass) {
       const float viewport_width = std::max(
           0.0F, bounds.width -
@@ -322,17 +332,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
           0.0F, bounds.height -
                     (horizontal_scrollbar ?
                          plainroot::ui::widgets::kScrollBarSize : 0.0F));
-      const bool reflow_width =
-          needs_width_aware_height(widget->children.front());
-      const float required_width = vertical_only
-          ? viewport_width
-          : reflow_width && !horizontal_only
-              ? plainroot::ui::widgets::minimum_reflow_width_internal(
-                    widget->children.front())
-              : size.width;
-      const float content_width = std::max(viewport_width, required_width);
-      if (vertical_only || horizontal_only ||
-          needs_width_aware_height(widget->children.front()))
+      const float content_width = width_for_viewport(viewport_width);
+      if (!fixed && (vertical_only || horizontal_only || reflow_width))
         size.height = wrap_height_for_width_internal(
             widget->children.front(), content_width);
       const bool next_horizontal = !vertical_only &&
@@ -355,30 +356,20 @@ void stage_layout_internal(plainroot_ui_widget* widget,
         std::max(0.0F, bounds.height -
                            (horizontal_scrollbar ?
                                 plainroot::ui::widgets::kScrollBarSize : 0.0F)));
-    const bool reflow_width =
-        needs_width_aware_height(widget->children.front());
-    const float required_width = vertical_only
-        ? widget->viewport_bounds.width
-        : reflow_width && !horizontal_only
-            ? plainroot::ui::widgets::minimum_reflow_width_internal(
-                  widget->children.front())
-            : size.width;
-    const float content_width = std::max(widget->viewport_bounds.width,
-                                         required_width);
-    const float content_height = std::max(widget->viewport_bounds.height,
-                                          size.height);
+    const float content_width = width_for_viewport(widget->viewport_bounds.width);
+    const float content_height = fixed ? size.height
+        : std::max(widget->viewport_bounds.height, size.height);
     widget->content_bounds = bounds;
     widget->content_bounds.width = content_width;
     widget->content_bounds.height = content_height;
-    widget->scroll_x = std::clamp(widget->scroll_x, 0.0F,
-        content_width - widget->viewport_bounds.width);
-    widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
-        content_height - widget->viewport_bounds.height);
     const float horizontal_max_scroll = std::max(
         0.0F, content_width - widget->viewport_bounds.width);
-    const float content_x = rtl
-        ? widget->viewport_bounds.x - horizontal_max_scroll + widget->scroll_x
-        : widget->viewport_bounds.x - widget->scroll_x;
+    widget->scroll_x = std::clamp(widget->scroll_x, 0.0F, horizontal_max_scroll);
+    widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
+        std::max(0.0F, content_height - widget->viewport_bounds.height));
+    const float centering = std::max(0.0F, widget->viewport_bounds.width - content_width) * 0.5F;
+    const float content_x = widget->viewport_bounds.x + centering +
+        (rtl ? widget->scroll_x - horizontal_max_scroll : -widget->scroll_x);
     stage_layout_internal(widget->children.front(),
         child_rect(content_x,
                    widget->viewport_bounds.y - widget->scroll_y,

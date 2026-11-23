@@ -319,6 +319,12 @@ hit-tested pointer target and bubbles through its widget ancestors. Disabled
 state is available for rule matching, and `plainroot_ui_widget_set_enabled_v1`
 makes a widget and its subtree skip pointer and keyboard interaction.
 
+For a fixed-size preview, call `plainroot_ui_scroll_area_set_content_size_v1`
+on a two-axis scroll area. Its child retains the requested logical dimensions
+as the host window resizes. The centered child scrolls when it exceeds the
+available bounds. Descendant responsive views and CSS media conditions use
+the fixed size. Pass zero for both dimensions to restore natural sizing.
+
 `plainroot_ui_context_set_stylesheet_v1` accepts a small CSS subset and maps it
 onto the same versioned rules. It supports a single role selector, `*`, any
 number of `.class` selectors, and state selectors from `:hover`, `:focus`,

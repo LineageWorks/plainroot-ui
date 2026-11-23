@@ -319,6 +319,24 @@ plainroot_ui_result_v1 plainroot_ui_scroll_area_set_viewport_width_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_scroll_area_set_content_size_v1(
+    plainroot_ui_widget* area, float width, float height) {
+  if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area) ||
+      area->vertical_scroll_only || area->horizontal_scroll_only ||
+      !std::isfinite(width) || !std::isfinite(height) ||
+      width < 0.0F || height < 0.0F || (width == 0.0F) != (height == 0.0F))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (area->fixed_content_width == width && area->fixed_content_height == height)
+    return PLAINROOT_UI_RESULT_OK;
+  area->fixed_content_width = width;
+  area->fixed_content_height = height;
+  area->scroll_x = 0.0F;
+  area->scroll_y = 0.0F;
+  plainroot::ui::widgets::mark_dirty(area->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget* area, float x, float y) {
   if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||

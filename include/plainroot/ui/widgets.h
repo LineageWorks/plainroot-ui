@@ -838,6 +838,13 @@ plainroot_ui_horizontal_scroll_area_create_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_viewport_width_v1(
     plainroot_ui_widget *scroll_area, float viewport_width);
+/* Give a two-axis scroll area's child an exact logical size. If it fits,
+ * the child is centered horizontally and top-aligned. Otherwise it scrolls.
+ * Descendant responsive views and viewport style rules use this size.
+ * Pass two zeros to restore content-sized layout. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_scroll_area_set_content_size_v1(
+    plainroot_ui_widget *scroll_area, float width, float height);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget *scroll_area, float x, float y);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(

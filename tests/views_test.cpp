@@ -625,6 +625,39 @@ bool responsive_height_classes_and_ranges(plainroot_ui_context* ui) {
   return true;
 }
 
+bool fixed_scroll_content(plainroot_ui_context* ui) {
+  auto* area = plainroot_ui_scroll_area_create_v1(ui, 0, 0, 1);
+  auto* view = plainroot_ui_responsive_view_create_v1(ui, 1);
+  auto* portrait = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto* landscape = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 1);
+  plainroot_ui_responsive_rule_v1 narrow{};
+  narrow.struct_size = sizeof(narrow);
+  narrow.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  if (!require(area && view && portrait && landscape, "creates fixed-size preview widgets") ||
+      !add(area, view) || !add(view, portrait) || !add(view, landscape) ||
+      plainroot_ui_responsive_view_add_rule_v1(view, portrait, &narrow) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_responsive_view_set_default_v1(view, landscape) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, area) != PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  const auto matches = [&](float width, float height, const plainroot_ui_widget* expected) {
+    const plainroot_ui_widget* branch = nullptr;
+    return require(near(bounds(view).width, width) && near(bounds(view).height, height) &&
+        plainroot_ui_responsive_view_get_active_v1(view, &branch) == PLAINROOT_UI_RESULT_OK &&
+        branch == expected, "scroll content keeps exact bounds and its own responsive rules");
+  };
+
+  return plainroot_ui_scroll_area_set_content_size_v1(area, 390, 844) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 1366, 768) && matches(390, 844, portrait) &&
+      require(near(bounds(view).x, (1366 - 10 - 390) / 2.0F), "small canvas is centered") &&
+      plainroot_ui_scroll_area_set_content_size_v1(area, 844, 390) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 500, 650) && matches(844, 390, landscape) &&
+      plainroot_ui_scroll_area_set_offset_v1(area, 50, 0) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 500, 650) && require(near(bounds(view).x, -50), "large canvas scrolls") &&
+      plainroot_ui_scroll_area_set_content_size_v1(area, 0, 0) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 500, 650) && require(near(bounds(view).width, 500), "clears fixed size");
+}
+
 }  // namespace
 
 int main() {
@@ -677,5 +710,7 @@ int main() {
                "responsive height UI context creation") ||
       !responsive_height_classes_and_ranges(responsive_height_context.get()))
     return 1;
+  Context fixed_content;
+  if (!fixed_content || !fixed_scroll_content(fixed_content.get())) return 1;
   return 0;
 }

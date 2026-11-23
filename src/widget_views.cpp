@@ -204,6 +204,10 @@ void resolve_responsive_tree(plainroot_ui_context* context,
                               height);
     return;
   }
+  if (widget->fixed_content_width > 0.0F) {
+    width = widget->fixed_content_width;
+    height = widget->fixed_content_height;
+  }
   for (auto* child : widget->children)
     resolve_responsive_tree(context, child, width, height);
 }

@@ -163,13 +163,22 @@ bool contains_class(const plainroot_ui_widget* widget,
 bool matches(const plainroot_ui_style_rule_data& rule,
              const plainroot_ui_widget* widget, uint32_t state) {
   const auto* context = widget == nullptr ? nullptr : widget->owner;
-  if (rule.has_viewport_condition &&
-      (rule.viewport_condition_impossible || context == nullptr ||
-       !context->has_logical_viewport ||
-       !plainroot::ui::widgets::viewport_condition_matches_internal(
-           rule.viewport_condition, context->logical_viewport_width,
-           context->logical_viewport_height)))
-    return false;
+  if (rule.has_viewport_condition) {
+    if (rule.viewport_condition_impossible || context == nullptr ||
+        !context->has_logical_viewport)
+      return false;
+    float width = context->logical_viewport_width;
+    float height = context->logical_viewport_height;
+    for (auto* parent = widget->parent; parent != nullptr; parent = parent->parent) {
+      if (parent->fixed_content_width <= 0.0F) continue;
+      width = parent->fixed_content_width;
+      height = parent->fixed_content_height;
+      break;
+    }
+    if (!plainroot::ui::widgets::viewport_condition_matches_internal(
+            rule.viewport_condition, width, height))
+      return false;
+  }
   if (rule.widget_role != 0 && rule.widget_role != widget->role) return false;
   if ((state & rule.state_mask) != rule.state_values) return false;
   return std::all_of(rule.classes.begin(), rule.classes.end(),

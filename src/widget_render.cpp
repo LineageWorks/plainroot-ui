@@ -575,6 +575,57 @@ bool emit_selected_text_overlay(
   return true;
 }
 
+bool emit_text_area_line(
+    plainroot_ui_context* context, plainroot_ui_widget* widget,
+    plainroot_render_command_list_v2* commands, const plainroot_ui_text_line& line,
+    float x, float top) {
+  const auto& ranges = widget->text_area_color_ranges;
+  const auto after_offset = [](const auto& range, size_t offset) {
+    return range.end_utf8_byte <= offset;
+  };
+  const auto first_range = std::lower_bound(ranges.begin(), ranges.end(), line.start, after_offset);
+  const size_t line_end = line.start + line.length;
+  if (first_range == ranges.end() || first_range->begin_utf8_byte >= line_end)
+    return emit_text_at(context, widget, commands, line.layout, line.metrics,
+                        PLAINROOT_UI_COLOR_ON_SURFACE_V3, x, top);
+  const auto last_range = std::lower_bound(first_range, ranges.end(), line_end,
+      [](const auto& range, size_t offset) { return range.begin_utf8_byte < offset; });
+  const auto display_offset = [&](size_t source) {
+    return plainroot::ui::widgets::text_line_source_to_display_internal(
+        line, std::clamp(source, line.start, line_end) - line.start);
+  };
+  const auto in_range = [&](size_t index) -> uint32_t {
+    plainroot_render_text_glyph_v1 glyph{};
+    glyph.struct_size = sizeof(glyph);
+    if (!plainroot_render_text_layout_glyph_v1(line.layout, index, &glyph)) return UINT32_MAX;
+    const auto range = std::lower_bound(first_range, last_range, glyph.cluster,
+        [&](const auto& candidate, uint32_t offset) {
+          return display_offset(candidate.end_utf8_byte) <= offset;
+        });
+    return range != last_range && glyph.cluster >= display_offset(range->begin_utf8_byte)
+        ? range->color_role : UINT32_MAX;
+  };
+  const size_t count = plainroot_render_text_layout_glyph_count(line.layout);
+  if (!count) return true;
+  size_t first = 0;
+  auto color = in_range(first);
+  for (size_t end = 1; end <= count; ++end) {
+    const auto next = end < count ? in_range(end) : UINT32_MAX;
+    if (end < count && next == color) continue;
+    auto* view = plainroot_render_text_layout_create_glyph_view_v1(line.layout, first, end - first);
+    if (!view) return false;
+    const bool uncategorized = color == UINT32_MAX;
+    const bool result = emit_text_at(context, widget, commands, view, line.metrics,
+        uncategorized ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_ON_SURFACE_V3) : color,
+        x, top, uncategorized);
+    plainroot_render_text_layout_destroy(view);
+    if (!result) return false;
+    first = end;
+    color = next;
+  }
+  return true;
+}
+
 bool emit_text_layout(plainroot_ui_context* context, plainroot_ui_widget* widget,
                       plainroot_render_command_list_v2* commands,
                       uint32_t color_role,
@@ -2040,8 +2091,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                           widget->placeholder_metrics,
                           PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, x, top))
           return false;
-      } else if (!emit_text_at(context, widget, commands, line.layout, line.metrics,
-                               PLAINROOT_UI_COLOR_ON_SURFACE_V3, x, top)) {
+      } else if (!emit_text_area_line(context, widget, commands, line, x, top)) {
         return false;
       }
       if (!widget->text.empty() &&

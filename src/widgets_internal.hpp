@@ -363,6 +363,7 @@ struct plainroot_ui_widget {
   plainroot_render_text_paragraph_metrics_v1 tooltip_supporting_metrics{};
   plainroot_render_text_metrics_v1 placeholder_metrics{};
   std::vector<plainroot_ui_text_line> text_lines;
+  std::vector<plainroot_ui_text_color_range_v1> text_area_color_ranges;
   std::vector<plainroot_ui_text_area_paragraph_summary_data>
       text_area_paragraph_summaries;
   std::vector<plainroot_ui_line_number_layout> line_number_layouts;

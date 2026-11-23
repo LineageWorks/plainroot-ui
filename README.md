@@ -277,6 +277,14 @@ subtree opacity or translation. The toolkit advances context animations from
 its compositor paced loop, requests redraws while they move, and stops when
 they settle.
 
+### Text area colors
+
+Use `plainroot_ui_text_area_set_color_ranges_v1` to attach semantic colors
+to end-exclusive UTF-8 ranges in the current text. The text area paints those
+colors from the active theme while preserving glyph positioning, caret
+locations, and selected text colors. An edit clears the old ranges so an
+application can replace them with results for the new text.
+
 ### Declarative style rules
 
 `<plainroot/ui/style.h>` provides an in-memory, versioned stylesheet contract.

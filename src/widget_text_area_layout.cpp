@@ -193,6 +193,8 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
     }
 
     destroy_lines(widget->text_lines);
+    if (!widget->text_area_color_ranges.empty() && widget->text != owned_text)
+      widget->text_area_color_ranges.clear();
     widget->text.swap(owned_text);
     widget->text_lines = std::move(next_lines);
     widget->text_layout = nullptr;

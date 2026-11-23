@@ -1589,6 +1589,22 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_get_corner_radius_v1
     uint32_t *uses_theme_default);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_text_v1(
     plainroot_ui_widget *widget, const char *utf8, uint32_t utf8_length);
+typedef struct plainroot_ui_text_color_range_v1 {
+  uint32_t struct_size;
+  uint32_t color_role;
+  size_t begin_utf8_byte;
+  size_t end_utf8_byte;
+} plainroot_ui_text_color_range_v1;
+
+/* Copy end-exclusive color ranges for the current text, in ascending order
+ * with no overlap and endpoints on UTF-8 boundaries. Passing zero clears
+ * the ranges. Successful changes to the text bytes clear existing ranges.
+ * Colors resolve at paint time, without changing shaping or selection.
+ * A shaped cluster uses the color at its first logical byte. Call on the
+ * context thread and schedule a redraw as needed. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_area_set_color_ranges_v1(
+    plainroot_ui_widget *text_area, const plainroot_ui_text_color_range_v1 *ranges,
+    size_t count);
 /* Set a text area's visible text and zero or more cached summaries for its
  * bounded lines. Each line_start_utf8_byte points to a logical line start in
  * utf8; the summary may describe the full source line while utf8 contains only

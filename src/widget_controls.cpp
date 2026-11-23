@@ -50,6 +50,38 @@ namespace plainroot::ui::widgets {
 
 extern "C" {
 
+plainroot_ui_result_v1 plainroot_ui_text_area_set_color_ranges_v1(
+    plainroot_ui_widget* text_area, const plainroot_ui_text_color_range_v1* ranges,
+    size_t count) {
+  if (!text_area || text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      (count && !ranges) || count > text_area->text.size())
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  size_t previous_end = 0;
+  for (size_t index = 0; index < count; ++index) {
+    const auto& range = ranges[index];
+    if (range.struct_size != sizeof(range) ||
+        range.color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
+        range.begin_utf8_byte < previous_end || range.begin_utf8_byte >= range.end_utf8_byte ||
+        !is_utf8_boundary(text_area->text, range.begin_utf8_byte) ||
+        !is_utf8_boundary(text_area->text, range.end_utf8_byte))
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    previous_end = range.end_utf8_byte;
+  }
+  if (!count) {
+    text_area->text_area_color_ranges.clear();
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  try {
+    std::vector<plainroot_ui_text_color_range_v1> copy(ranges, ranges + count);
+    text_area->text_area_color_ranges.swap(copy);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
 plainroot_ui_widget* plainroot_ui_text_field_create_v1(
     plainroot_ui_context* context, const char* initial_utf8,
     uint32_t initial_length, const char* placeholder_utf8,

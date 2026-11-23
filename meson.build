@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.34.10',
+  version: '0.34.11',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -108,6 +108,7 @@ ui_library = library(
     'src/widget_table.cpp',
     'src/widget_table_render.cpp',
     'src/widget_pagination.cpp',
+    'src/widget_carousel.cpp',
     'src/number_format.cpp',
     icon_font_source,
   ],

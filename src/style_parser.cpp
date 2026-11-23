@@ -37,7 +37,7 @@ struct parsed_viewport_condition {
   bool impossible = false;
 };
 
-constexpr std::array<std::pair<std::string_view, uint32_t>, 51> widget_roles{{
+constexpr std::array<std::pair<std::string_view, uint32_t>, 52> widget_roles{{
     {"container", PLAINROOT_UI_WIDGET_CONTAINER},
     {"label", PLAINROOT_UI_WIDGET_LABEL},
     {"button", PLAINROOT_UI_WIDGET_BUTTON},
@@ -74,6 +74,7 @@ constexpr std::array<std::pair<std::string_view, uint32_t>, 51> widget_roles{{
     {"split-button", PLAINROOT_UI_WIDGET_SPLIT_BUTTON},
     {"table", PLAINROOT_UI_WIDGET_TABLE},
     {"pagination", PLAINROOT_UI_WIDGET_PAGINATION},
+    {"carousel", PLAINROOT_UI_WIDGET_CAROUSEL},
     {"list", PLAINROOT_UI_WIDGET_LIST},
     {"list-item", PLAINROOT_UI_WIDGET_LIST_ITEM},
     {"icon", PLAINROOT_UI_WIDGET_ICON},

@@ -209,6 +209,10 @@ struct plainroot_ui_widget {
   plainroot_ui_widget* pagination_next_button = nullptr;
   plainroot_ui_pagination_page_changed_fn pagination_changed = nullptr;
   void* pagination_user_data = nullptr;
+  plainroot_ui_widget* carousel_switcher = nullptr;
+  plainroot_ui_widget* carousel_controls = nullptr;
+  plainroot_ui_widget* carousel_pagination = nullptr;
+  float carousel_scroll_delta = 0;
   uint32_t active_index = 0;
   bool responsive_view_enabled = false;
   plainroot_ui_widget* responsive_default_branch = nullptr;

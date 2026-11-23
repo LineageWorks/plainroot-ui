@@ -51,6 +51,7 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
                        needs_width_aware_height);
   if (widget->role == PLAINROOT_UI_WIDGET_ALIGNMENT ||
       widget->role == PLAINROOT_UI_WIDGET_PADDING ||
+      widget->role == PLAINROOT_UI_WIDGET_CAROUSEL ||
       widget->role == PLAINROOT_UI_WIDGET_CONTAINER) {
     return std::any_of(widget->children.begin(), widget->children.end(),
                        needs_width_aware_height);

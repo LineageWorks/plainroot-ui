@@ -136,6 +136,9 @@ void destroy_subtree_now(plainroot_ui_context* context,
     clear_if_destroyed(widget->pagination_previous_button);
     clear_if_destroyed(widget->pagination_page_label);
     clear_if_destroyed(widget->pagination_next_button);
+    clear_if_destroyed(widget->carousel_switcher);
+    clear_if_destroyed(widget->carousel_controls);
+    clear_if_destroyed(widget->carousel_pagination);
     if (widget->menu_anchor != nullptr && destroyed(widget->menu_anchor)) {
       widget->menu_anchor = nullptr;
       widget->menu_has_pointer_position = false;
@@ -231,6 +234,7 @@ bool is_container(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_CALLOUT ||
           widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
           widget->role == PLAINROOT_UI_WIDGET_PAGINATION ||
+          widget->role == PLAINROOT_UI_WIDGET_CAROUSEL ||
           widget->role == PLAINROOT_UI_WIDGET_LIST ||
           widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM ||
           widget->role == PLAINROOT_UI_WIDGET_CARD ||

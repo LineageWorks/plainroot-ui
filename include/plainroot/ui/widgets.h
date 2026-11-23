@@ -206,6 +206,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_TREE_GROUP = 52,
   PLAINROOT_UI_WIDGET_TREE_ROW = 53,
   PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP = 54,
+  PLAINROOT_UI_WIDGET_CAROUSEL = 55,
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -1047,6 +1048,30 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_pagination_set_page_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_pagination_get_page_v1(
     const plainroot_ui_widget *pagination, uint32_t *page_index,
     uint32_t *page_count);
+typedef struct plainroot_ui_carousel_options_v1 {
+  uint32_t struct_size;
+  const char *previous_utf8;
+  uint32_t previous_length;
+  const char *next_utf8;
+  uint32_t next_length;
+  const char *accessible_name_utf8;
+  uint32_t accessible_name_length;
+} plainroot_ui_carousel_options_v1;
+/* A hero carousel shows one slide at a time. Its localized navigation is
+ * hidden for a single slide. Slides are owned by the UI context. Append them
+ * with add_slide and clear them with clear, which destroys the slide trees.
+ * Selection is zero-based. An empty carousel reports index and count zero. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_carousel_create_v1(
+    plainroot_ui_context *context, const plainroot_ui_carousel_options_v1 *options,
+    float flex_weight);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_add_slide_v1(
+    plainroot_ui_widget *carousel, plainroot_ui_widget *slide);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_clear_v1(
+    plainroot_ui_widget *carousel);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_set_active_v1(
+    plainroot_ui_widget *carousel, uint32_t index);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_get_active_v1(
+    const plainroot_ui_widget *carousel, uint32_t *index, uint32_t *count);
 /* A split button has a primary action and a secondary menu action. Down
  * opens the secondary action from the keyboard; pointer activation uses the
  * trailing segment. */

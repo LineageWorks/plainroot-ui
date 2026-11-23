@@ -26,6 +26,47 @@ bool send(plainroot_ui_context* context, uint32_t type, float x, float y,
                  "view input event succeeds");
 }
 
+bool carousel_navigation(plainroot_ui_context* ui) {
+  const plainroot_ui_carousel_options_v1 options{
+      sizeof(options), "Previous", 8, "Next", 4, "Image gallery", 13};
+  auto* carousel = plainroot_ui_carousel_create_v1(ui, &options, 0);
+  auto* first = plainroot_ui_label_create_v1(ui, "First", 5, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  auto* second = plainroot_ui_label_create_v1(ui, "Second", 6, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  const auto active = [&](uint32_t wanted, uint32_t total) {
+    uint32_t index = 99, count = 99;
+    return plainroot_ui_carousel_get_active_v1(carousel, &index, &count) ==
+        PLAINROOT_UI_RESULT_OK && index == wanted && count == total;
+  };
+  if (!require(carousel && first && second && active(0, 0), "creates empty carousel") ||
+      plainroot_ui_carousel_add_slide_v1(carousel, first) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_carousel_add_slide_v1(carousel, second) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, carousel) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 844))
+    return false;
+  const auto slide = bounds(first);
+  const float x = slide.x + slide.width * 0.5F;
+  const float y = slide.y + slide.height * 0.5F;
+  return require(active(0, 2) && bounds(second).height == 0,
+                 "only the current slide is laid out") &&
+      plainroot_ui_context_handle_scroll_v1(ui, x, y, 4, 64) == PLAINROOT_UI_RESULT_OK &&
+      require(active(0, 2), "vertical scrolling leaves slide unchanged") &&
+      plainroot_ui_context_handle_scroll_v1(ui, x, y, 28, 0) == PLAINROOT_UI_RESULT_OK &&
+      require(active(0, 2), "small horizontal deltas accumulate") &&
+      plainroot_ui_context_handle_scroll_v1(ui, x, y, 28, 0) == PLAINROOT_UI_RESULT_OK &&
+      require(active(1, 2), "horizontal scrolling advances the slide") &&
+      plainroot_ui_carousel_set_active_v1(carousel, 0) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_widget_set_text_direction_v1(carousel, PLAINROOT_UI_TEXT_RTL) ==
+          PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 390, 844) &&
+      send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_TAB) &&
+      send(ui, PLAINROOT_UI_EVENT_KEY_UP, 0, 0, PLAINROOT_UI_KEY_TAB) &&
+      send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_LEFT) &&
+      require(active(1, 2), "the left arrow advances the RTL carousel") &&
+      plainroot_ui_carousel_set_active_v1(carousel, 2) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+      plainroot_ui_carousel_clear_v1(carousel) == PLAINROOT_UI_RESULT_OK &&
+      require(active(0, 0), "clearing resets the carousel");
+}
+
 bool generic_switcher(plainroot_ui_context* ui) {
   auto* switcher = plainroot_ui_view_switcher_create_v1(ui, 0.0F);
   auto* first = plainroot_ui_button_create_v1(ui, "First view", 10, 0.0F,
@@ -664,6 +705,8 @@ int main() {
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   if (!generic_switcher(context.get())) return 1;
+  Context carousel_context;
+  if (!carousel_context || !carousel_navigation(carousel_context.get())) return 1;
 
   Context tabs_context;
   if (!require(static_cast<bool>(tabs_context), "second UI context creation") ||

@@ -2432,11 +2432,16 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
 
   bool enabled = true;
+  const bool select_tab = widget->role == PLAINROOT_UI_WIDGET_TAB &&
+      widget->parent != nullptr &&
+      widget->parent->role == PLAINROOT_UI_WIDGET_TABS &&
+      (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
+       action == PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT);
   const plainroot_ui_widget* branch = widget;
   for (auto* current = widget; current != nullptr;
        branch = current, current = current->parent) {
     enabled = enabled && current->enabled;
-    if (current != widget &&
+    if (current != widget && !(select_tab && current == widget->parent) &&
         (current->role == PLAINROOT_UI_WIDGET_TABS ||
          current->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER)) {
       const auto found = std::find(current->children.begin(),
@@ -2468,6 +2473,17 @@ plainroot_ui_widget_accessibility_perform_action_v1(
 
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
+  if (select_tab) {
+    auto* tabs = widget->parent;
+    const auto page = std::find(tabs->children.begin(), tabs->children.end(), widget);
+    context->focused = tabs;
+    context->focused_link_run = static_cast<size_t>(-1);
+    context->pointer_modality = false;
+    plainroot::ui::widgets::mark_dirty(context);
+    plainroot::ui::widgets::view_switch_set_active_internal(
+        tabs, static_cast<uint32_t>(page - tabs->children.begin()));
+    return PLAINROOT_UI_RESULT_OK;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_TREE ||
       widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM)
     return plainroot::ui::widgets::tree_view_accessibility_action_internal(

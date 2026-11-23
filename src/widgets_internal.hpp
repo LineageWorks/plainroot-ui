@@ -412,6 +412,8 @@ struct plainroot_ui_widget {
   plainroot_ui_button_activated_fn secondary_callback = nullptr;
   plainroot_ui_link_activated_fn link_activated = nullptr;
   plainroot_ui_value_changed_fn value_changed = nullptr;
+  plainroot_ui_value_changed_fn tabs_changed = nullptr;
+  void* tabs_changed_data = nullptr;
   plainroot_ui_widget_render_fn render_callback = nullptr;
   void* callback_data = nullptr;
   plainroot_ui_widget_input_fn input_callback = nullptr;
@@ -843,7 +845,7 @@ bool tabs_header_contains_internal(const plainroot_ui_widget* tabs,
                                    float x, float y);
 void tabs_select_pointer_internal(plainroot_ui_widget* tabs, float x);
 void view_switch_set_active_internal(plainroot_ui_widget* switcher,
-                                     uint32_t index);
+                                     uint32_t index, bool notify = true);
 float scroll_area_thumb_top_internal(const plainroot_ui_widget* widget);
 float scroll_area_thumb_height_internal(const plainroot_ui_widget* widget);
 float scroll_area_thumb_left_internal(const plainroot_ui_widget* widget);

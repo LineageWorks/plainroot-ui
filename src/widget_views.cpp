@@ -68,7 +68,7 @@ plainroot_ui_result_v1 set_active_transition(
   if (transition_result != PLAINROOT_UI_RESULT_OK) return transition_result;
 
   const uint32_t previous_index = switcher->active_index;
-  plainroot::ui::widgets::view_switch_set_active_internal(switcher, index);
+  plainroot::ui::widgets::view_switch_set_active_internal(switcher, index, false);
   switcher->outgoing_view_index = previous_index;
   switcher->view_transition = state;
   switcher->view_transition_uses_spring =
@@ -86,6 +86,8 @@ plainroot_ui_result_v1 set_active_transition(
       switcher->owner->has_active_animations ||
       switcher->view_transition_animating;
   plainroot::ui::widgets::mark_dirty(switcher->owner);
+  if (switcher->tabs_changed != nullptr)
+    switcher->tabs_changed(switcher->tabs_changed_data, switcher);
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -110,7 +112,7 @@ bool tabs_header_contains_internal(const plainroot_ui_widget* tabs,
 }
 
 void view_switch_set_active_internal(plainroot_ui_widget* switcher,
-                                     uint32_t index) {
+                                     uint32_t index, bool notify) {
   if (!is_view_switcher(switcher) || index >= switcher->children.size() ||
       switcher->active_index == index)
     return;
@@ -152,6 +154,8 @@ void view_switch_set_active_internal(plainroot_ui_widget* switcher,
            contains_descendant(old_view, switcher->owner->focused))
     switcher->owner->focused = nullptr;
   mark_dirty(switcher->owner);
+  if (notify && switcher->tabs_changed != nullptr)
+    switcher->tabs_changed(switcher->tabs_changed_data, switcher);
 }
 
 namespace {
@@ -446,5 +450,16 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_tabs_set_active_v1(
       index >= tabs->children.size())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   plainroot::ui::widgets::view_switch_set_active_internal(tabs, index);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_tabs_set_changed_v1(
+    plainroot_ui_widget* tabs, plainroot_ui_value_changed_fn changed,
+    void* user_data) {
+  if (tabs == nullptr || tabs->role != PLAINROOT_UI_WIDGET_TABS ||
+      !plainroot::ui::widgets::owns_widget(tabs->owner, tabs))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  tabs->tabs_changed = changed;
+  tabs->tabs_changed_data = changed == nullptr ? nullptr : user_data;
   return PLAINROOT_UI_RESULT_OK;
 }

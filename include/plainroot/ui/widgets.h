@@ -1458,6 +1458,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tabs_get_active_v1(
     const plainroot_ui_widget *tabs, uint32_t *index);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tabs_set_active_v1(
     plainroot_ui_widget *tabs, uint32_t index);
+/* Calls changed synchronously after an activation changes the active index.
+ * The callback can query the active index and update page contents. Keep the
+ * tabs widget and its direct children attached during the callback. Pass NULL
+ * to clear the callback. Registering and editing the tab list do not emit it. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tabs_set_changed_v1(
+    plainroot_ui_widget *tabs, plainroot_ui_value_changed_fn changed,
+    void *user_data);
 /* Slider values are clamped to [minimum, maximum]. A step of zero means
  * continuous values; otherwise values snap to the nearest step. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_slider_create_v1(

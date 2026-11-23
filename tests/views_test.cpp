@@ -132,12 +132,28 @@ bool tabs_container(plainroot_ui_context* ui) {
                "only the active tab page is laid out"))
     return false;
 
+  struct Changes {
+    uint32_t count = 0;
+    uint32_t active = UINT32_MAX;
+  } changes;
+  if (!require(plainroot_ui_tabs_set_changed_v1(
+                   tabs, [](void* data, plainroot_ui_widget* changed_tabs) {
+                     auto& record = *static_cast<Changes*>(data);
+                     ++record.count;
+                     (void)plainroot_ui_tabs_get_active_v1(changed_tabs, &record.active);
+                   }, &changes) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_tabs_set_active_v1(tabs, 0) == PLAINROOT_UI_RESULT_OK &&
+                   changes.count == 0,
+               "registering and reselecting the active tab emit no change"))
+    return false;
+
   if (plainroot_ui_tabs_set_active_v1(tabs, 1) != PLAINROOT_UI_RESULT_OK ||
       !layout(ui, 0.0F, 0.0F, 500.0F, 320.0F))
     return false;
   uint32_t index = 99;
   if (!require(plainroot_ui_tabs_get_active_v1(tabs, &index) ==
-                   PLAINROOT_UI_RESULT_OK && index == 1,
+                   PLAINROOT_UI_RESULT_OK && index == 1 &&
+                   changes.count == 1 && changes.active == index,
                "applications can select the active tab"))
     return false;
   if (plainroot_ui_tabs_set_active_v1(tabs, 0) != PLAINROOT_UI_RESULT_OK ||
@@ -155,14 +171,16 @@ bool tabs_container(plainroot_ui_context* ui) {
   if (!require(plainroot_ui_tabs_get_active_v1(tabs, &index) ==
                    PLAINROOT_UI_RESULT_OK && index == 1 &&
                    bounds(settings_content).height == 0.0F &&
-                   bounds(about_content).height > 0.0F,
+                   bounds(about_content).height > 0.0F &&
+                   changes.count == 3 && changes.active == index,
                "pointer selects a tab and exposes its page"))
     return false;
 
   if (!send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0.0F, 0.0F, PLAINROOT_UI_KEY_RIGHT))
     return false;
   if (!require(plainroot_ui_tabs_get_active_v1(tabs, &index) ==
-                   PLAINROOT_UI_RESULT_OK && index == 0,
+                   PLAINROOT_UI_RESULT_OK && index == 0 &&
+                   changes.count == 4 && changes.active == index,
                "focused tabs wrap to the next tab with Right"))
     return false;
   if (!layout(ui, 0.0F, 0.0F, 500.0F, 320.0F)) return false;
@@ -174,14 +192,25 @@ bool tabs_container(plainroot_ui_context* ui) {
 
   info = {};
   info.struct_size = sizeof(info);
-  return require(plainroot_ui_widget_accessibility_v1(about, &info) ==
+  if (!require(plainroot_ui_widget_accessibility_v1(about, &info) ==
                      PLAINROOT_UI_RESULT_OK &&
                      (info.state & PLAINROOT_UI_WIDGET_STATE_SELECTED) == 0 &&
                      plainroot_ui_widget_accessibility_v1(settings_content,
                                                         &info) ==
                          PLAINROOT_UI_RESULT_OK &&
                      (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0,
-                 "Tab moves focus into the active page");
+                 "Tab moves focus into the active page"))
+    return false;
+  return require(plainroot_ui_widget_accessibility_perform_action_v1(
+                     about, PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT) ==
+                     PLAINROOT_UI_RESULT_OK &&
+                     changes.count == 5 && changes.active == 1 &&
+                     plainroot_ui_tabs_set_changed_v1(tabs, nullptr, nullptr) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_tabs_set_active_v1(tabs, 0) ==
+                         PLAINROOT_UI_RESULT_OK &&
+                     changes.count == 5,
+                 "accessibility selection emits a change and callback removal works");
 }
 
 bool nested_tabs_layout(plainroot_ui_context* ui) {

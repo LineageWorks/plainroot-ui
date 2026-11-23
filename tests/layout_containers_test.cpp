@@ -267,6 +267,24 @@ int main() {
   if (!require(wb.y > wa.y, "wrap moves a non-fitting child to a new row"))
     return 1;
 
+  auto* exact_wrap = plainroot_ui_wrap_create_v1(ui, 8, 6, 0);
+  auto* exact_a = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* exact_b = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  constexpr float first_width = 80.054794F;
+  constexpr float second_width = 79.014084F;
+  if (!add(exact_wrap, exact_a) || !add(exact_wrap, exact_b) ||
+      plainroot_ui_widget_set_minimum_size_v1(exact_a, first_width, 20) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(exact_b, second_width, 20) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, exact_wrap) != PLAINROOT_UI_RESULT_OK)
+    return 1;
+  for (const auto direction : {PLAINROOT_UI_TEXT_LTR, PLAINROOT_UI_TEXT_RTL}) {
+    if (plainroot_ui_widget_set_text_direction_v1(exact_wrap, direction) != PLAINROOT_UI_RESULT_OK ||
+        !layout(ui, 700, 10, first_width + 8 + second_width, 20) ||
+        !require(near(bounds(exact_a).y, bounds(exact_b).y) && near(bounds(exact_b).height, 20),
+                 "wrap keeps exactly fitting children at a translated origin"))
+      return 1;
+  }
+
   auto* adaptive = plainroot_ui_adaptive_box_create_v1(
       ui, PLAINROOT_UI_AXIS_VERTICAL, PLAINROOT_UI_AXIS_HORIZONTAL, 600, 12,
       1);

@@ -137,9 +137,9 @@ Size measure_layout(const plainroot_ui_widget* widget) {
     for (size_t index = 0; index < widget->children.size(); ++index) {
       const Size size = plainroot::ui::widgets::natural_size_internal(
           widget->children[index]);
-      width += size.width;
       if (index != 0) width += plainroot::ui::widgets::styled_gap_internal(
           widget, widget->column_spacing);
+      width += size.width;
       height = std::max(height, size.height);
     }
     return {width, height};

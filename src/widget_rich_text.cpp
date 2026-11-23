@@ -7,6 +7,13 @@
 
 namespace {
 
+constexpr uint32_t emphasis = PLAINROOT_UI_RICH_TEXT_BOLD | PLAINROOT_UI_RICH_TEXT_ITALIC;
+
+size_t face_slot(uint32_t style) {
+  return (style & PLAINROOT_UI_RICH_TEXT_BOLD ? 1 : 0) +
+         (style & PLAINROOT_UI_RICH_TEXT_ITALIC ? 2 : 0) - 1;
+}
+
 bool link_run(const plainroot_ui_rich_text_run& run) {
   return run.activated != nullptr && !run.link_uri.empty();
 }
@@ -91,28 +98,31 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
       }
     }
 
-    std::vector<plainroot_render_text_run_v1> runs(
-        widget->rich_text_runs.size());
+    std::vector<plainroot_render_text_run_v2> runs(widget->rich_text_runs.size());
     for (size_t i = 0; i < runs.size(); ++i) {
       const auto& source = widget->rich_text_runs[i];
-      runs[i].struct_size = sizeof(runs[i]);
-      runs[i].utf8 = source.text.data();
-      runs[i].utf8_length = static_cast<uint32_t>(source.text.size());
+      const auto style = source.decorations & emphasis;
+      runs[i] = {sizeof(runs[i]),
+          {sizeof(runs[i].base), source.text.data(), static_cast<uint32_t>(source.text.size())},
+          style == 0 ? nullptr : context.rich_text_faces[face_slot(style)],
+          style & PLAINROOT_UI_RICH_TEXT_BOLD ? 700.0F : 0.0F};
     }
-    plainroot_render_text_paragraph_options_v1 options{};
+    plainroot_render_text_paragraph_options_v2 options{};
     options.struct_size = sizeof(options);
-    options.max_width = width;
-    options.font_size = font_size;
-    options.direction = direction == PLAINROOT_UI_TEXT_RTL
+    options.base.struct_size = sizeof(options.base);
+    options.base.max_width = width;
+    options.base.font_size = font_size;
+    options.base.direction = direction == PLAINROOT_UI_TEXT_RTL
         ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
-    options.language = language.empty() ? nullptr : language.c_str();
+    options.base.language = language.empty() ? nullptr : language.c_str();
+    options.font_weight = 400.0F;
     plainroot_ui_rich_text_layout_cache_entry entry;
     entry.text_revision = widget->rich_text_revision;
     entry.width = width;
     entry.font_size = font_size;
     entry.direction = direction;
     entry.language = language;
-    auto* next = plainroot_render_text_paragraph_layout_create_v1(
+    auto* next = plainroot_render_text_paragraph_layout_create_v3(
         widget->owner->text_context, &options, runs.data(), runs.size());
     if (next == nullptr) return PLAINROOT_UI_RESULT_RENDER_ERROR;
     plainroot_render_text_paragraph_metrics_v1 metrics{};
@@ -304,6 +314,37 @@ bool rich_text_activate_link_internal(plainroot_ui_widget* widget,
 
 }  // namespace plainroot::ui::widgets
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_rich_text_faces_v1(
+    plainroot_ui_context* context, uint32_t style,
+    const plainroot_ui_font_face_v1* faces, size_t face_count) {
+  if (context == nullptr || !context->widgets.empty() ||
+      style == 0 || (style & ~emphasis) != 0 ||
+      faces == nullptr || face_count == 0 || face_count > 64)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::vector<plainroot_render_text_font_source_v1> sources;
+    sources.reserve(face_count);
+    for (size_t index = 0; index < face_count; ++index) {
+      const auto& face = faces[index];
+      if (face.struct_size != sizeof(face)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      sources.push_back({sizeof(plainroot_render_text_font_source_v1), face.font_data, face.font_data_size,
+                         face.face_index, face.variations, face.variation_count});
+    }
+    const plainroot_render_text_context_options_v3 options{
+        sizeof(options), sources.data(), sources.size()};
+    auto* resolved = plainroot_render_text_context_create_v3(&options);
+    if (resolved == nullptr) return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    auto& slot = context->rich_text_faces[face_slot(style)];
+    plainroot_render_text_context_destroy(slot);
+    slot = resolved;
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_rich_text_create_v1(
     plainroot_ui_context* context, float preferred_width, float flex_weight) {
   if (context == nullptr || !std::isfinite(preferred_width) ||
@@ -322,41 +363,64 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
     uint32_t color_role, uint32_t decorations, const char* link_uri_utf8,
     uint32_t link_uri_length, plainroot_ui_link_activated_fn activated,
     void* user_data) {
+  const plainroot_ui_rich_text_span_v1 span{sizeof(span), utf8, utf8_length,
+      color_role, decorations, link_uri_utf8, link_uri_length, activated, user_data};
+  return plainroot_ui_rich_text_append_spans_v1(widget, &span, 1);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
+    plainroot_ui_widget* widget, const plainroot_ui_rich_text_span_v1* spans,
+    size_t count) {
   constexpr uint32_t supported = PLAINROOT_UI_RICH_TEXT_UNDERLINE |
-      PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH | PLAINROOT_UI_RICH_TEXT_CODE;
+      PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH | PLAINROOT_UI_RICH_TEXT_CODE | emphasis;
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
-      (utf8_length != 0 && utf8 == nullptr) ||
-      (link_uri_length != 0 && link_uri_utf8 == nullptr) ||
-      color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
-      (decorations & ~supported) != 0 ||
-      ((activated == nullptr) != (link_uri_length == 0)))
+      (count != 0 && spans == nullptr))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (count == 0) return PLAINROOT_UI_RESULT_OK;
   try {
-    plainroot_ui_rich_text_run run;
-    run.text.assign(utf8 == nullptr ? "" : utf8, utf8_length);
-    run.link_uri.assign(link_uri_utf8 == nullptr ? "" : link_uri_utf8,
-                        link_uri_length);
-    run.text_offset = widget->text.size();
-    run.color_role = color_role;
-    run.decorations = decorations;
-    run.activated = activated;
-    run.user_data = user_data;
+    std::vector<plainroot_ui_rich_text_run> additions;
+    additions.reserve(count);
     const size_t old_length = widget->text.size();
+    const size_t old_count = widget->rich_text_runs.size();
     const uint64_t old_revision = widget->rich_text_revision;
-    widget->text.append(run.text);
-    try {
+    size_t length = old_length;
+    for (size_t index = 0; index < count; ++index) {
+      const auto& span = spans[index];
+      if (span.struct_size != sizeof(span) ||
+          (span.utf8_length != 0 && span.utf8 == nullptr) ||
+          (span.link_uri_length != 0 && span.link_uri_utf8 == nullptr) ||
+          span.color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||
+          (span.decorations & ~supported) != 0 ||
+          ((span.activated == nullptr) != (span.link_uri_length == 0)) ||
+          span.utf8_length > widget->text.max_size() - length)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+      plainroot_ui_rich_text_run run;
+      run.text.assign(span.utf8 == nullptr ? "" : span.utf8, span.utf8_length);
+      run.link_uri.assign(span.link_uri_utf8 == nullptr ? "" : span.link_uri_utf8,
+                          span.link_uri_length);
+      run.text_offset = length;
+      run.color_role = span.color_role;
+      run.decorations = span.decorations;
+      run.activated = span.activated;
+      run.user_data = span.user_data;
+      length += span.utf8_length;
+      additions.push_back(std::move(run));
+    }
+    if (count > widget->rich_text_runs.max_size() - old_count)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    widget->text.reserve(length);
+    widget->rich_text_runs.reserve(old_count + count);
+    for (auto& run : additions) {
+      widget->text.append(run.text);
       widget->rich_text_runs.push_back(std::move(run));
-    } catch (...) {
-      widget->text.resize(old_length);
-      throw;
     }
     ++widget->rich_text_revision;
     const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
         widget, widget->preferred_text_width > 0.0F
             ? widget->preferred_text_width : 480.0F);
     if (result != PLAINROOT_UI_RESULT_OK) {
-      widget->rich_text_runs.pop_back();
+      widget->rich_text_runs.resize(old_count);
       widget->text.resize(old_length);
       widget->rich_text_revision = old_revision;
       return result;

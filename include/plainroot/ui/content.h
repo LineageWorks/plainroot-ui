@@ -14,7 +14,28 @@ typedef enum plainroot_ui_rich_text_decoration_v1 {
   PLAINROOT_UI_RICH_TEXT_UNDERLINE = 1u << 0,
   PLAINROOT_UI_RICH_TEXT_STRIKETHROUGH = 1u << 1,
   PLAINROOT_UI_RICH_TEXT_CODE = 1u << 2,
+  PLAINROOT_UI_RICH_TEXT_BOLD = 1u << 3,
+  PLAINROOT_UI_RICH_TEXT_ITALIC = 1u << 4,
 } plainroot_ui_rich_text_decoration_v1;
+
+typedef struct plainroot_ui_rich_text_span_v1 {
+  uint32_t struct_size;
+  const char *utf8;
+  uint32_t utf8_length;
+  uint32_t color_role;
+  uint32_t decorations;
+  const char *link_uri_utf8;
+  uint32_t link_uri_length;
+  plainroot_ui_link_activated_fn activated;
+  void *user_data;
+} plainroot_ui_rich_text_span_v1;
+
+/* Supply an ordered font set for bold, italic, or their combination before
+ * creating widgets. The context copies the face data. Without a matching
+ * styled set, the normal fonts are used with the requested weight. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_rich_text_faces_v1(
+    plainroot_ui_context *context, uint32_t style,
+    const plainroot_ui_font_face_v1 *faces, size_t face_count);
 
 /* Rich text is a wrapped sequence of styleable UTF-8 spans. A positive
  * preferred width is used by horizontal layouts; zero lets the parent choose
@@ -27,6 +48,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_v1(
     uint32_t color_role, uint32_t decorations, const char *link_uri_utf8,
     uint32_t link_uri_length, plainroot_ui_link_activated_fn activated,
     void *user_data);
+/* Appends the spans atomically and lays them out together. Strings and URIs
+ * are copied and link user_data remains borrowed. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
+    plainroot_ui_widget *rich_text, const plainroot_ui_rich_text_span_v1 *spans,
+    size_t count);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
     plainroot_ui_widget *rich_text);
 /* Selection is returned as UTF-8 bytes without a trailing NUL. Set output to

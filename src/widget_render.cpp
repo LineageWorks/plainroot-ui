@@ -2923,6 +2923,9 @@ bool emit_context_tooltip(plainroot_ui_context* context,
   if (widget == nullptr || widget->tooltip_layout == nullptr ||
       widget->tooltip_text.empty())
     return true;
+  plainroot_ui_rect_v1 anchor{};
+  anchor.struct_size = sizeof(anchor);
+  if (plainroot_ui_widget_visual_bounds_v1(widget, &anchor) != PLAINROOT_UI_RESULT_OK) return false;
   const auto& root = context->root->bounds;
   constexpr float pad_x = 8.0F;
   constexpr float pad_y = 6.0F;
@@ -2940,11 +2943,11 @@ bool emit_context_tooltip(plainroot_ui_context* context,
   const float width = std::min(root.width, natural_width);
   const float height = title_height + (rich ? supporting_gap + supporting_height
                                              : 0.0F) + 2.0F * pad_y;
-  float x = widget->bounds.x + (widget->bounds.width - width) * 0.5F;
-  float y = widget->bounds.y - height - 8.0F;
-  if (y < root.y && widget->bounds.y + widget->bounds.height + height <=
+  float x = anchor.x + (anchor.width - width) * 0.5F;
+  float y = anchor.y - height - 8.0F;
+  if (y < root.y && anchor.y + anchor.height + height + 8.0F <=
                         root.y + root.height)
-    y = widget->bounds.y + widget->bounds.height + 8.0F;
+    y = anchor.y + anchor.height + 8.0F;
   x = std::clamp(x, root.x, std::max(root.x, root.x + root.width - width));
   y = std::clamp(y, root.y, std::max(root.y, root.y + root.height - height));
   const plainroot_ui_rect_v1 bounds{sizeof(bounds), x, y, width, height};

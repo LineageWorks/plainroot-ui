@@ -119,6 +119,11 @@ state change when switching between determinate and indeterminate. Linear fill
 begins at the reading direction's start edge. Reduced motion stops the
 indeterminate animation while keeping the indicator visible.
 
+Tooltips follow their anchor in window coordinates, including inside a scaled
+scroll viewport. Escape dismisses a visible tooltip and keeps focus on its
+anchor. Dot and labeled badges stay within the viewport when their anchor
+corner is visible at its edge.
+
 Layout composition includes boxes, padding, alignment, equal-column and
 width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
 Grid children fill equal-width columns and are placed in insertion order. An

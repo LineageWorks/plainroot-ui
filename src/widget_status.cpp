@@ -321,8 +321,15 @@ bool emit_badge_internal(plainroot_ui_context *context,
   const float visual_height = has_label ? badge_height : 6.0F;
   const float attached_edge = rtl ? widget->bounds.x
                                   : widget->bounds.x + widget->bounds.width;
-  const float badge_x = attached_edge - badge_width * 0.5F;
-  const float badge_y = widget->bounds.y - visual_height * 0.5F;
+  float badge_x = attached_edge - badge_width * 0.5F;
+  float badge_y = widget->bounds.y - visual_height * 0.5F;
+  const auto& viewport = context->has_active_clip ? context->active_clip : context->root->bounds;
+  // Keep the badge inside the view when the corner itself is visible.
+  if (viewport.width >= badge_width && attached_edge >= viewport.x && attached_edge <= viewport.x + viewport.width)
+    badge_x = std::clamp(badge_x, viewport.x, viewport.x + viewport.width - badge_width);
+  if (viewport.height >= visual_height && widget->bounds.y >= viewport.y &&
+      widget->bounds.y < viewport.y + viewport.height)
+    badge_y = std::clamp(badge_y, viewport.y, viewport.y + viewport.height - visual_height);
   const plainroot_ui_rect_v1 badge_bounds{
       sizeof(plainroot_ui_rect_v1), badge_x, badge_y, badge_width,
       visual_height};

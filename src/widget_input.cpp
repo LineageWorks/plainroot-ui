@@ -1015,7 +1015,7 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        key == PLAINROOT_UI_KEY_SELECT_ALL))
     return true;
   if (key == PLAINROOT_UI_KEY_ESCAPE)
-    return plainroot::ui::widgets::overflow_tooltip_needed(context->tooltip_visible) ||
+    return context->tooltip_visible != nullptr ||
            (context->modal_root != nullptr &&
             context->modal_options.dismiss_on_escape != 0);
   if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_CONTAINER &&
@@ -2035,7 +2035,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (event->key == PLAINROOT_UI_KEY_ESCAPE) {
-          if (plainroot::ui::widgets::overflow_tooltip_needed(context->tooltip_visible)) {
+          if (context->tooltip_visible != nullptr) {
             context->tooltip_visible = nullptr;
             context->tooltip_show_at = std::chrono::steady_clock::time_point::max();
             context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT;

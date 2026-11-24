@@ -1,42 +1,60 @@
 #include "widgets_internal.hpp"
 #include "material_metrics.hpp"
 
+#include <array>
 #include <cmath>
+#include <string_view>
 
 namespace {
 
+struct BundledIcon {
+  uint32_t id;
+  std::string_view name;
+  uint32_t codepoint;
+};
+
+constexpr std::array bundled_icons{
+    BundledIcon{PLAINROOT_UI_ICON_ADD, "add", 0xe145},
+    BundledIcon{PLAINROOT_UI_ICON_ARROW_BACK, "arrow_back", 0xe5c4},
+    BundledIcon{PLAINROOT_UI_ICON_ARROW_FORWARD, "arrow_forward", 0xe5c8},
+    BundledIcon{PLAINROOT_UI_ICON_CHECK, "check", 0xe668},
+    BundledIcon{PLAINROOT_UI_ICON_CHEVRON_LEFT, "chevron_left", 0xe5cb},
+    BundledIcon{PLAINROOT_UI_ICON_CHEVRON_RIGHT, "chevron_right", 0xe5cc},
+    BundledIcon{PLAINROOT_UI_ICON_CLOSE, "close", 0xe5cd},
+    BundledIcon{PLAINROOT_UI_ICON_DELETE, "delete", 0xe92e},
+    BundledIcon{PLAINROOT_UI_ICON_EDIT, "edit", 0xe3c9},
+    BundledIcon{PLAINROOT_UI_ICON_FAVORITE, "favorite", 0xe87e},
+    BundledIcon{PLAINROOT_UI_ICON_HOME, "home", 0xe9b2},
+    BundledIcon{PLAINROOT_UI_ICON_INFO, "info", 0xe88e},
+    BundledIcon{PLAINROOT_UI_ICON_MENU, "menu", 0xe5d2},
+    BundledIcon{PLAINROOT_UI_ICON_MORE, "more", 0xe5d4},
+    BundledIcon{PLAINROOT_UI_ICON_SEARCH, "search", 0xef7a},
+    BundledIcon{PLAINROOT_UI_ICON_SETTINGS, "settings", 0xe8b8},
+    BundledIcon{PLAINROOT_UI_ICON_EXPAND_MORE, "expand_more", 0xe5cf},
+    BundledIcon{PLAINROOT_UI_ICON_FOLDER, "folder", 0xe2c7},
+    BundledIcon{PLAINROOT_UI_ICON_INSERT_DRIVE_FILE, "insert_drive_file", 0xe24d},
+    BundledIcon{PLAINROOT_UI_ICON_DEVICES, "devices", 0xe326},
+    BundledIcon{PLAINROOT_UI_ICON_SCREEN_ROTATION, "screen_rotation", 0xf2d5},
+    BundledIcon{PLAINROOT_UI_ICON_START_PANEL, "start_panel", 0xf716},
+    BundledIcon{PLAINROOT_UI_ICON_END_PANEL, "end_panel", 0xf704},
+    BundledIcon{PLAINROOT_UI_ICON_ARROW_UP, "arrow_up", 0xe5d8},
+    BundledIcon{PLAINROOT_UI_ICON_ARROW_DOWN, "arrow_down", 0xe5db},
+    BundledIcon{PLAINROOT_UI_ICON_VISIBILITY, "visibility", 0xe8f4},
+    BundledIcon{PLAINROOT_UI_ICON_CODE, "code", 0xe86f},
+    BundledIcon{PLAINROOT_UI_ICON_ZOOM_IN, "zoom_in", 0xe8ff},
+};
+
+constexpr const BundledIcon* bundled_icon(uint32_t id) {
+  for (const auto& icon : bundled_icons)
+    if (icon.id == id) return &icon;
+  return nullptr;
+}
+
+static_assert(bundled_icons.size() + 1 == PLAINROOT_UI_ICON_COUNT);
+
 uint32_t icon_codepoint(uint32_t icon) {
-  switch (icon) {
-    case PLAINROOT_UI_ICON_ADD: return 0xe145;
-    case PLAINROOT_UI_ICON_ARROW_BACK: return 0xe5c4;
-    case PLAINROOT_UI_ICON_ARROW_FORWARD: return 0xe5c8;
-    case PLAINROOT_UI_ICON_CHECK: return 0xe668;
-    case PLAINROOT_UI_ICON_CHEVRON_LEFT: return 0xe5cb;
-    case PLAINROOT_UI_ICON_CHEVRON_RIGHT: return 0xe5cc;
-    case PLAINROOT_UI_ICON_CLOSE: return 0xe5cd;
-    case PLAINROOT_UI_ICON_DELETE: return 0xe92e;
-    case PLAINROOT_UI_ICON_EDIT: return 0xe3c9;
-    case PLAINROOT_UI_ICON_FAVORITE: return 0xe87e;
-    case PLAINROOT_UI_ICON_HOME: return 0xe9b2;
-    case PLAINROOT_UI_ICON_INFO: return 0xe88e;
-    case PLAINROOT_UI_ICON_MENU: return 0xe5d2;
-    case PLAINROOT_UI_ICON_MORE: return 0xe5d4;
-    case PLAINROOT_UI_ICON_SEARCH: return 0xef7a;
-    case PLAINROOT_UI_ICON_SETTINGS: return 0xe8b8;
-    case PLAINROOT_UI_ICON_EXPAND_MORE: return 0xe5cf;
-    case PLAINROOT_UI_ICON_FOLDER: return 0xe2c7;
-    case PLAINROOT_UI_ICON_INSERT_DRIVE_FILE: return 0xe24d;
-    case PLAINROOT_UI_ICON_DEVICES: return 0xe326;
-    case PLAINROOT_UI_ICON_SCREEN_ROTATION: return 0xf2d5;
-    case PLAINROOT_UI_ICON_START_PANEL: return 0xf716;
-    case PLAINROOT_UI_ICON_END_PANEL: return 0xf704;
-    case PLAINROOT_UI_ICON_ARROW_UP: return 0xe5d8;
-    case PLAINROOT_UI_ICON_ARROW_DOWN: return 0xe5db;
-    case PLAINROOT_UI_ICON_VISIBILITY: return 0xe8f4;
-    case PLAINROOT_UI_ICON_CODE: return 0xe86f;
-    case PLAINROOT_UI_ICON_ZOOM_IN: return 0xe8ff;
-    default: return 0;
-  }
+  const auto* found = bundled_icon(icon);
+  return found ? found->codepoint : 0;
 }
 
 std::string encode_utf8(uint32_t codepoint) {
@@ -214,6 +232,18 @@ plainroot_ui_widget* create_fab_icon(
 }
 
 }  // namespace
+
+extern "C" const char* plainroot_ui_icon_name_v1(uint32_t icon) {
+  const auto* found = bundled_icon(icon);
+  return found ? found->name.data() : nullptr;
+}
+
+extern "C" uint32_t plainroot_ui_icon_from_name_v1(const char* name, uint32_t length) {
+  if (!name || !length) return 0;
+  for (const auto& icon : bundled_icons)
+    if (icon.name == std::string_view(name, length)) return icon.id;
+  return 0;
+}
 
 extern "C" plainroot_ui_widget* plainroot_ui_icon_create_v1(
     plainroot_ui_context* context, uint32_t icon, float size,

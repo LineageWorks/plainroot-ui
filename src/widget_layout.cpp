@@ -299,10 +299,17 @@ void stage_layout_internal(plainroot_ui_widget* widget,
       widget, 2, 0.0F);
   const float margin_bottom = plainroot::ui::widgets::styled_margin_internal(
       widget, 3, 0.0F);
-  const auto bounds = child_rect(
+  auto bounds = child_rect(
       allocation.x + margin_left, allocation.y + margin_top,
       allocation.width - margin_left - margin_right,
       allocation.height - margin_top - margin_bottom);
+  if (widget->parent && (widget->icon_button || widget->fab_button)) {
+    const auto preferred = natural_size_internal(widget);
+    const float width = std::clamp(preferred.width - margin_left - margin_right, 0.0F, bounds.width);
+    const float height = std::clamp(preferred.height - margin_top - margin_bottom, 0.0F, bounds.height);
+    bounds = child_rect(bounds.x + (bounds.width - width) * 0.5F,
+                        bounds.y + (bounds.height - height) * 0.5F, width, height);
+  }
   staged.emplace_back(widget, bounds);
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==

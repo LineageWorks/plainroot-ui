@@ -265,7 +265,14 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_VISIBILITY = 26,
   PLAINROOT_UI_ICON_CODE = 27,
   PLAINROOT_UI_ICON_ZOOM_IN = 28,
+  PLAINROOT_UI_ICON_COUNT = 29,
 } plainroot_ui_icon_v1;
+
+/* Stable case-sensitive identifier for a bundled icon. Names are borrowed
+ * process-lifetime strings. An unknown name or ID returns zero or NULL. */
+PLAINROOT_UI_API const char *plainroot_ui_icon_name_v1(uint32_t icon);
+PLAINROOT_UI_API uint32_t plainroot_ui_icon_from_name_v1(
+    const char *name_utf8, uint32_t name_length);
 
 typedef enum plainroot_ui_fab_size_v1 {
   PLAINROOT_UI_FAB_SIZE_STANDARD = 1,

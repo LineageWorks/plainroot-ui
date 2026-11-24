@@ -124,6 +124,11 @@ scroll viewport. Escape dismisses a visible tooltip and keeps focus on its
 anchor. Dot and labeled badges stay within the viewport when their anchor
 corner is visible at its edge.
 
+The bundled icon registry supports stable names through
+`plainroot_ui_icon_name_v1` and `plainroot_ui_icon_from_name_v1`. Icon
+buttons and floating action buttons fit their native face inside the
+parent allocation so the pointer target follows the visible control.
+
 Layout composition includes boxes, padding, alignment, equal-column and
 width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
 Grid children fill equal-width columns and are placed in insertion order. An

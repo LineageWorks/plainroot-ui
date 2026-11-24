@@ -1216,9 +1216,13 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, widget->bounds,
                    widget_corner_radius(widget)))
       return false;
-    plainroot_ui_rect_v1 accent{sizeof(accent), widget->bounds.x,
-        widget->bounds.y, std::max(2.0F, context->theme.focus_width * 2.0F),
-        widget->bounds.height};
+    const float accent_width = std::min(
+        widget->bounds.width, std::max(2.0F, context->theme.focus_width * 2.0F));
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    plainroot_ui_rect_v1 accent{sizeof(accent),
+        rtl ? widget->bounds.x + widget->bounds.width - accent_width : widget->bounds.x,
+        widget->bounds.y, accent_width, widget->bounds.height};
     if (!emit_rectangle(context, commands, widget->color_role, accent,
                         widget_corner_radius(widget)))
       return false;

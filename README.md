@@ -33,6 +33,8 @@ The current foundation provides:
   role/name/state queries;
 - reusable Material 3-inspired lists and list items, with padded one-line rows,
   direction-aware leading/trailing content, and inset dividers;
+- titled disclosures with an optional trailing header action, an accessible
+  expanded state, and focus returning to the header when the body closes;
 - single-line labels that replace overflowing text with a shaped ellipsis and
   clip glyph drawing to their assigned logical bounds;
 - raised, flat, and outlined button styles; split buttons with separate primary

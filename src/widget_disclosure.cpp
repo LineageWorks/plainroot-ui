@@ -134,7 +134,23 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_disclosure_set_expanded_v1(
   const bool next = expanded != 0;
   if (disclosure->expanded == next) return PLAINROOT_UI_RESULT_OK;
   disclosure->expanded = next;
-  plainroot::ui::widgets::mark_dirty(disclosure->owner);
+  auto* const context = disclosure->owner;
+  if (!next && context->focused) {
+    auto* branch = context->focused;
+    while (branch->parent && branch->parent != disclosure) branch = branch->parent;
+    if (branch->parent == disclosure && branch != disclosure->disclosure_header_action) {
+      using namespace plainroot::ui::widgets;
+      queue_accessibility_change_internal(context, context->focused->accessibility_id,
+                                          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+      context->focused = disclosure;
+      context->focused_link_run = static_cast<size_t>(-1);
+      queue_accessibility_change_internal(context, disclosure->accessibility_id,
+                                          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+    }
+  }
+  plainroot::ui::widgets::queue_accessibility_change_internal(
+      context, disclosure->accessibility_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
+  plainroot::ui::widgets::mark_dirty(context);
   plainroot::ui::widgets::notify_value_changed_internal(disclosure);
   return PLAINROOT_UI_RESULT_OK;
 }

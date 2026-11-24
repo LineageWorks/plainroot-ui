@@ -1639,8 +1639,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
   }
   *child_count = static_cast<size_t>(std::count_if(
       widget->children.begin(), widget->children.end(),
-      [](const plainroot_ui_widget* child) {
-        return child->presence_visible && !child->decorative_icon;
+      [widget](const plainroot_ui_widget* child) {
+        return child->presence_visible && !child->decorative_icon &&
+            (widget->role != PLAINROOT_UI_WIDGET_DISCLOSURE || widget->expanded ||
+             child == widget->disclosure_header_action);
       }));
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -1693,6 +1695,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   }
   for (auto* candidate : widget->children) {
     if (!candidate->presence_visible || candidate->decorative_icon) continue;
+    if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE && !widget->expanded &&
+        candidate != widget->disclosure_header_action)
+      continue;
     if (index-- == 0U) {
       *child = candidate;
       return PLAINROOT_UI_RESULT_OK;

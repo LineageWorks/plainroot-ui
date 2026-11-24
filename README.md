@@ -114,6 +114,11 @@ The viewport handles keyboard paging and preserves source order with a
 left-to-right base direction by default. A host can localize the accessible
 name and still retrieve the borrowed text widget.
 
+Progress indicators publish accessibility value changes and publish a busy
+state change when switching between determinate and indeterminate. Linear fill
+begins at the reading direction's start edge. Reduced motion stops the
+indeterminate animation while keeping the indicator visible.
+
 Layout composition includes boxes, padding, alignment, equal-column and
 width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
 Grid children fill equal-width columns and are placed in insertion order. An

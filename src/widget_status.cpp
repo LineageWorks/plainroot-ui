@@ -168,6 +168,7 @@ bool emit_progress_indicator_internal(
   const bool wavy =
       widget->progress_style == PLAINROOT_UI_PROGRESS_STYLE_WAVY;
   const float phase = progress_phase_for_widget(context, widget);
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
   if (wavy && widget->progress_type == PLAINROOT_UI_PROGRESS_LINEAR) {
     const float stroke_width = std::min(8.0F, widget->bounds.height);
     const float wave_amplitude = std::min(
@@ -190,6 +191,7 @@ bool emit_progress_indicator_internal(
                                           : 2.0F - phase * 2.0F;
       start_fraction = travel * triangle;
     }
+    if (rtl) start_fraction = std::max(0.0F, 1.0F - start_fraction - extent_fraction);
     return extent_fraction <= 0.0F ||
            emit_status_wavy_line(
                context, commands, bounds, stroke_width, wave_amplitude, 20.0F,
@@ -216,6 +218,8 @@ bool emit_progress_indicator_internal(
                                           : 2.0F - phase * 2.0F;
       fill_x += travel * triangle;
     }
+    if (rtl) fill_x = widget->bounds.x + widget->bounds.width -
+        (fill_x - widget->bounds.x) - fill_width;
     const plainroot_ui_rect_v1 fill{sizeof(fill), fill_x, y,
                                     std::clamp(fill_width, 0.0F,
                                                widget->bounds.width),
@@ -396,11 +400,15 @@ plainroot_ui_progress_indicator_set_value_v1(plainroot_ui_widget *indicator,
       value > 1.0F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (!indicator->progress_determinate || indicator->progress_value != value) {
+    uint32_t changes = PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE;
+    if (!indicator->progress_determinate) changes |= PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE;
     indicator->progress_value = value;
     indicator->progress_determinate = true;
     indicator->progress_paused = false;
     indicator->progress_phase_offset = 0.0F;
     indicator->progress_phase_at_pause = 0.0F;
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        indicator->owner, indicator->accessibility_id, changes);
     plainroot::ui::widgets::mark_dirty(indicator->owner);
   }
   return PLAINROOT_UI_RESULT_OK;
@@ -419,6 +427,9 @@ plainroot_ui_progress_indicator_set_indeterminate_v1(
     indicator->progress_phase_at_pause = 0.0F;
     if (!determinate)
       set_progress_animation_state(indicator->owner);
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        indicator->owner, indicator->accessibility_id,
+        PLAINROOT_UI_ACCESSIBILITY_CHANGE_STATE | PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE);
     plainroot::ui::widgets::mark_dirty(indicator->owner);
   }
   return PLAINROOT_UI_RESULT_OK;

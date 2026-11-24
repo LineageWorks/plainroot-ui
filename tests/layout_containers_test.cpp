@@ -81,6 +81,40 @@ bool check_fixed_scroll_scale(plainroot_ui_context* context) {
   return require(scaled, "the fixed page paints through a scale transform");
 }
 
+bool check_keyboard_scroll(plainroot_ui_context* context) {
+  auto* area = plainroot_ui_scroll_area_create_v1(context, 200, 150, 0);
+  auto* label = plainroot_ui_label_create_v1(
+      context, "Static content", 14, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  const auto focus = [&] {
+    return plainroot_ui_widget_accessibility_perform_action_v1(
+        area, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  };
+  if (!add(area, label) ||
+      plainroot_ui_context_set_root_v1(context, area) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_set_content_size_v1(area, 600, 400) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 200, 150) ||
+      !require(focus() == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "legacy scrolling areas keep their focus order") ||
+      plainroot_ui_scroll_area_set_keyboard_navigation_v1(area, 1) != PLAINROOT_UI_RESULT_OK ||
+      focus() != PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  auto page = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_PAGE_DOWN);
+  float x = 0, y = 0;
+  if (plainroot_ui_context_handle_event_v1(context, &page) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) != PLAINROOT_UI_RESULT_OK ||
+      !require(x == 0 && y > 0, "Page Down scrolls a focused area vertically"))
+    return false;
+  page.modifiers = PLAINROOT_UI_MODIFIER_SHIFT;
+  const float previous_y = y;
+  return plainroot_ui_context_handle_event_v1(context, &page) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) == PLAINROOT_UI_RESULT_OK &&
+      require(x > 0 && y == previous_y, "Shift+Page Down scrolls across a two-axis area") &&
+      plainroot_ui_scroll_area_set_keyboard_navigation_v1(area, 0) == PLAINROOT_UI_RESULT_OK &&
+      require(focus() == PLAINROOT_UI_RESULT_INVALID_ARGUMENT, "removes the explicit focus stop") &&
+      layout(context, 0, 0, 200, 150);
+}
+
 bool check_toolbar(plainroot_ui_context* context, bool rtl) {
   constexpr std::string_view name = "Viewport actions";
   auto* toolbar = plainroot_ui_toolbar_create_v1(
@@ -631,7 +665,7 @@ int main() {
       !check_centered_row(ui, false) ||
       !check_centered_row(rtl_context.get(), true) ||
       !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
-      !check_fixed_scroll_scale(ui))
+      !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui))
     return 1;
 
   plainroot_render_command_list_v2* commands =

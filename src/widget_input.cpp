@@ -55,6 +55,12 @@ bool focusable(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION ||
           widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM ||
           widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE ||
+          (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA &&
+           widget->scroll_keyboard_navigation &&
+           (!widget->owner->has_layout ||
+            (widget->viewport_bounds.width > 0.0F && widget->viewport_bounds.height > 0.0F &&
+             (widget->content_bounds.width > widget->viewport_bounds.width ||
+              widget->content_bounds.height > widget->viewport_bounds.height)))) ||
           widget->role == PLAINROOT_UI_WIDGET_TABS ||
           widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER ||
           widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER ||
@@ -2018,11 +2024,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         } else if (event->key == PLAINROOT_UI_KEY_PAGE_UP &&
                    context->focused != nullptr) {
           plainroot::ui::widgets::scroll_area_page_internal(
-              context, context->focused, -1.0F);
+              context, context->focused, -1.0F,
+              (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
         } else if (event->key == PLAINROOT_UI_KEY_PAGE_DOWN &&
                    context->focused != nullptr) {
           plainroot::ui::widgets::scroll_area_page_internal(
-              context, context->focused, 1.0F);
+              context, context->focused, 1.0F,
+              (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
         } else if (focused != nullptr &&
                    focused->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
           const bool horizontal = focused->axis == PLAINROOT_UI_AXIS_HORIZONTAL;

@@ -155,6 +155,7 @@ struct plainroot_ui_widget {
   float fixed_content_height = 0.0F;
   bool vertical_scroll_only = false;
   bool horizontal_scroll_only = false;
+  bool scroll_keyboard_navigation = false;
   float preferred_image_width = 0.0F;
   float preferred_image_height = 0.0F;
   float preferred_text_width = 0.0F;
@@ -756,7 +757,8 @@ void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy);
 void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
                                            float pointer_x, float pointer_y);
 void scroll_area_page_internal(plainroot_ui_context* context,
-                               plainroot_ui_widget* focused, float direction);
+                               plainroot_ui_widget* focused, float direction,
+                               bool shift);
 void dropdown_select_option_internal(plainroot_ui_widget* option);
 plainroot_ui_widget* dropdown_hit_option_internal(plainroot_ui_widget* root,
                                                 float x, float y);

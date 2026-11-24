@@ -1186,6 +1186,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     }
     context->active_clip = previous_clip;
     context->has_active_clip = had_previous_clip;
+    if (result && widget->scroll_keyboard_navigation && widget == context->focused &&
+        !context->pointer_modality)
+      result = emit_button_focus_ring(context, commands, widget->bounds, 0.0F, 2.0F);
     return result && emit_style_border(context, commands, widget, style) &&
            plainroot::ui::widgets::emit_badge_internal(context, widget,
                                                        commands);

@@ -263,7 +263,8 @@ void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
 }
 
 void scroll_area_page_internal(plainroot_ui_context* context,
-                               plainroot_ui_widget* focused, float direction) {
+                               plainroot_ui_widget* focused, float direction,
+                               bool shift) {
   if (context == nullptr || focused == nullptr ||
       !std::isfinite(direction) || direction == 0.0F)
     return;
@@ -284,12 +285,14 @@ void scroll_area_page_internal(plainroot_ui_context* context,
   }
   for (auto* ancestor = focused; ancestor != nullptr;
        ancestor = ancestor->parent) {
-    if (ancestor->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
-      scroll_area_by_internal(ancestor, 0.0F,
-          direction * std::max(1.0F,
-                               ancestor->viewport_bounds.height * 0.9F));
-      return;
-    }
+    if (ancestor->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
+    const bool horizontal = ancestor->scroll_keyboard_navigation &&
+        (ancestor->horizontal_scroll_only || (!ancestor->vertical_scroll_only && shift));
+    const auto& viewport = ancestor->viewport_bounds;
+    const float step = direction * std::max(1.0F,
+        (horizontal ? viewport.width : viewport.height) * 0.9F);
+    scroll_area_by_internal(ancestor, horizontal ? step : 0.0F, horizontal ? 0.0F : step);
+    return;
   }
 }
 
@@ -333,6 +336,24 @@ plainroot_ui_widget* plainroot_ui_horizontal_scroll_area_create_v1(
     area->horizontal_scroll_only = true;
   }
   return area;
+}
+
+plainroot_ui_result_v1 plainroot_ui_scroll_area_set_keyboard_navigation_v1(
+    plainroot_ui_widget* area, uint32_t enabled) {
+  if (area == nullptr || area->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !plainroot::ui::widgets::owns_widget(area->owner, area) || enabled > 1U)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool keyboard_navigation = enabled != 0;
+  if (area->scroll_keyboard_navigation == keyboard_navigation) return PLAINROOT_UI_RESULT_OK;
+  area->scroll_keyboard_navigation = keyboard_navigation;
+  if (!keyboard_navigation && area->owner->focused == area &&
+      area->input_callback == nullptr && area->text_input_callback == nullptr) {
+    area->owner->focused = nullptr;
+    plainroot::ui::widgets::queue_accessibility_change_internal(
+        area->owner, area->accessibility_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+  }
+  plainroot::ui::widgets::mark_dirty(area->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 plainroot_ui_result_v1 plainroot_ui_scroll_area_set_viewport_width_v1(

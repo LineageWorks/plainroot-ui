@@ -857,6 +857,12 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_vertical_scroll_area_create_v
 PLAINROOT_UI_API plainroot_ui_widget *
 plainroot_ui_horizontal_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float flex_weight);
+/* Opt in to keyboard focus when the area overflows. Page Up/Down move along
+ * its primary scroll axis. On two-axis areas, Shift+Page Up/Down move
+ * horizontally. Enabled must be zero or one. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_scroll_area_set_keyboard_navigation_v1(
+    plainroot_ui_widget *scroll_area, uint32_t enabled);
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_viewport_width_v1(
     plainroot_ui_widget *scroll_area, float viewport_width);

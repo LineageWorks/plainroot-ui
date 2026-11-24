@@ -1115,7 +1115,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_get_active_v1(
     const plainroot_ui_widget *carousel, uint32_t *index, uint32_t *count);
 /* A split button has a primary action and a secondary menu action. Down
  * opens the secondary action from the keyboard; pointer activation uses the
- * trailing segment. */
+ * trailing segment. Accessibility DEFAULT activates the primary action and
+ * EXPAND activates the secondary action. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_split_button_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn primary,

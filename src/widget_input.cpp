@@ -2553,6 +2553,10 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     return PLAINROOT_UI_RESULT_OK;
   }
 
+  const bool split_button = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON;
+  if (split_button && action != PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT &&
+      action != PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   switch (widget->role) {
     case PLAINROOT_UI_WIDGET_BUTTON:
     case PLAINROOT_UI_WIDGET_SPLIT_BUTTON:
@@ -2579,7 +2583,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     context->pointer_modality = false;
   }
   context->has_active_animations = true;
-  activate(widget);
+  activate(widget, split_button && action == PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND);
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }

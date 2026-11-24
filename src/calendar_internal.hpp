@@ -15,6 +15,10 @@ struct MonthPage {
   std::array<bool, 42> in_month{};
 };
 
+bool localized_date_picker_labels(const char* language_tag,
+                                  std::array<std::string, 12>* months,
+                                  std::array<std::string, 7>* weekdays,
+                                  uint32_t* first_weekday);
 bool fields_for_date(uint32_t calendar_system, const char* language_tag,
                      const plainroot_core_civil_date_v1& date,
                      int32_t* year, uint32_t* month, uint32_t* day);

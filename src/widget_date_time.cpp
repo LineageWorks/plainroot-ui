@@ -529,10 +529,22 @@ plainroot_ui_result_v1 set_date_selected(plainroot_ui_widget* widget,
   return PLAINROOT_UI_RESULT_OK;
 }
 
+bool time_in_range(const plainroot_ui_widget* widget, uint32_t hour, uint32_t minute) {
+  const uint32_t minute_of_day = hour * 60U + minute;
+  return minute_of_day >= widget->picker_minimum_minute_of_day &&
+         minute_of_day <= widget->picker_maximum_minute_of_day;
+}
+
+bool hour_in_range(const plainroot_ui_widget* widget, uint32_t hour) {
+  const uint32_t start = hour * 60U;
+  return start <= widget->picker_maximum_minute_of_day &&
+         start + 59U >= widget->picker_minimum_minute_of_day;
+}
+
 plainroot_ui_result_v1 set_time(plainroot_ui_widget* widget, uint32_t hour,
                                 uint32_t minute, bool notify) {
-  hour %= 24U;
-  minute %= 60U;
+  if (!time_in_range(widget, hour, minute))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const bool changed = widget->picker_hour != hour ||
                        widget->picker_minute != minute;
   std::string accessibility_value;
@@ -559,6 +571,15 @@ plainroot_ui_result_v1 set_time(plainroot_ui_widget* widget, uint32_t hour,
   if (notify && changed)
     plainroot::ui::widgets::notify_value_changed_internal(widget);
   return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 select_hour(plainroot_ui_widget* widget, uint32_t hour) {
+  const uint32_t start = hour * 60U;
+  const uint32_t minimum = std::max(start, widget->picker_minimum_minute_of_day);
+  const uint32_t maximum = std::min(start + 59U, widget->picker_maximum_minute_of_day);
+  if (minimum > maximum) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t selected = std::clamp(start + widget->picker_minute, minimum, maximum);
+  return set_time(widget, hour, selected - start, true);
 }
 
 bool valid_time(const plainroot_core_time_of_day_v1& time) {
@@ -805,6 +826,7 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
             const float px = cx + std::cos(angle) * text_radius;
             const float py = cy + std::sin(angle) * text_radius;
             const bool selected = widget->picker_hour == hour_value;
+            const bool available = hour_in_range(widget, hour_value);
             const float dot_size = 34.0F;
             const plainroot_ui_rect_v1 dot{sizeof(dot), px - dot_size * 0.5F,
                 py - dot_size * 0.5F, dot_size, dot_size};
@@ -812,8 +834,9 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
                     PLAINROOT_UI_COLOR_PRIMARY_V3, dot)) &&
                 emit_picker_text(context, widget, commands,
                     number_text(context, hour_value, 2),
-                    selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                             : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+                    !available ? PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3
+                        : selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                                   : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
                     px, py, PLAINROOT_UI_TEXT_LTR);
           };
           if (!draw_hour(outer_value, outer_text_radius) ||
@@ -829,6 +852,9 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
       const float py = cy + std::sin(angle) * outer_text_radius;
       const bool selected = widget->picker_time_segment == 0
           ? hour_display == value : widget->picker_minute == value;
+      const bool available = widget->picker_time_segment == 0
+          ? hour_in_range(widget, (widget->picker_hour / 12U) * 12U + value % 12U)
+          : time_in_range(widget, widget->picker_hour, value);
       const float dot_size = 34.0F;
       const plainroot_ui_rect_v1 dot{sizeof(dot), px - dot_size * 0.5F,
           py - dot_size * 0.5F, dot_size, dot_size};
@@ -836,8 +862,9 @@ bool emit_time_picker(plainroot_ui_context* context, plainroot_ui_widget* widget
               PLAINROOT_UI_COLOR_PRIMARY_V3, dot)) return false;
       if (!emit_picker_text(context, widget, commands,
               number_text(context, value, 2),
-              selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                       : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
+              !available ? PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3
+                  : selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                             : PLAINROOT_UI_COLOR_ON_SURFACE_V3,
               px, py, PLAINROOT_UI_TEXT_LTR)) return false;
     }
     const float hand_value = widget->picker_time_segment == 0
@@ -985,8 +1012,7 @@ bool date_time_picker_pointer_internal(plainroot_ui_context* context,
     if (!widget->picker_use_24_hour_time && x >= header.period_left &&
         x < header.period_left + header.period_width) {
       widget->picker_time_segment = 2;
-      set_time(widget, (widget->picker_hour + 12U) % 24U,
-               widget->picker_minute, true);
+      select_hour(widget, (widget->picker_hour + 12U) % 24U);
     } else if (x >= header.hour_left &&
                x <= header.hour_left + header.segment_width) {
       widget->picker_time_segment = 0;
@@ -1013,25 +1039,38 @@ bool date_time_picker_pointer_internal(plainroot_ui_context* context,
   const uint32_t index = static_cast<uint32_t>(std::lround(
       angle * 12.0F / 6.28318530718F)) % 12U;
   if (widget->picker_time_segment == 0) {
+    uint32_t hour = (widget->picker_hour / 12U) * 12U + index;
     if (widget->picker_use_24_hour_time) {
-      const uint32_t value = radius < diameter * 0.33F
+      hour = radius < diameter * 0.33F
           ? (index == 0 ? 0U : index + 12U)
           : (index == 0 ? 12U : index);
-      set_time(widget, value, widget->picker_minute, true);
-    } else {
-      const uint32_t hour = index == 0 ? 12U : index;
-      const uint32_t adjusted = (widget->picker_hour / 12U) * 12U + hour % 12U;
-      set_time(widget, adjusted, widget->picker_minute, true);
     }
-    widget->picker_time_segment = 1;
+    if (select_hour(widget, hour) == PLAINROOT_UI_RESULT_OK)
+      widget->picker_time_segment = 1;
   } else {
-    const uint32_t minute_index = static_cast<uint32_t>(std::lround(
-        angle * 12.0F / 6.28318530718F)) % 12U;
-    const uint32_t minute = minute_index * 5U;
+    const uint32_t minute = static_cast<uint32_t>(std::lround(
+        angle * 60.0F / 6.28318530718F)) % 60U;
     set_time(widget, widget->picker_hour, minute, true);
   }
   plainroot::ui::widgets::mark_dirty(context);
   return true;
+}
+
+bool date_time_picker_consumes_key_internal(const plainroot_ui_widget* widget,
+                                            uint32_t key) {
+  if (widget == nullptr) return false;
+  const bool selection_key = key == PLAINROOT_UI_KEY_LEFT ||
+      key == PLAINROOT_UI_KEY_RIGHT || key == PLAINROOT_UI_KEY_UP ||
+      key == PLAINROOT_UI_KEY_DOWN || key == PLAINROOT_UI_KEY_ENTER ||
+      key == PLAINROOT_UI_KEY_SPACE;
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER)
+    return selection_key || key == PLAINROOT_UI_KEY_HOME ||
+        key == PLAINROOT_UI_KEY_END || key == PLAINROOT_UI_KEY_PAGE_UP ||
+        key == PLAINROOT_UI_KEY_PAGE_DOWN;
+  if (widget->role != PLAINROOT_UI_WIDGET_TIME_PICKER) return false;
+  uint32_t digit = 0;
+  return selection_key || (widget->picker_time_mode == PLAINROOT_UI_TIME_PICKER_INPUT &&
+                           digit_from_key(key, &digit));
 }
 
 bool date_time_picker_key_internal(plainroot_ui_context* context,
@@ -1117,14 +1156,12 @@ bool date_time_picker_key_internal(plainroot_ui_context* context,
   } else if (key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN) {
     const int direction = key == PLAINROOT_UI_KEY_UP ? 1 : -1;
     if (widget->picker_time_segment == 0)
-      set_time(widget, (widget->picker_hour + 24U + direction) % 24U,
-               widget->picker_minute, true);
+      select_hour(widget, (widget->picker_hour + 24U + direction) % 24U);
     else if (widget->picker_time_segment == 1)
       set_time(widget, widget->picker_hour,
                (widget->picker_minute + 60U + direction) % 60U, true);
     else
-      set_time(widget, (widget->picker_hour + 12U) % 24U,
-               widget->picker_minute, true);
+      select_hour(widget, (widget->picker_hour + 12U) % 24U);
     return true;
   } else if (key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE) {
     widget->picker_time_mode = widget->picker_time_mode ==
@@ -1157,7 +1194,7 @@ bool date_time_picker_key_internal(plainroot_ui_context* context,
               const uint32_t period = widget->picker_hour / 12U;
               value = period * 12U + value % 12U;
             }
-            set_time(widget, value, widget->picker_minute, true);
+            select_hour(widget, value);
           }
         } else if (widget->picker_time_segment == 1) {
           if (value <= 59U)
@@ -1188,11 +1225,11 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
     const plainroot_ui_date_picker_options_v1 *options, float flex_weight) {
   if (context == nullptr || options == nullptr ||
       options->struct_size < sizeof(*options) ||
-      options->month_names == nullptr || options->month_name_count != 12 ||
-      options->weekday_names == nullptr || options->weekday_name_count != 7 ||
+      options->month_name_count != (options->month_names != nullptr ? 12U : 0U) ||
+      options->weekday_name_count != (options->weekday_names != nullptr ? 7U : 0U) ||
       options->has_selected_date > 1 || options->has_today > 1 ||
       options->has_minimum_date > 1 || options->has_maximum_date > 1 ||
-      options->first_day_of_week > 6 ||
+      options->first_day_of_week > PLAINROOT_UI_DATE_PICKER_FIRST_WEEKDAY_LOCALE ||
       ((options->has_minimum_date != 0) && !valid_date(options->minimum_date)) ||
       ((options->has_maximum_date != 0) && !valid_date(options->maximum_date)) ||
       ((options->has_selected_date != 0) && !valid_date(options->selected_date)) ||
@@ -1213,10 +1250,21 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
     std::array<std::string, 12> month_names;
     std::array<std::string, 7> weekday_names;
     std::string accessible_label;
-    for (size_t index = 0; index < month_names.size(); ++index)
+    uint32_t first_weekday = options->first_day_of_week;
+    const bool locale_weekday =
+        first_weekday == PLAINROOT_UI_DATE_PICKER_FIRST_WEEKDAY_LOCALE;
+    const char* locale = context->language.empty() ? "en-US" : context->language.c_str();
+    if ((options->month_names == nullptr || options->weekday_names == nullptr ||
+         locale_weekday) &&
+        !calendar::localized_date_picker_labels(
+            locale, options->month_names == nullptr ? &month_names : nullptr,
+            options->weekday_names == nullptr ? &weekday_names : nullptr,
+            locale_weekday ? &first_weekday : nullptr))
+      return nullptr;
+    for (size_t index = 0; index < options->month_name_count; ++index)
       if (!copy_string(options->month_names[index], month_names[index]))
         return nullptr;
-    for (size_t index = 0; index < weekday_names.size(); ++index)
+    for (size_t index = 0; index < options->weekday_name_count; ++index)
       if (!copy_string(options->weekday_names[index], weekday_names[index]))
         return nullptr;
     if (!copy_string(options->accessible_name, accessible_label, true))
@@ -1232,7 +1280,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
     widget->picker_today = options->today;
     widget->picker_minimum_date = options->minimum_date;
     widget->picker_maximum_date = options->maximum_date;
-    widget->picker_first_day_of_week = options->first_day_of_week;
+    widget->picker_first_day_of_week = first_weekday;
     if (widget->picker_has_selected_date) {
       widget->picker_display_year = static_cast<uint32_t>(options->selected_date.year);
       widget->picker_display_month = options->selected_date.month;
@@ -1246,8 +1294,7 @@ extern "C" plainroot_ui_widget *plainroot_ui_date_picker_create_v1(
     }
     widget->picker_month_names = std::move(month_names);
     widget->picker_weekday_names = std::move(weekday_names);
-    widget->picker_calendar_locale = context->language.empty()
-        ? "en-US" : context->language;
+    widget->picker_calendar_locale = locale;
     widget->accessible_name = std::move(accessible_label);
     if (plainroot::ui::widgets::date_time_picker_ensure_accessible_name_internal(
             widget) != PLAINROOT_UI_RESULT_OK ||
@@ -1526,6 +1573,27 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_set_time_v1(
   return set_time(picker, time->hour, time->minute, false);
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_set_bounds_v1(
+    plainroot_ui_widget* picker, const plainroot_core_time_of_day_v1* minimum,
+    const plainroot_core_time_of_day_v1* maximum) {
+  if (!time_picker_valid(picker) ||
+      (minimum != nullptr && !valid_time(*minimum)) ||
+      (maximum != nullptr && !valid_time(*maximum)))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const uint32_t lower = minimum != nullptr ? minimum->hour * 60U + minimum->minute : 0U;
+  const uint32_t upper = maximum != nullptr ? maximum->hour * 60U + maximum->minute : 1439U;
+  const uint32_t selected = picker->picker_hour * 60U + picker->picker_minute;
+  if (lower > selected || upper < selected)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (lower == picker->picker_minimum_minute_of_day &&
+      upper == picker->picker_maximum_minute_of_day)
+    return PLAINROOT_UI_RESULT_OK;
+  picker->picker_minimum_minute_of_day = lower;
+  picker->picker_maximum_minute_of_day = upper;
+  plainroot::ui::widgets::mark_dirty(picker->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_get_mode_v1(
     const plainroot_ui_widget* picker, uint32_t* mode) {
   if (!time_picker_valid(picker) || mode == nullptr)
@@ -1543,5 +1611,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_time_picker_set_mode_v1(
   picker->picker_time_mode = mode;
   picker->picker_time_digit_buffer.clear();
   plainroot::ui::widgets::mark_dirty(picker->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_date_time_picker_set_changed_v1(
+    plainroot_ui_widget* picker, plainroot_ui_value_changed_fn changed,
+    void* user_data) {
+  if (!date_picker_valid(picker) && !time_picker_valid(picker))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  picker->value_changed = changed;
+  picker->callback_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
 }

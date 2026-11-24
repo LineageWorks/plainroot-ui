@@ -982,6 +982,8 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        key == PLAINROOT_UI_KEY_ENTER || key == PLAINROOT_UI_KEY_SPACE))
     return true;
   if (key == PLAINROOT_UI_KEY_TAB) return true;
+  if (plainroot::ui::widgets::date_time_picker_consumes_key_internal(focused, key))
+    return true;
   if (context->open_dropdown != nullptr &&
       (key == PLAINROOT_UI_KEY_ESCAPE || key == PLAINROOT_UI_KEY_ENTER ||
        key == PLAINROOT_UI_KEY_SPACE || key == PLAINROOT_UI_KEY_UP ||

@@ -79,7 +79,7 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
 | Badge / loading | Dot and labeled badges adorn existing widgets at the logical top-end, use tertiary theme roles, expose a localized accessibility description, and do not affect layout or hit targets | Use badges for concise counts or status; prefer progress indicators for ongoing work rather than a generic spinner API. |
 | Dialogs | Generic modal foundation in `plainroot-ui`; toolkit provides reusable alert and confirmation compositions with localized content, action callbacks, and dismissal callbacks | Keep application lifecycle and presentation in `plainroot-toolkit`; consumers own localized copy and choose Escape/backdrop dismissal policy. |
 | Sheets | Toolkit presents modal bottom and logical start/end sheets with coordinated focus, dismissal, animation, and callbacks; the showcase demonstrates bottom and end sheets | Keep the shared API and refine sizes, drag dismissal, and responsive behavior from consumer feedback. |
-| Date/time pickers | Gregorian calendar and minute-precision time views with localized month, weekday, period, and mode labels; inclusive date bounds; dial/text entry; and keyboard navigation | Consumers provide locale labels, first weekday, and date limits. Compose the focusable picker views inside the generic modal foundation when modal presentation is appropriate. Use `plainroot-core` for local date/time conversion and timezone policy; the picker itself selects a civil date or wall-clock time without timezone ownership. |
+| Date/time pickers | Gregorian, Islamic Civil, and Hebrew calendar views and minute-precision time views with localized labels, inclusive bounds, dial/text entry, and keyboard navigation | Consumers can override the context locale's calendar labels and first weekday. Consumers supply period labels, mode labels, and any date or time limits. Compose the focusable picker views inside the generic modal foundation when modal presentation is appropriate. |
 
 ## Remaining design-system work
 
@@ -169,15 +169,20 @@ the same visible instance does not repeat it.
 Date pickers can display Gregorian, Islamic Civil, or Hebrew calendar months.
 The selected value remains a Gregorian civil date; ICU supplies alternate
 calendar conversion, month arithmetic, and localized month/year headings.
-Consumers continue to supply localized weekday labels and the locale's first
-weekday. Pickers support optional today highlighting and inclusive
+When the caller omits the label arrays, ICU supplies the Gregorian month and
+weekday labels from the context language at creation. The caller can also use
+the locale's first weekday. Pickers support optional today highlighting and inclusive
 minimum/maximum Gregorian dates. Left/Right and Up/Down move the focused day,
 Home/End move to the week's first/last day, Page Up/Down changes month, and
 Shift+Page Up/Down changes year. Enter or Space selects the focused date. In
 RTL layouts the calendar columns and previous/next month affordances follow the
 logical direction. Time pickers select wall-clock times to minute precision;
 they offer a dial and text-entry mode, 12/24-hour display, localized period and
-mode labels, arrow-key adjustment, and numeric-key entry. Both picker views are
+mode labels, arrow-key adjustment, and numeric-key entry. Inclusive time limits
+apply to programmatic setters, keyboard input, and dial selection. When the
+user picks an hour with fewer than 60 selectable minutes, the selected minute
+moves to the nearest permitted minute in that hour. The dial accepts each
+minute and dims unavailable labels. Both picker views are
 single Tab stops, expose their selected value to accessibility snapshots, and
 can be composed into the generic modal foundation. They do not choose a
 timezone or convert local times to instants; consumers use `plainroot-core`

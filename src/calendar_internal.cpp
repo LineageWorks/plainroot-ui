@@ -71,6 +71,9 @@ bool make_locale(const char* language_tag, uint32_t calendar_system,
     return false;
   const char* calendar_name = nullptr;
   switch (calendar_system) {
+    case PLAINROOT_UI_CALENDAR_GREGORIAN:
+      calendar_name = "gregorian";
+      break;
     case PLAINROOT_UI_CALENDAR_ISLAMIC_CIVIL:
       calendar_name = "islamic-civil";
       break;
@@ -248,7 +251,58 @@ bool format_with_skeleton(uint32_t calendar_system, const char* language_tag,
   return true;
 }
 
+bool copy_date_symbol(const UDateFormat* formatter, UDateFormatSymbolType type,
+                      int32_t index, std::string& output) {
+  std::array<UChar, 256> symbol{};
+  UErrorCode status = U_ZERO_ERROR;
+  const int32_t length = udat_getSymbols(formatter, type, index, symbol.data(),
+                                         static_cast<int32_t>(symbol.size()), &status);
+  if (U_FAILURE(status) || length <= 0 ||
+      length >= static_cast<int32_t>(symbol.size()))
+    return false;
+  std::array<char, 1024> utf8{};
+  int32_t written = 0;
+  u_strToUTF8(utf8.data(), static_cast<int32_t>(utf8.size()), &written,
+              symbol.data(), length, &status);
+  if (U_FAILURE(status) || written <= 0) return false;
+  output.assign(utf8.data(), static_cast<size_t>(written));
+  return true;
+}
+
 }  // namespace
+
+bool localized_date_picker_labels(const char* language_tag,
+                                  std::array<std::string, 12>* months,
+                                  std::array<std::string, 7>* weekdays,
+                                  uint32_t* first_weekday) {
+  std::array<char, ULOC_FULLNAME_CAPACITY> locale{};
+  if (!make_locale(language_tag, PLAINROOT_UI_CALENDAR_GREGORIAN, &locale))
+    return false;
+  UErrorCode status = U_ZERO_ERROR;
+  std::unique_ptr<UDateFormat, DateFormatCloser> formatter(udat_open(
+      UDAT_NONE, UDAT_MEDIUM, locale.data(), kUtc,
+      static_cast<int32_t>(std::size(kUtc)), nullptr, 0, &status));
+  if (U_FAILURE(status) || formatter == nullptr) return false;
+  if (months != nullptr) {
+    for (size_t index = 0; index < months->size(); ++index)
+      if (!copy_date_symbol(formatter.get(), UDAT_STANDALONE_MONTHS,
+                            static_cast<int32_t>(index), (*months)[index]))
+        return false;
+  }
+  if (weekdays != nullptr) {
+    for (size_t index = 0; index < weekdays->size(); ++index)
+      if (!copy_date_symbol(formatter.get(), UDAT_STANDALONE_SHORTER_WEEKDAYS,
+                            static_cast<int32_t>(index + 1U), (*weekdays)[index]))
+        return false;
+  }
+  if (first_weekday != nullptr) {
+    const int32_t day = ucal_getAttribute(
+        udat_getCalendar(formatter.get()), UCAL_FIRST_DAY_OF_WEEK);
+    if (day < UCAL_SUNDAY || day > UCAL_SATURDAY) return false;
+    *first_weekday = static_cast<uint32_t>(day - UCAL_SUNDAY);
+  }
+  return true;
+}
 
 bool fields_for_date(uint32_t calendar_system, const char* language_tag,
                      const Date& date, int32_t* year_value,

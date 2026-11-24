@@ -610,10 +610,12 @@ typedef struct plainroot_ui_string_v1 {
 } plainroot_ui_string_v1;
 
 /* Month labels are ordered January through December; weekday labels are
- * ordered Sunday through Saturday. The caller supplies localized labels and
- * the locale's first weekday. A selected date, today, and inclusive date
- * limits are optional. Without a selected date, displayed_year/month chooses
- * the initial calendar page. */
+ * ordered Sunday through Saturday. For each array, pass NULL with count zero
+ * to use labels from the context language at creation. A selected date,
+ * today, and inclusive date limits are optional. Without a selected date,
+ * displayed_year/month chooses the initial calendar page. */
+#define PLAINROOT_UI_DATE_PICKER_FIRST_WEEKDAY_LOCALE 7U
+
 typedef struct plainroot_ui_date_picker_options_v1 {
   uint32_t struct_size;
   uint32_t has_selected_date;
@@ -626,7 +628,8 @@ typedef struct plainroot_ui_date_picker_options_v1 {
   plainroot_core_civil_date_v1 maximum_date;
   uint32_t displayed_year;
   uint32_t displayed_month;
-  uint32_t first_day_of_week; /* Sunday = 0 through Saturday = 6. */
+  /* Sunday = 0 through Saturday = 6, or the locale's first weekday. */
+  uint32_t first_day_of_week;
   const plainroot_ui_string_v1 *month_names;
   size_t month_name_count;
   const plainroot_ui_string_v1 *weekday_names;
@@ -1376,10 +1379,23 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_get_time_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_time_v1(
     plainroot_ui_widget *picker,
     const plainroot_core_time_of_day_v1 *time);
+/* Inclusive limits within one day at minute precision. Pass NULL for either
+ * endpoint to remove that limit. A change that excludes the selected time
+ * or reverses the limits fails without changing the previous limits. When
+ * selecting another hour, the minute moves to the nearest allowed minute
+ * in that hour. Selecting a minute outside the limits keeps the selection. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_bounds_v1(
+    plainroot_ui_widget *picker, const plainroot_core_time_of_day_v1 *minimum,
+    const plainroot_core_time_of_day_v1 *maximum);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_get_mode_v1(
     const plainroot_ui_widget *picker, uint32_t *mode);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_time_picker_set_mode_v1(
     plainroot_ui_widget *picker, uint32_t mode);
+/* Replaces the user-change callback for a native date or time picker. Pass
+ * NULL to detach it. The application owns user_data. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_date_time_picker_set_changed_v1(
+    plainroot_ui_widget *picker, plainroot_ui_value_changed_fn changed,
+    void *user_data);
 /* Snackbars are reusable, detached status surfaces. Showing a new snackbar
  * queues a polite accessibility announcement using its message. Show them
  * through the UI context or toolkit window API. A nonempty action label

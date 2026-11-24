@@ -274,6 +274,8 @@ struct plainroot_ui_widget {
   uint32_t picker_minute = 0;
   uint32_t picker_second = 0;
   uint32_t picker_nanosecond = 0;
+  uint32_t picker_minimum_minute_of_day = 0;
+  uint32_t picker_maximum_minute_of_day = 23 * 60 + 59;
   uint32_t picker_time_mode = PLAINROOT_UI_TIME_PICKER_DIAL;
   uint32_t picker_time_segment = 0;
   bool picker_use_24_hour_time = false;
@@ -844,6 +846,8 @@ bool emit_date_time_picker_internal(
 bool date_time_picker_pointer_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget,
                                        uint32_t event_type, float x, float y);
+bool date_time_picker_consumes_key_internal(const plainroot_ui_widget* widget,
+                                            uint32_t key);
 bool date_time_picker_key_internal(plainroot_ui_context* context,
                                    plainroot_ui_widget* widget,
                                    const plainroot_ui_event_v1* event);

@@ -32,6 +32,8 @@ void page_changed(void* data, plainroot_ui_widget*, uint32_t index, uint32_t cou
   if (plainroot_ui_view_switcher_set_active_transition_v1(switcher, index, &motion) !=
       PLAINROOT_UI_RESULT_OK)
     (void)plainroot_ui_view_switcher_set_active_v1(switcher, index);
+  if (carousel->pagination_changed)
+    carousel->pagination_changed(carousel->pagination_user_data, carousel, index, count);
 }
 
 plainroot_ui_result_v1 step(plainroot_ui_widget* carousel, bool forward) {
@@ -48,7 +50,7 @@ plainroot_ui_result_v1 key_input(void* data, plainroot_ui_widget*,
   auto* carousel = static_cast<plainroot_ui_widget*>(data);
   if (event->type != PLAINROOT_UI_EVENT_KEY_DOWN || event->modifiers != 0 ||
       (event->key != PLAINROOT_UI_KEY_LEFT && event->key != PLAINROOT_UI_KEY_RIGHT) ||
-      !valid_carousel(carousel))
+      !valid_carousel(carousel) || !carousel->carousel_controls->enabled)
     return PLAINROOT_UI_RESULT_OK;
   *handled = PLAINROOT_UI_EVENT_HANDLED_NO_DEFAULT;
   return step(carousel, (event->key == PLAINROOT_UI_KEY_RIGHT) != is_rtl(carousel));
@@ -56,7 +58,8 @@ plainroot_ui_result_v1 key_input(void* data, plainroot_ui_widget*,
 
 plainroot_ui_result_v1 scroll_input(void*, plainroot_ui_widget* carousel,
                                    float dx, float dy, uint8_t* handled) {
-  if (!valid_carousel(carousel) || carousel->carousel_pagination->pagination_page_count < 2)
+  if (!valid_carousel(carousel) || !carousel->carousel_controls->enabled ||
+      carousel->carousel_pagination->pagination_page_count < 2)
     return PLAINROOT_UI_RESULT_OK;
   auto& accumulated = carousel->carousel_scroll_delta;
   if (std::abs(dx) <= std::abs(dy)) {
@@ -150,6 +153,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_carousel_clear_v1(
     plainroot_ui_widget* carousel) {
   if (!valid_carousel(carousel)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   auto* switcher = carousel->carousel_switcher;
+  const auto old_index = carousel->carousel_pagination->pagination_page_index;
   while (!switcher->children.empty()) {
     auto* slide = switcher->children.back();
     const auto result = plainroot_ui_widget_remove_child_v1(switcher, slide);
@@ -157,7 +161,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_carousel_clear_v1(
     (void)plainroot_ui_widget_destroy_subtree_v1(slide);
   }
   carousel->carousel_scroll_delta = 0;
-  return sync_controls(carousel);
+  const auto result = sync_controls(carousel);
+  if (result == PLAINROOT_UI_RESULT_OK && old_index != 0 && carousel->pagination_changed)
+    carousel->pagination_changed(carousel->pagination_user_data, carousel, 0, 0);
+  return result;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_carousel_set_active_v1(
@@ -171,4 +178,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_carousel_get_active_v1(
     const plainroot_ui_widget* carousel, uint32_t* index, uint32_t* count) {
   if (!valid_carousel(carousel)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   return plainroot_ui_pagination_get_page_v1(carousel->carousel_pagination, index, count);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_carousel_set_navigation_enabled_v1(
+    plainroot_ui_widget* carousel, uint8_t enabled) {
+  if (!valid_carousel(carousel)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  carousel->carousel_scroll_delta = 0;
+  return plainroot_ui_widget_set_enabled_v1(carousel->carousel_controls, enabled);
 }

@@ -1113,6 +1113,17 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_set_active_v1(
     plainroot_ui_widget *carousel, uint32_t index);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_carousel_get_active_v1(
     const plainroot_ui_widget *carousel, uint32_t *index, uint32_t *count);
+/* Disable interactive slide navigation while preserving programmatic
+ * selection and the visible navigation layout. Enabled by default. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_carousel_set_navigation_enabled_v1(plainroot_ui_widget *carousel,
+                                                 uint8_t enabled);
+/* Observe index changes on a pagination widget or carousel. This replaces
+ * the previous observer. Pass NULL to clear it. Changes from native setters
+ * are reported synchronously, while initialization emits no event. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_paged_widget_set_changed_v1(
+    plainroot_ui_widget *widget, plainroot_ui_pagination_page_changed_fn changed,
+    void *user_data);
 /* A split button has a primary action and a secondary menu action. Down
  * opens the secondary action from the keyboard; pointer activation uses the
  * trailing segment. Accessibility DEFAULT activates the primary action and

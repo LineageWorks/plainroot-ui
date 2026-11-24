@@ -174,3 +174,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_pagination_get_page_v1(
   *page_count = pagination->pagination_page_count;
   return PLAINROOT_UI_RESULT_OK;
 }
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_paged_widget_set_changed_v1(
+    plainroot_ui_widget* widget, plainroot_ui_pagination_page_changed_fn changed, void* user_data) {
+  if (!widget || (widget->role != PLAINROOT_UI_WIDGET_PAGINATION && widget->role != PLAINROOT_UI_WIDGET_CAROUSEL) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->pagination_changed = changed;
+  widget->pagination_user_data = user_data;
+  return PLAINROOT_UI_RESULT_OK;
+}

@@ -406,6 +406,8 @@ struct plainroot_ui_widget {
   float menu_max_height = 0.0F;
   float menu_scroll_offset = 0.0F;
   plainroot_ui_widget* menu_anchor = nullptr;
+  plainroot_ui_widget* menu_owner = nullptr;
+  std::vector<plainroot_ui_widget*> owned_menus;
   plainroot_ui_widget* menu_parent = nullptr;
   plainroot_ui_widget* menu_parent_item = nullptr;
   plainroot_ui_widget* menu_submenu = nullptr;

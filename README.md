@@ -80,6 +80,11 @@ through the Wayland clipboard. Dead-key composition and IME remain future input
 capabilities. Carets and selection highlights follow shaped text direction,
 including RTL text.
 
+Detached action menus can follow a view's lifetime with
+`plainroot_ui_menu_set_owner_v1` (0.34.31). The owner can be the trigger,
+the view, or a parent menu. The popup keeps its own anchor and layout.
+Destroying the owner removes the menu tree and closes an active popup.
+
 ### Asynchronous complete-paragraph analysis
 
 Large virtual text views can opt a text area into background analysis for V3

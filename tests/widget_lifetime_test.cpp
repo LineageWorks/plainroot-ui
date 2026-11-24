@@ -1,4 +1,7 @@
 #include "test_support.hpp"
+#include "../src/widgets_internal.hpp"
+
+#include <algorithm>
 
 using namespace ui_test;
 
@@ -51,10 +54,58 @@ bool overlay_surface_is_optional() {
   return transparent && opaque;
 }
 
+bool owned_menu_lifetime() {
+  Context context;
+  auto* ui = context.get();
+  if (!ui) return false;
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto* view = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* anchor = plainroot_ui_button_create_v1(ui, "Actions", 7, 0, nullptr, nullptr);
+  auto* menu = plainroot_ui_menu_create_v1(ui, anchor, 0);
+  auto* parent_item = plainroot_ui_menu_item_create_v1(ui, "More", 4, 0, nullptr, nullptr);
+  auto* submenu = plainroot_ui_menu_create_v1(ui, nullptr, 0);
+  RenderDestruction destruction{view};
+  auto* action = plainroot_ui_menu_item_create_v1(ui, "Close view", 10, 0,
+      [](void* data, plainroot_ui_widget*) {
+        auto& state = *static_cast<RenderDestruction*>(data);
+        ++state.calls;
+        state.result = plainroot_ui_widget_destroy_subtree_v1(state.target);
+      }, &destruction);
+  if (!add(root, view) || !add(view, anchor) || !add(menu, parent_item) || !add(submenu, action) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_item_set_submenu_v1(parent_item, submenu) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_owner_v1(menu, view) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_owner_v1(submenu, menu) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_owner_v1(menu, action) != PLAINROOT_UI_RESULT_INVALID_ARGUMENT ||
+      plainroot_ui_widget_add_child_v1(root, menu) != PLAINROOT_UI_RESULT_INVALID_ARGUMENT ||
+      plainroot_ui_context_set_root_v1(ui, menu) != PLAINROOT_UI_RESULT_INVALID_ARGUMENT)
+    return false;
+  const auto menu_id = menu->accessibility_id;
+  const auto submenu_id = submenu->accessibility_id;
+  auto* temporary = plainroot_ui_label_create_v1(ui, "Temporary", 9, PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0);
+  if (!add(root, temporary) || !layout(ui, 0, 0, 390, 844) ||
+      plainroot_ui_menu_set_open_v1(menu, 1) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_destroy_subtree_v1(temporary) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_open_v1(submenu, 1) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 844))
+    return false;
+  plainroot_ui_event_v1 event{};
+  event.struct_size = sizeof(event);
+  event.type = PLAINROOT_UI_EVENT_KEY_DOWN;
+  event.key = PLAINROOT_UI_KEY_ENTER;
+  if (plainroot_ui_context_handle_event_v1(ui, &event) != PLAINROOT_UI_RESULT_OK ||
+      destruction.calls != 1 || destruction.result != PLAINROOT_UI_RESULT_OK || ui->open_menu != nullptr)
+    return false;
+  return std::ranges::none_of(ui->widgets, [&](const auto& widget) {
+    return widget->accessibility_id == menu_id || widget->accessibility_id == submenu_id;
+  });
+}
+
 }  // namespace
 
 int main() {
   if (!require(overlay_surface_is_optional(), "transparent overlays omit the default surface")) return 1;
+  if (!require(owned_menu_lifetime(), "a view destroys its open menu tree at the callback boundary")) return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();

@@ -24,6 +24,8 @@ bool contains_pending_widget(const plainroot_ui_widget* root) {
   if (root->pending_destroy) return true;
   for (const auto* child : root->children)
     if (contains_pending_widget(child)) return true;
+  for (const auto* menu : root->owned_menus)
+    if (contains_pending_widget(menu)) return true;
   return false;
 }
 
@@ -47,6 +49,7 @@ plainroot_ui_result_v1 show_modal_internal(
       options->height < 0.0F || context->root == nullptr ||
       !plainroot::ui::widgets::owns_widget(context, content) ||
       !plainroot::ui::widgets::is_container(content) || content->parent != nullptr ||
+      content->menu_owner != nullptr ||
       content == context->root || context->modal_root != nullptr ||
       contains_pending_widget(content))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

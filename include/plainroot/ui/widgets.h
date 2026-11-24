@@ -1288,6 +1288,13 @@ plainroot_ui_menu_item_set_submenu_v1(plainroot_ui_widget *item,
  * scrolling when the items need more space. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_max_height_v1(
     plainroot_ui_widget *menu, float max_height);
+/* A detached menu can follow the lifetime of a view or another widget in the
+ * same context. Destroying that owner destroys the menu tree. Ownership is
+ * independent of the popup anchor and affects neither layout nor input.
+ * Pass NULL to resume caller ownership. Destroying the menu also clears the
+ * association. Ownership cannot form a cycle. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_owner_v1(
+    plainroot_ui_widget *menu, plainroot_ui_widget *owner);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_anchor_v1(
     plainroot_ui_widget *menu, plainroot_ui_widget *anchor);
 /* Pointer coordinates are logical UI coordinates. Setting a position makes

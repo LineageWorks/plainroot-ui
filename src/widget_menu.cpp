@@ -279,6 +279,30 @@ plainroot_ui_menu_set_max_height_v1(plainroot_ui_widget *menu,
 }
 
 extern "C" plainroot_ui_result_v1
+plainroot_ui_menu_set_owner_v1(plainroot_ui_widget *menu,
+                               plainroot_ui_widget *owner) {
+  if (!is_menu(menu) || menu->parent != nullptr || menu->pending_destroy ||
+      menu->owner->root == menu || menu->owner->modal_root == menu ||
+      (owner != nullptr &&
+       (!plainroot::ui::widgets::owns_widget(menu->owner, owner) || owner->pending_destroy)))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (menu->menu_owner == owner) return PLAINROOT_UI_RESULT_OK;
+  for (auto* ancestor = owner; ancestor != nullptr;
+       ancestor = ancestor->parent ? ancestor->parent : ancestor->menu_owner)
+    if (ancestor == menu) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    if (owner != nullptr) owner->owned_menus.push_back(menu);
+    if (menu->menu_owner != nullptr) std::erase(menu->menu_owner->owned_menus, menu);
+    menu->menu_owner = owner;
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
 plainroot_ui_menu_set_anchor_v1(plainroot_ui_widget *menu,
                                 plainroot_ui_widget *anchor) {
   if (!is_menu(menu) || menu->menu_parent_item != nullptr ||

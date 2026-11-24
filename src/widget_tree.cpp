@@ -21,6 +21,8 @@ bool subtree_contains_widget(const plainroot_ui_widget* root,
   if (root == nullptr) return false;
   for (const auto* child : root->children)
     if (subtree_contains_widget(child, candidate)) return true;
+  for (const auto* menu : root->owned_menus)
+    if (subtree_contains_widget(menu, candidate)) return true;
   return false;
 }
 
@@ -35,6 +37,7 @@ void mark_destroy_subtree(plainroot_ui_widget* root) noexcept {
   if (root == nullptr) return;
   root->destroying = true;
   for (auto* child : root->children) mark_destroy_subtree(child);
+  for (auto* menu : root->owned_menus) mark_destroy_subtree(menu);
 }
 
 void clear_if_destroyed(plainroot_ui_widget*& widget) noexcept {
@@ -143,10 +146,13 @@ void destroy_subtree_now(plainroot_ui_context* context,
       widget->menu_anchor = nullptr;
       widget->menu_has_pointer_position = false;
     }
-    clear_if_destroyed(widget->menu_parent);
+    if (destroyed(widget->menu_parent)) {
+      widget->menu_parent = nullptr;
+      widget->menu_open = false;
+    }
     clear_if_destroyed(widget->menu_parent_item);
     clear_if_destroyed(widget->menu_submenu);
-    if (widget->menu_parent == nullptr) widget->menu_open = false;
+    std::erase_if(widget->owned_menus, destroyed);
   }
 
   if (root->parent != nullptr) {
@@ -1188,10 +1194,11 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
       parent->owner != child->owner ||
       !plainroot::ui::widgets::owns_widget(parent->owner, parent) ||
       !plainroot::ui::widgets::owns_widget(parent->owner, child) ||
-      child->parent != nullptr || parent->owner->root == child ||
+      child->parent != nullptr || child->menu_owner != nullptr || parent->owner->root == child ||
       parent->pending_destroy || child->pending_destroy)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  for (auto* ancestor = parent; ancestor != nullptr; ancestor = ancestor->parent)
+  for (auto* ancestor = parent; ancestor != nullptr;
+       ancestor = ancestor->parent ? ancestor->parent : ancestor->menu_owner)
     if (ancestor == child) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (parent->role == PLAINROOT_UI_WIDGET_RADIO_GROUP ||
       parent->role == PLAINROOT_UI_WIDGET_LIST_BOX ||
@@ -1408,8 +1415,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_destroy_subtree_v1(
     return PLAINROOT_UI_RESULT_OK;
   if (context->root == widget || modal_intersects_subtree(context, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  for (auto* ancestor = widget->parent; ancestor != nullptr;
-       ancestor = ancestor->parent)
+  for (auto* ancestor = widget->parent ? widget->parent : widget->menu_owner; ancestor != nullptr;
+       ancestor = ancestor->parent ? ancestor->parent : ancestor->menu_owner)
     if (ancestor->pending_destroy) return PLAINROOT_UI_RESULT_OK;
 
   plainroot::ui::widgets::queue_accessibility_change_internal(
@@ -1427,7 +1434,7 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
     plainroot_ui_context* context, plainroot_ui_widget* root) {
   if (!plainroot::ui::widgets::owns_widget(context, root) ||
       !plainroot::ui::widgets::is_container(root) || root->parent != nullptr ||
-      root->pending_destroy)
+      root->menu_owner != nullptr || root->pending_destroy)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->open_dropdown != nullptr && context->open_dropdown != root) {
     const auto contains = [](const auto& self, const plainroot_ui_widget* node,

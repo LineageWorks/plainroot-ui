@@ -624,6 +624,9 @@ struct context_operation_scope {
 };
 
 const unsigned char* bundled_icon_font_data(size_t* size) noexcept;
+plainroot_render_text_layout* create_bundled_icon_layout_internal(
+    plainroot_ui_context* context, uint32_t icon, float size,
+    plainroot_render_text_metrics_v1* metrics);
 
 inline constexpr float kScrollBarSize = 10.0F;
 inline constexpr float kScrollBarEndMargin = 4.0F;

@@ -816,10 +816,8 @@ void activate(plainroot_ui_widget* widget, bool secondary = false) {
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_CHIP) {
     if (!widget->enabled) return;
-    if (widget->chip_type == PLAINROOT_UI_CHIP_FILTER) {
-      widget->checked = !widget->checked;
-      plainroot::ui::widgets::mark_dirty(widget->owner);
-    }
+    if (widget->chip_type == PLAINROOT_UI_CHIP_FILTER)
+      (void)plainroot_ui_chip_set_selected_v1(widget, widget->checked ? 0U : 1U);
     if (widget->callback != nullptr)
       widget->callback(widget->callback_data, widget);
   } else if (widget->role == PLAINROOT_UI_WIDGET_BUTTON ||

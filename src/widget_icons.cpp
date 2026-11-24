@@ -95,29 +95,6 @@ uint32_t rendered_icon_codepoint(const plainroot_ui_context* context,
   }
 }
 
-plainroot_render_text_layout* create_icon_layout(
-    plainroot_ui_context* context, uint32_t icon, float size,
-    plainroot_render_text_metrics_v1* metrics) {
-  const std::string glyph = encode_utf8(rendered_icon_codepoint(context, icon));
-  plainroot_render_text_layout_options_v1 options{};
-  options.struct_size = sizeof(options);
-  options.utf8 = glyph.data();
-  options.utf8_length = static_cast<uint32_t>(glyph.size());
-  options.font_size = size;
-  options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
-      ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
-  options.language = context->language.empty() ? nullptr : context->language.c_str();
-  auto* layout = plainroot_render_text_layout_create_v1(
-      context->icon_context, &options);
-  if (layout == nullptr) return nullptr;
-  metrics->struct_size = sizeof(*metrics);
-  if (!plainroot_render_text_layout_metrics_v1(layout, metrics)) {
-    plainroot_render_text_layout_destroy(layout);
-    return nullptr;
-  }
-  metrics->advance_x = std::abs(metrics->advance_x);
-  return layout;
-}
 
 plainroot_ui_widget* create_icon_widget(
     plainroot_ui_context* context, uint32_t icon, float size,
@@ -233,6 +210,34 @@ plainroot_ui_widget* create_fab_icon(
 
 }  // namespace
 
+namespace plainroot::ui::widgets {
+
+plainroot_render_text_layout* create_bundled_icon_layout_internal(
+    plainroot_ui_context* context, uint32_t icon, float size,
+    plainroot_render_text_metrics_v1* metrics) {
+  const std::string glyph = encode_utf8(rendered_icon_codepoint(context, icon));
+  plainroot_render_text_layout_options_v1 options{};
+  options.struct_size = sizeof(options);
+  options.utf8 = glyph.data();
+  options.utf8_length = static_cast<uint32_t>(glyph.size());
+  options.font_size = size;
+  options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
+      ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
+  options.language = context->language.empty() ? nullptr : context->language.c_str();
+  auto* layout = plainroot_render_text_layout_create_v1(
+      context->icon_context, &options);
+  if (layout == nullptr) return nullptr;
+  metrics->struct_size = sizeof(*metrics);
+  if (!plainroot_render_text_layout_metrics_v1(layout, metrics)) {
+    plainroot_render_text_layout_destroy(layout);
+    return nullptr;
+  }
+  metrics->advance_x = std::abs(metrics->advance_x);
+  return layout;
+}
+
+}  // namespace plainroot::ui::widgets
+
 extern "C" const char* plainroot_ui_icon_name_v1(uint32_t icon) {
   const auto* found = bundled_icon(icon);
   return found ? found->name.data() : nullptr;
@@ -279,7 +284,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_navigation_drawer_item_create_v2(
   auto* widget = plainroot_ui_navigation_drawer_item_create_v1(
       context, label_utf8, label_length, value, flex_weight);
   if (widget == nullptr || icon == 0) return widget;
-  widget->leading_icon_layout = create_icon_layout(
+  widget->leading_icon_layout = plainroot::ui::widgets::create_bundled_icon_layout_internal(
       context, icon, 24.0F, &widget->leading_icon_metrics);
   if (widget->leading_icon_layout == nullptr) return nullptr;
   return widget;
@@ -292,7 +297,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_button_group_option_create_v2(
   auto* option = plainroot_ui_button_group_option_create_v1(
       context, label_utf8, label_length, value, flex_weight);
   if (option == nullptr || icon == 0) return option;
-  option->leading_icon_layout = create_icon_layout(
+  option->leading_icon_layout = plainroot::ui::widgets::create_bundled_icon_layout_internal(
       context, icon, plainroot::ui::material::kButtonGroupIconSize,
       &option->leading_icon_metrics);
   if (option->leading_icon_layout != nullptr) return option;
@@ -364,7 +369,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_extended_fab_create_v1(
     widget->fab_icon_size = 24.0F;
     widget->accessible_name.assign(label, label_length);
     if (icon != 0) {
-      widget->fab_icon_layout = create_icon_layout(
+      widget->fab_icon_layout = plainroot::ui::widgets::create_bundled_icon_layout_internal(
           context, icon, widget->fab_icon_size, &widget->fab_icon_metrics);
       if (widget->fab_icon_layout == nullptr) return nullptr;
     }

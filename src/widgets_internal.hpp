@@ -325,7 +325,7 @@ struct plainroot_ui_widget {
   std::string tooltip_supporting_text;
   std::vector<std::string> style_classes;
   bool enabled = true;
-  bool decorative_icon = false;
+  bool accessibility_decorative = false;
   std::string accessible_name;
   std::string accessible_description;
   std::string accessibility_value;

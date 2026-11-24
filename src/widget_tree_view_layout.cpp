@@ -22,7 +22,7 @@ plainroot_ui_widget* create_status_label(plainroot_ui_context* context,
   auto* label = plainroot_ui_label_create_v1(
       context, text.data(), static_cast<uint32_t>(text.size()),
       PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0.0F);
-  if (label != nullptr) label->decorative_icon = decorative;
+  if (label != nullptr) label->accessibility_decorative = decorative;
   return label;
 }
 

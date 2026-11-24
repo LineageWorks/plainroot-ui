@@ -909,6 +909,13 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_image_create_v1(
     uint32_t source_width, uint32_t source_height, float viewport_width,
     float viewport_height, uint32_t fit, const char *accessible_name_utf8,
     uint32_t accessible_name_length, float flex_weight);
+/* Decorative images require a NULL name and are omitted from accessibility
+ * traversal. Informative images require a localized accessible name. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_image_create_v2(
+    plainroot_ui_context *context, plainroot_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height, float viewport_width,
+    float viewport_height, uint32_t fit, const char *accessible_name_utf8,
+    uint32_t accessible_name_length, uint32_t decorative, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
     plainroot_ui_widget *image, plainroot_render_image_id image_id,
     uint32_t source_width, uint32_t source_height);

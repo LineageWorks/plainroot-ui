@@ -33,6 +33,21 @@ extern "C" plainroot_ui_widget* plainroot_ui_image_create_v1(
   }
 }
 
+extern "C" plainroot_ui_widget* plainroot_ui_image_create_v2(
+    plainroot_ui_context* context, plainroot_render_image_id image_id,
+    uint32_t source_width, uint32_t source_height, float viewport_width,
+    float viewport_height, uint32_t fit, const char* accessible_name_utf8,
+    uint32_t accessible_name_length, uint32_t decorative, float flex_weight) {
+  if (decorative > 1 ||
+      (decorative && (accessible_name_utf8 != nullptr || accessible_name_length != 0)) ||
+      (!decorative && (accessible_name_utf8 == nullptr || accessible_name_length == 0)))
+    return nullptr;
+  auto* widget = plainroot_ui_image_create_v1(context, image_id, source_width, source_height,
+      viewport_width, viewport_height, fit, accessible_name_utf8, accessible_name_length, flex_weight);
+  if (widget) widget->accessibility_decorative = decorative != 0;
+  return widget;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_image_set_resource_v1(
     plainroot_ui_widget* image, plainroot_render_image_id image_id,
     uint32_t source_width, uint32_t source_height) {

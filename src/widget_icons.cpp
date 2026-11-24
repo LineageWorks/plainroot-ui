@@ -117,7 +117,7 @@ plainroot_ui_widget* create_icon_widget(
     widget->text = encode_utf8(rendered_icon_codepoint(context, icon));
     widget->icon_size = size;
     widget->color_role = text_color_role;
-    widget->decorative_icon = decorative;
+    widget->accessibility_decorative = decorative;
     if (!decorative)
       widget->accessible_name.assign(accessible_name, accessible_name_length);
 

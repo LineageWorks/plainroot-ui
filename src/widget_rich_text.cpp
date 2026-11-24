@@ -84,6 +84,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
       !std::isfinite(width) || width < 0.0F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->parent && widget->parent->code_block) width = 0.0F;
   try {
     const auto& context = *widget->owner;
     const float font_size = effective_rich_text_font_size_internal(&context);

@@ -109,6 +109,11 @@ support pointer selection, arrow-key navigation, Enter/Space activation, Escape,
 and outside-click dismissal. A context keeps at most one dropdown open, and the
 expanded state is available through the accessibility query.
 
+Read-only code blocks use a selectable rich text child with unwrapped lines.
+The viewport handles keyboard paging and preserves source order with a
+left-to-right base direction by default. A host can localize the accessible
+name and still retrieve the borrowed text widget.
+
 Layout composition includes boxes, padding, alignment, equal-column and
 width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
 Grid children fill equal-width columns and are placed in insertion order. An

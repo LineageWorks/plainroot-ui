@@ -338,7 +338,7 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     const auto width_for_viewport = [&](float viewport_width) {
       if (fixed) return size.width;
       if (vertical_only) return viewport_width;
-      const float required_width = reflow_width && !horizontal_only
+      const float required_width = reflow_width && !horizontal_only && !widget->code_block
           ? minimum_reflow_width_internal(widget->children.front()) : size.width;
       return std::max(viewport_width, required_width);
     };

@@ -345,9 +345,14 @@ plainroot_ui_natural_size natural_content_size_internal(
     return {widget->icon_size, widget->icon_size};
   if (widget->role == PLAINROOT_UI_WIDGET_TABLE)
     return plainroot::ui::widgets::table_natural_size_internal(widget);
-  if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT)
-    return {widget->preferred_text_width,
-            widget->paragraph_metrics.height};
+  if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
+    if (widget->parent && widget->parent->code_block &&
+        rebuild_rich_text_internal(const_cast<plainroot_ui_widget*>(widget), 0.0F) ==
+            PLAINROOT_UI_RESULT_OK) {
+      return {widget->paragraph_metrics.width, widget->paragraph_metrics.height};
+    }
+    return {widget->preferred_text_width, widget->paragraph_metrics.height};
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_DIVIDER)
     return widget->axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? Size{0.0F, 1.0F} : Size{1.0F, 0.0F};

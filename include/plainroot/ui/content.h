@@ -115,8 +115,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_get_expanded_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_disclosure_set_expanded_v1(
     plainroot_ui_widget *disclosure, uint32_t expanded);
 
-/* Code block is read-only and selectable. It owns a scroll viewport and a
- * rich text child with code styling; the child handle is borrowed. */
+/* Code block is read-only and selectable. Unwrapped source uses a left-to-right
+ * base direction and a keyboard-scrollable viewport. The rich text child is
+ * borrowed and remains available after changing the accessible name. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_code_block_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float viewport_width, uint32_t visible_lines, float flex_weight);

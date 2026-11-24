@@ -1,9 +1,6 @@
 #include "widgets_internal.hpp"
 
-#include <algorithm>
 #include <cmath>
-#include <new>
-#include <string>
 
 namespace {
 
@@ -101,61 +98,38 @@ extern "C" plainroot_ui_widget* plainroot_ui_code_block_create_v1(
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr) ||
       !std::isfinite(viewport_width) || viewport_width < 0.0F)
     return nullptr;
-  try {
-    const std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
-    plainroot_render_text_run_v1 run{};
-    run.struct_size = sizeof(run);
-    run.utf8 = text.data();
-    run.utf8_length = static_cast<uint32_t>(text.size());
-    plainroot_render_text_paragraph_options_v1 options{};
-    options.struct_size = sizeof(options);
-    options.font_size = context->theme.font_size;
-    options.direction = context->text_direction == PLAINROOT_UI_TEXT_RTL
-        ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
-    options.language = context->language.empty()
-        ? nullptr : context->language.c_str();
-    auto* layout = plainroot_render_text_paragraph_layout_create_v1(
-        context->text_context, &options, &run, 1);
-    if (layout == nullptr) return nullptr;
-    plainroot_render_text_paragraph_metrics_v1 metrics{};
-    metrics.struct_size = sizeof(metrics);
-    const bool measured =
-        plainroot_render_text_paragraph_layout_metrics_v1(layout, &metrics) != 0;
-    plainroot_render_text_paragraph_layout_destroy(layout);
-    if (!measured) return nullptr;
-
-    const float width = viewport_width > 0.0F ? viewport_width : 640.0F;
-    const uint32_t rows = visible_lines > 0 ? visible_lines : 6;
-    const float line_height = context->theme.font_size *
-                              context->theme.line_height;
-    const float height = static_cast<float>(rows) * line_height +
-        2.0F * plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2);
-    auto* scroll = plainroot_ui_scroll_area_create_v1(
-        context, width, height, flex_weight);
-    if (scroll == nullptr) return nullptr;
-    scroll->accessible_name = "Code block";
-    const float text_width = std::max(width, metrics.width);
-    auto* rich_text = plainroot_ui_rich_text_create_v1(context, text_width, 0.0F);
-    if (rich_text == nullptr ||
-        plainroot_ui_widget_add_child_v1(scroll, rich_text) !=
-            PLAINROOT_UI_RESULT_OK ||
-        plainroot_ui_rich_text_append_v1(
-            rich_text, text.data(), static_cast<uint32_t>(text.size()),
-            PLAINROOT_UI_COLOR_ON_SURFACE_V3, PLAINROOT_UI_RICH_TEXT_CODE,
-            nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)
-      return nullptr;
-    return scroll;
-  } catch (...) {
+  const float width = viewport_width > 0.0F ? viewport_width : 640.0F;
+  const uint32_t rows = visible_lines > 0 ? visible_lines : 6;
+  const float height = static_cast<float>(rows) * context->theme.font_size *
+      context->theme.line_height + 2.0F *
+      plainroot::ui::widgets::spacing_token_internal(context, PLAINROOT_UI_SPACE_2);
+  auto* scroll = plainroot_ui_scroll_area_create_v1(context, width, height, flex_weight);
+  if (scroll == nullptr) return nullptr;
+  scroll->code_block = true;
+  scroll->text_direction = PLAINROOT_UI_TEXT_LTR;
+  auto* rich_text = plainroot_ui_rich_text_create_v1(context, 0.0F, 0.0F);
+  if (rich_text == nullptr ||
+      plainroot_ui_widget_add_child_v1(scroll, rich_text) != PLAINROOT_UI_RESULT_OK) {
+    if (rich_text != nullptr) (void)plainroot_ui_widget_destroy_subtree_v1(rich_text);
+    (void)plainroot_ui_widget_destroy_subtree_v1(scroll);
     return nullptr;
   }
+  if (plainroot_ui_widget_set_accessible_name_v1(scroll, "Code block", 10) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_set_keyboard_navigation_v1(scroll, 1) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_rich_text_append_v1(rich_text, utf8, utf8_length,
+          PLAINROOT_UI_COLOR_ON_SURFACE_V3, PLAINROOT_UI_RICH_TEXT_CODE,
+          nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK) {
+    (void)plainroot_ui_widget_destroy_subtree_v1(scroll);
+    return nullptr;
+  }
+  return scroll;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_code_block_get_text_widget_v1(
     const plainroot_ui_widget* code_block, plainroot_ui_widget** text_widget) {
   if (code_block == nullptr || text_widget == nullptr ||
       code_block->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
-      code_block->accessible_name != "Code block" ||
+      !code_block->code_block ||
       code_block->children.size() != 1 ||
       code_block->children.front()->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
       !plainroot::ui::widgets::owns_widget(code_block->owner, code_block))

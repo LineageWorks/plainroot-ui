@@ -182,6 +182,50 @@ bool test_link_group() {
                  "a passive pointer observer preserves the built-in link click");
 }
 
+bool test_emphasis_after_widgets() {
+  Context context;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  constexpr auto style = PLAINROOT_UI_RICH_TEXT_ITALIC;
+  if (!add(root, text) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_rich_text_append_v1(text, "Italic", 6, PLAINROOT_UI_COLOR_TEXT_PRIMARY,
+          style, nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 400, 200))
+    return false;
+  const auto rendered_text = [&](plainroot_render_command_list_v2* commands)
+      -> const plainroot_render_text_layout* {
+    if (plainroot_ui_context_emit_v1(ui, commands) != PLAINROOT_UI_RESULT_OK)
+      return nullptr;
+    for (size_t index = 0; index < plainroot_render_command_list_v2_count(commands); ++index) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (plainroot_render_command_list_v2_get(commands, index, &command) &&
+          command.base.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT)
+        return command.layout;
+    }
+    return nullptr;
+  };
+  using Commands = std::unique_ptr<plainroot_render_command_list_v2,
+                                  decltype(&plainroot_render_command_list_v2_destroy)>;
+  Commands before(plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+  const auto* original = rendered_text(before.get());
+  const auto font = load_font();
+  const plainroot_ui_font_face_v1 face{sizeof(face), font.data(), font.size(), 0, nullptr, 0};
+  if (!require(original && !font.empty() &&
+                   plainroot_ui_context_set_rich_text_faces_v1(ui, style, &face, 1) == PLAINROOT_UI_RESULT_OK,
+               "installs an unused emphasis style after widgets exist") ||
+      !layout(ui, 0, 0, 400, 200))
+    return false;
+  Commands after(plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+  const auto* reshaped = rendered_text(after.get());
+  return require(reshaped && reshaped != original &&
+                     plainroot_ui_context_set_rich_text_faces_v1(ui, style, &face, 1) ==
+                         PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+                 "reshapes cached text and protects active style contexts");
+}
+
 }  // namespace
 
 int main() {
@@ -190,5 +234,6 @@ int main() {
   const bool hebrew =
       test_rtl_text("he-IL", "אבג", "א");
   return arabic && hebrew && test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
-      test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() ? 0 : 1;
+      test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() &&
+      test_emphasis_after_widgets() ? 0 : 1;
 }

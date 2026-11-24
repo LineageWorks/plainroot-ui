@@ -324,9 +324,11 @@ bool rich_text_activate_link_internal(plainroot_ui_widget* widget,
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_rich_text_faces_v1(
     plainroot_ui_context* context, uint32_t style,
     const plainroot_ui_font_face_v1* faces, size_t face_count) {
-  if (context == nullptr || !context->widgets.empty() ||
-      style == 0 || (style & ~emphasis) != 0 ||
+  if (context == nullptr || style == 0 || (style & ~emphasis) != 0 ||
       faces == nullptr || face_count == 0 || face_count > 64)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto& slot = context->rich_text_faces[face_slot(style)];
+  if (slot != nullptr && !context->widgets.empty())
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
     std::vector<plainroot_render_text_font_source_v1> sources;
@@ -341,9 +343,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_set_rich_text_faces_v1(
         sizeof(options), sources.data(), sources.size()};
     auto* resolved = plainroot_render_text_context_create_v3(&options);
     if (resolved == nullptr) return PLAINROOT_UI_RESULT_RENDER_ERROR;
-    auto& slot = context->rich_text_faces[face_slot(style)];
     plainroot_render_text_context_destroy(slot);
     slot = resolved;
+    for (const auto& widget : context->widgets)
+      if (std::ranges::any_of(widget->rich_text_runs, [style](const auto& run) {
+            return (run.decorations & emphasis) == style;
+          }))
+        ++widget->rich_text_revision;
+    plainroot::ui::widgets::mark_dirty(context);
     return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
     return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;

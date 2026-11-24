@@ -45,9 +45,11 @@ typedef struct plainroot_ui_rich_text_span_v2 {
   uint32_t link_group;
 } plainroot_ui_rich_text_span_v2;
 
-/* Supply an ordered font set for bold, italic, or their combination before
- * creating widgets. The context copies the face data. Without a matching
- * styled set, the normal fonts are used with the requested weight. */
+/* Supply an ordered font set for bold, italic, or their combination. A
+ * previously unset style can be initialized after creating widgets. Existing
+ * spans using it are reshaped at the next layout. Replacing a configured
+ * style requires an empty context. The context copies the face data and uses
+ * the regular font set with the requested weight when no styled set exists. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_rich_text_faces_v1(
     plainroot_ui_context *context, uint32_t style,
     const plainroot_ui_font_face_v1 *faces, size_t face_count);

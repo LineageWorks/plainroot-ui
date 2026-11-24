@@ -413,6 +413,8 @@ struct plainroot_ui_widget {
   plainroot_ui_button_activated_fn secondary_callback = nullptr;
   plainroot_ui_link_activated_fn link_activated = nullptr;
   plainroot_ui_value_changed_fn value_changed = nullptr;
+  plainroot_ui_value_changed_fn text_submitted = nullptr;
+  void* text_submit_data = nullptr;
   plainroot_ui_value_changed_fn tabs_changed = nullptr;
   void* tabs_changed_data = nullptr;
   plainroot_ui_widget_render_fn render_callback = nullptr;

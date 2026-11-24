@@ -3,6 +3,22 @@
 #include <algorithm>
 #include <new>
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_text_field_set_submit_callback_v1(
+    plainroot_ui_widget* widget, plainroot_ui_value_changed_fn submitted, void* user_data) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_FIELD ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->owner->keyboard_pressed == widget &&
+      widget->owner->keyboard_pressed_key == PLAINROOT_UI_KEY_ENTER) {
+    widget->owner->keyboard_pressed = nullptr;
+    widget->owner->keyboard_pressed_key = 0;
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+  }
+  widget->text_submitted = submitted;
+  widget->text_submit_data = submitted ? user_data : nullptr;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_get_selection_v1(
     plainroot_ui_context* context, const char** utf8,
     uint32_t* utf8_length) {
@@ -13,7 +29,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_get_selection_v1(
   try {
     context->selected_text.clear();
     const auto* focused = context->focused;
-    if (focused == nullptr ||
+    if (focused == nullptr || focused->field_mode == 2 ||
         (focused->role != PLAINROOT_UI_WIDGET_TEXT_FIELD &&
          focused->role != PLAINROOT_UI_WIDGET_TEXT_AREA &&
          focused->role != PLAINROOT_UI_WIDGET_RICH_TEXT))

@@ -48,7 +48,8 @@ The current foundation provides:
   `plainroot-render` and the rendering backend.
 
 Text fields support UTF-8 insertion, cursor movement, drag selection,
-double-click word selection, deletion, and bounded byte length. Checkboxes
+double-click word selection, deletion, and bounded byte length. A password
+field masks its content and returns an empty clipboard selection. Checkboxes
 and switches toggle with Space/Enter or a pointer click. Buttons default to the
 raised accent style with a single drop shadow, and can use flat or outlined
 presentation. Their labels are centered by default; regular and split buttons

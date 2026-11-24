@@ -955,6 +955,11 @@ size_t next_word(const std::string& text, size_t position) {
   return position;
 }
 
+bool submits_field(const plainroot_ui_widget* widget, const plainroot_ui_event_v1* event) {
+  return widget && widget->enabled && widget->text_submitted &&
+      event->key == PLAINROOT_UI_KEY_ENTER && event->modifiers == 0;
+}
+
 bool key_consumed_by_ui(const plainroot_ui_context* context,
                         const plainroot_ui_event_v1* event) {
   if (context == nullptr || event == nullptr)
@@ -965,6 +970,7 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (event->type != PLAINROOT_UI_EVENT_KEY_DOWN) return false;
   const auto key = event->key;
   const auto* focused = context->focused;
+  if (submits_field(focused, event)) return true;
   if (focused != nullptr && focused->navigation_drawer_item &&
       (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
     return true;
@@ -1352,6 +1358,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
 
   try {
     if (event->type == PLAINROOT_UI_EVENT_KEY_UP) {
+      plainroot_ui_widget* pressed_field = nullptr;
+      if (event->key == PLAINROOT_UI_KEY_ENTER &&
+          context->keyboard_pressed_key == event->key && context->keyboard_pressed &&
+          context->keyboard_pressed->text_submitted) {
+        pressed_field = context->keyboard_pressed;
+        context->keyboard_pressed = nullptr;
+        context->keyboard_pressed_key = 0;
+      }
       if (has_input_handler(context->focused)) {
         bool custom_handled = false;
         const auto result = plainroot::ui::widgets::
@@ -1379,6 +1393,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       }
       if (plainroot::ui::widgets::tree_view_handle_key_internal(context, event))
         return PLAINROOT_UI_RESULT_OK;
+      if (pressed_field) {
+        if (context->focused == pressed_field && !context->open_menu && !context->open_dropdown &&
+            submits_field(pressed_field, event))
+          pressed_field->text_submitted(pressed_field->text_submit_data, pressed_field);
+        return PLAINROOT_UI_RESULT_OK;
+      }
       auto* keyboard_pressed = context->keyboard_pressed;
       if (keyboard_pressed == nullptr ||
           context->keyboard_pressed_key != event->key)
@@ -1879,6 +1899,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         if (input_chip_removal_key(focused, event->key)) {
           if (focused->enabled) activate(focused);
+          return PLAINROOT_UI_RESULT_OK;
+        }
+        if (!context->open_menu && !context->open_dropdown && submits_field(focused, event)) {
+          if (context->keyboard_pressed_key != event->key) {
+            context->keyboard_pressed = focused;
+            context->keyboard_pressed_key = event->key;
+          }
           return PLAINROOT_UI_RESULT_OK;
         }
         const bool button_like = focused != nullptr &&

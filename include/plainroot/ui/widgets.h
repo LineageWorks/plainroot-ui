@@ -1708,11 +1708,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length);
 /* Returns the current text selection as borrowed UTF-8. The pointer remains
  * valid until the next UI context operation that changes its selection or
- * text. Empty text means there is no selection. */
+ * text. A password field always returns an empty selection. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_get_selection_v1(
     plainroot_ui_context *context, const char **utf8, uint32_t *utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_field_get_text_v1(
     const plainroot_ui_widget *widget, const char **utf8, uint32_t *utf8_length);
+/* Submit on an unmodified Enter press and release in the same focused field.
+ * Pass NULL to remove the callback. The caller owns user_data. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_field_set_submit_callback_v1(
+    plainroot_ui_widget *widget, plainroot_ui_value_changed_fn submitted, void *user_data);
 /* Text-area cursor and selection positions are UTF-8 byte offsets. Set rejects
  * offsets inside a code point. The getter returns anchor and cursor separately
  * so callers can preserve selection direction. */

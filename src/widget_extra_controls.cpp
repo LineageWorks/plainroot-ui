@@ -103,8 +103,10 @@ plainroot_ui_widget* create_field_variant(
   if (field == nullptr) return nullptr;
   field->field_mode = mode;
   if (plainroot::ui::widgets::set_widget_text_internal(field, field->text) !=
-      PLAINROOT_UI_RESULT_OK)
+      PLAINROOT_UI_RESULT_OK) {
+    (void)plainroot_ui_widget_destroy_subtree_v1(field);
     return nullptr;
+  }
   return field;
 }
 

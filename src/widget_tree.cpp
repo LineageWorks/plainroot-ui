@@ -1214,7 +1214,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_add_child_v1(
       parent->children.push_back(child);
     }
     child->parent = parent;
-    if (parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD &&
+    if (parent->role == PLAINROOT_UI_WIDGET_FORM_FIELD && !child->form_supporting_text &&
         child->role != PLAINROOT_UI_WIDGET_LABEL) {
       child->accessible_name = parent->form_label;
     }

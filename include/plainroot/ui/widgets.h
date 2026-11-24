@@ -1521,6 +1521,8 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_radio_button_create_v1(
     uint32_t label_length, int32_t value, float flex_weight);
 /* A form field is a vertical labeled group. Attach one control as a child
  * after creating it; optional description text appears below the label. */
+/* A supporting description can contain line breaks. The field supplies its
+ * caption as the accessible name of its input. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_form_field_create_v1(
     plainroot_ui_context *context, const char *label_utf8,
     uint32_t label_length, const char *description_utf8,

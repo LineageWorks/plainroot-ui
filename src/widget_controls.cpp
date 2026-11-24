@@ -2,6 +2,8 @@
 #include "widget_custom_input_internal.hpp"
 #include "widgets_internal.hpp"
 
+#include <plainroot/ui/content.h>
+
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -221,15 +223,23 @@ plainroot_ui_widget* plainroot_ui_form_field_create_v1(
       plainroot_ui_widget_add_child_v1(field, label) != PLAINROOT_UI_RESULT_OK)
     return nullptr;
   if (description_length != 0) {
-    auto* description = create_labeled_control(
-        context, PLAINROOT_UI_WIDGET_LABEL, description_utf8,
-        description_length, 0.0F);
-    if (description == nullptr) return nullptr;
+    const bool multiline = field->form_description.contains('\n');
+    auto* description = multiline ? plainroot_ui_rich_text_create_v1(context, 0, 0)
+        : create_labeled_control(context, PLAINROOT_UI_WIDGET_LABEL, description_utf8, description_length, 0);
+    if (description == nullptr ||
+        (multiline && plainroot_ui_rich_text_append_v1(description, description_utf8, description_length,
+            PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3, 0, nullptr, 0, nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)) {
+      if (description != nullptr) (void)plainroot_ui_widget_destroy_subtree_v1(description);
+      (void)plainroot_ui_widget_destroy_subtree_v1(field);
+      return nullptr;
+    }
     description->color_role = PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3;
     description->form_supporting_text = true;
-    if (plainroot_ui_widget_add_child_v1(field, description) !=
-        PLAINROOT_UI_RESULT_OK)
+    if (plainroot_ui_widget_add_child_v1(field, description) != PLAINROOT_UI_RESULT_OK) {
+      (void)plainroot_ui_widget_destroy_subtree_v1(description);
+      (void)plainroot_ui_widget_destroy_subtree_v1(field);
       return nullptr;
+    }
   }
   return field;
 }

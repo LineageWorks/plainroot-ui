@@ -153,6 +153,7 @@ layout_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI layout containers', layout_test)
 
@@ -162,6 +163,7 @@ widgets_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI widgets and controls', widgets_test)
 
@@ -171,6 +173,7 @@ text_area_color_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area paints semantic source byte ranges', text_area_color_test)
 
@@ -180,6 +183,7 @@ text_area_paragraph_summary_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area uses cached paragraph summaries',
      text_area_paragraph_summary_test)
@@ -190,6 +194,7 @@ text_area_source_bidi_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area source-resolved bidi windows', text_area_source_bidi_test)
 
@@ -199,6 +204,7 @@ text_area_async_analysis_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area async paragraph analysis', text_area_async_analysis_test)
 
@@ -210,6 +216,7 @@ text_area_visual_paragraph_worker_test = executable(
   ],
   dependencies: [render_dep, core_dep, threads_dep],
   include_directories: [include_directories('include', 'src'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area visual paragraph worker cancellation',
      text_area_visual_paragraph_worker_test)
@@ -221,6 +228,7 @@ text_area_compact_mapping_test = executable(
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'),
                         include_directories('src'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI text area avoids redundant identity offset maps',
      text_area_compact_mapping_test)
@@ -231,6 +239,7 @@ dropdown_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI dropdown menu', dropdown_test)
 
@@ -240,6 +249,7 @@ overlay_adaptive_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI adaptive overlays', overlay_adaptive_test)
 
@@ -249,6 +259,7 @@ views_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI view switcher and tabs', views_test)
 
@@ -258,6 +269,7 @@ style_media_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI stylesheet media queries', style_media_test)
 
@@ -267,6 +279,7 @@ style_effects_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI stylesheet typography and motion effects', style_effects_test)
 
@@ -276,6 +289,7 @@ input_handling_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI input handled reporting', input_handling_test)
 
@@ -285,6 +299,7 @@ button_text_alignment_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI button text alignment', button_text_alignment_test)
 
@@ -294,6 +309,7 @@ widget_lifetime_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI widget lifetime', widget_lifetime_test)
 
@@ -303,6 +319,7 @@ calendar_api_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI calendar API guarantees', calendar_api_test)
 
@@ -312,6 +329,7 @@ rich_text_rtl_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI RTL rich text input', rich_text_rtl_test)
 
@@ -321,6 +339,7 @@ motion_theme_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI motion theme contract', motion_theme_test)
 
@@ -330,6 +349,7 @@ motion_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI motion evaluation', motion_test)
 
@@ -365,6 +385,7 @@ presence_transition_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI presence transitions', presence_transition_test)
 
@@ -374,5 +395,6 @@ transition_timeline_test = executable(
   link_with: ui_library,
   dependencies: [render_dep, core_dep],
   include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
 )
 test('UI deterministic transition timeline', transition_timeline_test)

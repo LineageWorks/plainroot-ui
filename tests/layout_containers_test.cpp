@@ -1,6 +1,7 @@
 #include "test_support.hpp"
 
 #include <plainroot/render/text.h>
+#include <plainroot/ui/tree.h>
 
 #include <array>
 #include <memory>
@@ -11,6 +12,26 @@ using namespace ui_test;
 namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
+
+bool check_tree_viewport_width(plainroot_ui_context* context) {
+  auto* area = plainroot_ui_scroll_area_create_v1(context, 0, 0, 0);
+  auto* tree = plainroot_ui_tree_create_v1(context, "Files", 5, 1, nullptr, nullptr);
+  const std::string long_label(150, 'W');
+  plainroot_ui_tree_node_v1 node{};
+  node.struct_size = sizeof(node);
+  node.id = 1;
+  node.label_utf8 = long_label.c_str();
+  node.label_length = static_cast<uint32_t>(long_label.size());
+  node.enabled = node.visible = node.selectable = 1;
+  node.children_state = PLAINROOT_UI_TREE_CHILDREN_LOADED;
+  if (!tree || !add(area, tree) ||
+      plainroot_ui_context_set_root_v1(context, area) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_tree_apply_nodes_v1(tree, &node, 1) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 390, 844))
+    return false;
+  return require(near(bounds(tree).width, 390),
+                 "a long tree label does not widen the scrolling viewport");
+}
 
 bool check_fixed_scroll_scale(plainroot_ui_context* context) {
   auto* outer = plainroot_ui_scroll_area_create_v1(context, 0, 0, 0);
@@ -665,6 +686,7 @@ int main() {
       !check_centered_row(ui, false) ||
       !check_centered_row(rtl_context.get(), true) ||
       !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
+      !check_tree_viewport_width(ui) || !check_tree_viewport_width(rtl_context.get()) ||
       !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui))
     return 1;
 

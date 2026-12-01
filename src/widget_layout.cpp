@@ -23,7 +23,8 @@ bool needs_width_aware_height(const plainroot_ui_widget* widget) {
   if (widget->role == PLAINROOT_UI_WIDGET_SCROLL_AREA)
     return widget->horizontal_scroll_only;
   if (widget->adaptive_axis_enabled) return true;
-  if (widget->role == PLAINROOT_UI_WIDGET_WRAP ||
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE ||
+      widget->role == PLAINROOT_UI_WIDGET_WRAP ||
       widget->role == PLAINROOT_UI_WIDGET_TOOLBAR ||
       widget->role == PLAINROOT_UI_WIDGET_GRID ||
       widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT ||

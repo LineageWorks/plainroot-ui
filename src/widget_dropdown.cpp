@@ -106,6 +106,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
     plainroot::ui::widgets::menu_close_internal(context, true);
   if (is_open != 0 && context->open_dropdown != nullptr &&
       context->open_dropdown != dropdown) {
+    if (context->scroll_drag_widget == context->open_dropdown) context->scroll_drag_widget = nullptr;
     context->open_dropdown->dropdown_open = false;
     if (context->focused != nullptr &&
         context->focused->parent == context->open_dropdown)
@@ -116,6 +117,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
       (next_open && context->open_dropdown != dropdown) ||
       (!next_open && context->open_dropdown == dropdown);
   if (changed) {
+    if (context->scroll_drag_widget == dropdown) context->scroll_drag_widget = nullptr;
     dropdown->dropdown_open = next_open;
     if (next_open) {
       context->popup_prefix.clear();

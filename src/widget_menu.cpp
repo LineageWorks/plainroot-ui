@@ -325,8 +325,10 @@ void menu_close_internal(plainroot_ui_context *context, bool restore_anchor) {
   if (context == nullptr || context->open_menu == nullptr) return;
   auto *root = menu_root(context->open_menu);
   for (auto *menu = context->open_menu; menu != nullptr;
-       menu = menu->menu_parent)
+       menu = menu->menu_parent) {
+    if (context->scroll_drag_widget == menu) context->scroll_drag_widget = nullptr;
     menu->menu_open = false;
+  }
   context->open_menu = nullptr;
   if (context->hovered != nullptr &&
       context->hovered->role == PLAINROOT_UI_WIDGET_MENU_ITEM)
@@ -350,6 +352,7 @@ void menu_close_deepest_internal(plainroot_ui_context *context) {
     menu_close_internal(context, true);
     return;
   }
+  if (context->scroll_drag_widget == menu) context->scroll_drag_widget = nullptr;
   menu->menu_open = false;
   context->popup_prefix.clear();
   context->open_menu = menu->menu_parent;

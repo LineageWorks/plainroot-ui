@@ -210,6 +210,19 @@ bool check_popup_interaction(uint32_t direction, bool dropdown) {
                send_pointer(PLAINROOT_UI_EVENT_POINTER_UP, -10, 260) &&
                bounds(rows.front()).y < row.y && bounds(rows.back()).y < 240,
                "dragging the popup thumb outside its track reveals the final row")) return false;
+  if (!require(send_pointer(PLAINROOT_UI_EVENT_POINTER_DOWN, gutter, row.y + 7) &&
+               near(bounds(rows.front()).y, row.y), "clicking the track pages back to the first row"))
+    return false;
+  // Closing and reopening while the pointer is held ends the old drag.
+  const auto toggle = [&](bool open) {
+    return (dropdown ? plainroot_ui_dropdown_set_open_v1(popup, open)
+                     : plainroot_ui_menu_set_open_v1(popup, open)) == PLAINROOT_UI_RESULT_OK;
+  };
+  const auto move = event(PLAINROOT_UI_EVENT_POINTER_MOVE, -10, 260);
+  if (!require(toggle(false) && toggle(true) && layout(ui, 0, 0, 360, 240) &&
+               plainroot_ui_context_handle_event_v1(ui, &move) == PLAINROOT_UI_RESULT_OK &&
+               layout(ui, 0, 0, 360, 240) && near(bounds(rows.front()).y, row.y),
+               "a reopened popup does not inherit the previous pointer drag")) return false;
   auto focus_after = [&](std::string_view prefix, size_t index) {
     plainroot_ui_accessibility_info_v1 info{};
     info.struct_size = sizeof(info);

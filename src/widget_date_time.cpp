@@ -17,12 +17,7 @@ using Date = plainroot_core_civil_date_v1;
 using namespace std::chrono;
 namespace calendar = plainroot::ui::widgets::calendar_internal;
 
-bool valid_date(const Date& date) {
-  if (date.struct_size < sizeof(date) || date.year < 1 || date.year > 9999 ||
-      date.month < 1 || date.month > 12)
-    return false;
-  return year_month_day{year{date.year}, month{date.month}, day{date.day}}.ok();
-}
+using calendar::valid_date;
 
 sys_days as_days(const Date& date) {
   return sys_days{year{date.year} / month{date.month} / day{date.day}};

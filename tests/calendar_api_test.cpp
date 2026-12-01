@@ -172,16 +172,20 @@ int main() {
                "reports twelve ordinals for a Hebrew common year"))
     return 1;
 
-  if (!require(plainroot_ui_date_picker_set_displayed_month_v1(
-                   picker, 5784, 13) == PLAINROOT_UI_RESULT_OK,
-               "accepts the final valid ordinal in a leap year"))
-    return 1;
   uint32_t year = 0;
   uint32_t month = 0;
-  if (plainroot_ui_date_picker_get_displayed_month_v1(
-          picker, &year, &month) != PLAINROOT_UI_RESULT_OK || year != 5784 ||
-      month != 13)
-    return 1;
+  for (uint32_t test_year : {5783U, 5784U}) {
+    const auto count = test_year == 5783 ? common_month_count : leap_month_count;
+    for (uint32_t ordinal = 1; ordinal <= count; ++ordinal) {
+      if (!require(plainroot_ui_date_picker_set_displayed_month_v1(
+                       picker, test_year, ordinal) == PLAINROOT_UI_RESULT_OK &&
+                       plainroot_ui_date_picker_get_displayed_month_v1(
+                           picker, &year, &month) == PLAINROOT_UI_RESULT_OK &&
+                       year == test_year && month == ordinal,
+                   "every Hebrew month ordinal can be displayed"))
+        return 1;
+    }
+  }
 
   if (!require(plainroot_ui_date_picker_set_displayed_month_v1(
                    picker, 5783, 13) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
@@ -199,6 +203,13 @@ int main() {
                "rejects a date outside the calendar year range"))
     return 1;
 
+  const plainroot_core_civil_date_v1 invalid_day{
+      sizeof(plainroot_core_civil_date_v1), 2024, 1, 257};
+  if (!require(plainroot_ui_date_picker_set_date_v1(picker, &invalid_day) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "rejects oversized day values before converting them"))
+    return 1;
+
   plainroot_core_civil_date_v1 selected{};
   selected.struct_size = sizeof(selected);
   uint32_t has_date = 0;
@@ -208,6 +219,26 @@ int main() {
                    selected.month == 1 && selected.day == 1,
                "failed date changes leave the previous selection intact"))
     return 1;
+
+  // 1 Nisan falls in ordinal 7 in a common year and ordinal 8 in a leap year.
+  struct HebrewMonthCase {
+    plainroot_core_civil_date_v1 civil_date;
+    uint32_t year;
+    uint32_t ordinal;
+  };
+  constexpr HebrewMonthCase nisan[] = {
+      {{sizeof(selected), 2023, 3, 23}, 5783, 7},
+      {{sizeof(selected), 2024, 4, 9}, 5784, 8},
+  };
+  for (const auto& expected : nisan) {
+    if (!require(plainroot_ui_date_picker_set_date_v1(picker, &expected.civil_date) ==
+                     PLAINROOT_UI_RESULT_OK &&
+                     plainroot_ui_date_picker_get_displayed_month_v1(
+                         picker, &year, &month) == PLAINROOT_UI_RESULT_OK &&
+                     year == expected.year && month == expected.ordinal,
+                 "civil dates map to the Hebrew ordinal for their year"))
+      return 1;
+  }
 
   if (!localized_calendar_start("en-US", 13) ||
       !localized_calendar_start("de-DE", 14) || !time_bounds())

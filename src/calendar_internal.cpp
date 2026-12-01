@@ -23,6 +23,7 @@ using Date = plainroot_core_civil_date_v1;
 using namespace std::chrono;
 
 constexpr int64_t kMillisecondsPerDay = 86'400'000;
+constexpr int32_t kAdarIMonthIndex = 5;  // ICU reserves this slot in common years.
 constexpr double kNoonMilliseconds = 43'200'000.0;
 constexpr UChar kUtc[] = {0x0055, 0x0054, 0x0043};
 
@@ -44,11 +45,15 @@ struct DateFormatCloser {
   }
 };
 
-bool valid_date(const Date& date) {
-  if (date.struct_size < sizeof(date) || date.year < 1 || date.year > 9999 ||
-      date.month < 1 || date.month > 12)
-    return false;
-  return year_month_day{year{date.year}, month{date.month}, day{date.day}}.ok();
+bool hebrew_leap_year(int32_t year_value) {
+  const int32_t cycle_year = year_value % 19;
+  return cycle_year == 0 || cycle_year == 3 || cycle_year == 6 ||
+      cycle_year == 8 || cycle_year == 11 || cycle_year == 14 || cycle_year == 17;
+}
+
+bool skips_adar_i(uint32_t calendar_system, int32_t year_value) {
+  return calendar_system == PLAINROOT_UI_CALENDAR_HEBREW &&
+         !hebrew_leap_year(year_value);
 }
 
 sys_days to_days(const Date& date) {
@@ -119,7 +124,8 @@ std::unique_ptr<UCalendar, CalendarCloser> open_calendar(
   return result;
 }
 
-bool set_fields(UCalendar* calendar, int32_t year_value, uint32_t month_value,
+bool set_fields(UCalendar* calendar, uint32_t calendar_system,
+                int32_t year_value, uint32_t month_value,
                 uint32_t day_value, UDate* milliseconds) {
   if (calendar == nullptr || milliseconds == nullptr || year_value == 0 ||
       month_value == 0 || month_value > 13 || day_value == 0 ||
@@ -127,17 +133,20 @@ bool set_fields(UCalendar* calendar, int32_t year_value, uint32_t month_value,
     return false;
   ucal_clear(calendar);
   ucal_set(calendar, UCAL_EXTENDED_YEAR, year_value);
-  ucal_set(calendar, UCAL_MONTH, static_cast<int32_t>(month_value - 1));
+  int32_t icu_month = static_cast<int32_t>(month_value - 1);
+  if (icu_month >= kAdarIMonthIndex && skips_adar_i(calendar_system, year_value))
+    ++icu_month;
+  ucal_set(calendar, UCAL_MONTH, icu_month);
   ucal_set(calendar, UCAL_DATE, static_cast<int32_t>(day_value));
   ucal_set(calendar, UCAL_HOUR_OF_DAY, 12);
   UErrorCode status = U_ZERO_ERROR;
   *milliseconds = ucal_getMillis(calendar, &status);
   if (U_FAILURE(status) || !std::isfinite(*milliseconds)) return false;
   const int32_t actual_year = ucal_get(calendar, UCAL_EXTENDED_YEAR, &status);
-  const int32_t actual_month = ucal_get(calendar, UCAL_MONTH, &status) + 1;
+  const int32_t actual_month = ucal_get(calendar, UCAL_MONTH, &status);
   const int32_t actual_day = ucal_get(calendar, UCAL_DATE, &status);
   return U_SUCCESS(status) && actual_year == year_value &&
-         actual_month == static_cast<int32_t>(month_value) &&
+         actual_month == icu_month &&
          actual_day == static_cast<int32_t>(day_value);
 }
 
@@ -166,7 +175,8 @@ bool from_milliseconds(UDate milliseconds, Date* output) {
   return valid_date(*output);
 }
 
-bool get_fields(UCalendar* calendar, UDate milliseconds, int32_t* year_value,
+bool get_fields(UCalendar* calendar, uint32_t calendar_system,
+                UDate milliseconds, int32_t* year_value,
                 uint32_t* month_value, uint32_t* day_value) {
   if (calendar == nullptr || year_value == nullptr || month_value == nullptr ||
       day_value == nullptr)
@@ -175,13 +185,16 @@ bool get_fields(UCalendar* calendar, UDate milliseconds, int32_t* year_value,
   ucal_setMillis(calendar, milliseconds, &status);
   if (U_FAILURE(status)) return false;
   const int32_t result_year = ucal_get(calendar, UCAL_EXTENDED_YEAR, &status);
-  const int32_t result_month = ucal_get(calendar, UCAL_MONTH, &status) + 1;
+  const int32_t icu_month = ucal_get(calendar, UCAL_MONTH, &status);
   const int32_t result_day = ucal_get(calendar, UCAL_DATE, &status);
-  if (U_FAILURE(status) || result_month < 1 || result_month > 13 ||
+  if (U_FAILURE(status) || icu_month < 0 || icu_month > 12 ||
       result_day < 1 || result_day > 31)
     return false;
   *year_value = result_year;
-  *month_value = static_cast<uint32_t>(result_month);
+  int32_t ordinal = icu_month + 1;
+  if (icu_month > kAdarIMonthIndex && skips_adar_i(calendar_system, result_year))
+    --ordinal;
+  *month_value = static_cast<uint32_t>(ordinal);
   *day_value = static_cast<uint32_t>(result_day);
   return true;
 }
@@ -271,6 +284,13 @@ bool copy_date_symbol(const UDateFormat* formatter, UDateFormatSymbolType type,
 
 }  // namespace
 
+bool valid_date(const Date& date) {
+  if (date.struct_size < sizeof(date) || date.year < 1 || date.year > 9999 ||
+      date.month < 1 || date.month > 12 || date.day < 1 || date.day > 31)
+    return false;
+  return year_month_day{year{date.year}, month{date.month}, day{date.day}}.ok();
+}
+
 bool localized_date_picker_labels(const char* language_tag,
                                   std::array<std::string, 12>* months,
                                   std::array<std::string, 7>* weekdays,
@@ -311,7 +331,7 @@ bool fields_for_date(uint32_t calendar_system, const char* language_tag,
   if (!to_milliseconds(date, &milliseconds)) return false;
   auto calendar = open_calendar(language_tag, calendar_system);
   return calendar != nullptr &&
-         get_fields(calendar.get(), milliseconds, year_value, month_value,
+         get_fields(calendar.get(), calendar_system, milliseconds, year_value, month_value,
                     day_value);
 }
 
@@ -326,7 +346,7 @@ bool date_for_fields(uint32_t calendar_system, const char* language_tag,
   auto calendar = open_calendar(language_tag, calendar_system);
   if (calendar == nullptr) return false;
   UDate milliseconds = 0.0;
-  if (!set_fields(calendar.get(), year_value, month_value, day_value,
+  if (!set_fields(calendar.get(), calendar_system, year_value, month_value, day_value,
                   &milliseconds))
     return false;
   return from_milliseconds(milliseconds, date);
@@ -341,12 +361,8 @@ bool month_count_for_year(uint32_t calendar_system, const char* language_tag,
     return true;
   }
   if (calendar_system != PLAINROOT_UI_CALENDAR_HEBREW) return false;
-  const int32_t cycle_year = year_value % 19;
-  const bool leap_year = cycle_year == 0 || cycle_year == 3 ||
-      cycle_year == 6 || cycle_year == 8 || cycle_year == 11 ||
-      cycle_year == 14 || cycle_year == 17;
   (void)language_tag;
-  *count = leap_year ? 13U : 12U;
+  *count = hebrew_leap_year(year_value) ? 13U : 12U;
   return true;
 }
 
@@ -363,7 +379,7 @@ bool build_month_page(uint32_t calendar_system, const char* language_tag,
   if (calendar == nullptr) return false;
 
   UDate first_milliseconds = 0.0;
-  if (!set_fields(calendar.get(), year_value, month_value, 1,
+  if (!set_fields(calendar.get(), calendar_system, year_value, month_value, 1,
                   &first_milliseconds))
     return false;
   UErrorCode status = U_ZERO_ERROR;
@@ -393,7 +409,7 @@ bool build_month_page(uint32_t calendar_system, const char* language_tag,
     int32_t cell_year = 0;
     uint32_t cell_month = 0;
     uint32_t cell_day = 0;
-    if (!get_fields(calendar.get(), cell_milliseconds, &cell_year,
+    if (!get_fields(calendar.get(), calendar_system, cell_milliseconds, &cell_year,
                     &cell_month, &cell_day))
       return false;
     page.day_numbers[index] = cell_day;

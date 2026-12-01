@@ -1,6 +1,15 @@
 #pragma once
 #include <plainroot/ui/accessibility.h>
 namespace plainroot::ui::widgets {
+struct AccessibleGeometry {
+  plainroot_ui_rect_v1 bounds{};
+  bool showing = false;
+};
+AccessibleGeometry accessible_widget_geometry(const plainroot_ui_widget *widget);
+AccessibleGeometry accessible_geometry(const plainroot_ui_widget *widget,
+                                       plainroot_ui_rect_v1 bounds,
+                                       const plainroot_ui_rect_v1 *local_clip = nullptr);
+void accessible_part_geometry(const plainroot_ui_widget *widget, plainroot_ui_accessible_part_v1 &part);
 plainroot_ui_result_v1 visit_accessible_dates(const plainroot_ui_widget *widget,
     plainroot_ui_accessible_part_fn visit, void *data);
 plainroot_ui_result_v1 activate_accessible_date(plainroot_ui_widget *widget, uint64_t key);

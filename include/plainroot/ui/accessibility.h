@@ -32,6 +32,12 @@ typedef struct plainroot_ui_accessible_details_v1 {
 
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
     const plainroot_ui_widget *widget, plainroot_ui_accessible_details_v1 *details);
+/* Window-relative, unclipped bounds for the semantic node. For example, a tab
+ * exposes its tab header. SHOWING in its accessibility state additionally
+ * accounts for the viewport and enclosing clips. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_bounds_v1(
+    const plainroot_ui_widget *widget, plainroot_ui_rect_v1 *bounds);
+
 /* Updates an enabled editable control in the active input surface. Offsets
  * are validated UTF-8 byte boundaries. Password contents stay private. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_text_v1(

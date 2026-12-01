@@ -821,6 +821,7 @@ bool emit_badge_internal(plainroot_ui_context* context,
                          plainroot_ui_widget* widget,
                          plainroot_render_command_list_v2* commands);
 void menu_close_internal(plainroot_ui_context* context, bool restore_anchor);
+plainroot_ui_rect_v1 tab_header_bounds_internal(const plainroot_ui_widget* tabs, size_t index);
 float tabs_header_height_internal(const plainroot_ui_widget* tabs);
 plainroot_ui_natural_size table_natural_size_internal(
     const plainroot_ui_widget* table);

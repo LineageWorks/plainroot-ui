@@ -2681,14 +2681,8 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                      PLAINROOT_UI_TEXT_RTL;
     for (size_t index = 0; index < widget->children.size(); ++index) {
-      const size_t visual_index = rtl
-          ? widget->children.size() - index - 1 : index;
-      const float left = widget->bounds.x + tab_width *
-                         static_cast<float>(visual_index);
-      plainroot_ui_rect_v1 tab_bounds{sizeof(tab_bounds), left, widget->bounds.y,
-          visual_index + 1 == widget->children.size()
-              ? widget->bounds.x + widget->bounds.width - left : tab_width,
-          header_height};
+      const auto tab_bounds = plainroot::ui::widgets::tab_header_bounds_internal(widget, index);
+      const float left = tab_bounds.x;
       const bool selected = index == widget->active_index;
       if (!emit_fill(
               selected ? PLAINROOT_UI_COLOR_PRIMARY_V3

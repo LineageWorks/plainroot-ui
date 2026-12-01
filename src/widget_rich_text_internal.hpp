@@ -13,6 +13,8 @@ size_t rich_text_line_index_internal(const plainroot_ui_widget* widget,
 void rich_text_line_bounds_internal(const plainroot_ui_widget* widget,
                                     size_t line_index, size_t* begin,
                                     size_t* end);
+bool rich_text_link_fragment_internal(const plainroot_ui_widget* widget, size_t index,
+                                      size_t& link_start, plainroot_ui_rect_v1& bounds);
 size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
                                   float y);
 bool rich_text_activate_link_internal(plainroot_ui_widget* widget,

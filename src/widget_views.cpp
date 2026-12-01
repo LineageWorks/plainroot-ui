@@ -103,6 +103,17 @@ float tabs_header_height_internal(const plainroot_ui_widget* tabs) {
           tabs->owner, PLAINROOT_UI_SPACE_6));
 }
 
+plainroot_ui_rect_v1 tab_header_bounds_internal(const plainroot_ui_widget* tabs, size_t index) {
+  if (index >= tabs->children.size()) return {};
+  const float width = tabs->bounds.width / static_cast<float>(tabs->children.size());
+  const size_t visual = text_direction_internal(tabs) == PLAINROOT_UI_TEXT_RTL
+      ? tabs->children.size() - index - 1 : index;
+  const float x = tabs->bounds.x + width * static_cast<float>(visual);
+  return {sizeof(plainroot_ui_rect_v1), x, tabs->bounds.y,
+      visual + 1 == tabs->children.size() ? tabs->bounds.x + tabs->bounds.width - x : width,
+      std::min(tabs->bounds.height, tabs_header_height_internal(tabs))};
+}
+
 bool tabs_header_contains_internal(const plainroot_ui_widget* tabs,
                                    float x, float y) {
   return tabs != nullptr && tabs->role == PLAINROOT_UI_WIDGET_TABS &&

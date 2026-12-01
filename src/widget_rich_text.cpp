@@ -282,36 +282,42 @@ void rich_text_line_bounds_internal(const plainroot_ui_widget* widget,
   if (*begin == widget->text.size() && *end == 0) *begin = *end = 0;
 }
 
-size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
-                                  float y) {
-  if (widget == nullptr || widget->paragraph_layout == nullptr)
-    return std::numeric_limits<size_t>::max();
-  for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
-       ++index) {
-    plainroot_render_text_paragraph_fragment_v2 item{};
-    item.struct_size = sizeof(item);
-    item.base.struct_size = sizeof(item.base);
-    const auto& fragment = item.base;
-    if (!plainroot_render_text_paragraph_layout_fragment_v2(
-            widget->paragraph_layout, index, &item) ||
-        fragment.run_index >= widget->rich_text_runs.size())
-      continue;
-    const auto& run = widget->rich_text_runs[fragment.run_index];
-    if (!link_run(run)) continue;
-    float width = item.object_width;
-    float ascent = item.object_height;
-    float descent = 0;
-    if (width == 0) {
-      plainroot_render_text_metrics_v1 metrics{};
-      if (!fragment_metrics(fragment, &metrics)) continue;
-      width = metrics.advance_x;
-      ascent = metrics.ascent;
-      descent = metrics.descent;
+bool rich_text_link_fragment_internal(const plainroot_ui_widget* widget, size_t index,
+                                      size_t& link_start, plainroot_ui_rect_v1& bounds) {
+  if (!widget || !widget->paragraph_layout) return false;
+  plainroot_render_text_paragraph_fragment_v2 item{};
+  item.struct_size = sizeof(item);
+  item.base.struct_size = sizeof(item.base);
+  const auto& fragment = item.base;
+  if (!plainroot_render_text_paragraph_layout_fragment_v2(widget->paragraph_layout, index, &item) ||
+      fragment.run_index >= widget->rich_text_runs.size()) return false;
+  const auto& run = widget->rich_text_runs[fragment.run_index];
+  if (!link_run(run)) return false;
+  float width = item.object_width;
+  float ascent = item.object_height;
+  float descent = 0;
+  if (width == 0) {
+    plainroot_render_text_metrics_v1 metrics{};
+    if (!fragment_metrics(fragment, &metrics)) return false;
+    width = metrics.advance_x;
+    ascent = metrics.ascent;
+    descent = metrics.descent;
+  }
+  link_start = run.link_start;
+  bounds = {sizeof(bounds), widget->bounds.x + fragment.x,
+            widget->bounds.y + fragment.baseline - ascent, width, ascent + descent};
+  return true;
+}
+
+size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x, float y) {
+  if (widget) {
+    for (size_t i = 0; i < widget->paragraph_metrics.fragment_count; ++i) {
+      plainroot_ui_rect_v1 bounds{};
+      size_t link;
+      if (rich_text_link_fragment_internal(widget, i, link, bounds) &&
+          x >= bounds.x && x <= bounds.x + bounds.width &&
+          y >= bounds.y && y <= bounds.y + bounds.height) return link;
     }
-    const float left = widget->bounds.x + fragment.x;
-    const float baseline = widget->bounds.y + fragment.baseline;
-    if (x >= left && x <= left + width && y >= baseline - ascent && y <= baseline + descent)
-      return run.link_start;
   }
   return std::numeric_limits<size_t>::max();
 }

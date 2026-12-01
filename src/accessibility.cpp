@@ -125,11 +125,95 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_text_v1(
 }
 
 namespace {
-plainroot_ui_rect_v1 project(const plainroot_ui_widget *widget, plainroot_ui_rect_v1 rect) {
-  for (auto *parent = widget->parent; parent; parent = parent->parent)
-    plainroot::ui::widgets::scroll_project_rect_internal(parent, rect);
-  return rect;
+void intersect(plainroot_ui_rect_v1 &rect, const plainroot_ui_rect_v1 &clip) {
+  const float right = std::min(rect.x + rect.width, clip.x + clip.width);
+  const float bottom = std::min(rect.y + rect.height, clip.y + clip.height);
+  rect.x = std::max(rect.x, clip.x);
+  rect.y = std::max(rect.y, clip.y);
+  rect.width = std::max(0.0F, right - rect.x);
+  rect.height = std::max(0.0F, bottom - rect.y);
 }
+}
+
+namespace plainroot::ui::widgets {
+AccessibleGeometry accessible_geometry(const plainroot_ui_widget *widget, plainroot_ui_rect_v1 bounds,
+                                       const plainroot_ui_rect_v1 *local_clip) {
+  auto visible = bounds;
+  if (local_clip) intersect(visible, *local_clip);
+  bool present = widget->presence_visible && widget->style_opacity > 0;
+  auto *ctx = widget->owner;
+  for (auto *child = widget; child->parent; child = child->parent) {
+    const auto *parent = child->parent;
+    present = present && parent->presence_visible;
+    if (parent->role == PLAINROOT_UI_WIDGET_DROPDOWN || parent->role == PLAINROOT_UI_WIDGET_MENU) {
+      // Overlay rows are staged in window coordinates and drawn over the
+      // underlying tree, including the scroll area that holds the trigger.
+      present = present && (parent->dropdown_open || parent->menu_open);
+      intersect(visible, parent->viewport_bounds);
+      break;
+    }
+    if (parent->role == PLAINROOT_UI_WIDGET_SCROLL_AREA) {
+      scroll_project_rect_internal(parent, bounds);
+      scroll_project_rect_internal(parent, visible);
+      intersect(visible, parent->viewport_bounds);
+    }
+    const bool tab_header = parent->role == PLAINROOT_UI_WIDGET_TABS && child == widget;
+    if (!tab_header && (parent->role == PLAINROOT_UI_WIDGET_TABS ||
+                        parent->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER)) {
+      present = present && parent->active_index < parent->children.size() &&
+                parent->children[parent->active_index] == child;
+      if (parent->view_transition_animating) {
+        auto clip = parent->bounds;
+        if (parent->role == PLAINROOT_UI_WIDGET_TABS) {
+          const float header = std::min(clip.height, tabs_header_height_internal(parent));
+          clip.y += header;
+          clip.height -= header;
+        }
+        intersect(visible, clip);
+      }
+    }
+    if (parent->role == PLAINROOT_UI_WIDGET_DISCLOSURE && !parent->expanded &&
+        child != parent->disclosure_header_action) present = false;
+    if (parent->presence_transition_animating || parent->style_opacity < 1.0F) {
+      intersect(visible, parent->bounds);
+    }
+    present = present && parent->style_opacity > 0;
+  }
+  if (ctx->root) intersect(visible, ctx->root->bounds);
+  return {bounds, present && ctx->root && ctx->has_layout &&
+                  visible.width > 0 && visible.height > 0};
+}
+
+AccessibleGeometry accessible_widget_geometry(const plainroot_ui_widget *widget) {
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB && widget->parent &&
+      widget->parent->role == PLAINROOT_UI_WIDGET_TABS) {
+    auto &tabs = widget->parent->children;
+    auto it = std::find(tabs.begin(), tabs.end(), widget);
+    return accessible_geometry(widget, tab_header_bounds_internal(widget->parent, it - tabs.begin()));
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM)
+    for (auto *child : widget->children)
+      if (child->role == PLAINROOT_UI_WIDGET_TREE_ROW)
+        return accessible_geometry(child, child->bounds);
+  return accessible_geometry(widget, widget->bounds);
+}
+
+void accessible_part_geometry(const plainroot_ui_widget *widget, plainroot_ui_accessible_part_v1 &part) {
+  auto geometry = accessible_geometry(widget, part.bounds, &widget->bounds);
+  part.bounds = geometry.bounds;
+  if (geometry.showing) part.state |= PLAINROOT_UI_WIDGET_STATE_SHOWING;
+  else part.state &= ~PLAINROOT_UI_WIDGET_STATE_SHOWING;
+}
+}
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_bounds_v1(
+    const plainroot_ui_widget *widget, plainroot_ui_rect_v1 *bounds) {
+  if (!widget || !bounds || bounds->struct_size < sizeof(*bounds))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (!widget->owner->has_layout) return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+  auto size = bounds->struct_size;
+  *bounds = plainroot::ui::widgets::accessible_widget_geometry(widget).bounds;
+  bounds->struct_size = size;
+  return PLAINROOT_UI_RESULT_OK;
 }
 extern "C" plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
     const plainroot_ui_widget *widget, plainroot_ui_accessible_part_fn visit, void *data) {
@@ -153,12 +237,32 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
           part.name_length = text.size();
           auto rect = table_column_bounds_internal(widget, col);
           rect.y += row * (rect.height + 1);
-          part.bounds = project(widget, rect);
+          part.bounds = rect;
+          accessible_part_geometry(widget, part);
           visit(data, &part);
         }
       }
     } else if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
       const auto &runs = widget->rich_text_runs;
+      std::unordered_map<size_t, AccessibleGeometry> links;
+      for (size_t n = 0; n < widget->paragraph_metrics.fragment_count; ++n) {
+        size_t link;
+        if (!rich_text_link_fragment_internal(widget, n, link, part.bounds)) continue;
+        accessible_part_geometry(widget, part);
+        const auto& bounds = part.bounds;
+        if (bounds.width <= 0 || bounds.height <= 0) continue;
+        auto [entry, first] = links.try_emplace(link, AccessibleGeometry{bounds, false});
+        auto& extent = entry->second.bounds;
+        if (!first) {
+          const float right = std::max(extent.x + extent.width, bounds.x + bounds.width);
+          const float bottom = std::max(extent.y + extent.height, bounds.y + bounds.height);
+          extent.x = std::min(extent.x, bounds.x);
+          extent.y = std::min(extent.y, bounds.y);
+          extent.width = right - extent.x;
+          extent.height = bottom - extent.y;
+        }
+        entry->second.showing |= (part.state & PLAINROOT_UI_WIDGET_STATE_SHOWING) != 0;
+      }
       for (size_t i = 0; i < runs.size(); ++i) {
         const auto &run = runs[i];
         if (run.link_start != i || !run.activated) continue;
@@ -171,6 +275,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
         part.name_utf8 = widget->text.data() + run.text_offset;
         part.name_length = end - run.text_offset;
         part.state = PLAINROOT_UI_WIDGET_STATE_ENABLED;
+        part.bounds = {sizeof(part.bounds), 0, 0, 0, 0};
+        if (const auto link = links.find(i); link != links.end()) {
+          part.bounds = link->second.bounds;
+          if (link->second.showing) part.state |= PLAINROOT_UI_WIDGET_STATE_SHOWING;
+        }
         if (widget->owner->focused == widget && widget->owner->focused_link_run == i)
           part.state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
         if (!part.name_length) { part.name_utf8 = run.link_uri.data(); part.name_length = run.link_uri.size(); }

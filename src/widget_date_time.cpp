@@ -935,8 +935,7 @@ plainroot_ui_result_v1 visit_accessible_dates(const plainroot_ui_widget *widget,
     const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
     part.bounds = {sizeof(part.bounds), b.x + (b.width - 7 * cell) / 2 +
         (rtl ? 6 - part.column : part.column) * cell, b.y + 104 + part.row * cell, cell, cell};
-    for (auto *parent = widget->parent; parent; parent = parent->parent)
-      scroll_project_rect_internal(parent, part.bounds);
+
     part.actionable = date_in_range(widget, date);
     part.state = part.actionable ? PLAINROOT_UI_WIDGET_STATE_ENABLED : PLAINROOT_UI_WIDGET_STATE_DISABLED;
     if (widget->picker_has_selected_date && same_date(date, widget->picker_selected_date))
@@ -949,6 +948,7 @@ plainroot_ui_result_v1 visit_accessible_dates(const plainroot_ui_widget *widget,
       return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
     part.name_utf8 = label.c_str();
     part.name_length = label.size();
+    accessible_part_geometry(widget, part);
     visit(data, &part);
   }
   return PLAINROOT_UI_RESULT_OK;

@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "accessibility_private.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_tree_view_internal.hpp"
 #include "widget_text_area_visual_paragraph_worker.hpp"
@@ -1598,8 +1599,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_visual_bounds_v1(
     const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
   const auto result = plainroot_ui_widget_bounds_v1(widget, bounds);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
-  for (auto* parent = widget->parent; parent != nullptr; parent = parent->parent)
-    plainroot::ui::widgets::scroll_project_rect_internal(parent, *bounds);
+  *bounds = plainroot::ui::widgets::accessible_geometry(widget, *bounds).bounds;
   return PLAINROOT_UI_RESULT_OK;
 }
 
@@ -1823,6 +1823,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     enabled = enabled && current->enabled;
   information->state = enabled ? PLAINROOT_UI_WIDGET_STATE_ENABLED
                                : PLAINROOT_UI_WIDGET_STATE_DISABLED;
+  if (plainroot::ui::widgets::accessible_widget_geometry(widget).showing)
+    information->state |= PLAINROOT_UI_WIDGET_STATE_SHOWING;
   if ((widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM ||
        widget->role == PLAINROOT_UI_WIDGET_TREE_ROW) &&
       widget->tree_owner != nullptr && widget->tree_owner->tree_state != nullptr) {

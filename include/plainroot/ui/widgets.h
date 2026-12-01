@@ -328,6 +328,8 @@ typedef enum plainroot_ui_widget_state_v1 {
   PLAINROOT_UI_WIDGET_STATE_HOVERED = 1u << 7,
   PLAINROOT_UI_WIDGET_STATE_DISABLED = 1u << 8,
   PLAINROOT_UI_WIDGET_STATE_BUSY = 1u << 9,
+  /* For accessibility nodes and parts with pixels inside the current UI viewport. */
+  PLAINROOT_UI_WIDGET_STATE_SHOWING = 1u << 10,
 } plainroot_ui_widget_state_v1;
 
 typedef enum plainroot_ui_event_type_v1 {

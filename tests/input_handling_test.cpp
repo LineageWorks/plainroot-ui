@@ -1,4 +1,5 @@
 #include "test_support.hpp"
+#include <plainroot/ui/text_input.h>
 
 using namespace ui_test;
 
@@ -310,6 +311,35 @@ int main() {
       !send_key(PLAINROOT_UI_KEY_PASTE, PLAINROOT_UI_MODIFIER_CONTROL, 1) ||
       !send_key(PLAINROOT_UI_KEY_CHARACTER_BASE_V1 + 'x',
                 PLAINROOT_UI_MODIFIER_CONTROL, 0)) return 1;
+
+  plainroot_ui_text_input_state_v1 ime{};
+  ime.struct_size = sizeof(ime);
+  auto snapshot = [&] {
+    return plainroot_ui_context_get_text_input_v1(ui, &ime) == PLAINROOT_UI_RESULT_OK;
+  };
+  if (!require(snapshot() && ime.field_id && ime.has_surrounding &&
+               std::string_view(ime.surrounding) == "seed", "input method sees the focused selection"))
+    return 1;
+  plainroot_ui_text_edit_v1 edit{sizeof(edit), ime.field_id, "é", nullptr, 0, 2, 0, 0};
+  auto apply = [&] { return plainroot_ui_context_apply_text_edit_v1(ui, &edit) == PLAINROOT_UI_RESULT_OK; };
+  if (!require(apply() && snapshot() && std::string_view(ime.surrounding) == "seed",
+               "preedit preserves the document and selection")) return 1;
+  auto *ime_commands = plainroot_render_command_list_v2_create();
+  const bool drawn = layout(ui, 0, 0, 240, 120) &&
+      plainroot_ui_context_emit_v1(ui, ime_commands) == PLAINROOT_UI_RESULT_OK;
+  plainroot_render_command_list_v2_destroy(ime_commands);
+  if (!require(drawn, "selected text can display a preedit and caret")) return 1;
+  edit.preedit = nullptr;
+  edit.commit = "aé";
+  if (!require(apply() && snapshot() && std::string_view(ime.surrounding) == "aé" &&
+               ime.cursor == 3 && ime.anchor == 3, "commit replaces selected text once")) return 1;
+  edit.commit = "x";
+  edit.delete_before = 1;
+  if (!require(apply() && snapshot() && std::string_view(ime.surrounding) == "aé",
+               "deletion cannot split a UTF-8 character")) return 1;
+  edit.delete_before = 2;
+  if (!require(apply() && snapshot() && std::string_view(ime.surrounding) == "ax",
+               "one batch deletes surrounding bytes and inserts the commit")) return 1;
 
   if (!require(plainroot_ui_widget_set_input_callbacks_v1(
                    field, consume_without_default, nullptr, nullptr, nullptr) ==

@@ -76,9 +76,11 @@ inserts a literal tab displayed at the next four-column stop; Shift+Tab moves
 focus backward and Ctrl+Tab moves focus forward. Radio groups use arrow keys to
 move and select. `plainroot-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry and routes copy, cut, and paste
-through the Wayland clipboard. Dead-key composition and IME remain future input
-capabilities. Carets and selection highlights follow shaped text direction,
-including RTL text.
+through the Wayland clipboard. XKB compose sequences and dead keys work in
+editable controls. On compositors supporting text-input-v3, fields and text
+areas display transient preedit text and apply committed edits. Password fields
+mask preedit and exclude their contents from surrounding-text snapshots. Carets
+and selection highlights follow shaped text direction, including RTL text.
 
 Detached action menus can follow a view's lifetime with
 `plainroot_ui_menu_set_owner_v1` (0.34.31). The owner can be the trigger,

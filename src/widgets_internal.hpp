@@ -553,6 +553,13 @@ struct plainroot_ui_context {
   bool tab_navigation_backwards = false;
   std::chrono::steady_clock::time_point tab_navigation_started_at{};
   bool tooltip_refresh_pending = false;
+  uint64_t preedit_field = 0, ime_caret_field = 0;
+  std::unique_ptr<plainroot_render_text_layout, decltype(&plainroot_render_text_layout_destroy)>
+      preedit_layout{nullptr, plainroot_render_text_layout_destroy};
+  plainroot_render_text_metrics_v1 preedit_metrics{};
+  size_t preedit_length = 0;
+  int32_t preedit_cursor_begin = 0, preedit_cursor_end = 0;
+  plainroot_ui_rect_v1 ime_caret{};
   plainroot_ui_widget* focused = nullptr;
   size_t focused_link_run = static_cast<size_t>(-1);
   plainroot_ui_widget* focus_before_modal = nullptr;

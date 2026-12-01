@@ -542,6 +542,63 @@ bool emit_text_at(plainroot_ui_context* context, plainroot_ui_widget* widget,
   return plainroot_render_command_list_v2_emit(commands, &command) != 0;
 }
 
+bool emit_editing_caret(plainroot_ui_context* context, plainroot_ui_widget* widget,
+                        plainroot_render_command_list_v2* commands, plainroot_ui_rect_v1 caret) {
+  context->ime_caret = caret;
+  context->ime_caret_field = widget->accessibility_id;
+  if (context->preedit_field != widget->accessibility_id || !context->preedit_layout)
+    return widget->cursor != widget->selection_anchor ||
+        emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3, caret, 0);
+  struct ClipGuard {
+    plainroot_ui_context* context;
+    bool active;
+    plainroot_ui_rect_v1 previous;
+    ~ClipGuard() {
+      context->has_active_clip = active;
+      context->active_clip = previous;
+    }
+  } guard{context, context->has_active_clip, context->active_clip};
+  auto clip = widget->bounds;
+  if (guard.active) {
+    float right = std::min(clip.x + clip.width, guard.previous.x + guard.previous.width);
+    float bottom = std::min(clip.y + clip.height, guard.previous.y + guard.previous.height);
+    clip.x = std::max(clip.x, guard.previous.x);
+    clip.y = std::max(clip.y, guard.previous.y);
+    clip.width = std::max(0.0F, right - clip.x);
+    clip.height = std::max(0.0F, bottom - clip.y);
+  }
+  context->active_clip = clip;
+  context->has_active_clip = true;
+  const auto& metrics = context->preedit_metrics;
+  auto box = caret;
+  box.width = std::max(1.0F, metrics.advance_x);
+  box.x = std::max(clip.x, std::min(caret.x, clip.x + clip.width - box.width));
+  auto underline = box;
+  underline.y += std::max(0.0F, underline.height - 1);
+  underline.height = 1;
+  if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_V3, box, 0) ||
+      !emit_text_at(context, widget, commands, context->preedit_layout.get(), metrics,
+                    PLAINROOT_UI_COLOR_ON_SURFACE_V3, box.x,
+                    box.y + (box.height - metrics.ascent - metrics.descent) * 0.5F) ||
+      !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3, underline, 0))
+    return false;
+  if (context->preedit_cursor_begin < 0) return true;
+  auto offset = [&](int32_t pos) {
+    return plainroot::ui::widgets::text_layout_cursor_x_internal(
+        context->preedit_layout.get(), pos, context->preedit_length,
+        PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING);
+  };
+  const float first = offset(context->preedit_cursor_begin), last = offset(context->preedit_cursor_end);
+  caret.x = box.x + std::min(first, last);
+  context->ime_caret.x = box.x + last;
+  if (first != last) {
+    caret.y = underline.y - 1;
+    caret.width = std::max(1.0F, std::abs(last - first));
+    caret.height = 2;
+  }
+  return emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3, caret, 0);
+}
+
 bool emit_selected_text_overlay(
     plainroot_ui_context* context, plainroot_ui_widget* widget,
     plainroot_render_command_list_v2* commands,
@@ -1966,8 +2023,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
               field_selection_spans))
         return false;
     }
-    if (context->focused == widget &&
-        widget->cursor == widget->selection_anchor) {
+    if (context->focused == widget) {
       const float x = text_origin + text_position_x(widget, widget->cursor);
       plainroot_ui_rect_v1 caret{};
       caret.struct_size = sizeof(caret);
@@ -1975,8 +2031,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       caret.y = field.y;
       caret.width = std::max(1.0F, context->theme.focus_width);
       caret.height = std::max(0.0F, field.height - 2.0F * outline);
-      if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
-                          caret, 0.0F))
+      if (!emit_editing_caret(context, widget, commands, caret))
         return false;
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
@@ -2106,7 +2161,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                       line.metrics, x, top, line_height,
                                       line_selection_spans))
         return false;
-      if (context->focused == widget && widget->cursor == widget->selection_anchor &&
+      if (context->focused == widget &&
           widget->cursor >= line.start && widget->cursor <= line_end) {
         const size_t local = widget->cursor - line.start;
         plainroot_render_text_caret_stop_v1 caret_stop{};
@@ -2124,8 +2179,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         caret.y = top;
         caret.width = std::max(1.0F, context->theme.focus_width);
         caret.height = line_height;
-        if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
-                            caret, 0.0F))
+        if (!emit_editing_caret(context, widget, commands, caret))
           return false;
       }
     }

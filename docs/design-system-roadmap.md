@@ -93,8 +93,9 @@ with the bundled subset. See the [Material Symbols guide](https://developers.goo
   handle-based drag dismissal. Gestures that begin in content remain owned by
   its widgets, so scrollable content keeps its normal pointer behavior.
 - High-contrast theme application now preserves its dedicated focus color;
-  regression coverage checks the emitted focus ring. Continue validating
-  disabled and invalid states against custom appearance palettes.
+  regression coverage checks the emitted focus ring. Tests with custom light,
+  dark and high-contrast palettes also verify the disabled button foreground
+  and fill opacities and the invalid field outline and error message colors.
 
 ## Delivered component work
 
@@ -144,7 +145,8 @@ flip to the opposite side when needed. Hover and pointer activation open a
 submenu; the arrow key toward it opens the submenu from the keyboard, while the
 opposite arrow key or Escape returns to its parent. Escape closes the root
 menu when no submenu is open. A menu maximum height enables wheel scrolling and
-a visible scrollbar; Up/Down and Home/End keep the focused item in view.
+a draggable scrollbar. Arrow keys, Home/End, and label-prefix search reveal
+the focused item. The same interactions work in dropdowns.
 Tooltips appear after a 500 ms pause on pointer hover or keyboard focus and use
 the inverse surface color roles. Simple tooltip text supplements the
 accessible name. Rich tooltips add a concise title and wrapped supporting text;

@@ -1,3 +1,7 @@
+#include <plainroot/ui/style.h>
+#include <plainroot/render/text.h>
+#include <string_view>
+#include <array>
 #include "test_support.hpp"
 
 #include <plainroot/ui/motion.h>
@@ -297,7 +301,62 @@ bool progress_accessibility_and_motion() {
 
 }  // namespace
 
+// Exercise semantic paint after a consumer replaces the theme palette.
+static bool check_custom_state_palette(uint32_t preset) {
+  Context context;
+  auto* ui = context.get();
+  plainroot_ui_theme_v3 theme{};
+  theme.struct_size = sizeof(theme);
+  if (!ui || plainroot_ui_theme_default_v3(preset, &theme) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  const bool light = preset == PLAINROOT_UI_THEME_LIGHT;
+  const std::array<float, 4> on_surface = light ? std::array{0.07F, 0.12F, 0.22F, 1.F}
+                                                 : std::array{0.94F, 0.98F, 0.90F, 1.F};
+  const std::array<float, 4> error = light ? std::array{0.56F, 0.02F, 0.14F, 1.F}
+                                            : std::array{1.0F, 0.74F, 0.64F, 1.F};
+  std::copy(on_surface.begin(), on_surface.end(), theme.colors[PLAINROOT_UI_COLOR_ON_SURFACE_V3]);
+  std::copy(error.begin(), error.end(), theme.colors[PLAINROOT_UI_COLOR_ERROR_V3]);
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* button = plainroot_ui_button_create_v1(ui, "Save", 4, 0, nullptr, nullptr);
+  auto* form = plainroot_ui_form_field_create_v1(ui, "Email", 5, nullptr, 0, 2, 0);
+  auto* field = plainroot_ui_text_field_create_v1(ui, "", 0, "", 0, 32, 0, nullptr, nullptr);
+  if (plainroot_ui_context_set_theme_v3(ui, &theme) != PLAINROOT_UI_RESULT_OK ||
+      !add(form, field) || !add(root, button) || !add(root, form) ||
+      plainroot_ui_widget_set_enabled_v1(button, 0) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_form_field_set_error_v1(form, "Required", 8) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 844)) return false;
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!commands) return false;
+  bool disabled_text = false, disabled_face = false, error_text = false, error_outline = false;
+  const bool emitted = plainroot_ui_context_emit_v1(ui, commands) == PLAINROOT_UI_RESULT_OK;
+  for (size_t i = 0; emitted && i < plainroot_render_command_list_v2_count(commands); ++i) {
+    plainroot_render_command_v2 c{};
+    c.struct_size = sizeof(c);
+    if (!plainroot_render_command_list_v2_get(commands, i, &c)) continue;
+    auto matches = [&](const std::array<float, 4>& rgb, float alpha) {
+      return near(c.base.color[0], rgb[0]) && near(c.base.color[1], rgb[1]) &&
+             near(c.base.color[2], rgb[2]) && near(c.base.color[3], alpha);
+    };
+    if (c.layout) {
+      uint32_t length = 0;
+      const char* text = plainroot_render_text_layout_utf8(c.layout, &length);
+      std::string_view label(text, length);
+      disabled_text |= label == "Save" && matches(on_surface, 0.38F);
+      error_text |= label == "Required" && matches(error, 1.F);
+    } else if (c.base.type == PLAINROOT_RENDER_COMMAND_RECTANGLE) {
+      disabled_face |= matches(on_surface, 0.12F);
+      error_outline |= matches(error, 1.F);
+    }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return require(emitted && disabled_text && disabled_face && error_text && error_outline,
+                 "custom palette supplies disabled content and fill, error message and field outline");
+}
+
 int main() {
+  for (auto preset : {PLAINROOT_UI_THEME_LIGHT, PLAINROOT_UI_THEME_DARK, PLAINROOT_UI_THEME_HIGH_CONTRAST})
+    if (!check_custom_state_palette(preset)) return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();

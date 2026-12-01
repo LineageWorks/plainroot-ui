@@ -789,6 +789,14 @@ bool emit_rich_text(plainroot_ui_context* context, plainroot_ui_widget* widget,
                             selection_end > run.text_offset;
       if (!emit_image_quad(context, commands, run.image_id, destination, selected ? 0.65F : 1.0F))
         return false;
+      if (run.activated && context->focused == widget &&
+          context->focused_link_run == run.link_start) {
+        auto indicator = destination;
+        indicator.height = std::min(destination.height, std::max(2.0F, context->theme.focus_width));
+        indicator.y += destination.height - indicator.height;
+        if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3, indicator, 0))
+          return false;
+      }
       continue;
     }
     plainroot_render_text_metrics_v1 metrics{};

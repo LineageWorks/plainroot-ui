@@ -33,7 +33,7 @@ typedef struct plainroot_ui_rich_text_span_v1 {
 
 /* Two positive image dimensions reserve an inline image box. The base text
  * is its alternative text for selection, and the image ID is borrowed.
- * A zero ID reserves space without drawing. Images cannot be hyperlinks.
+ * A zero ID reserves space without drawing.
  * Adjacent spans in the same batch with the same nonzero link_group and
  * link destination form one keyboard stop. */
 typedef struct plainroot_ui_rich_text_span_v2 {

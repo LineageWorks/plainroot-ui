@@ -288,20 +288,29 @@ size_t rich_text_link_at_internal(const plainroot_ui_widget* widget, float x,
     return std::numeric_limits<size_t>::max();
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
-    plainroot_render_text_paragraph_fragment_v1 fragment{};
-    fragment.struct_size = sizeof(fragment);
-    if (!plainroot_render_text_paragraph_layout_fragment_v1(
-            widget->paragraph_layout, index, &fragment) ||
+    plainroot_render_text_paragraph_fragment_v2 item{};
+    item.struct_size = sizeof(item);
+    item.base.struct_size = sizeof(item.base);
+    const auto& fragment = item.base;
+    if (!plainroot_render_text_paragraph_layout_fragment_v2(
+            widget->paragraph_layout, index, &item) ||
         fragment.run_index >= widget->rich_text_runs.size())
       continue;
     const auto& run = widget->rich_text_runs[fragment.run_index];
     if (!link_run(run)) continue;
-    plainroot_render_text_metrics_v1 metrics{};
-    if (!fragment_metrics(fragment, &metrics)) continue;
+    float width = item.object_width;
+    float ascent = item.object_height;
+    float descent = 0;
+    if (width == 0) {
+      plainroot_render_text_metrics_v1 metrics{};
+      if (!fragment_metrics(fragment, &metrics)) continue;
+      width = metrics.advance_x;
+      ascent = metrics.ascent;
+      descent = metrics.descent;
+    }
     const float left = widget->bounds.x + fragment.x;
-    const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
-    if (x >= left && x <= left + metrics.advance_x && y >= top &&
-        y <= top + metrics.ascent + metrics.descent)
+    const float baseline = widget->bounds.y + fragment.baseline;
+    if (x >= left && x <= left + width && y >= baseline - ascent && y <= baseline + descent)
       return run.link_start;
   }
   return std::numeric_limits<size_t>::max();
@@ -422,7 +431,7 @@ static plainroot_ui_result_v1 append_spans(
           (run.image_width == 0) != (run.image_height == 0) ||
           !std::isfinite(run.image_width) || run.image_width < 0 || run.image_width > 16384 ||
           !std::isfinite(run.image_height) || run.image_height < 0 || run.image_height > 16384 ||
-          (!image && run.image_id != 0) || (image && span.activated != nullptr) ||
+          (!image && run.image_id != 0) ||
           (span.utf8_length != 0 && span.utf8 == nullptr) ||
           (span.link_uri_length != 0 && span.link_uri_utf8 == nullptr) ||
           span.color_role >= PLAINROOT_UI_COLOR_ROLE_COUNT_V5 ||

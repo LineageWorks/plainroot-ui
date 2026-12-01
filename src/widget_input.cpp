@@ -145,6 +145,7 @@ void set_split_from_pointer(plainroot_ui_widget* widget, float x, float y) {
 plainroot_ui_widget* hit_test(plainroot_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !widget->enabled || !widget->presence_visible ||
       !contains(widget->bounds, x, y)) return nullptr;
+  if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) return widget;
   if (plainroot::ui::widgets::tabs_header_contains_internal(widget, x, y))
     return widget;
   if (on_split_divider(widget, x, y)) return widget;
@@ -198,6 +199,7 @@ plainroot_ui_widget* hover_test(plainroot_ui_widget* widget, float x, float y) {
   if (widget == nullptr || !widget->enabled || !widget->presence_visible ||
       !contains(widget->bounds, x, y))
     return nullptr;
+  if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) return widget;
   if (plainroot::ui::widgets::tabs_header_contains_internal(widget, x, y) ||
       on_split_divider(widget, x, y))
     return widget;
@@ -884,6 +886,7 @@ void move_radio(plainroot_ui_context* context, bool backwards) {
                                    : (index + step) % options.size()];
     if (!next->enabled || next->pending_destroy) continue;
     context->focused = next;
+    plainroot::ui::widgets::scroll_area_keep_visible_internal(context, next);
     // Navigation uses explicit activation, so browsing a modal drawer does not
     // select a destination or close the drawer on the first arrow press.
     if (!focused->parent->navigation_drawer) activate(next);
@@ -907,6 +910,7 @@ void move_group_to_edge(plainroot_ui_context* context, bool last) {
           candidate->bounds.height <= 0.0F)
         continue;
       context->focused = candidate;
+      plainroot::ui::widgets::scroll_area_keep_visible_internal(context, candidate);
       if (!focused->parent->navigation_drawer) activate(candidate);
       break;
     }
@@ -917,6 +921,7 @@ void move_group_to_edge(plainroot_ui_context* context, bool last) {
           candidate->bounds.height <= 0.0F)
         continue;
       context->focused = candidate;
+      plainroot::ui::widgets::scroll_area_keep_visible_internal(context, candidate);
       if (!focused->parent->navigation_drawer) activate(candidate);
       break;
     }
@@ -983,6 +988,13 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
     return true;
   if (key == PLAINROOT_UI_KEY_TAB) return true;
   if (plainroot::ui::widgets::date_time_picker_consumes_key_internal(focused, key))
+    return true;
+  if (focused != nullptr && focused->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+      (key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN))
+    return !focused->children.empty();
+  if (focused != nullptr && context->open_dropdown != nullptr &&
+      focused->parent == context->open_dropdown &&
+      (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
     return true;
   if (context->open_dropdown != nullptr &&
       (key == PLAINROOT_UI_KEY_ESCAPE || key == PLAINROOT_UI_KEY_ENTER ||
@@ -2106,6 +2118,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 ? offset : options.size() - offset - 1];
             if (!option->enabled || option->pending_destroy) continue;
             context->focused = option;
+            plainroot::ui::widgets::scroll_area_keep_visible_internal(context, option);
             break;
           }
         } else if (focused != nullptr &&
@@ -2530,9 +2543,11 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     context->pointer_modality = false;
     context->has_active_animations = true;
     context->tooltip_refresh_pending = true;
-    if (context->has_layout)
-      plainroot::ui::widgets::scroll_area_keep_visible_internal(context,
-                                                                widget);
+    if (widget->parent != nullptr &&
+        (widget->parent == context->open_dropdown || widget->parent == context->open_menu))
+      widget->parent->popup_follow_focus = true;
+    else if (context->has_layout)
+      plainroot::ui::widgets::scroll_area_keep_visible_internal(context, widget);
     plainroot::ui::widgets::mark_dirty(context);
     if (widget->role == PLAINROOT_UI_WIDGET_TREE)
       plainroot::ui::widgets::tree_view_focus_initial_internal(widget);

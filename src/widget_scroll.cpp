@@ -456,6 +456,17 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
   if (plainroot::ui::widgets::menu_handle_scroll_internal(
           context, pointer_x, pointer_y, delta_y))
     return PLAINROOT_UI_RESULT_OK;
+  auto* dropdown = context->open_dropdown;
+  if (dropdown != nullptr && contains(dropdown->viewport_bounds, pointer_x, pointer_y)) {
+    const float next = clamp_scroll(dropdown->scroll_y + delta_y,
+        dropdown->content_bounds.height, dropdown->viewport_bounds.height);
+    if (next != dropdown->scroll_y) {
+      dropdown->popup_follow_focus = false;
+      dropdown->scroll_y = next;
+      plainroot::ui::widgets::mark_dirty(context);
+    }
+    return PLAINROOT_UI_RESULT_OK;
+  }
   auto* hit = deepest_widget_at(context->modal_root == nullptr
                                     ? context->root : context->modal_root,
                                 pointer_x, pointer_y);

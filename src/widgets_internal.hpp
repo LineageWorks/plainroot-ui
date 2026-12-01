@@ -404,7 +404,7 @@ struct plainroot_ui_widget {
   float menu_pointer_x = 0.0F;
   float menu_pointer_y = 0.0F;
   float menu_max_height = 0.0F;
-  float menu_scroll_offset = 0.0F;
+  bool popup_follow_focus = true;
   plainroot_ui_widget* menu_anchor = nullptr;
   plainroot_ui_widget* menu_owner = nullptr;
   std::vector<plainroot_ui_widget*> owned_menus;

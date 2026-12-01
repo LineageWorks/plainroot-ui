@@ -83,6 +83,95 @@ bool check_menu_toggle(uint32_t direction) {
                  "Enter independently toggles the focused check item and dismisses its menu");
 }
 
+bool press_key(plainroot_ui_context* ui, uint32_t key) {
+  const auto press = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
+  uint8_t handled = 0;
+  return plainroot_ui_context_handle_event_v2(ui, &press, &handled) == PLAINROOT_UI_RESULT_OK &&
+         handled == PLAINROOT_UI_EVENT_HANDLED;
+}
+
+bool row_inside(const plainroot_ui_rect_v1& row, const plainroot_ui_rect_v1& viewport) {
+  return row.height > 0 && row.y >= viewport.y - 0.01F &&
+         row.y + row.height <= viewport.y + viewport.height + 0.01F;
+}
+
+bool check_drawer_focus_scrolls() {
+  Context context;
+  auto* ui = context.get();
+  auto* scroll = plainroot_ui_scroll_area_create_v1(ui, 240, 120, 0);
+  auto* drawer = plainroot_ui_navigation_drawer_create_v1(ui, 0, nullptr, nullptr);
+  std::array<plainroot_ui_widget*, 12> rows{};
+  for (size_t i = 0; i < rows.size(); ++i) {
+    rows[i] = plainroot_ui_navigation_drawer_item_create_v1(
+        ui, "Destination", 11, static_cast<int32_t>(i), 0);
+    if (!add(drawer, rows[i])) return false;
+  }
+  if (!add(scroll, drawer) || plainroot_ui_context_set_root_v1(ui, scroll) !=
+          PLAINROOT_UI_RESULT_OK || !layout(ui, 0, 0, 240, 120) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(
+          rows.front(), PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  for (size_t i = 1; i < rows.size(); ++i) {
+    if (!press_key(ui, PLAINROOT_UI_KEY_DOWN) || !layout(ui, 0, 0, 240, 120) ||
+        !require(row_inside(bounds(rows[i]), bounds(scroll)),
+                 "arrow navigation reveals each drawer destination"))
+      return false;
+  }
+  return press_key(ui, PLAINROOT_UI_KEY_HOME) && layout(ui, 0, 0, 240, 120) &&
+      require(row_inside(bounds(rows.front()), bounds(scroll)),
+              "jumping to the first destination scrolls the drawer back");
+}
+
+bool check_dropdown_position(float width, float height, uint32_t direction) {
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
+  auto* ui = context.get();
+  auto* root = plainroot_ui_alignment_create_v1(ui, PLAINROOT_UI_ALIGN_END,
+                                                  PLAINROOT_UI_ALIGN_END, 0);
+  auto* dropdown = plainroot_ui_dropdown_create_v1(ui, "Choose", 6, 0, nullptr, nullptr);
+  std::array<plainroot_ui_widget*, 32> options{};
+  for (size_t i = 0; i < options.size(); ++i) {
+    const std::string label = "An option with a longer label " + std::to_string(i);
+    options[i] = plainroot_ui_list_box_option_create_v1(
+        ui, label.data(), static_cast<uint32_t>(label.size()), static_cast<int32_t>(i), 0);
+    if (!add(dropdown, options[i])) return false;
+  }
+  constexpr float x = 13;
+  constexpr float y = 21;
+  if (!add(root, dropdown) || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, x, y, width, height))
+    return false;
+  const auto closed_anchor = bounds(dropdown);
+  if (plainroot_ui_widget_accessibility_perform_action_v1(
+          dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK ||
+      !press_key(ui, PLAINROOT_UI_KEY_UP) || !layout(ui, x, y, width, height))
+    return false;
+  const auto anchor = bounds(dropdown);
+  const auto last = bounds(options.back());
+  if (!require(near(anchor.x, closed_anchor.x) && near(anchor.width, closed_anchor.width) &&
+                   near(last.y + last.height, anchor.y) &&
+                   last.x >= x && last.x + last.width <= x + width + 0.01F,
+               "Up opens at the last option directly above a bottom-edge trigger"))
+    return false;
+
+  // The wheel can browse away from keyboard focus until the next arrow press.
+  if (plainroot_ui_context_handle_scroll_v1(ui, last.x + 10, last.y + 10, 0, -90) !=
+          PLAINROOT_UI_RESULT_OK || !layout(ui, x, y, width, height) ||
+      !require(bounds(options.back()).y > last.y, "wheel scrolls the open dropdown"))
+    return false;
+  const plainroot_ui_rect_v1 available{sizeof(available), x, y, width, anchor.y - y};
+  for (auto* option : options) {
+    if (!press_key(ui, PLAINROOT_UI_KEY_DOWN) || !layout(ui, x, y, width, height) ||
+        !require(row_inside(bounds(option), available), "every keyboard-focused option stays visible"))
+      return false;
+  }
+  if (!press_key(ui, PLAINROOT_UI_KEY_ENTER)) return false;
+  int32_t selected = -1;
+  uint32_t has_value = 0;
+  return require(plainroot_ui_dropdown_get_value_v1(dropdown, &selected, &has_value) ==
+                     PLAINROOT_UI_RESULT_OK && has_value && selected == 31,
+                 "Enter selects the visible last option");
+}
+
 bool check_menu_size(float width, float height, uint32_t direction) {
   Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
   if (!require(static_cast<bool>(context) && disable_motion(context.get()),
@@ -201,11 +290,13 @@ bool check_menu_tracks_scrolled_anchor(float width, float height,
         PLAINROOT_UI_COLOR_ON_SURFACE_V3, 0.0F);
     if (!add(content, spacer)) return false;
   }
+  plainroot_ui_widget* last_item = nullptr;
   for (size_t index = 0; index < 7; ++index) {
     auto* item = plainroot_ui_menu_item_create_v1(
         ui, "Long action that makes this popup scrollable", 44,
         0.0F, nullptr, nullptr);
     if (!add(menu, item)) return false;
+    last_item = item;
   }
   if (!require(plainroot_ui_menu_set_anchor_v1(menu, trigger) ==
                    PLAINROOT_UI_RESULT_OK &&
@@ -224,6 +315,14 @@ bool check_menu_tracks_scrolled_anchor(float width, float height,
                    PLAINROOT_UI_RESULT_OK,
                "opens the anchored menu") ||
       !layout(ui, 0.0F, 0.0F, width, height))
+    return false;
+
+  // A resize can shorten the open popup after keyboard focus has moved.
+  if (!press_key(ui, PLAINROOT_UI_KEY_UP) ||
+      plainroot_ui_menu_set_max_height_v1(menu, 92) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, width, height) ||
+      !require(row_inside(bounds(last_item), bounds(menu)),
+               "a constrained menu keeps its keyboard-focused last item visible"))
     return false;
 
   auto anchor = bounds(trigger);
@@ -435,6 +534,8 @@ int main() {
       Viewport{1366.0F, 768.0F, "laptop"},
   };
 
+  if (!check_drawer_focus_scrolls()) return 1;
+
   for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
                                PLAINROOT_UI_TEXT_RTL}) {
     if (!check_menu_toggle(direction) ||
@@ -458,7 +559,8 @@ int main() {
     std::cout << "Checking overlays at " << viewport.name << '\n';
     for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
                                  PLAINROOT_UI_TEXT_RTL}) {
-      if (!check_menu_size(viewport.width, viewport.height, direction) ||
+      if (!check_dropdown_position(viewport.width, viewport.height, direction) ||
+          !check_menu_size(viewport.width, viewport.height, direction) ||
           !check_modal_sizes(viewport.width, viewport.height, direction))
         return 1;
     }

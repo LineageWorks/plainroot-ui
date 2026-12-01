@@ -70,25 +70,6 @@ plainroot_ui_widget *next_enabled(plainroot_ui_widget *menu,
   return nullptr;
 }
 
-void keep_menu_item_visible(plainroot_ui_widget *menu,
-                            plainroot_ui_widget *item) {
-  if (menu == nullptr || item == nullptr || item->parent != menu) return;
-  float item_y = menu->bounds.y - menu->menu_scroll_offset;
-  for (auto *candidate : menu->children) {
-    if (candidate == item) break;
-    item_y += plainroot::ui::widgets::natural_size_internal(candidate).height;
-  }
-  const float item_height =
-      plainroot::ui::widgets::natural_size_internal(item).height;
-  if (item_y < menu->bounds.y)
-    menu->menu_scroll_offset += item_y - menu->bounds.y;
-  else if (item_y + item_height > menu->bounds.y + menu->bounds.height)
-    menu->menu_scroll_offset += item_y + item_height -
-                                (menu->bounds.y + menu->bounds.height);
-  menu->menu_scroll_offset = std::clamp(menu->menu_scroll_offset, 0.0F,
-                                        menu_max_scroll(menu));
-}
-
 } // namespace
 
 namespace plainroot::ui::widgets {
@@ -259,7 +240,7 @@ plainroot_ui_menu_item_set_submenu_v1(plainroot_ui_widget *item,
     submenu->menu_parent_item = item;
     submenu->menu_anchor = item;
     submenu->menu_has_pointer_position = false;
-    submenu->menu_scroll_offset = 0.0F;
+    submenu->scroll_y = 0.0F;
   }
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
@@ -272,8 +253,7 @@ plainroot_ui_menu_set_max_height_v1(plainroot_ui_widget *menu,
       max_height > 1.0e7F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   menu->menu_max_height = max_height;
-  menu->menu_scroll_offset = std::clamp(menu->menu_scroll_offset, 0.0F,
-                                        menu_max_scroll(menu));
+  menu->scroll_y = std::clamp(menu->scroll_y, 0.0F, menu_max_scroll(menu));
   plainroot::ui::widgets::mark_dirty(menu->owner);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -396,7 +376,8 @@ void menu_open_submenu_internal(plainroot_ui_context *context,
     menu_close_deepest_internal(context);
   auto *submenu = item->menu_submenu;
   submenu->menu_open = true;
-  submenu->menu_scroll_offset = 0.0F;
+  submenu->scroll_y = 0.0F;
+  submenu->popup_follow_focus = true;
   reset_menu_bounds(submenu);
   context->open_menu = submenu;
   context->focused = next_enabled(submenu, nullptr, false);
@@ -475,10 +456,10 @@ bool menu_handle_scroll_internal(plainroot_ui_context *context, float x,
     if (!menu_contains_point_internal(menu, x, y)) continue;
     const float maximum = menu_max_scroll(menu);
     if (maximum <= 0.0F) return true;
-    const float next = std::clamp(menu->menu_scroll_offset + delta_y, 0.0F,
-                                  maximum);
-    if (next != menu->menu_scroll_offset) {
-      menu->menu_scroll_offset = next;
+    const float next = std::clamp(menu->scroll_y + delta_y, 0.0F, maximum);
+    if (next != menu->scroll_y) {
+      menu->popup_follow_focus = false;
+      menu->scroll_y = next;
       mark_dirty(context);
     }
     return true;
@@ -499,7 +480,7 @@ bool menu_handle_key_internal(plainroot_ui_context *context, uint32_t key) {
         : next_enabled(menu, nullptr, true);
     if (current != nullptr) {
       context->focused = current;
-      keep_menu_item_visible(menu, current);
+      menu->popup_follow_focus = true;
     }
     mark_dirty(context);
     return true;
@@ -509,7 +490,7 @@ bool menu_handle_key_internal(plainroot_ui_context *context, uint32_t key) {
                               key == PLAINROOT_UI_KEY_UP);
     if (next != nullptr) {
       context->focused = next;
-      keep_menu_item_visible(menu, next);
+      menu->popup_follow_focus = true;
     }
     mark_dirty(context);
     return true;
@@ -585,7 +566,8 @@ plainroot_ui_menu_set_open_v1(plainroot_ui_widget *menu, uint32_t is_open) {
   if (open) context->menu_focus_before = context->focused;
   menu->menu_open = open;
   if (open) {
-    menu->menu_scroll_offset = 0.0F;
+    menu->scroll_y = 0.0F;
+    menu->popup_follow_focus = true;
     reset_menu_bounds(menu);
     context->open_menu = menu;
   } else if (context->open_menu == menu) {

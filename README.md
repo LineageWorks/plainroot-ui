@@ -109,10 +109,13 @@ figures. An ICU operation already underway cannot be interrupted. Keep viewport
 and process-memory measurements in the consuming application before using this
 path to justify a larger document-open limit.
 
-Dropdowns reuse list-box options and values. They open below the control,
-support pointer selection, arrow-key navigation, Enter/Space activation, Escape,
-and outside-click dismissal. A context keeps at most one dropdown open, and the
-expanded state is available through the accessibility query.
+Dropdowns reuse list-box options and values. They open below the control when
+the list fits and otherwise use the side with more room. Long lists scroll
+within the window.
+Arrow keys keep the focused option visible, and the wheel scrolls the popup
+under the pointer. Enter, Space, or a click selects an option. Escape and
+outside clicks dismiss the popup. A context keeps at most one dropdown open
+and exposes its expanded state through the accessibility query.
 
 Read-only code blocks use a selectable rich text child with unwrapped lines.
 The viewport handles keyboard paging and preserves source order with a

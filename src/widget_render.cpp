@@ -2830,22 +2830,62 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                                      commands);
 }
 
+bool emit_popup_rows(plainroot_ui_context* context, plainroot_ui_widget* popup,
+                     plainroot_render_command_list_v2* commands) {
+  const auto& viewport = popup->viewport_bounds;
+  const bool old_has_clip = context->has_active_clip;
+  const auto old_clip = context->active_clip;
+  context->active_clip = viewport;
+  context->has_active_clip = true;
+  bool result = true;
+  for (auto* item : popup->children) {
+    if (item->bounds.y >= viewport.y + viewport.height ||
+        item->bounds.y + item->bounds.height <= viewport.y)
+      continue;
+    if (!emit_widget(context, item, commands)) {
+      result = false;
+      break;
+    }
+  }
+  const float content_height = popup->content_bounds.height;
+  if (result && content_height > viewport.height) {
+    constexpr float inset = 8.0F;
+    constexpr float bar_width = 4.0F;
+    const float track_height = std::max(0.0F, viewport.height - 2.0F * inset);
+    const float thumb_height = std::min(
+        track_height, std::max(24.0F,
+            track_height * viewport.height / content_height));
+    const float maximum = content_height - viewport.height;
+    const float travel = std::max(0.0F, track_height - thumb_height);
+    const float thumb_y = viewport.y + inset +
+        (maximum > 0.0F ? popup->scroll_y / maximum * travel : 0.0F);
+    const bool rtl = plainroot::ui::widgets::text_direction_internal(popup) ==
+                     PLAINROOT_UI_TEXT_RTL;
+    const float track_x = rtl ? viewport.x + 4.0F
+                              : viewport.x + viewport.width - 8.0F;
+    plainroot_ui_rect_v1 track{sizeof(track), track_x,
+        viewport.y + inset, bar_width, track_height};
+    plainroot_ui_rect_v1 thumb{sizeof(thumb), track_x, thumb_y,
+        bar_width, thumb_height};
+    result = emit_rectangle(context, commands,
+                            PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
+                            track, bar_width * 0.5F) &&
+             emit_rectangle(context, commands,
+                            PLAINROOT_UI_COLOR_PRIMARY_V3,
+                            thumb, bar_width * 0.5F);
+  }
+  context->has_active_clip = old_has_clip;
+  context->active_clip = old_clip;
+  return result;
+}
+
 bool emit_open_dropdown_popup(plainroot_ui_context* context,
                               plainroot_render_command_list_v2* commands) {
   auto* dropdown = context->open_dropdown;
   if (dropdown == nullptr || !dropdown->dropdown_open) return true;
-  float popup_height = 0.0F;
-  for (const auto* option : dropdown->children)
-    popup_height += option->bounds.height;
-  plainroot_ui_rect_v1 popup{sizeof(popup), dropdown->bounds.x,
-      dropdown->bounds.y + dropdown->bounds.height,
-      dropdown->bounds.width, popup_height};
-  if (!emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
-                      popup, widget_corner_radius(dropdown)))
-    return false;
-  for (auto* option : dropdown->children)
-    if (!emit_widget(context, option, commands)) return false;
-  return true;
+  return emit_rectangle(context, commands, PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3,
+                        dropdown->viewport_bounds, widget_corner_radius(dropdown)) &&
+         emit_popup_rows(context, dropdown, commands);
 }
 
 bool emit_open_menu_popup(plainroot_ui_context* context,
@@ -2867,50 +2907,7 @@ bool emit_open_menu_popup(plainroot_ui_context* context,
         !emit_rectangle(context, commands, surface, menu->bounds,
                         widget_corner_radius(menu)))
       return false;
-    const bool old_has_clip = context->has_active_clip;
-    const auto old_clip = context->active_clip;
-    context->active_clip = menu->bounds;
-    context->has_active_clip = true;
-    bool result = true;
-    for (auto* item : menu->children) {
-      if (!emit_widget(context, item, commands)) {
-        result = false;
-        break;
-      }
-    }
-    float content_height = 0.0F;
-    for (const auto* item : menu->children)
-      content_height +=
-          plainroot::ui::widgets::natural_size_internal(item).height;
-    if (result && content_height > menu->bounds.height) {
-      constexpr float inset = 8.0F;
-      constexpr float bar_width = 4.0F;
-      const float track_height = std::max(0.0F, menu->bounds.height - 2.0F * inset);
-      const float thumb_height = std::min(
-          track_height, std::max(24.0F,
-              track_height * menu->bounds.height / content_height));
-      const float maximum = content_height - menu->bounds.height;
-      const float travel = std::max(0.0F, track_height - thumb_height);
-      const float thumb_y = menu->bounds.y + inset +
-          (maximum > 0.0F ? menu->menu_scroll_offset / maximum * travel : 0.0F);
-      const bool rtl = plainroot::ui::widgets::text_direction_internal(menu) ==
-                       PLAINROOT_UI_TEXT_RTL;
-      const float track_x = rtl ? menu->bounds.x + 4.0F
-                                : menu->bounds.x + menu->bounds.width - 8.0F;
-      plainroot_ui_rect_v1 track{sizeof(track), track_x,
-          menu->bounds.y + inset, bar_width, track_height};
-      plainroot_ui_rect_v1 thumb{sizeof(thumb), track_x, thumb_y,
-          bar_width, thumb_height};
-      result = emit_rectangle(context, commands,
-                              PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3,
-                              track, bar_width * 0.5F) &&
-               emit_rectangle(context, commands,
-                              PLAINROOT_UI_COLOR_PRIMARY_V3,
-                              thumb, bar_width * 0.5F);
-    }
-    context->has_active_clip = old_has_clip;
-    context->active_clip = old_clip;
-    if (!result || !emit_style_border(context, commands, menu, style))
+    if (!emit_popup_rows(context, menu, commands) || !emit_style_border(context, commands, menu, style))
       return false;
   }
   return true;

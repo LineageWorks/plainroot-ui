@@ -77,6 +77,84 @@ void stage_hidden(plainroot_ui_widget* widget,
     stage_hidden(child, bounds, staged);
 }
 
+// Menu rows are laid out in window coordinates so painting and hit testing
+// share one viewport, including when the trigger lives inside a scroll area.
+void stage_popup_rows(plainroot_ui_widget* popup, const plainroot_ui_rect_v1& viewport,
+                      float content_height, float row_x, float row_width, Stage& staged) {
+  const auto* focused = popup->owner->focused;
+  float top = 0.0F;
+  const size_t start = staged.size();
+  for (auto* row : popup->children) {
+    const float height = plainroot::ui::widgets::natural_size_internal(row).height;
+    const bool selected = popup->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+        (focused == nullptr || focused->parent != popup) &&
+        popup->has_selected_value && popup->selected_value == row->radio_value;
+    if (popup->popup_follow_focus && (row == focused || selected))
+      popup->scroll_y = std::clamp(popup->scroll_y,
+          top + std::min(height, viewport.height) - viewport.height, top);
+    plainroot::ui::widgets::stage_layout_internal(
+        row, child_rect(row_x, viewport.y + top, row_width, height), staged);
+    top += height;
+  }
+  popup->viewport_bounds = viewport;
+  popup->content_bounds = child_rect(viewport.x, viewport.y, viewport.width, content_height);
+  popup->scroll_y = std::clamp(popup->scroll_y, 0.0F,
+                               std::max(0.0F, content_height - viewport.height));
+  for (size_t i = start; i < staged.size(); ++i)
+    staged[i].second.y -= popup->scroll_y;
+}
+
+void stage_dropdown_popup(plainroot_ui_widget* dropdown,
+                          const plainroot_ui_rect_v1& window, Stage& staged) {
+  auto anchor = dropdown->bounds;
+  for (auto* parent = dropdown->parent; parent != nullptr; parent = parent->parent) {
+    if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
+    plainroot::ui::widgets::scroll_project_rect_internal(parent, anchor);
+    const auto& clip = parent->viewport_bounds;
+    const float x = std::max(anchor.x, clip.x);
+    const float y = std::max(anchor.y, clip.y);
+    anchor = child_rect(x, y, std::min(anchor.x + anchor.width, clip.x + clip.width) - x,
+                        std::min(anchor.y + anchor.height, clip.y + clip.height) - y);
+  }
+  if (anchor.width <= 0 || anchor.height <= 0 || anchor.y >= window.y + window.height ||
+      anchor.y + anchor.height <= window.y || anchor.x >= window.x + window.width ||
+      anchor.x + anchor.width <= window.x) {
+    (void)plainroot_ui_dropdown_set_open_v1(dropdown, 0);
+    return;
+  }
+  float width = anchor.width;
+  float content_height = 0.0F;
+  float largest_row = 0.0F;
+  for (const auto* option : dropdown->children) {
+    const Size size = plainroot::ui::widgets::natural_size_internal(option);
+    width = std::max(width, size.width);
+    content_height += size.height;
+    largest_row = std::max(largest_row, size.height);
+  }
+  width = std::min(width, window.width);
+  const bool rtl = plainroot::ui::widgets::text_direction_internal(dropdown) ==
+                   PLAINROOT_UI_TEXT_RTL;
+  const float left_aligned = anchor.x;
+  const float right_aligned = anchor.x + anchor.width - width;
+  const float max_x = window.x + (window.width - width);
+  const float preferred = rtl ? right_aligned : left_aligned;
+  const float opposite = rtl ? left_aligned : right_aligned;
+  const float x = (preferred < window.x || preferred > max_x) &&
+                  opposite >= window.x && opposite <= max_x
+      ? opposite : std::clamp(preferred, window.x, max_x);
+  const float below = std::max(0.0F, window.y + window.height - anchor.y - anchor.height);
+  const float above = std::max(0.0F, anchor.y - window.y);
+  const bool open_below = content_height <= below || below >= above;
+  float height = std::min(content_height, open_below ? below : above);
+  float y = open_below ? anchor.y + anchor.height : anchor.y - height;
+  if (height < largest_row) {
+    // A tall trigger can leave less than one usable row on either side.
+    height = std::min(content_height, window.height);
+    y = std::clamp(y, window.y, window.y + (window.height - height));
+  }
+  stage_popup_rows(dropdown, child_rect(x, y, width, height), content_height, x, width, staged);
+}
+
 float aligned_origin(float origin, float available, float wanted,
                      uint32_t alignment) {
   if (alignment == PLAINROOT_UI_ALIGN_CENTER)
@@ -551,19 +629,9 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     return;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) {
-    float option_y = bounds.y + bounds.height;
-    if (!widget->dropdown_open) {
+    if (!widget->dropdown_open)
       for (auto* option : widget->children)
-        stage_hidden(option, child_rect(bounds.x, option_y, bounds.width, 0.0F),
-                     staged);
-      return;
-    }
-    for (auto* option : widget->children) {
-      const Size size = plainroot::ui::widgets::natural_size_internal(option);
-      stage_layout_internal(option,
-          child_rect(bounds.x, option_y, bounds.width, size.height), staged);
-      option_y += size.height;
-    }
+        stage_hidden(option, child_rect(bounds.x, bounds.y, 0.0F, 0.0F), staged);
     return;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_MENU) {
@@ -1074,23 +1142,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
         x = std::clamp(x, safe_x, std::max(safe_x, safe_right - width));
         y = std::clamp(y, safe_y, std::max(safe_y, safe_bottom - height));
         menu->bounds = child_rect(x, y, width, height);
-        menu->menu_scroll_offset = std::clamp(
-            menu->menu_scroll_offset, 0.0F,
-            std::max(0.0F, desired_height - height));
         const bool scrollable = desired_height > height;
         const float scrollbar_gutter = scrollable ? 12.0F : 0.0F;
         const float item_x = x + 8.0F + (rtl ? scrollbar_gutter : 0.0F);
         const float item_width = std::max(
             0.0F, width - 16.0F - scrollbar_gutter);
-        float item_y = y - menu->menu_scroll_offset;
-        for (auto* item : menu->children) {
-          const auto item_size =
-              plainroot::ui::widgets::natural_size_internal(item);
-          plainroot::ui::widgets::stage_layout_internal(
-              item, child_rect(item_x, item_y, item_width, item_size.height),
-              staged);
-          item_y += item_size.height;
-        }
+        stage_popup_rows(menu, menu->bounds, desired_height, item_x, item_width, staged);
       }
     }
     if (context->snackbar_widget != nullptr) {
@@ -1226,6 +1283,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       }
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
+    if (auto* dropdown = context->open_dropdown) {
+      const size_t start = staged.size();
+      if (std::none_of(staged.begin(), staged.end(), [dropdown](const auto& entry) {
+            return entry.first == dropdown;
+          }))
+        (void)plainroot_ui_dropdown_set_open_v1(dropdown, 0);
+      else
+        stage_dropdown_popup(dropdown, *bounds, staged);
+      for (size_t i = start; i < staged.size(); ++i)
+        staged[i].first->bounds = staged[i].second;
+    }
     for (const auto& [widget, rect] : staged) {
       if (widget->role != PLAINROOT_UI_WIDGET_LABEL &&
           widget->role != PLAINROOT_UI_WIDGET_DROPDOWN)

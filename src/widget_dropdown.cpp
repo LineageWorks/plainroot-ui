@@ -117,9 +117,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
       (!next_open && context->open_dropdown == dropdown);
   if (changed) {
     dropdown->dropdown_open = next_open;
-    if (next_open)
+    if (next_open) {
+      dropdown->scroll_y = 0.0F;
+      dropdown->viewport_bounds = {};
+      dropdown->popup_follow_focus = true;
       context->open_dropdown = dropdown;
-    else if (context->open_dropdown == dropdown)
+    } else if (context->open_dropdown == dropdown)
       context->open_dropdown = nullptr;
     if (!next_open && context->focused != dropdown &&
         context->focused != nullptr && context->focused->parent == dropdown)
@@ -136,16 +139,14 @@ bool dropdown_contains_point_internal(const plainroot_ui_widget* dropdown,
   if (dropdown == nullptr || dropdown->role != PLAINROOT_UI_WIDGET_DROPDOWN)
     return false;
   if (contains(dropdown->bounds, x, y)) return true;
-  if (!dropdown->dropdown_open) return false;
-  for (const auto* option : dropdown->children)
-    if (contains(option->bounds, x, y)) return true;
-  return false;
+  return dropdown->dropdown_open && contains(dropdown->viewport_bounds, x, y);
 }
 
 plainroot_ui_widget* dropdown_hit_option_internal(plainroot_ui_widget* root,
                                                 float x, float y) {
   if (root == nullptr) return nullptr;
-  if (root->role == PLAINROOT_UI_WIDGET_DROPDOWN && root->dropdown_open) {
+  if (root->role == PLAINROOT_UI_WIDGET_DROPDOWN && root->dropdown_open &&
+      contains(root->viewport_bounds, x, y)) {
     for (auto option = root->children.rbegin();
          option != root->children.rend(); ++option)
       if (contains((*option)->bounds, x, y)) return *option;
@@ -172,6 +173,13 @@ bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key) {
       dropdown_select_option_internal(focused);
       return true;
     }
+    if (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END) {
+      context->focused = key == PLAINROOT_UI_KEY_HOME
+          ? dropdown->children.front() : dropdown->children.back();
+      dropdown->popup_follow_focus = true;
+      mark_dirty(context);
+      return true;
+    }
     if (key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_LEFT ||
         key == PLAINROOT_UI_KEY_DOWN || key == PLAINROOT_UI_KEY_RIGHT) {
       const auto current = std::find(dropdown->children.begin(),
@@ -185,6 +193,8 @@ bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key) {
                              key == PLAINROOT_UI_KEY_LEFT;
       context->focused = dropdown->children[
           backwards ? (index + count - 1) % count : (index + 1) % count];
+      dropdown->popup_follow_focus = true;
+      mark_dirty(context);
       return true;
     }
     return false;
@@ -198,6 +208,8 @@ bool dropdown_handle_key_internal(plainroot_ui_context* context, uint32_t key) {
   const bool prefer_last = key == PLAINROOT_UI_KEY_UP;
   if (!focused->dropdown_open)
     (void)plainroot_ui_dropdown_set_open_v1(focused, 1);
+  focused->popup_follow_focus = true;
+  mark_dirty(context);
   if (focused->has_selected_value) {
     const auto selected = std::find_if(
         focused->children.begin(), focused->children.end(),

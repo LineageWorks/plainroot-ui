@@ -306,11 +306,7 @@ plainroot_ui_natural_size natural_content_size_internal(
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, default_padding);
     const float indicator = widget->owner->theme.font_size * 0.9F;
-    float text_width = widget->text_metrics.advance_x;
-    if (widget->dropdown_open) {
-      for (const auto* option : widget->children)
-        text_width = std::max(text_width, option->text_metrics.advance_x);
-    }
+    const float text_width = widget->text_metrics.advance_x;
     return {std::max(180.0F, text_width + pad_left + pad_right + indicator),
             std::max(plainroot::ui::material::kDropdownHeight,
                 widget->text_metrics.ascent + widget->text_metrics.descent +

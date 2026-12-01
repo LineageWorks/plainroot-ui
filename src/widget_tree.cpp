@@ -15,6 +15,14 @@
 
 namespace {
 
+const plainroot_ui_widget* accessible_switcher_child(const plainroot_ui_widget* switcher) {
+  if (switcher->active_index >= switcher->children.size()) return nullptr;
+  const auto* child = switcher->children[switcher->active_index];
+  if (!child->presence_visible || child->pending_destroy || child->accessibility_decorative)
+    return nullptr;
+  return child;
+}
+
 bool subtree_contains_widget(const plainroot_ui_widget* root,
                             const plainroot_ui_widget* candidate) noexcept {
   if (root == candidate) return true;
@@ -1611,11 +1619,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
-    const bool active_branch_visible =
-        widget->active_index < widget->children.size() &&
-        widget->children[widget->active_index]->presence_visible &&
-        !widget->children[widget->active_index]->pending_destroy;
-    *child_count = active_branch_visible ? 1U : 0U;
+    *child_count = accessible_switcher_child(widget) != nullptr ? 1U : 0U;
     return PLAINROOT_UI_RESULT_OK;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {
@@ -1661,12 +1665,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
-    if (index != 0 || widget->active_index >= widget->children.size())
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    if (!widget->children[widget->active_index]->presence_visible ||
-        widget->children[widget->active_index]->pending_destroy)
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    *child = widget->children[widget->active_index];
+    const auto* active = accessible_switcher_child(widget);
+    if (index != 0 || active == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    *child = active;
     return PLAINROOT_UI_RESULT_OK;
   }
   if (widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM) {

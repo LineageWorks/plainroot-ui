@@ -73,8 +73,10 @@ bool generic_switcher(plainroot_ui_context* ui) {
                                              nullptr, nullptr);
   auto* second = plainroot_ui_button_create_v1(ui, "Second view", 11, 0.0F,
                                               nullptr, nullptr);
-  if (!require(switcher && first && second, "creates switcher and views") ||
-      !add(switcher, first) || !add(switcher, second) ||
+  auto* decoration = plainroot_ui_image_create_v2(
+      ui, 1, 16, 16, 16, 16, PLAINROOT_UI_IMAGE_FIT_CONTAIN, nullptr, 0, 1, 0);
+  if (!require(switcher && first && second && decoration, "creates switcher and views") ||
+      !add(switcher, first) || !add(switcher, second) || !add(switcher, decoration) ||
       plainroot_ui_context_set_root_v1(ui, switcher) != PLAINROOT_UI_RESULT_OK ||
       !layout(ui, 0.0F, 0.0F, 480.0F, 320.0F))
     return false;
@@ -97,11 +99,26 @@ bool generic_switcher(plainroot_ui_context* ui) {
       !layout(ui, 0.0F, 0.0F, 480.0F, 320.0F))
     return false;
   index = 99;
-  return require(plainroot_ui_view_switcher_get_active_v1(switcher, &index) ==
+  if (!require(plainroot_ui_view_switcher_get_active_v1(switcher, &index) ==
                      PLAINROOT_UI_RESULT_OK && index == 1 &&
                      bounds(first).width == 0.0F &&
                      bounds(second).width > 0.0F,
-                 "switcher changes its active view");
+                 "switcher changes its active view"))
+    return false;
+
+  size_t child_count = 0;
+  const plainroot_ui_widget* child = nullptr;
+  return require(plainroot_ui_widget_accessibility_child_count_v1(switcher, &child_count) ==
+                     PLAINROOT_UI_RESULT_OK && child_count == 1 &&
+                     plainroot_ui_widget_accessibility_child_at_v1(switcher, 0, &child) ==
+                         PLAINROOT_UI_RESULT_OK && child == second,
+                 "accessibility exposes the active button") &&
+      plainroot_ui_view_switcher_set_active_v1(switcher, 2) == PLAINROOT_UI_RESULT_OK &&
+      require(plainroot_ui_widget_accessibility_child_count_v1(switcher, &child_count) ==
+                  PLAINROOT_UI_RESULT_OK && child_count == 0 &&
+                  plainroot_ui_widget_accessibility_child_at_v1(switcher, 0, &child) ==
+                      PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+              "accessibility omits the active decorative image");
 }
 
 bool tabs_container(plainroot_ui_context* ui) {

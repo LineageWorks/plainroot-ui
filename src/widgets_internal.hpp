@@ -521,6 +521,7 @@ struct plainroot_ui_context {
   plainroot_ui_text_analysis_wakeup_fn_v1 text_analysis_wakeup = nullptr;
   void* text_analysis_wakeup_data = nullptr;
   uint64_t next_accessibility_id = 1;
+  uint64_t accessibility_revision = 1;
   std::deque<plainroot_ui_accessibility_event_data> accessibility_events;
   std::string last_accessibility_message;
   bool accessibility_tree_changed = false;
@@ -882,6 +883,8 @@ bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
 float text_area_thumb_top_internal(const plainroot_ui_widget* widget);
 float text_area_thumb_height_internal(const plainroot_ui_widget* widget);
 void mark_dirty(plainroot_ui_context* context);
+void bind_accessibility_domain();
+bool accessible_focusable(const plainroot_ui_widget *widget);
 void queue_accessibility_change_internal(
     plainroot_ui_context* context, uint64_t node_id, uint32_t changes) noexcept;
 void notify_value_changed_internal(plainroot_ui_widget* widget);

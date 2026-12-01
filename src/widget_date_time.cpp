@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "accessibility_private.hpp"
 
 #include <plainroot/render/commands.hpp>
 #include "calendar_internal.hpp"
@@ -917,6 +918,54 @@ bool time_picker_valid(const plainroot_ui_widget* widget) {
 }  // namespace
 
 namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 visit_accessible_dates(const plainroot_ui_widget *widget,
+    plainroot_ui_accessible_part_fn visit, void *data) {
+  for (uint32_t i = 0; i < 42; ++i) {
+    auto date = date_for_cell(widget, i);
+    if (!valid_date(date)) continue;
+    plainroot_ui_accessible_part_v1 part{};
+    part.struct_size = sizeof(part);
+    part.role = PLAINROOT_UI_ACCESSIBLE_DATE;
+    part.row = i / 7;
+    part.column = i % 7;
+    part.key = date_number(date);
+    const auto &b = widget->bounds;
+    const float cell = std::clamp((b.width - 24.0F) / 7.0F, 32.0F, 44.0F);
+    const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+    part.bounds = {sizeof(part.bounds), b.x + (b.width - 7 * cell) / 2 +
+        (rtl ? 6 - part.column : part.column) * cell, b.y + 104 + part.row * cell, cell, cell};
+    for (auto *parent = widget->parent; parent; parent = parent->parent)
+      scroll_project_rect_internal(parent, part.bounds);
+    part.actionable = date_in_range(widget, date);
+    part.state = part.actionable ? PLAINROOT_UI_WIDGET_STATE_ENABLED : PLAINROOT_UI_WIDGET_STATE_DISABLED;
+    if (widget->picker_has_selected_date && same_date(date, widget->picker_selected_date))
+      part.state |= PLAINROOT_UI_WIDGET_STATE_SELECTED;
+    if (widget->owner->focused == widget && same_date(date, widget->picker_focused_date))
+      part.state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
+    std::string label;
+    auto locale = widget->picker_calendar_locale.empty() ? widget->owner->language.c_str() : widget->picker_calendar_locale.c_str();
+    if (!calendar::format_date(widget->picker_calendar_system, locale, date, &label))
+      return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+    part.name_utf8 = label.c_str();
+    part.name_length = label.size();
+    visit(data, &part);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+plainroot_ui_result_v1 activate_accessible_date(plainroot_ui_widget *widget, uint64_t key) {
+  for (uint32_t i = 0; i < 42; ++i) {
+    auto date = date_for_cell(widget, i);
+    if (date_number(date) == key && date_in_range(widget, date)) return set_date_selected(widget, date, true);
+  }
+  return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+}
+plainroot_ui_result_v1 set_accessible_time(plainroot_ui_widget *widget, double value) {
+  if (value < 0 || value >= 1440 || std::floor(value) != value)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto minute = static_cast<uint32_t>(value);
+  return set_time(widget, minute / 60, minute % 60, true);
+}
 
 plainroot_ui_natural_size date_time_picker_natural_size_internal(
     const plainroot_ui_widget* widget) {

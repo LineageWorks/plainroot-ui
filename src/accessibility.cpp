@@ -1,0 +1,223 @@
+/* SPDX-License-Identifier: LGPL-3.0-or-later */
+#include <plainroot/ui/accessibility.h>
+#include "widgets_internal.hpp"
+#include "accessibility_private.hpp"
+#include "widget_tree_view_internal.hpp"
+#include "widget_rich_text_internal.hpp"
+#include <cmath>
+#include <algorithm>
+#include <plainroot/i18n/i18n.h>
+#include <dlfcn.h>
+#include <filesystem>
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_context_accessible_surface_v1(
+    const plainroot_ui_context *context, size_t index, const plainroot_ui_widget **surface) {
+  if (!context || !surface) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *surface = nullptr;
+  const auto *root = context->modal_root ? context->modal_root : context->root;
+  auto visit = [&](const plainroot_ui_widget *widget) {
+    if (widget && widget->presence_visible && !widget->accessibility_decorative &&
+        !widget->pending_destroy && index-- == 0) {
+      *surface = widget;
+      return true;
+    }
+    return false;
+  };
+  if (visit(root)) return PLAINROOT_UI_RESULT_OK;
+  for (auto *menu = context->open_menu; menu; menu = menu->menu_parent) {
+    if (menu != root && !menu->parent && menu->menu_open && visit(menu))
+      return PLAINROOT_UI_RESULT_OK;
+  }
+  if (context->snackbar_widget != root && context->snackbar_widget &&
+      !context->snackbar_widget->parent && !context->modal_root)
+    visit(context->snackbar_widget);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" uint64_t plainroot_ui_context_accessibility_revision_v1(const plainroot_ui_context *context) {
+  return context ? context->accessibility_revision : 0;
+}
+
+extern "C" plainroot_ui_widget *plainroot_ui_context_accessible_widget_v1(
+    plainroot_ui_context *context, uint64_t id) {
+  if (!context || !id) return nullptr;
+  for (const auto &widget : context->widgets)
+    if (widget->accessibility_id == id && !widget->pending_destroy &&
+        !widget->destroying && !widget->accessibility_decorative) return widget.get();
+  return nullptr;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
+    const plainroot_ui_widget *widget, plainroot_ui_accessible_details_v1 *details) {
+  if (!widget || !details || details->struct_size < sizeof(*details))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto size = details->struct_size;
+  *details = {};
+  details->struct_size = size;
+  const auto role = widget->role;
+  details->protected_text = role == PLAINROOT_UI_WIDGET_TEXT_FIELD && widget->field_mode == 2;
+  details->editable = role == PLAINROOT_UI_WIDGET_TEXT_FIELD || role == PLAINROOT_UI_WIDGET_TEXT_AREA;
+  details->has_text = details->editable || role == PLAINROOT_UI_WIDGET_LABEL ||
+      role == PLAINROOT_UI_WIDGET_RICH_TEXT;
+  if (details->has_text && !details->protected_text) {
+    details->text_utf8 = widget->text.c_str();
+    details->text_length = widget->text.size();
+    details->anchor_byte = std::min(widget->selection_anchor, widget->text.size());
+    details->caret_byte = std::min(widget->cursor, widget->text.size());
+  } else {
+    details->text_utf8 = "";
+  }
+  details->focusable = plainroot::ui::widgets::accessible_focusable(widget);
+  details->minimum = role == PLAINROOT_UI_WIDGET_TIME_PICKER ? widget->picker_minimum_minute_of_day : widget->range_minimum;
+  details->maximum = role == PLAINROOT_UI_WIDGET_TIME_PICKER ? widget->picker_maximum_minute_of_day : widget->range_maximum;
+  details->increment = widget->range_step;
+  details->checkable = role == PLAINROOT_UI_WIDGET_SWITCH || role == PLAINROOT_UI_WIDGET_CHECKBOX ||
+      widget->toggle_icon_button || widget->menu_item_check || widget->menu_item_radio ||
+      (role == PLAINROOT_UI_WIDGET_CHIP && widget->chip_type == PLAINROOT_UI_CHIP_FILTER);
+  details->expandable = role == PLAINROOT_UI_WIDGET_DROPDOWN || role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
+      role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON || widget->menu_submenu;
+  if (role == PLAINROOT_UI_WIDGET_TREE_ITEM && widget->tree_owner && widget->tree_owner->tree_state) {
+    const auto &nodes = widget->tree_owner->tree_state->nodes;
+    auto position = nodes.find(widget->tree_node_id);
+    details->expandable = position != nodes.end() && position->second.can_have_children;
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+void plainroot::ui::widgets::bind_accessibility_domain() {
+  if (!plainroot_i18n_language_tag_v1()) return;
+  // An uninstalled workspace has one Meson locale root per library/application.
+  // Discover our own catalogs alongside the loaded library in that case.
+  Dl_info location{};
+  std::error_code error;
+  std::filesystem::path root;
+  if (dladdr(reinterpret_cast<const void *>(plainroot_ui_context_accessible_surface_v1), &location) &&
+      location.dli_fname) {
+    auto directory = std::filesystem::absolute(location.dli_fname, error).parent_path();
+    if (!error && std::filesystem::exists(directory / "meson-private/coredata.dat", error))
+      root = directory / "po";
+  }
+  plainroot_i18n_bind_domain_v1("plainroot-ui", root.empty() ? nullptr : root.c_str(),
+                                nullptr, 0);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_text_v1(
+    plainroot_ui_widget *widget, size_t anchor, size_t caret) {
+  if (!widget || (widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA &&
+      widget->role != PLAINROOT_UI_WIDGET_TEXT_FIELD) || widget->field_mode == 2)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto boundary = [&](size_t byte) {
+    return byte == widget->text.size() || (byte < widget->text.size() &&
+        (static_cast<unsigned char>(widget->text[byte]) & 0xc0) != 0x80);
+  };
+  if (!boundary(anchor) || !boundary(caret)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto result = plainroot_ui_widget_accessibility_perform_action_v1(
+      widget, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
+    return plainroot_ui_text_area_set_selection_v1(widget, anchor, caret);
+  widget->selection_anchor = anchor;
+  widget->cursor = caret;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+namespace {
+plainroot_ui_rect_v1 project(const plainroot_ui_widget *widget, plainroot_ui_rect_v1 rect) {
+  for (auto *parent = widget->parent; parent; parent = parent->parent)
+    plainroot::ui::widgets::scroll_project_rect_internal(parent, rect);
+  return rect;
+}
+}
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
+    const plainroot_ui_widget *widget, plainroot_ui_accessible_part_fn visit, void *data) {
+  if (!widget || !visit) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  using namespace plainroot::ui::widgets;
+  try {
+    plainroot_ui_accessible_part_v1 part{};
+    part.struct_size = sizeof(part);
+    part.state = PLAINROOT_UI_WIDGET_STATE_ENABLED;
+    if (widget->role == PLAINROOT_UI_WIDGET_TABLE) {
+      const auto columns = widget->table_columns.size();
+      for (size_t row = 0; row <= widget->table_rows.size(); ++row) {
+        for (size_t col = 0; col < columns; ++col) {
+          part.role = row == 0 ? PLAINROOT_UI_ACCESSIBLE_TABLE_HEADER : PLAINROOT_UI_ACCESSIBLE_TABLE_CELL;
+          part.key = 1 + row * columns + col;
+          part.row = row == 0 ? 0 : row - 1;
+          part.column = col;
+          part.actionable = !row && widget->table_sort_changed;
+          const auto &text = row ? widget->table_rows[row - 1].cells[col].text : widget->table_columns[col].header.text;
+          part.name_utf8 = text.data();
+          part.name_length = text.size();
+          auto rect = table_column_bounds_internal(widget, col);
+          rect.y += row * (rect.height + 1);
+          part.bounds = project(widget, rect);
+          visit(data, &part);
+        }
+      }
+    } else if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
+      const auto &runs = widget->rich_text_runs;
+      for (size_t i = 0; i < runs.size(); ++i) {
+        const auto &run = runs[i];
+        if (run.link_start != i || !run.activated) continue;
+        size_t after = i + 1;
+        while (after < runs.size() && runs[after].link_start == i) ++after;
+        auto end = after == runs.size() ? widget->text.size() : runs[after].text_offset;
+        part.role = PLAINROOT_UI_ACCESSIBLE_LINK;
+        part.key = i + 1;
+        part.actionable = true;
+        part.name_utf8 = widget->text.data() + run.text_offset;
+        part.name_length = end - run.text_offset;
+        part.state = PLAINROOT_UI_WIDGET_STATE_ENABLED;
+        if (widget->owner->focused == widget && widget->owner->focused_link_run == i)
+          part.state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
+        if (!part.name_length) { part.name_utf8 = run.link_uri.data(); part.name_length = run.link_uri.size(); }
+        visit(data, &part);
+      }
+    } else if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER) {
+      return visit_accessible_dates(widget, visit, data);
+    }
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc &) { return PLAINROOT_UI_RESULT_OUT_OF_MEMORY; }
+  catch (...) { return PLAINROOT_UI_RESULT_INTERNAL_ERROR; }
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_activate_accessible_part_v1(
+    plainroot_ui_widget *widget, uint64_t key) {
+  if (!widget || !key) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  using namespace plainroot::ui::widgets;
+  auto result = plainroot_ui_widget_accessibility_perform_action_v1(widget, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  context_operation_scope operation(widget->owner);
+  if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
+    if (key > widget->rich_text_runs.size() || widget->rich_text_runs[key - 1].link_start != key - 1)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    widget->owner->focused_link_run = key - 1;
+    return rich_text_activate_link_internal(widget, key - 1) ? PLAINROOT_UI_RESULT_OK : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
+  if (widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER)
+    return activate_accessible_date(widget, key);
+  if (widget->role == PLAINROOT_UI_WIDGET_TABLE && widget->table_sort_changed && key <= widget->table_columns.size()) {
+    widget->table_keyboard_column = key - 1;
+    plainroot_ui_event_v1 event{sizeof(event), PLAINROOT_UI_EVENT_KEY_DOWN, PLAINROOT_UI_KEY_SPACE, 0, 0, 0};
+    table_handle_input_internal(widget->owner, widget, &event);
+    event.type = PLAINROOT_UI_EVENT_KEY_UP;
+    table_handle_input_internal(widget->owner, widget, &event);
+    return PLAINROOT_UI_RESULT_OK;
+  }
+  return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_value_v1(
+    plainroot_ui_widget *widget, double value) {
+  if (!widget || !std::isfinite(value)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto role = widget->role;
+  if (role != PLAINROOT_UI_WIDGET_SLIDER && role != PLAINROOT_UI_WIDGET_NUMBER_STEPPER &&
+      role != PLAINROOT_UI_WIDGET_TIME_PICKER) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto result = plainroot_ui_widget_accessibility_perform_action_v1(widget, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  plainroot::ui::widgets::context_operation_scope operation(widget->owner);
+  if (role == PLAINROOT_UI_WIDGET_SLIDER) return plainroot_ui_slider_set_value_v1(widget, value);
+  if (role == PLAINROOT_UI_WIDGET_NUMBER_STEPPER) return plainroot_ui_number_stepper_set_value_v1(widget, value);
+  return plainroot::ui::widgets::set_accessible_time(widget, value);
+}

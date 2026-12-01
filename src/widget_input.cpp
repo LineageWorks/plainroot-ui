@@ -1096,6 +1096,13 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
 
 namespace plainroot::ui::widgets {
 
+bool accessible_focusable(const plainroot_ui_widget *widget) {
+  if (focusable(widget)) return true;
+  return widget && widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT &&
+      std::any_of(widget->rich_text_runs.begin(), widget->rich_text_runs.end(),
+                  [](const auto &run) { return run.activated && !run.link_uri.empty(); });
+}
+
 void responsive_branch_changed_internal(plainroot_ui_context* context,
                                         plainroot_ui_widget* view,
                                         plainroot_ui_widget* old_branch,
@@ -2520,6 +2527,21 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     in_tree = in_tree || current == context->root || current == context->modal_root;
     inside_modal = inside_modal || current == context->modal_root;
   }
+  // Menus and snackbars can be hosted outside the layout root.
+  for (auto* current = widget; current; current = current->parent) {
+    if (!current->presence_visible || current->pending_destroy)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (current == context->snackbar_widget && !context->modal_root)
+      in_tree = true;
+    for (auto* menu = context->open_menu; menu; menu = menu->menu_parent) {
+      if (menu != current || !menu->menu_open) continue;
+      in_tree = true;
+      auto* origin = menu;
+      while (origin->menu_parent) origin = origin->menu_parent;
+      for (auto* anchor = origin->menu_anchor; anchor; anchor = anchor->parent)
+        inside_modal = inside_modal || anchor == context->modal_root;
+    }
+  }
   if (!enabled || !in_tree || !inside_modal)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
@@ -2541,7 +2563,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     return plainroot::ui::widgets::tree_view_accessibility_action_internal(
         widget, action);
   if (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) {
-    if (!focusable(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (!plainroot::ui::widgets::accessible_focusable(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     context->focused = widget;
     context->focused_link_run = static_cast<size_t>(-1);
     context->pointer_modality = false;

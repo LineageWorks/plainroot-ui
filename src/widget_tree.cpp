@@ -4,6 +4,8 @@
 #include "widget_text_area_visual_paragraph_worker.hpp"
 
 #include <plainroot/ui/style.h>
+#include <plainroot/i18n/i18n.h>
+#include <cstring>
 
 #include "geometry.hpp"
 
@@ -334,6 +336,7 @@ plainroot_ui_result_v1 set_widget_text_internal(plainroot_ui_widget* widget,
 }
 
 void mark_dirty(plainroot_ui_context* context) {
+  ++context->accessibility_revision;
   context->laid_out = false;
 }
 
@@ -341,6 +344,7 @@ void queue_accessibility_change_internal(plainroot_ui_context* context,
                                          uint64_t node_id,
                                          uint32_t changes) noexcept {
   if (context == nullptr || changes == 0) return;
+  ++context->accessibility_revision;
   for (auto& event : context->accessibility_events) {
     if (event.node_id == node_id && event.message.empty()) {
       event.changes |= changes;
@@ -504,6 +508,7 @@ plainroot_ui_context* create_context(
        options->text_direction != PLAINROOT_UI_TEXT_RTL))
     return nullptr;
   try {
+    plainroot::ui::widgets::bind_accessibility_domain();
     auto context = std::make_unique<plainroot_ui_context>();
     if (theme_v2 != nullptr) {
       if (plainroot_ui_theme_validate_v2(theme_v2) != PLAINROOT_UI_RESULT_OK)
@@ -1613,11 +1618,27 @@ plainroot_ui_result_v1 plainroot_ui_widget_get_accessibility_id_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+static bool accessible_content_hidden(const plainroot_ui_widget* widget) {
+  if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN) return !widget->dropdown_open;
+  if (widget->role == PLAINROOT_UI_WIDGET_MENU) return !widget->menu_open;
+  if (widget->role == PLAINROOT_UI_WIDGET_TAB && widget->parent &&
+      widget->parent->role == PLAINROOT_UI_WIDGET_TABS) {
+    const auto* tabs = widget->parent;
+    return tabs->active_index >= tabs->children.size() ||
+        tabs->children[tabs->active_index] != widget;
+  }
+  return false;
+}
+
 plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_count_v1(
     const plainroot_ui_widget* widget, size_t* child_count) {
   if (widget == nullptr || child_count == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (accessible_content_hidden(widget)) {
+    *child_count = 0;
+    return PLAINROOT_UI_RESULT_OK;
+  }
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     *child_count = accessible_switcher_child(widget) != nullptr ? 1U : 0U;
     return PLAINROOT_UI_RESULT_OK;
@@ -1664,6 +1685,7 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_child_at_v1(
   if (widget == nullptr || child == nullptr ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (accessible_content_hidden(widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER) {
     const auto* active = accessible_switcher_child(widget);
     if (index != 0 || active == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
@@ -1768,6 +1790,7 @@ plainroot_ui_result_v1 plainroot_ui_context_announce_accessibility_v1(
     event.changes = PLAINROOT_UI_ACCESSIBILITY_CHANGE_ANNOUNCEMENT;
     event.priority = priority;
     event.message.assign(message_utf8, message_length);
+    ++context->accessibility_revision;
     context->accessibility_events.push_back(std::move(event));
     return PLAINROOT_UI_RESULT_OK;
   } catch (const std::bad_alloc&) {
@@ -1881,77 +1904,57 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
       break;
     }
   }
-  static const std::string password_name = "Password";
-  static const std::string search_name = "Search";
-  static const std::string split_name = "Split pane";
-  static const std::string tabs_name = "Tabs";
-  static const std::string view_switcher_name = "View switcher";
-  static const std::string responsive_view_name = "Responsive view";
-  static const std::string callout_name = "Callout";
-  static const std::string divider_name = "Divider";
-  static const std::string table_name = "Table";
-  static const std::string pagination_name = "Pagination";
-  static const std::string list_name = "List";
-  static const std::string list_item_name = "List item";
-  static const std::string menu_name = "Menu";
-  static const std::string menu_separator_name = "Menu separator";
-  static const std::string progress_name = "Progress indicator";
-  static const std::string snackbar_name = "Snackbar";
-  static const std::string date_picker_name = "Date picker";
-  static const std::string time_picker_name = "Time picker";
-  static const std::string tree_name = "Tree";
-  static const std::string tree_group_name = "Tree group";
-  const std::string& name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
-                                ? widget->form_label
+  const char *name = widget->role == PLAINROOT_UI_WIDGET_FORM_FIELD
+                                ? widget->form_label.c_str()
                             : !widget->accessible_name.empty()
-                                ? widget->accessible_name
+                                ? widget->accessible_name.c_str()
                             : widget->field_mode == 2
-                                ? password_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Password")
                             : widget->field_mode == 1 && widget->text.empty()
-                                ? search_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Search")
                             : widget->role == PLAINROOT_UI_WIDGET_SPLIT_PANE
-                                ? split_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Split pane")
                             : widget->role == PLAINROOT_UI_WIDGET_TABS
-                                ? tabs_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Tabs")
                             : widget->responsive_view_enabled
-                                ? responsive_view_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Responsive view")
                             : widget->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER
-                                ? view_switcher_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "View switcher")
                             : widget->role == PLAINROOT_UI_WIDGET_CALLOUT
-                                ? callout_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Callout")
                             : widget->role == PLAINROOT_UI_WIDGET_DIVIDER
-                                ? divider_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Divider")
                             : widget->role == PLAINROOT_UI_WIDGET_TABLE
-                                ? table_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Table")
                             : widget->role == PLAINROOT_UI_WIDGET_PAGINATION
-                                ? pagination_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Pagination")
                             : widget->role == PLAINROOT_UI_WIDGET_LIST
-                                ? list_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "List")
                             : widget->role == PLAINROOT_UI_WIDGET_LIST_ITEM
-                                ? list_item_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "List item")
                             : widget->role == PLAINROOT_UI_WIDGET_MENU
-                                ? menu_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Menu")
                             : widget->role == PLAINROOT_UI_WIDGET_MENU_ITEM
-                                ? widget->text
+                                ? widget->text.c_str()
                             : widget->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR
-                                ? menu_separator_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Menu separator")
                             : widget->role == PLAINROOT_UI_WIDGET_PROGRESS_INDICATOR
-                                ? progress_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Progress indicator")
                             : widget->role == PLAINROOT_UI_WIDGET_SNACKBAR
-                                ? snackbar_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Snackbar")
                             : widget->role == PLAINROOT_UI_WIDGET_DATE_PICKER
-                                ? date_picker_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Date picker")
                             : widget->role == PLAINROOT_UI_WIDGET_TIME_PICKER
-                                ? time_picker_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Time picker")
                             : widget->role == PLAINROOT_UI_WIDGET_TREE
-                                ? tree_name
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Tree")
                             : widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM
-                                ? widget->accessible_name
+                                ? widget->accessible_name.c_str()
                             : widget->role == PLAINROOT_UI_WIDGET_TREE_GROUP
-                                ? tree_group_name
-                                : widget->text;
-  information->name_utf8 = name.c_str();
-  information->name_length = static_cast<uint32_t>(name.size());
+                                ? plainroot_i18n_gettext_v1("plainroot-ui", "Tree group")
+                                : widget->text.c_str();
+  information->name_utf8 = name;
+  information->name_length = static_cast<uint32_t>(std::strlen(name));
   if (struct_size >= offsetof(plainroot_ui_accessibility_info_v1,
                               value_utf8)) {
     information->value = widget->role ==

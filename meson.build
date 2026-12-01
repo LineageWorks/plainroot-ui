@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.35.0',
+  version: '0.36.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -100,6 +100,7 @@ ui_library = library(
     'src/widget_list.cpp',
     'src/widget_rich_text.cpp',
     'src/widget_scroll.cpp',
+    'src/accessibility.cpp',
     'src/widget_tree.cpp',
     'src/widget_tree_view_api.cpp',
     'src/widget_tree_view.cpp',
@@ -131,10 +132,13 @@ install_headers(
   'include/plainroot/ui/style.h',
   'include/plainroot/ui/widgets.h',
   'include/plainroot/ui/text_input.h',
+  'include/plainroot/ui/accessibility.h',
   'include/plainroot/ui/tree.h',
   'include/plainroot/ui/content.h',
   subdir: 'plainroot/ui',
 )
+
+subdir('po')
 
 pkg = import('pkgconfig')
 pkg.generate(
@@ -234,6 +238,14 @@ text_area_compact_mapping_test = executable(
 )
 test('UI text area avoids redundant identity offset maps',
      text_area_compact_mapping_test)
+
+accessible_test = executable(
+  'plainroot-ui-accessibility-tests', 'tests/accessibility_test.cpp',
+  link_with: ui_library, dependencies: [render_dep, core_dep, i18n_dep],
+  include_directories: [include_directories('include'), test_support],
+  build_by_default: get_option('build_tests'),
+)
+test('UI accessibility surfaces and text privacy', accessible_test)
 
 dropdown_test = executable(
   'plainroot-ui-dropdown-tests',

@@ -1,0 +1,70 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-ui 0.36\n"
+"PO-Revision-Date: 2026-12-01 21:00+0200\n"
+"Last-Translator: PlainrootDE contributors\n"
+"Language-Team: PlainrootDE contributors\n"
+"MIME-Version: 1.0\n"
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Split pane"
+msgstr "Разделённая область"
+
+msgid "Tabs"
+msgstr "Вкладки"
+
+msgid "View switcher"
+msgstr "Переключатель представлений"
+
+msgid "Responsive view"
+msgstr "Адаптивное представление"
+
+msgid "Callout"
+msgstr "Выноска"
+
+msgid "Divider"
+msgstr "Разделитель"
+
+msgid "Table"
+msgstr "Таблица"
+
+msgid "Pagination"
+msgstr "Навигация по страницам"
+
+msgid "List"
+msgstr "Список"
+
+msgid "List item"
+msgstr "Элемент списка"
+
+msgid "Menu"
+msgstr "Меню"
+
+msgid "Menu separator"
+msgstr "Разделитель меню"
+
+msgid "Progress indicator"
+msgstr "Индикатор выполнения"
+
+msgid "Snackbar"
+msgstr "Уведомление"
+
+msgid "Date picker"
+msgstr "Выбор даты"
+
+msgid "Time picker"
+msgstr "Выбор времени"
+
+msgid "Tree"
+msgstr "Дерево"
+
+msgid "Tree group"
+msgstr "Группа дерева"

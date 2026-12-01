@@ -1,0 +1,70 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-ui 0.36\n"
+"PO-Revision-Date: 2026-12-01 21:00+0200\n"
+"Last-Translator: PlainrootDE contributors\n"
+"Language-Team: PlainrootDE contributors\n"
+"MIME-Version: 1.0\n"
+"Language: he\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Password"
+msgstr "סיסמה"
+
+msgid "Search"
+msgstr "חיפוש"
+
+msgid "Split pane"
+msgstr "חלונית מפוצלת"
+
+msgid "Tabs"
+msgstr "לשוניות"
+
+msgid "View switcher"
+msgstr "מחליף תצוגות"
+
+msgid "Responsive view"
+msgstr "תצוגה מסתגלת"
+
+msgid "Callout"
+msgstr "הערה"
+
+msgid "Divider"
+msgstr "מפריד"
+
+msgid "Table"
+msgstr "טבלה"
+
+msgid "Pagination"
+msgstr "ניווט בין עמודים"
+
+msgid "List"
+msgstr "רשימה"
+
+msgid "List item"
+msgstr "פריט ברשימה"
+
+msgid "Menu"
+msgstr "תפריט"
+
+msgid "Menu separator"
+msgstr "מפריד בתפריט"
+
+msgid "Progress indicator"
+msgstr "מחוון התקדמות"
+
+msgid "Snackbar"
+msgstr "הודעת מצב"
+
+msgid "Date picker"
+msgstr "בחירת תאריך"
+
+msgid "Time picker"
+msgstr "בחירת שעה"
+
+msgid "Tree"
+msgstr "עץ"
+
+msgid "Tree group"
+msgstr "קבוצה בעץ"

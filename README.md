@@ -197,9 +197,12 @@ Accessibility queries expose widget roles, names, states, supported values,
 bounds, and ordered tree traversal to the owning application. Contexts provide
 stable node IDs and a pollable queue for tree, focus, state, value, and
 announcement changes. Actions can focus, activate, or adjust a supported range
-through the same widget behavior used by normal input. This is an application
-semantic interface; the UI and toolkit do not yet provide a platform
-screen-reader bridge. See the
+through the same widget behavior used by normal input. The platform-neutral APIs in
+`plainroot/ui/accessibility.h` expose active window and modal surfaces,
+password-safe text and selection, and the contents of tables, rich text links
+and calendars. The toolkit publishes these semantics on the Linux AT-SPI bus.
+Applications can override fallback names from the `plainroot-ui` gettext domain
+with a localized product caption. See the
 [PlainrootDE accessibility roadmap](../plainroot-docs/plainroot-accessibility-roadmap.md).
 
 Keyboard focus indicators use the theme's semantic focus color and retain at

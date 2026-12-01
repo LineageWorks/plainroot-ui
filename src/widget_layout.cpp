@@ -1170,6 +1170,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     if (context->modal_root != nullptr) {
       const bool is_sheet = context->modal_sheet_edge != 0;
       const bool compact_sheet = is_sheet && bounds->width < 600.0F;
+      if (context->modal_sheet_adaptive && !context->modal_sheet_dragging)
+        context->modal_sheet_edge = compact_sheet
+            ? PLAINROOT_UI_SHEET_BOTTOM : PLAINROOT_UI_SHEET_END;
       const float margin = is_sheet
           ? (compact_sheet ? 0.0F
              : bounds->width < 840.0F ? 24.0F : 32.0F)

@@ -562,6 +562,27 @@ bool check_modal_sizes(float width, float height, uint32_t direction) {
           PLAINROOT_UI_RESULT_OK)
     return false;
 
+  auto* adaptive = make_overlay_content(ui);
+  if (!adaptive || plainroot_ui_context_show_sheet_v1(
+          ui, adaptive, PLAINROOT_UI_SHEET_ADAPTIVE, &sheet_options,
+          nullptr, nullptr) != PLAINROOT_UI_RESULT_OK)
+    return require(false, "opens an adaptive sheet");
+  for (float w : {390.0F, 768.0F, 1366.0F, 390.0F}) {
+    if (!layout(ui, 0, 0, w, height)) return false;
+    const auto rect = bounds(adaptive);
+    if (w < 600.0F) {
+      if (!require(near(rect.x + rect.width * 0.5F, w * 0.5F, 1.0F) &&
+                       rect.y + rect.height > height * 0.8F,
+                   "open adaptive sheet moves to the bottom on compact windows"))
+        return false;
+    } else if (!require(direction == PLAINROOT_UI_TEXT_RTL
+                            ? rect.x + rect.width < w * 0.6F : rect.x > w * 0.4F,
+                        "open adaptive sheet follows the logical end on resize"))
+      return false;
+  }
+  if (plainroot_ui_context_dismiss_modal_immediately_v1(ui) != PLAINROOT_UI_RESULT_OK)
+    return false;
+
   auto* side_sheet = make_overlay_content(ui);
   if (side_sheet == nullptr ||
       plainroot_ui_context_show_sheet_v1(

@@ -577,6 +577,7 @@ struct plainroot_ui_context {
   plainroot_ui_rect_v1 modal_sheet_handle_bounds{};
   plainroot_ui_modal_options_v1 modal_options{};
   uint32_t modal_sheet_edge = 0;
+  bool modal_sheet_adaptive = false;
   bool modal_sheet_drag_enabled = false;
   bool modal_sheet_dragging = false;
   float modal_sheet_drag_start_x = 0.0F;

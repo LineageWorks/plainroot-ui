@@ -594,6 +594,8 @@ typedef enum plainroot_ui_sheet_edge_v1 {
   PLAINROOT_UI_SHEET_END = 2,
   /* Logical inline-start: left in LTR and right in RTL. */
   PLAINROOT_UI_SHEET_START = 3,
+  /* Bottom below 600 logical pixels, otherwise logical inline-end. */
+  PLAINROOT_UI_SHEET_ADAPTIVE = 4,
 } plainroot_ui_sheet_edge_v1;
 
 typedef struct plainroot_ui_modal_options_v1 {

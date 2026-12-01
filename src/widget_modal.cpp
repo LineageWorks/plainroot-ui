@@ -64,6 +64,7 @@ plainroot_ui_result_v1 show_modal_internal(
   context->modal_root = content;
   context->modal_options = *options;
   context->modal_sheet_edge = 0;
+  context->modal_sheet_adaptive = false;
   context->modal_sheet_drag_enabled = false;
   context->modal_sheet_dragging = false;
   context->modal_sheet_handle_bounds = {};
@@ -110,6 +111,7 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   context->modal_user_data = nullptr;
   context->modal_panel_bounds = {};
   context->modal_sheet_edge = 0;
+  context->modal_sheet_adaptive = false;
   context->modal_sheet_drag_enabled = false;
   context->modal_sheet_dragging = false;
   context->modal_sheet_handle_bounds = {};
@@ -187,13 +189,17 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_show_sheet_v1(
     const plainroot_ui_modal_options_v1* options,
     plainroot_ui_modal_dismissed_fn dismissed, void* user_data) {
   if (edge != PLAINROOT_UI_SHEET_BOTTOM && edge != PLAINROOT_UI_SHEET_END &&
-      edge != PLAINROOT_UI_SHEET_START)
+      edge != PLAINROOT_UI_SHEET_START && edge != PLAINROOT_UI_SHEET_ADAPTIVE)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   const auto result =
       show_modal_internal(context, content, options, dismissed, user_data);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
 
+  context->modal_sheet_adaptive = edge == PLAINROOT_UI_SHEET_ADAPTIVE;
   context->modal_sheet_edge = edge;
+  if (context->modal_sheet_adaptive)
+    context->modal_sheet_edge = context->logical_viewport_width < 600.0F
+        ? PLAINROOT_UI_SHEET_BOTTOM : PLAINROOT_UI_SHEET_END;
   context->modal_sheet_transition.progress = 0.0F;
   context->modal_sheet_transition.from_progress = 0.0F;
   context->modal_sheet_transition.to_progress = 0.0F;

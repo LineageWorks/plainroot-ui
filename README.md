@@ -456,8 +456,9 @@ Widget input is expressed as backend-neutral events; applications translate
 Wayland events and provide logical coordinates. Applications forward pointer
 axis deltas with `plainroot_ui_context_handle_scroll_v1`; scroll areas and text
 areas consume them at the pointer position. Text layout delegates shaping and
-per-script font fallback to `plainroot-render` when the context has an ordered
-font set. The toolkit discovers system faces using the active language and
+font fallback to `plainroot-render` when the context has an ordered font set.
+Within a script the renderer chooses a face per extended grapheme cluster,
+keeping combining marks and joined emoji together. The toolkit discovers system faces using the active language and
 passes them into UI contexts. Applications remain responsible for line
 breaking and paragraph composition. Plain UI text runs containing
 Arabic-script characters are explicitly shaped as Arabic, including when a

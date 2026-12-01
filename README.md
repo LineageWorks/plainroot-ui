@@ -82,6 +82,8 @@ areas display transient preedit text and apply committed edits. Password fields
 mask preedit and exclude their contents from surrounding-text snapshots. Carets
 and selection highlights follow shaped text direction, including RTL text.
 
+In an open action menu or dropdown, type a label prefix to focus and reveal a matching row. Repeating the first character cycles through matching enabled rows. Drag the scrollbar thumb or click its track to browse independently of keyboard focus.
+
 Detached action menus can follow a view's lifetime with
 `plainroot_ui_menu_set_owner_v1` (0.34.31). The owner can be the trigger,
 the view, or a parent menu. The popup keeps its own anchor and layout.

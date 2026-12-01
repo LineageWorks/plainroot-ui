@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "widget_tree_view_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -350,6 +351,7 @@ void menu_close_deepest_internal(plainroot_ui_context *context) {
     return;
   }
   menu->menu_open = false;
+  context->popup_prefix.clear();
   context->open_menu = menu->menu_parent;
   context->focused = menu->menu_parent_item;
   context->focused_link_run = static_cast<size_t>(-1);
@@ -379,6 +381,7 @@ void menu_open_submenu_internal(plainroot_ui_context *context,
   submenu->scroll_y = 0.0F;
   submenu->popup_follow_focus = true;
   reset_menu_bounds(submenu);
+  context->popup_prefix.clear();
   context->open_menu = submenu;
   context->focused = next_enabled(submenu, nullptr, false);
   context->focused_link_run = static_cast<size_t>(-1);
@@ -465,6 +468,46 @@ bool menu_handle_scroll_internal(plainroot_ui_context *context, float x,
     return true;
   }
   return false;
+}
+
+bool popup_handle_text_internal(plainroot_ui_context* context, const char* utf8,
+                                uint32_t length) {
+  auto* popup = context->open_menu ? context->open_menu : context->open_dropdown;
+  if (!popup || !utf8 || length == 0 || length > 256 || popup->children.empty())
+    return false;
+  auto folded = tree_view_detail::fold_utf8_internal(std::string(utf8, length));
+  if (folded.empty()) return false;
+  const auto now = std::chrono::steady_clock::now();
+  auto& prefix = context->popup_prefix;
+  const bool extend = now < context->popup_prefix_deadline &&
+                      !prefix.empty() && prefix != folded && prefix.size() + folded.size() <= 256;
+  if (!extend) prefix.clear();
+  prefix += folded;
+  context->popup_prefix_deadline = now + std::chrono::milliseconds(750);
+  const auto& rows = popup->children;
+  auto current = std::find(rows.begin(), rows.end(), context->focused);
+  size_t index = current == rows.end() ? 0 :
+      (static_cast<size_t>(current - rows.begin()) + (extend ? 0 : 1)) % rows.size();
+  for (size_t n = 0; n < rows.size(); ++n, index = (index + 1) % rows.size()) {
+    auto* row = rows[index];
+    if (row->role == PLAINROOT_UI_WIDGET_MENU_SEPARATOR || !row->enabled ||
+        !row->presence_visible || row->pending_destroy ||
+        !tree_view_detail::fold_utf8_internal(row->text).starts_with(prefix))
+      continue;
+    if (context->focused != row) {
+      if (context->focused)
+        queue_accessibility_change_internal(context, context->focused->accessibility_id,
+                                            PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+      context->focused = row;
+      queue_accessibility_change_internal(context, row->accessibility_id,
+                                          PLAINROOT_UI_ACCESSIBILITY_CHANGE_FOCUS);
+    }
+    popup->popup_follow_focus = true;
+    context->pointer_modality = false;
+    mark_dirty(context);
+    break;
+  }
+  return true;
 }
 
 bool menu_handle_key_internal(plainroot_ui_context *context, uint32_t key) {
@@ -569,6 +612,7 @@ plainroot_ui_menu_set_open_v1(plainroot_ui_widget *menu, uint32_t is_open) {
     menu->scroll_y = 0.0F;
     menu->popup_follow_focus = true;
     reset_menu_bounds(menu);
+    context->popup_prefix.clear();
     context->open_menu = menu;
   } else if (context->open_menu == menu) {
     context->open_menu = nullptr;

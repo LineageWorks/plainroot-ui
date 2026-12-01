@@ -536,6 +536,8 @@ struct plainroot_ui_context {
   plainroot_ui_widget* root = nullptr;
   plainroot_ui_widget* modal_root = nullptr;
   plainroot_ui_widget* open_dropdown = nullptr;
+  std::string popup_prefix;
+  std::chrono::steady_clock::time_point popup_prefix_deadline{};
   plainroot_ui_widget* open_menu = nullptr;
   plainroot_ui_widget* snackbar_widget = nullptr;
   plainroot_ui_widget* focus_before_snackbar = nullptr;
@@ -790,6 +792,10 @@ bool menu_contains_point_internal(const plainroot_ui_widget* menu,
                                   float x, float y);
 bool menu_chain_contains_point_internal(const plainroot_ui_context* context,
                                         float x, float y);
+bool popup_scroll_pointer_internal(plainroot_ui_context* context,
+                                   const plainroot_ui_event_v1& event);
+bool popup_handle_text_internal(plainroot_ui_context* context, const char* utf8,
+                                uint32_t length);
 bool menu_handle_scroll_internal(plainroot_ui_context* context, float x,
                                  float y, float delta_y);
 void menu_open_submenu_internal(plainroot_ui_context* context,

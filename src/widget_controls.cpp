@@ -1,6 +1,7 @@
 #include "widget_text_area_internal.hpp"
 #include "widget_custom_input_internal.hpp"
 #include "widgets_internal.hpp"
+#include "widget_tree_view_internal.hpp"
 
 #include <plainroot/ui/content.h>
 
@@ -420,6 +421,16 @@ plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  try {
+    if (plainroot::ui::widgets::popup_handle_text_internal(context, utf8, utf8_length) ||
+        plainroot::ui::widgets::tree_view_handle_text_internal(context, utf8, utf8_length))
+      return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
   auto* field = context->focused;
   if (field != nullptr && field->text_input_callback != nullptr) {
     bool handled = false;

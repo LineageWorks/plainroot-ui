@@ -2903,16 +2903,11 @@ bool emit_popup_rows(plainroot_ui_context* context, plainroot_ui_widget* popup,
   }
   const float content_height = popup->content_bounds.height;
   if (result && content_height > viewport.height) {
-    constexpr float inset = 8.0F;
+    constexpr float inset = plainroot::ui::widgets::kScrollBarEndMargin;
     constexpr float bar_width = 4.0F;
     const float track_height = std::max(0.0F, viewport.height - 2.0F * inset);
-    const float thumb_height = std::min(
-        track_height, std::max(24.0F,
-            track_height * viewport.height / content_height));
-    const float maximum = content_height - viewport.height;
-    const float travel = std::max(0.0F, track_height - thumb_height);
-    const float thumb_y = viewport.y + inset +
-        (maximum > 0.0F ? popup->scroll_y / maximum * travel : 0.0F);
+    const float thumb_height = plainroot::ui::widgets::scroll_area_thumb_height_internal(popup);
+    const float thumb_y = plainroot::ui::widgets::scroll_area_thumb_top_internal(popup);
     const bool rtl = plainroot::ui::widgets::text_direction_internal(popup) ==
                      PLAINROOT_UI_TEXT_RTL;
     const float track_x = rtl ? viewport.x + 4.0F

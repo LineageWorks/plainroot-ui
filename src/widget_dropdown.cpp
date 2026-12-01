@@ -118,6 +118,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_dropdown_set_open_v1(
   if (changed) {
     dropdown->dropdown_open = next_open;
     if (next_open) {
+      context->popup_prefix.clear();
       dropdown->scroll_y = 0.0F;
       dropdown->viewport_bounds = {};
       dropdown->popup_follow_focus = true;

@@ -1,6 +1,7 @@
 #include "test_support.hpp"
 
 #include <plainroot/ui/content.h>
+#include <plainroot/ui/style.h>
 
 #include <array>
 #include <string_view>
@@ -170,6 +171,56 @@ bool check_dropdown_position(float width, float height, uint32_t direction) {
   return require(plainroot_ui_dropdown_get_value_v1(dropdown, &selected, &has_value) ==
                      PLAINROOT_UI_RESULT_OK && has_value && selected == 31,
                  "Enter selects the visible last option");
+}
+
+bool check_popup_interaction(uint32_t direction, bool dropdown) {
+  Context context(direction);
+  auto* ui = context.get();
+  if (!ui || !disable_motion(ui)) return false;
+  auto* root = plainroot_ui_alignment_create_v1(ui, PLAINROOT_UI_ALIGN_START,
+                                                PLAINROOT_UI_ALIGN_START, 0);
+  auto* popup = dropdown ? plainroot_ui_dropdown_create_v1(ui, "Choose", 6, 0, nullptr, nullptr)
+                         : plainroot_ui_menu_create_v1(ui, nullptr, 0);
+  if (dropdown && !add(root, popup)) return false;
+  std::array<plainroot_ui_widget*, 24> rows{};
+  for (size_t i = 0; i < rows.size(); ++i) {
+    std::string label = i == 4 ? "Éclair" : i == 7 ? "École" : i == 22 ? "Écran"
+                                                                          : "Option";
+    rows[i] = dropdown ? plainroot_ui_list_box_option_create_v1(ui, label.data(), label.size(), i, 0)
+                       : plainroot_ui_menu_item_create_v1(ui, label.data(), label.size(), 0, nullptr, nullptr);
+    if (!add(popup, rows[i])) return false;
+  }
+  if (plainroot_ui_widget_set_enabled_v1(rows[7], 0) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 360, 240)) return false;
+  const auto open = dropdown ? plainroot_ui_dropdown_set_open_v1(popup, 1)
+                             : plainroot_ui_menu_set_open_v1(popup, 1);
+  if (open != PLAINROOT_UI_RESULT_OK || !layout(ui, 0, 0, 360, 240)) return false;
+  auto row = bounds(rows.front());
+  const auto panel = dropdown ? row : bounds(popup);
+  const float gutter = direction == PLAINROOT_UI_TEXT_RTL ? panel.x + 2 : panel.x + panel.width - 2;
+  auto send_pointer = [&](uint32_t type, float x, float y) {
+    const auto e = event(type, x, y);
+    uint8_t handled = 0;
+    return plainroot_ui_context_handle_event_v2(ui, &e, &handled) == PLAINROOT_UI_RESULT_OK &&
+           handled && layout(ui, 0, 0, 360, 240);
+  };
+  if (!require(send_pointer(PLAINROOT_UI_EVENT_POINTER_DOWN, gutter, row.y + 7) &&
+               send_pointer(PLAINROOT_UI_EVENT_POINTER_MOVE, -10, 260) &&
+               send_pointer(PLAINROOT_UI_EVENT_POINTER_UP, -10, 260) &&
+               bounds(rows.front()).y < row.y && bounds(rows.back()).y < 240,
+               "dragging the popup thumb outside its track reveals the final row")) return false;
+  auto focus_after = [&](std::string_view prefix, size_t index) {
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return plainroot_ui_context_insert_text_v1(ui, prefix.data(), prefix.size()) == PLAINROOT_UI_RESULT_OK &&
+           layout(ui, 0, 0, 360, 240) &&
+           plainroot_ui_widget_accessibility_v1(rows[index], &info) == PLAINROOT_UI_RESULT_OK &&
+           (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) && bounds(rows[index]).y >= 0 &&
+           bounds(rows[index]).y + bounds(rows[index]).height <= 240;
+  };
+  return require(focus_after("é", 4) && focus_after("é", 22) && focus_after("cr", 22),
+                 "prefix search folds Unicode, skips disabled rows, cycles, and scrolls into view");
 }
 
 bool check_menu_size(float width, float height, uint32_t direction) {
@@ -538,7 +589,8 @@ int main() {
 
   for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
                                PLAINROOT_UI_TEXT_RTL}) {
-    if (!check_menu_toggle(direction) ||
+    if (!check_popup_interaction(direction, true) || !check_popup_interaction(direction, false) ||
+        !check_menu_toggle(direction) ||
         !check_anchored_menu_flips_at_logical_edge(direction)) return 1;
   }
 

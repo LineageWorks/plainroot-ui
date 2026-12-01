@@ -106,12 +106,8 @@ bool build_row(plainroot_ui_tree_state* state, uint64_t node_id,
   node->indent_widget = indent;
 
   if (node->can_have_children) {
-    const uint32_t icon = node->expanded
-        ? PLAINROOT_UI_ICON_EXPAND_MORE
-        : plainroot::ui::widgets::text_direction_internal(state->owner) ==
-                  PLAINROOT_UI_TEXT_RTL
-              ? PLAINROOT_UI_ICON_CHEVRON_LEFT
-              : PLAINROOT_UI_ICON_CHEVRON_RIGHT;
+    const uint32_t icon = node->expanded ? PLAINROOT_UI_ICON_EXPAND_MORE
+                                         : PLAINROOT_UI_ICON_CHEVRON_RIGHT;
     node->expander_widget = create_tree_icon(context, icon, 20.0F);
   } else {
     node->expander_widget = plainroot::ui::widgets::create_widget_internal(

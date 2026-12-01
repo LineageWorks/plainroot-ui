@@ -1319,6 +1319,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type == PLAINROOT_UI_EVENT_POINTER_MOVE) {
     if (!std::isfinite(event->x) || !std::isfinite(event->y))
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (plainroot::ui::widgets::popup_scroll_pointer_internal(context, *event)) {
+      context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
+      return PLAINROOT_UI_RESULT_OK;
+    }
     bool handled = false;
     (void)plainroot::ui::widgets::tree_view_handle_pointer_internal(
         context, event, &handled);

@@ -115,7 +115,7 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
 }
 
 float scroll_area_thumb_height_internal(const plainroot_ui_widget* widget) {
-  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+  if (widget == nullptr ||
       widget->content_bounds.height <= widget->viewport_bounds.height ||
       widget->viewport_bounds.height <= 2.0F * kScrollBarEndMargin)
     return 0.0F;
@@ -136,6 +136,46 @@ float scroll_area_thumb_top_internal(const plainroot_ui_widget* widget) {
       0.0F, widget->content_bounds.height - widget->viewport_bounds.height);
   return widget->viewport_bounds.y + kScrollBarEndMargin +
       (max_scroll > 0.0F ? widget->scroll_y / max_scroll * travel : 0.0F);
+}
+
+bool popup_scroll_pointer_internal(plainroot_ui_context* context, const plainroot_ui_event_v1& event) {
+  auto* popup = context->scroll_drag_widget;
+  if (popup && popup->role != PLAINROOT_UI_WIDGET_MENU && popup->role != PLAINROOT_UI_WIDGET_DROPDOWN)
+    return false;
+  if (event.type == PLAINROOT_UI_EVENT_POINTER_DOWN) {
+    popup = context->open_dropdown ? context->open_dropdown : context->open_menu;
+    while (popup && !contains(popup->viewport_bounds, event.x, event.y))
+      popup = popup->menu_parent;
+    if (!popup) return false;
+    const auto& rect = popup->viewport_bounds;
+    const bool rtl = text_direction_internal(popup) == PLAINROOT_UI_TEXT_RTL;
+    const float thumb = scroll_area_thumb_height_internal(popup);
+    if (thumb <= 0 || (rtl ? event.x >= rect.x + 12 : event.x < rect.x + rect.width - 12))
+      return false;
+    const float top = scroll_area_thumb_top_internal(popup);
+    context->scroll_drag_grab_offset = event.y >= top && event.y < top + thumb
+        ? event.y - top : thumb * 0.5F;
+    context->scroll_drag_widget = popup;
+    context->pressed = nullptr;
+    popup->popup_follow_focus = false;
+  } else if (!popup) {
+    return false;
+  }
+  if (event.type == PLAINROOT_UI_EVENT_POINTER_UP)
+    context->scroll_drag_widget = nullptr;
+  if (!popup->menu_open && !popup->dropdown_open) {
+    context->scroll_drag_widget = nullptr;
+    return true;
+  }
+  const auto& rect = popup->viewport_bounds;
+  const float travel = rect.height - 2 * kScrollBarEndMargin - scroll_area_thumb_height_internal(popup);
+  if (travel > 0) {
+    const float position = event.y - context->scroll_drag_grab_offset - rect.y - kScrollBarEndMargin;
+    popup->scroll_y = std::clamp(position / travel, 0.0F, 1.0F) *
+        std::max(0.0F, popup->content_bounds.height - rect.height);
+    mark_dirty(context);
+  }
+  return true;
 }
 
 float scroll_area_thumb_width_internal(const plainroot_ui_widget* widget) {

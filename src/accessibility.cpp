@@ -41,10 +41,12 @@ extern "C" uint64_t plainroot_ui_context_accessibility_revision_v1(const plainro
 extern "C" plainroot_ui_widget *plainroot_ui_context_accessible_widget_v1(
     plainroot_ui_context *context, uint64_t id) {
   if (!context || !id) return nullptr;
-  for (const auto &widget : context->widgets)
-    if (widget->accessibility_id == id && !widget->pending_destroy &&
-        !widget->destroying && !widget->accessibility_decorative) return widget.get();
-  return nullptr;
+  auto it = std::lower_bound(context->widgets.begin(), context->widgets.end(), id,
+      [](const auto &widget, uint64_t key) { return widget->accessibility_id < key; });
+  if (it == context->widgets.end() || (*it)->accessibility_id != id ||
+      (*it)->pending_destroy || (*it)->destroying || (*it)->accessibility_decorative)
+    return nullptr;
+  return it->get();
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(

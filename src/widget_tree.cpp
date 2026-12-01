@@ -224,9 +224,12 @@ bool owns_widget(const plainroot_ui_context* context,
                  const plainroot_ui_widget* widget) {
   if (context == nullptr || widget == nullptr || widget->owner != context)
     return false;
-  for (const auto& owned : context->widgets)
-    if (owned.get() == widget) return true;
-  return false;
+  // Widgets are appended in ID order; subtree erasure preserves that order.
+  const auto it = std::lower_bound(context->widgets.begin(), context->widgets.end(),
+      widget->accessibility_id, [](const auto &entry, uint64_t id) {
+        return entry->accessibility_id < id;
+      });
+  return it != context->widgets.end() && it->get() == widget;
 }
 
 bool is_container(const plainroot_ui_widget* widget) {

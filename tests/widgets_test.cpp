@@ -307,9 +307,10 @@ int main() {
       ui, "Apply", 5, 0, button_activated, &callbacks);
   auto* text_field = plainroot_ui_text_field_create_v1(
       ui, "seed", 4, "Name", 4, 32, 0, value_changed, &callbacks);
+  constexpr char initial_text[] = "line one\nline two\nline three\nline four";
+  constexpr size_t text_end = sizeof(initial_text) - 1;
   auto* text_area = plainroot_ui_text_area_create_v1(
-      ui, "line one\nline two\nline three\nline four",
-      static_cast<uint32_t>(std::strlen("line one\nline two\nline three\nline four")),
+      ui, initial_text, text_end,
       "Notes", 5, 512, 2, 0, value_changed, &callbacks);
   auto* checkbox = plainroot_ui_checkbox_create_v1(
       ui, "Enable", 6, 0, 0, value_changed, &callbacks);
@@ -607,13 +608,16 @@ int main() {
                    plainroot_ui_context_handle_event_v1(ui, &up) ==
                    PLAINROOT_UI_RESULT_OK,
                "textarea receives focus") ||
+      !require(plainroot_ui_text_area_set_selection_v1(text_area, text_end, text_end) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "places the caret at the end of the textarea") ||
       !require(plainroot_ui_context_insert_text_v1(ui, "\nnew line", 9) ==
                    PLAINROOT_UI_RESULT_OK,
                "textarea accepts inserted text") ||
       !require(plainroot_ui_text_field_get_text_v1(text_area, &text, &text_length) ==
                    PLAINROOT_UI_RESULT_OK,
                "textarea value can be read") ||
-      !require(std::string(text, text_length).ends_with("\nnew line"),
+      !require(std::string(text, text_length) == std::string(initial_text) + "\nnew line",
                "multiline editor accepts newline text") ||
       !layout(ui, 0, 0, 420, 1800)) return 1;
 

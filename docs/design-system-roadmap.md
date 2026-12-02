@@ -9,10 +9,11 @@ keyboard-first interaction, and the Plainroot project boundaries.
 ### Current state
 
 - `plainroot-render` accepts an ordered font set, resolves bidi and script
-  runs, and selects the first face that covers each complete run before
-  shaping. If no face covers every character in a run, it uses the primary
-  face, which can produce missing glyphs. Weight, tracking, and line-height
-  are supported by the versioned text layout API.
+  runs, and first checks whether a face covers each complete run. With mixed
+  coverage, it switches faces at grapheme boundaries and shapes adjacent
+  graphemes using the same face together. A grapheme missing from every face
+  uses the primary face. Weight, tracking, and line height are supported by
+  the versioned text layout API.
 - `plainroot-ui` accepts an ordered, copied font set and exposes the Material 3
   display, headline, title, body, and label roles. Buttons and menu items use
   label-large sizing. The render text-run V2 API now supports variable-font
@@ -29,8 +30,7 @@ keyboard-first interaction, and the Plainroot project boundaries.
 2. Done: the renderer shapes bidi/script runs and applies the UI's ordered font
    fallback set. Keep this with shaping and bidi resolution in `plainroot-render`;
    `plainroot-ui` supplies font preferences and owns widget text behavior.
-   Follow up with grapheme-safe fallback when no single face covers a whole
-   script run.
+   Complete runs and bounded paragraph layouts both use grapheme-safe fallback.
 3. The settings service may later persist a preferred UI family. It stores the
    preference, while toolkit resolves installed faces and script fallbacks.
    The UI theme snapshot stays data-only and does not load fonts itself.

@@ -58,7 +58,6 @@ class plainroot_ui_text_area_visual_paragraph_worker final {
   std::condition_variable ready_;
   std::deque<Job> queued_;
   std::deque<CachedParagraph> cached_;
-  std::thread thread_;
   std::shared_ptr<Cancellation> active_cancellation_;
   std::shared_ptr<const plainroot_ui_text_area_visual_paragraph_key>
       active_key_;
@@ -76,4 +75,6 @@ class plainroot_ui_text_area_visual_paragraph_worker final {
 #endif
   bool has_active_key_ = false;
   bool stopping_ = false;
+  // The worker can read this object as soon as this member is initialized.
+  std::thread thread_;
 };

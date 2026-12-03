@@ -254,6 +254,8 @@ bool tree_view_handle_key_internal(plainroot_ui_context* context,
 
 bool tree_view_handle_pointer_internal(plainroot_ui_context* context,
                                        const plainroot_ui_event_v1* event,
+                                       plainroot_ui_widget* hit,
+                                       plainroot_ui_widget** custom_target,
                                        bool* handled) {
   if (handled != nullptr) *handled = false;
   if (context == nullptr || event == nullptr || handled == nullptr ||
@@ -261,40 +263,12 @@ bool tree_view_handle_pointer_internal(plainroot_ui_context* context,
        event->type != PLAINROOT_UI_EVENT_POINTER_UP &&
        event->type != PLAINROOT_UI_EVENT_POINTER_MOVE))
     return false;
-  plainroot_ui_widget* tree = nullptr;
-  plainroot_ui_tree_state* state = nullptr;
-  uint64_t hovered_id = 0;
-  const auto* active_root = context->modal_root != nullptr
-      ? context->modal_root : context->root;
-  for (const auto& owned : context->widgets) {
-    if (owned->role != PLAINROOT_UI_WIDGET_TREE ||
-        owned->tree_state == nullptr || owned->pending_destroy)
-      continue;
-    auto* candidate = owned.get();
-    bool in_active_scope = false;
-    for (auto* parent = candidate; parent != nullptr; parent = parent->parent) {
-      if (parent == active_root) {
-        in_active_scope = true;
-        break;
-      }
-    }
-    if (!in_active_scope) continue;
-    auto* candidate_state = state_for_internal(candidate);
-    if (candidate_state == nullptr) continue;
-    for (const auto& [id, node] : candidate_state->nodes) {
-      if (node.row_widget != nullptr && visible_node_internal(candidate_state, id) &&
-          event->x >= node.row_widget->bounds.x &&
-          event->x < node.row_widget->bounds.x + node.row_widget->bounds.width &&
-          event->y >= node.row_widget->bounds.y &&
-          event->y < node.row_widget->bounds.y + node.row_widget->bounds.height) {
-        tree = candidate;
-        state = candidate_state;
-        hovered_id = id;
-        break;
-      }
-    }
-    if (tree != nullptr) break;
-  }
+  auto* row = hit;
+  while (row != nullptr && row->role != PLAINROOT_UI_WIDGET_TREE_ROW)
+    row = row->parent;
+  auto* tree = row == nullptr ? nullptr : row->tree_owner;
+  auto* state = state_for_internal(tree);
+  const uint64_t hovered_id = row == nullptr ? 0 : row->tree_node_id;
   for (const auto& owned : context->widgets) {
     if (owned->role != PLAINROOT_UI_WIDGET_TREE || owned->tree_state == nullptr)
       continue;
@@ -333,20 +307,17 @@ bool tree_view_handle_pointer_internal(plainroot_ui_context* context,
   }
   auto* node = node_for_internal(state, hovered_id);
   if (node == nullptr) return false;
-  if (event->type == PLAINROOT_UI_EVENT_POINTER_MOVE) {
-    context->hovered = node->row_widget;
-    return false;
-  }
+  if (event->type == PLAINROOT_UI_EVENT_POINTER_MOVE) return false;
   if (event->type == PLAINROOT_UI_EVENT_POINTER_DOWN) {
+    const auto hit_part = [hit, row](const plainroot_ui_widget* part) {
+      for (auto* current = hit; current != nullptr && current != row; current = current->parent)
+        if (current == part) return true;
+      return false;
+    };
     for (const auto& action : node->actions) {
-      if (action.widget != nullptr && action.visible && action.enabled &&
-          event->x >= action.widget->bounds.x &&
-          event->x < action.widget->bounds.x + action.widget->bounds.width &&
-          event->y >= action.widget->bounds.y &&
-          event->y < action.widget->bounds.y + action.widget->bounds.height) {
+      if (action.visible && action.enabled && hit_part(action.widget)) {
         context->pointer_modality = true;
-        set_focused_node_internal(state, node->id,
-                         PLAINROOT_UI_TREE_SOURCE_POINTER);
+        set_focused_node_internal(state, node->id, PLAINROOT_UI_TREE_SOURCE_POINTER);
         state->focused_action_id = action.id;
         context->focused = action.widget;
         context->pressed = action.widget;
@@ -354,13 +325,14 @@ bool tree_view_handle_pointer_internal(plainroot_ui_context* context,
         return false;
       }
     }
+    const bool expander = node->enabled && node->can_have_children && hit_part(node->expander_widget);
+    if (!expander && node->enabled && custom_target != nullptr &&
+        node->item_widget->input_callback != nullptr) {
+      *custom_target = node->item_widget;
+      return false;
+    }
     state->pointer_press_id = node->id;
-    state->pointer_press_kind = node->enabled && node->can_have_children &&
-        node->expander_widget != nullptr &&
-        event->x >= node->expander_widget->bounds.x &&
-        event->x < node->expander_widget->bounds.x +
-                       node->expander_widget->bounds.width
-            ? 1U : 2U;
+    state->pointer_press_kind = expander ? 1U : 2U;
     context->pointer_modality = true;
     set_focused_node_internal(state, node->id, PLAINROOT_UI_TREE_SOURCE_POINTER);
     context->pressed = nullptr;

@@ -310,6 +310,14 @@ plainroot_ui_tree_focus_node_v1(plainroot_ui_widget *tree, uint64_t node_id) {
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_widget *plainroot_ui_tree_get_item_v1(
+    plainroot_ui_widget *tree, uint64_t node_id) {
+  auto *state = tree_view_detail::state_for_internal(tree);
+  if (!tree_view_detail::owns_tree_internal(state)) return nullptr;
+  const auto *node = tree_view_detail::node_for_internal(state, node_id);
+  return node == nullptr ? nullptr : node->item_widget;
+}
+
 plainroot_ui_result_v1 plainroot_ui_tree_get_node_info_v1(
     const plainroot_ui_widget *tree, uint64_t node_id,
     plainroot_ui_tree_node_info_v1 *information) {

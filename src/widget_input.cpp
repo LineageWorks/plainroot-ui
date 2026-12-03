@@ -1330,13 +1330,16 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
       return PLAINROOT_UI_RESULT_OK;
     }
+    auto* root = context->modal_root == nullptr ? context->root
+                                                : context->modal_root;
+    update_hover(context, event->x, event->y);
+    auto* tree_hit = context->open_menu == nullptr && context->open_dropdown == nullptr
+        ? context->hovered : nullptr;
+    plainroot_ui_widget* tree_custom_target = nullptr;
     bool handled = false;
     (void)plainroot::ui::widgets::tree_view_handle_pointer_internal(
-        context, event, &handled);
+        context, event, tree_hit, &tree_custom_target, &handled);
     if (handled) return PLAINROOT_UI_RESULT_OK;
-    update_hover(context, event->x, event->y);
-    auto* root = context->modal_root == nullptr ? context->root
-                                                 : context->modal_root;
     auto* popup_option = context->open_dropdown == nullptr
         ? nullptr
         : plainroot::ui::widgets::dropdown_hit_option_internal(
@@ -1352,6 +1355,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     auto* target = captured_custom_input
         ? context->pressed
         : popup_option != nullptr ? popup_option
+        : tree_custom_target != nullptr ? tree_custom_target
                                   : hit_test(root, event->x, event->y);
     if (has_input_handler(target)) {
       bool custom_handled = false;

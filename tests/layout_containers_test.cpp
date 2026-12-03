@@ -13,7 +13,7 @@ namespace {
 
 void ignore_button_activation(void*, plainroot_ui_widget*) {}
 
-bool check_tree_viewport_width(plainroot_ui_context* context) {
+bool check_tree_viewport_width(plainroot_ui_context* context, bool rtl) {
   auto* area = plainroot_ui_scroll_area_create_v1(context, 0, 0, 0);
   auto* tree = plainroot_ui_tree_create_v1(context, "Files", 5, 1, nullptr, nullptr);
   const std::string long_label(150, 'W');
@@ -29,8 +29,60 @@ bool check_tree_viewport_width(plainroot_ui_context* context) {
       plainroot_ui_tree_apply_nodes_v1(tree, &node, 1) != PLAINROOT_UI_RESULT_OK ||
       !layout(context, 0, 0, 390, 844))
     return false;
-  return require(near(bounds(tree).width, 390),
-                 "a long tree label does not widen the scrolling viewport");
+  if (!require(near(bounds(tree).width, 390),
+               "a long tree label does not widen the scrolling viewport")) return false;
+
+  std::array<plainroot_ui_tree_node_v1, 5> more_nodes;
+  for (std::size_t index = 0; index < more_nodes.size(); ++index) {
+    auto& additional = more_nodes[index];
+    additional = node;
+    additional.id = index + 2;
+    additional.sibling_order = index + 1;
+  }
+  more_nodes[3].parent_id = 6;
+  more_nodes[4].can_have_children = 1;
+  if (plainroot_ui_tree_apply_nodes_v1(tree, more_nodes.data(), more_nodes.size()) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 390, 80) ||
+      plainroot_ui_scroll_area_set_offset_v1(area, 0, 1000) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 390, 80)) return false;
+  auto* last = plainroot_ui_tree_get_item_v1(tree, 6);
+  plainroot_ui_rect_v1 row{};
+  row.struct_size = sizeof(row);
+  if (plainroot_ui_widget_visual_bounds_v1(last, &row) != PLAINROOT_UI_RESULT_OK) return false;
+  const auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, row.x + row.width / 2, row.y + row.height / 2);
+  const auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, down.x, down.y);
+  uint64_t selected = 0;
+  if (plainroot_ui_context_handle_event_v1(context, &down) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_handle_event_v1(context, &up) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_tree_get_selected_v1(tree, &selected) != PLAINROOT_UI_RESULT_OK ||
+      !require(selected == 6, "tree pointer selection follows the scrolled row")) return false;
+  std::array<unsigned, 2> gestures{};
+  const auto capture = [](void* data, plainroot_ui_widget*, const plainroot_ui_event_v1* input,
+                          std::uint8_t* handled) {
+    auto& events = *static_cast<std::array<unsigned, 2>*>(data);
+    if (input->type == PLAINROOT_UI_EVENT_POINTER_DOWN) ++events[0];
+    if (input->type == PLAINROOT_UI_EVENT_POINTER_UP) ++events[1];
+    *handled = PLAINROOT_UI_EVENT_HANDLED;
+    return PLAINROOT_UI_RESULT_OK;
+  };
+  const auto release = event(PLAINROOT_UI_EVENT_POINTER_UP, down.x, 120);
+  const float expander_x = rtl ? row.x + row.width - 18 : row.x + 18;
+  const auto expand_down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, expander_x, down.y);
+  const auto expand_up = event(PLAINROOT_UI_EVENT_POINTER_UP, expander_x, down.y);
+  plainroot_ui_tree_node_info_v1 info{};
+  info.struct_size = sizeof(info);
+  return plainroot_ui_widget_set_input_callbacks_v1(last, capture, nullptr, nullptr, &gestures) ==
+             PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_context_handle_event_v1(context, &down) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_context_handle_event_v1(context, &release) == PLAINROOT_UI_RESULT_OK &&
+         require(gestures[0] == 1 && gestures[1] == 1, "tree item input captures release outside the row") &&
+         plainroot_ui_context_handle_event_v1(context, &expand_down) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_context_handle_event_v1(context, &expand_up) == PLAINROOT_UI_RESULT_OK &&
+         plainroot_ui_tree_get_node_info_v1(tree, 6, &info) == PLAINROOT_UI_RESULT_OK &&
+         require(info.expanded && gestures[0] == 1 && gestures[1] == 1,
+                 "the native expander still owns its pointer gesture") &&
+         plainroot_ui_widget_set_input_callbacks_v1(last, nullptr, nullptr, nullptr, nullptr) ==
+             PLAINROOT_UI_RESULT_OK;
 }
 
 bool check_fixed_scroll_scale(plainroot_ui_context* context) {
@@ -686,7 +738,7 @@ int main() {
       !check_centered_row(ui, false) ||
       !check_centered_row(rtl_context.get(), true) ||
       !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
-      !check_tree_viewport_width(ui) || !check_tree_viewport_width(rtl_context.get()) ||
+      !check_tree_viewport_width(ui, false) || !check_tree_viewport_width(rtl_context.get(), true) ||
       !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui))
     return 1;
 

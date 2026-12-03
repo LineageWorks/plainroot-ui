@@ -1600,7 +1600,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_visual_bounds_v1(
     const plainroot_ui_widget* widget, plainroot_ui_rect_v1* bounds) {
   const auto result = plainroot_ui_widget_bounds_v1(widget, bounds);
   if (result != PLAINROOT_UI_RESULT_OK) return result;
-  *bounds = plainroot::ui::widgets::accessible_geometry(widget, *bounds).bounds;
+  *bounds = widget->role == PLAINROOT_UI_WIDGET_TREE_ITEM
+      ? plainroot::ui::widgets::accessible_widget_geometry(widget).bounds
+      : plainroot::ui::widgets::accessible_geometry(widget, *bounds).bounds;
   return PLAINROOT_UI_RESULT_OK;
 }
 

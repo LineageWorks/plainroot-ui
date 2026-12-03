@@ -167,6 +167,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tree_focus_node_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_tree_get_node_info_v1(
     const plainroot_ui_widget *tree, uint64_t node_id,
     plainroot_ui_tree_node_info_v1 *information);
+/* Returns the borrowed item for a live node, or NULL. The item's visual
+ * bounds describe its row. A custom input handler installed on the item
+ * owns pointer gestures on the row body. The expander and named actions
+ * keep their native behavior. The Tree owns the item and its children. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_tree_get_item_v1(
+    plainroot_ui_widget *tree, uint64_t node_id);
 
 #ifdef __cplusplus
 }

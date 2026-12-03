@@ -142,6 +142,8 @@ bool tree_view_handle_key_internal(plainroot_ui_context* context,
                                    const plainroot_ui_event_v1* event);
 bool tree_view_handle_pointer_internal(plainroot_ui_context* context,
                                        const plainroot_ui_event_v1* event,
+                                       plainroot_ui_widget* hit,
+                                       plainroot_ui_widget** custom_target,
                                        bool* handled);
 bool tree_view_handle_text_internal(plainroot_ui_context* context,
                                     const char* utf8, uint32_t length);

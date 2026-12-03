@@ -399,6 +399,7 @@ struct plainroot_ui_widget {
   double range_step = 0.0;
   double range_value = 0.0;
   uint32_t field_mode = 0;
+  float text_field_scroll_x = 0.0F;
   bool checked = false;
   bool form_supporting_text = false;
   bool dropdown_open = false;

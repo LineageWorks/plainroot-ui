@@ -1,6 +1,9 @@
 #include "test_support.hpp"
 #include <plainroot/ui/text_input.h>
 
+#include <memory>
+#include <string>
+
 using namespace ui_test;
 
 namespace {
@@ -134,9 +137,93 @@ bool has_button_focus_color(plainroot_ui_context* context,
   plainroot_render_command_list_v2_destroy(commands);
   return found;
 }
+bool check_text_field_overflow(bool rtl, bool password) {
+  Context context(rtl ? PLAINROOT_UI_TEXT_RTL : PLAINROOT_UI_TEXT_LTR);
+  if (!context) return false;
+  auto* ui = context.get();
+  const std::string word = rtl ? "עברית" : "éditions";
+  std::string text;
+  for (int i = 0; i < 16; ++i) text += word;
+  const auto create = password ? plainroot_ui_password_field_create_v1
+                               : plainroot_ui_text_field_create_v1;
+  auto* field = create(ui, text.data(), text.size(), nullptr, 0, 0, 1, nullptr, nullptr);
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  if (!add(root, field) || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 5, 5, 120, 60) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(
+          field, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  const auto rect = bounds(field);
+  auto check_paint = [&](float* origin, plainroot_ui_text_input_state_v1* state) {
+    const std::unique_ptr<plainroot_render_command_list_v2,
+        decltype(&plainroot_render_command_list_v2_destroy)>
+        commands(plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+    if (!commands || !layout(ui, 5, 5, 120, 60) ||
+        plainroot_ui_context_emit_v1(ui, commands.get()) != PLAINROOT_UI_RESULT_OK)
+      return false;
+    bool found = false;
+    for (size_t i = 0; i < plainroot_render_command_list_v2_count(commands.get()); ++i) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (!plainroot_render_command_list_v2_get(commands.get(), i, &command))
+        return false;
+      if (command.base.type != PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT) continue;
+      if (!require(command.base.clip_x >= rect.x && command.base.clip_width > 0 &&
+                   command.base.clip_x + command.base.clip_width <= rect.x + rect.width,
+                   "text runs and preedit stay inside the text field"))
+        return false;
+      if (!found) *origin = command.base.x;
+      found = true;
+    }
+    state->struct_size = sizeof(*state);
+    return found && plainroot_ui_context_get_text_input_v1(ui, state) == PLAINROOT_UI_RESULT_OK &&
+        require(state->caret.x > rect.x &&
+                state->caret.x + state->caret.width < rect.x + rect.width,
+                "candidate geometry follows the visible caret");
+  };
+  auto press = [&](uint32_t key) {
+    auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
+    return plainroot_ui_context_handle_event_v1(ui, &down) == PLAINROOT_UI_RESULT_OK;
+  };
+  plainroot_ui_text_input_state_v1 state{};
+  float start = 0;
+  float end = 0;
+  if (!press(PLAINROOT_UI_KEY_HOME) || !check_paint(&start, &state) ||
+      !require(password ? !state.has_surrounding : state.cursor == 0,
+               "Home reaches the start and passwords hide surrounding text") ||
+      !press(PLAINROOT_UI_KEY_END) || !check_paint(&end, &state) ||
+      !require(rtl ? end > start + 100 : end < start - 100,
+               "End scrolls an overflowing field toward the caret"))
+    return false;
+
+  const auto click = event(PLAINROOT_UI_EVENT_POINTER_DOWN,
+                           state.caret.x + state.caret.width / 2, state.caret.y + 5);
+  const auto release = event(PLAINROOT_UI_EVENT_POINTER_UP, click.x, click.y);
+  if (plainroot_ui_context_handle_event_v1(ui, &click) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_handle_event_v1(ui, &release) != PLAINROOT_UI_RESULT_OK ||
+      !check_paint(&end, &state) ||
+      !require(password || state.cursor == text.size(), "pointer hit testing uses the displayed origin"))
+    return false;
+
+  plainroot_ui_text_edit_v1 edit{};
+  edit.struct_size = sizeof(edit);
+  edit.field_id = state.field_id;
+  edit.preedit = text.c_str();
+  edit.cursor_begin = edit.cursor_end = static_cast<int32_t>(text.size());
+  const char* value = nullptr;
+  uint32_t bytes = 0;
+  return plainroot_ui_context_apply_text_edit_v1(ui, &edit) == PLAINROOT_UI_RESULT_OK &&
+      check_paint(&end, &state) &&
+      plainroot_ui_text_field_get_text_v1(field, &value, &bytes) == PLAINROOT_UI_RESULT_OK &&
+      require(std::string_view(value, bytes) == text, "scrolling and preedit preserve the single-line value");
+}
+
 }
 
 int main() {
+  if (!check_text_field_overflow(false, false) || !check_text_field_overflow(true, false) ||
+      !check_text_field_overflow(false, true))
+    return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();

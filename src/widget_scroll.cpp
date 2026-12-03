@@ -105,11 +105,10 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
            (parent->viewport_bounds.y + parent->viewport_bounds.height);
     const float old_scroll_x = parent->scroll_x;
     const float old_scroll_y = parent->scroll_y;
-    scroll_area_by_internal(parent, dx, dy);
+    const bool rtl = text_direction_internal(parent) == PLAINROOT_UI_TEXT_RTL;
+    scroll_area_by_internal(parent, rtl ? -dx : dx, dy);
     const float scroll_delta_x = parent->scroll_x - old_scroll_x;
     const float scroll_delta_y = parent->scroll_y - old_scroll_y;
-    const bool rtl = text_direction_internal(parent) ==
-                     PLAINROOT_UI_TEXT_RTL;
     target_bounds.x += rtl ? scroll_delta_x : -scroll_delta_x;
     target_bounds.y -= scroll_delta_y;
   }
@@ -311,31 +310,17 @@ void scroll_area_page_internal(plainroot_ui_context* context,
   if (context == nullptr || focused == nullptr ||
       !std::isfinite(direction) || direction == 0.0F)
     return;
-  if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
-      !focused->text_lines.empty()) {
-    const size_t visible = text_area_visible_rows_internal(focused);
-    const size_t maximum = focused->text_lines.size() > visible
-        ? focused->text_lines.size() - visible : 0;
-    const size_t next = direction > 0.0F
-        ? std::min(maximum, focused->first_visible_line + visible)
-        : (visible > focused->first_visible_line
-               ? 0 : focused->first_visible_line - visible);
-    if (next != focused->first_visible_line) {
-      focused->first_visible_line = next;
-      mark_dirty(context);
-    }
-    return;
-  }
   for (auto* ancestor = focused; ancestor != nullptr;
        ancestor = ancestor->parent) {
     if (ancestor->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
-    const bool horizontal = ancestor->scroll_keyboard_navigation &&
-        (ancestor->horizontal_scroll_only || (!ancestor->vertical_scroll_only && shift));
+    const bool horizontal = ancestor->horizontal_scroll_only ||
+        (ancestor->scroll_keyboard_navigation && shift && !ancestor->vertical_scroll_only);
     const auto& viewport = ancestor->viewport_bounds;
     const float step = direction * std::max(1.0F,
         (horizontal ? viewport.width : viewport.height) * 0.9F);
+    const float before = horizontal ? ancestor->scroll_x : ancestor->scroll_y;
     scroll_area_by_internal(ancestor, horizontal ? step : 0.0F, horizontal ? 0.0F : step);
-    return;
+    if ((horizontal ? ancestor->scroll_x : ancestor->scroll_y) != before) return;
   }
 }
 

@@ -1,7 +1,97 @@
-#include "widgets_internal.hpp"
+#include "widget_text_field_internal.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <new>
+
+namespace plainroot::ui::widgets {
+namespace {
+
+bool masked_field(const plainroot_ui_widget* field) {
+  return field->field_mode == 2 && field->display_layout != nullptr;
+}
+
+float scroll_direction(const plainroot_ui_widget* field) {
+  return text_direction_internal(field) == PLAINROOT_UI_TEXT_RTL ? 1.0F : -1.0F;
+}
+
+float maximum_scroll(const plainroot_ui_widget* field, const TextFieldView& view) {
+  // Keep a caret-width of room at an overflowing line's far edge.
+  const float advance = std::abs(view.metrics.advance_x);
+  if (advance <= view.viewport.width) return 0.0F;
+  return advance - view.viewport.width + std::max(1.0F, field->owner->theme.focus_width);
+}
+
+}  // namespace
+
+TextFieldView text_field_view_internal(const plainroot_ui_widget* field) {
+  const float padding = spacing_token_internal(field->owner, PLAINROOT_UI_SPACE_4);
+  const float border = std::max(2.0F, field->owner->theme.focus_width);
+  const float left = std::max(border, styled_padding_internal(field, 0, padding));
+  const float right = std::max(border, styled_padding_internal(field, 2, padding));
+  const plainroot_ui_rect_v1 viewport{sizeof(viewport), field->bounds.x + left,
+      field->bounds.y + border, std::max(0.0F, field->bounds.width - left - right),
+      std::max(0.0F, field->bounds.height - 2.0F * border)};
+  const bool masked = masked_field(field);
+  const auto& metrics = masked ? field->display_metrics : field->text_metrics;
+  const float direction = scroll_direction(field);
+  const float leading = direction > 0.0F
+      ? viewport.x + viewport.width - std::abs(metrics.advance_x) : viewport.x;
+  return {viewport, masked ? field->display_layout : field->text_layout,
+          metrics, leading + direction * field->text_field_scroll_x};
+}
+
+size_t text_field_display_offset_internal(const plainroot_ui_widget* field, size_t source) {
+  source = std::min(source, field->text.size());
+  if (!masked_field(field)) return source;
+  size_t bullets = 0;
+  for (size_t i = 0; i < source; ++i)
+    if ((static_cast<unsigned char>(field->text[i]) & 0xc0U) != 0x80U) ++bullets;
+  return bullets * 3;
+}
+
+size_t text_field_source_offset_internal(const plainroot_ui_widget* field, size_t display) {
+  if (!masked_field(field)) return std::min(display, field->text.size());
+  size_t bullets = display / 3;
+  for (size_t i = 0; i < field->text.size(); ++i) {
+    if ((static_cast<unsigned char>(field->text[i]) & 0xc0U) == 0x80U) continue;
+    if (bullets == 0) return i;
+    --bullets;
+  }
+  return field->text.size();
+}
+
+float text_field_caret_x_internal(const plainroot_ui_widget* field, const TextFieldView& view) {
+  return view.origin_x + text_layout_cursor_x_internal(
+      view.layout, text_field_display_offset_internal(field, field->cursor),
+      text_field_display_offset_internal(field, field->text.size()), field->cursor_affinity);
+}
+
+void update_text_field_scroll_internal(plainroot_ui_widget* field) {
+  const auto view = text_field_view_internal(field);
+  const auto maximum = maximum_scroll(field, view);
+  if (field->owner->focused != field || maximum == 0.0F || view.viewport.width <= 0.0F) {
+    field->text_field_scroll_x = 0.0F;
+    return;
+  }
+  const float caret_width = std::max(1.0F, field->owner->theme.focus_width);
+  const float caret_x = text_field_caret_x_internal(field, view);
+  const float desired = std::clamp(caret_x, view.viewport.x,
+      view.viewport.x + std::max(0.0F, view.viewport.width - caret_width));
+  field->text_field_scroll_x = std::clamp(
+      field->text_field_scroll_x + (desired - caret_x) * scroll_direction(field),
+      0.0F, maximum);
+}
+
+void text_field_drag_scroll_internal(plainroot_ui_widget* field, float x) {
+  const auto view = text_field_view_internal(field);
+  const float edge = std::clamp(x, view.viewport.x, view.viewport.x + view.viewport.width);
+  field->text_field_scroll_x = std::clamp(
+      field->text_field_scroll_x + (edge - x) * scroll_direction(field),
+      0.0F, maximum_scroll(field, view));
+}
+
+}  // namespace plainroot::ui::widgets
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_text_field_set_submit_callback_v1(
     plainroot_ui_widget* widget, plainroot_ui_value_changed_fn submitted, void* user_data) {

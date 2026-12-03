@@ -91,6 +91,14 @@ void exercise_wrap(plainroot_ui_context* context, float width, float height) {
     check(plainroot_ui_context_handle_event_v1(context, &down) == PLAINROOT_UI_RESULT_OK &&
           plainroot_ui_context_handle_event_v1(context, &up) == PLAINROOT_UI_RESULT_OK, "deliver key");
   };
+  size_t page_anchor = 0;
+  size_t page_cursor = 0;
+  press(PLAINROOT_UI_KEY_PAGE_DOWN);
+  check(plainroot_ui_text_area_get_selection_v1(area, &page_anchor, &page_cursor) == PLAINROOT_UI_RESULT_OK &&
+        page_cursor > 0 && page_anchor == page_cursor, "Page Down advances the caret into the new page");
+  press(PLAINROOT_UI_KEY_PAGE_UP);
+  check(plainroot_ui_text_area_get_selection_v1(area, &page_anchor, &page_cursor) == PLAINROOT_UI_RESULT_OK &&
+        page_cursor == 0, "Page Up returns the caret to the first page");
   press(PLAINROOT_UI_KEY_END);
   size_t anchor = 0;
   size_t at_wrap = 0;

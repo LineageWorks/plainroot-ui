@@ -2,6 +2,7 @@
 #include "widget_rich_text_internal.hpp"
 #include "widget_custom_input_internal.hpp"
 #include "widget_text_area_internal.hpp"
+#include "widget_text_field_internal.hpp"
 #include "widget_tree_view_internal.hpp"
 
 #include <algorithm>
@@ -539,72 +540,17 @@ size_t next_character(const std::string& text, size_t position) {
   return position;
 }
 
-size_t cursor_in_line(const plainroot_ui_widget* field,
-                      plainroot_render_text_layout* layout, size_t line_start,
-                      size_t line_length, float x, uint32_t* affinity) {
-  if (layout == nullptr) return line_start;
-  const uint32_t horizontal_padding =
-      field->role == PLAINROOT_UI_WIDGET_TEXT_AREA ? PLAINROOT_UI_SPACE_2
-                                                : PLAINROOT_UI_SPACE_4;
-  const float left = plainroot::ui::widgets::styled_padding_internal(
-      field, 0, plainroot::ui::widgets::spacing_token_internal(
-                   field->owner, horizontal_padding));
-  const float right = plainroot::ui::widgets::styled_padding_internal(
-      field, 2, plainroot::ui::widgets::spacing_token_internal(
-                   field->owner, horizontal_padding));
-  plainroot_render_text_metrics_v1 metrics{};
-  metrics.struct_size = sizeof(metrics);
-  if (!plainroot_render_text_layout_metrics_v1(layout, &metrics))
-    return line_start;
-  const uint32_t direction =
-      plainroot::ui::widgets::text_direction_internal(field);
-  const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
-  const float origin = rtl
-      ? field->bounds.x + field->bounds.width - right - metrics.advance_x
-      : field->bounds.x + left;
-  plainroot_render_text_caret_stop_v1 stop{};
-  stop.struct_size = sizeof(stop);
-  if (!plainroot::ui::widgets::text_layout_caret_from_x_internal(
-          layout, line_length, x - origin, &stop))
-    return line_start;
-  if (affinity != nullptr) *affinity = stop.affinity;
-  return line_start + std::min<size_t>(stop.utf8_offset, line_length);
-}
-
 size_t cursor_from_x(const plainroot_ui_widget* field, float x,
                      uint32_t* affinity = nullptr) {
-  if (field->field_mode == 2 && field->display_layout != nullptr) {
-    const float left = plainroot::ui::widgets::styled_padding_internal(
-        field, 0, plainroot::ui::widgets::spacing_token_internal(
-                      field->owner, PLAINROOT_UI_SPACE_4));
-    const float right = plainroot::ui::widgets::styled_padding_internal(
-        field, 2, plainroot::ui::widgets::spacing_token_internal(
-                      field->owner, PLAINROOT_UI_SPACE_4));
-    const uint32_t direction =
-        plainroot::ui::widgets::text_direction_internal(field);
-    const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
-    const float origin = rtl
-        ? field->bounds.x + field->bounds.width - right -
-              field->display_metrics.advance_x
-        : field->bounds.x + left;
-    std::vector<size_t> byte_positions{0};
-    for (size_t index = 0; index < field->text.size();
-         index = next_character(field->text, index))
-      byte_positions.push_back(next_character(field->text, index));
-    if (byte_positions.size() <= 1) return 0;
-    const size_t masked_length = (byte_positions.size() - 1) * 3;
-    plainroot_render_text_caret_stop_v1 stop{};
-    stop.struct_size = sizeof(stop);
-    if (!plainroot::ui::widgets::text_layout_caret_from_x_internal(
-            field->display_layout, masked_length, x - origin, &stop))
-      return 0;
-    if (affinity != nullptr) *affinity = stop.affinity;
-    const size_t position = stop.utf8_offset;
-    const size_t character = std::min(position / 3, byte_positions.size() - 1);
-    return byte_positions[character];
-  }
-  return cursor_in_line(field, field->text_layout, 0, field->text.size(), x,
-                        affinity);
+  using namespace plainroot::ui::widgets;
+  const auto view = text_field_view_internal(field);
+  const auto length = text_field_display_offset_internal(field, field->text.size());
+  plainroot_render_text_caret_stop_v1 stop{};
+  stop.struct_size = sizeof(stop);
+  if (!text_layout_caret_from_x_internal(view.layout, length, x - view.origin_x, &stop))
+    return 0;
+  if (affinity != nullptr) *affinity = stop.affinity;
+  return text_field_source_offset_internal(field, stop.utf8_offset);
 }
 
 size_t cursor_from_xy(const plainroot_ui_widget* field, float x, float y,
@@ -963,6 +909,45 @@ bool submits_field(const plainroot_ui_widget* widget, const plainroot_ui_event_v
       event->key == PLAINROOT_UI_KEY_ENTER && event->modifiers == 0;
 }
 
+bool scroll_area_navigation_key(const plainroot_ui_widget* widget, uint32_t key) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_SCROLL_AREA ||
+      !widget->scroll_keyboard_navigation)
+    return false;
+  if (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END) return true;
+  if (key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT)
+    return !widget->vertical_scroll_only;
+  if (key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN)
+    return !widget->horizontal_scroll_only;
+  return false;
+}
+
+void scroll_area_navigate(plainroot_ui_widget* widget, uint32_t key) {
+  using namespace plainroot::ui::widgets;
+  const float step = spacing_token_internal(widget->owner, PLAINROOT_UI_SPACE_6);
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+  switch (key) {
+    case PLAINROOT_UI_KEY_LEFT:
+      scroll_area_by_internal(widget, rtl ? step : -step, 0.0F);
+      break;
+    case PLAINROOT_UI_KEY_RIGHT:
+      scroll_area_by_internal(widget, rtl ? -step : step, 0.0F);
+      break;
+    case PLAINROOT_UI_KEY_UP:
+    case PLAINROOT_UI_KEY_DOWN:
+      scroll_area_by_internal(widget, 0.0F, key == PLAINROOT_UI_KEY_UP ? -step : step);
+      break;
+    case PLAINROOT_UI_KEY_HOME:
+    case PLAINROOT_UI_KEY_END: {
+      const bool end = key == PLAINROOT_UI_KEY_END;
+      const bool horizontal = widget->content_bounds.height <= widget->viewport_bounds.height;
+      const float x = end ? widget->content_bounds.width : -widget->scroll_x;
+      const float y = end ? widget->content_bounds.height : -widget->scroll_y;
+      scroll_area_by_internal(widget, horizontal ? x : 0.0F, horizontal ? 0.0F : y);
+      break;
+    }
+  }
+}
+
 bool key_consumed_by_ui(const plainroot_ui_context* context,
                         const plainroot_ui_event_v1* event) {
   if (context == nullptr || event == nullptr)
@@ -973,7 +958,8 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
   if (event->type != PLAINROOT_UI_EVENT_KEY_DOWN) return false;
   const auto key = event->key;
   const auto* focused = context->focused;
-  if (submits_field(focused, event)) return true;
+  if (submits_field(focused, event) || scroll_area_navigation_key(focused, key))
+    return true;
   if (focused != nullptr && focused->navigation_drawer_item &&
       (key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
     return true;
@@ -1061,7 +1047,8 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
        focused->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
        focused->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION) &&
       (key == PLAINROOT_UI_KEY_UP || key == PLAINROOT_UI_KEY_DOWN ||
-       key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT))
+       key == PLAINROOT_UI_KEY_LEFT || key == PLAINROOT_UI_KEY_RIGHT ||
+       key == PLAINROOT_UI_KEY_HOME || key == PLAINROOT_UI_KEY_END))
     return true;
   if (focused != nullptr &&
       (focused->role == PLAINROOT_UI_WIDGET_SLIDER ||
@@ -1844,6 +1831,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           if (context->focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA)
             plainroot::ui::widgets::text_area_auto_scroll_internal(
                 context->focused, local.y);
+          else if (context->focused->role == PLAINROOT_UI_WIDGET_TEXT_FIELD)
+            plainroot::ui::widgets::text_field_drag_scroll_internal(
+                context->focused, local.x);
           if (context->text_drag_mode == 2) {
             extend_word_selection(
                 context->focused, local.x, local.y,
@@ -2075,16 +2065,25 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                 context, PLAINROOT_UI_MODAL_DISMISS_ESCAPE);
           if (context->snackbar_widget != nullptr)
             return plainroot_ui_context_dismiss_current_snackbar_v1(context);
-        } else if (event->key == PLAINROOT_UI_KEY_PAGE_UP &&
-                   context->focused != nullptr) {
-          plainroot::ui::widgets::scroll_area_page_internal(
-              context, context->focused, -1.0F,
-              (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
-        } else if (event->key == PLAINROOT_UI_KEY_PAGE_DOWN &&
-                   context->focused != nullptr) {
-          plainroot::ui::widgets::scroll_area_page_internal(
-              context, context->focused, 1.0F,
-              (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0);
+        } else if (focused != nullptr &&
+                   (event->key == PLAINROOT_UI_KEY_PAGE_UP ||
+                    event->key == PLAINROOT_UI_KEY_PAGE_DOWN)) {
+          const bool down = event->key == PLAINROOT_UI_KEY_PAGE_DOWN;
+          const bool shift = (event->modifiers & PLAINROOT_UI_MODIFIER_SHIFT) != 0;
+          if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
+            const size_t rows = plainroot::ui::widgets::text_area_visible_rows_internal(focused);
+            plainroot::ui::widgets::text_area_move_vertical_internal(focused, down, shift, rows);
+            const size_t maximum = focused->text_lines.size() > rows
+                ? focused->text_lines.size() - rows : 0;
+            const size_t first = std::min(maximum, focused->first_visible_line);
+            focused->first_visible_line = down
+                ? first + std::min(rows, maximum - first) : first - std::min(rows, first);
+            plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(focused);
+          } else {
+            plainroot::ui::widgets::scroll_area_page_internal(context, focused, down ? 1.0F : -1.0F, shift);
+          }
+        } else if (scroll_area_navigation_key(focused, event->key)) {
+          scroll_area_navigate(focused, event->key);
         } else if (focused != nullptr &&
                    focused->role == PLAINROOT_UI_WIDGET_SPLIT_PANE) {
           const bool horizontal = focused->axis == PLAINROOT_UI_AXIS_HORIZONTAL;

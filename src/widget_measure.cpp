@@ -432,11 +432,8 @@ plainroot_ui_natural_size natural_content_size_internal(
         chip && widget->checked && widget->chip_check_layout != nullptr ? 26.0F : 0.0F;
     const float chip_trailing =
         chip && widget->chip_type == PLAINROOT_UI_CHIP_INPUT ? 28.0F : 0.0F;
-    const float text_width = chip
+    const float text_width = field ? 0.0F : chip
         ? widget->text_metrics.advance_x + chip_leading + chip_trailing
-        : widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD
-        ? std::max(widget->text_metrics.advance_x,
-                   widget->placeholder_metrics.advance_x)
         : widget->text_metrics.advance_x +
               (widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON
                    ? plainroot::ui::widgets::spacing_token_internal(

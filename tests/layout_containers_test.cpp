@@ -178,14 +178,69 @@ bool check_keyboard_scroll(plainroot_ui_context* context) {
       plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) != PLAINROOT_UI_RESULT_OK ||
       !require(x == 0 && y > 0, "Page Down scrolls a focused area vertically"))
     return false;
+  const auto thumb_top = [&]() {
+    if (!layout(context, 0, 0, 200, 150)) return -1.0F;
+    const std::unique_ptr<plainroot_render_command_list_v2,
+        decltype(&plainroot_render_command_list_v2_destroy)>
+        commands(plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+    if (!commands || plainroot_ui_context_emit_v1(context, commands.get()) != PLAINROOT_UI_RESULT_OK)
+      return -1.0F;
+    for (size_t index = 0; index < plainroot_render_command_list_v2_count(commands.get()); ++index) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (plainroot_render_command_list_v2_get(commands.get(), index, &command) &&
+          command.base.type == PLAINROOT_RENDER_COMMAND_RECTANGLE &&
+          command.base.x > 180 && near(command.base.width, 8) &&
+          command.base.height > 20 && command.base.height < 100)
+        return command.base.y;
+    }
+    return -1.0F;
+  };
+  const float previous_thumb_top = thumb_top();
+  auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_DOWN);
+  uint8_t handling = PLAINROOT_UI_EVENT_UNHANDLED;
+  if (plainroot_ui_context_handle_event_v2(context, &down, &handling) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) != PLAINROOT_UI_RESULT_OK ||
+      !require(handling != PLAINROOT_UI_EVENT_UNHANDLED && previous_thumb_top >= 0 &&
+               thumb_top() > previous_thumb_top, "Down moves the rendered scrollbar thumb"))
+    return false;
+
   page.modifiers = PLAINROOT_UI_MODIFIER_SHIFT;
   const float previous_y = y;
+  const auto home = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_HOME);
   return plainroot_ui_context_handle_event_v1(context, &page) == PLAINROOT_UI_RESULT_OK &&
       plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) == PLAINROOT_UI_RESULT_OK &&
       require(x > 0 && y == previous_y, "Shift+Page Down scrolls across a two-axis area") &&
+      plainroot_ui_context_handle_event_v1(context, &home) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) == PLAINROOT_UI_RESULT_OK &&
+      require(x > 0 && y == 0, "Home resets the vertical thumb in a two-axis area") &&
       plainroot_ui_scroll_area_set_keyboard_navigation_v1(area, 0) == PLAINROOT_UI_RESULT_OK &&
       require(focus() == PLAINROOT_UI_RESULT_INVALID_ARGUMENT, "removes the explicit focus stop") &&
       layout(context, 0, 0, 200, 150);
+}
+
+bool check_rtl_scroll_focus(plainroot_ui_context* context) {
+  auto* area = plainroot_ui_scroll_area_create_v1(context, 180, 90, 0);
+  auto* row = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 12, 0);
+  auto* first = plainroot_ui_button_create_v1(context, "First", 5, 1, ignore_button_activation, nullptr);
+  auto* second = plainroot_ui_button_create_v1(context, "Second", 6, 1, ignore_button_activation, nullptr);
+  if (!add(row, first) || !add(row, second) || !add(area, row) ||
+      plainroot_ui_scroll_area_set_content_size_v1(area, 380, 75) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(context, area) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 200, 90) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(first, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS)
+          != PLAINROOT_UI_RESULT_OK)
+    return false;
+  const auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_TAB);
+  const auto up = event(PLAINROOT_UI_EVENT_KEY_UP, 0, 0, PLAINROOT_UI_KEY_TAB);
+  float x = 0.0F;
+  float y = 0.0F;
+  return plainroot_ui_context_handle_event_v1(context, &down) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_context_handle_event_v1(context, &up) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) == PLAINROOT_UI_RESULT_OK &&
+      layout(context, 0, 0, 200, 90) &&
+      require(x > 0 && bounds(second).x >= 0 && bounds(second).x + bounds(second).width <= 200,
+              "Tab reveals the next button to the left in RTL scroll areas");
 }
 
 bool check_toolbar(plainroot_ui_context* context, bool rtl) {
@@ -739,7 +794,8 @@ int main() {
       !check_centered_row(rtl_context.get(), true) ||
       !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
       !check_tree_viewport_width(ui, false) || !check_tree_viewport_width(rtl_context.get(), true) ||
-      !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui))
+      !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui) ||
+      !check_rtl_scroll_focus(rtl_context.get()))
     return 1;
 
   plainroot_render_command_list_v2* commands =

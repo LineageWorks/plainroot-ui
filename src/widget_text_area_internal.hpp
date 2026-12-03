@@ -58,7 +58,7 @@ plainroot_ui_result_v1 reflow_text_area_internal(plainroot_ui_widget* widget);
 void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
                                         bool extend_selection);
 void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
-                                      bool extend_selection);
+                                      bool extend_selection, size_t rows = 1);
 size_t text_area_previous_grapheme_internal(plainroot_ui_widget* widget);
 size_t text_area_next_grapheme_internal(plainroot_ui_widget* widget);
 void text_area_reset_preferred_x_internal(plainroot_ui_widget* widget);

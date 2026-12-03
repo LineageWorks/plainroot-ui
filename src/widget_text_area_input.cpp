@@ -253,14 +253,15 @@ void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
 }
 
 void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
-                                      bool extend_selection) {
+                                      bool extend_selection, size_t rows) {
   if (widget == nullptr || widget->text_lines.empty()) return;
   const size_t current_index = text_area_line_index_for_cursor_internal(widget, widget->cursor);
-  if ((down && current_index + 1 >= widget->text_lines.size()) ||
-      (!down && current_index == 0))
-    return;
+  const size_t last_index = widget->text_lines.size() - 1;
+  const size_t target_index = down
+      ? current_index + std::min(rows, last_index - current_index)
+      : current_index - std::min(rows, current_index);
+  if (target_index == current_index) return;
   auto& current = widget->text_lines[current_index];
-  const size_t target_index = down ? current_index + 1 : current_index - 1;
   auto& target = widget->text_lines[target_index];
   plainroot_render_text_caret_stop_v1 current_stop{};
   current_stop.struct_size = sizeof(current_stop);

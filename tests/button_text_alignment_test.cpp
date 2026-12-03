@@ -10,7 +10,7 @@ void unused_action(void*, plainroot_ui_widget*) {}
 
 bool read_button_text(plainroot_ui_context* context,
                       plainroot_render_command_list_v2* commands,
-                      float* x, float* width) {
+                      float* x, float* width, plainroot_ui_rect_v1* clip = nullptr) {
   if (!require(commands != nullptr && x != nullptr && width != nullptr,
                "has render output storage"))
     return false;
@@ -35,6 +35,10 @@ bool read_button_text(plainroot_ui_context* context,
       return false;
     *x = command.base.x;
     *width = metrics.advance_x;
+    if (clip != nullptr) {
+      *clip = {sizeof(*clip), command.base.clip_x, command.base.clip_y,
+               command.base.clip_width, command.base.clip_height};
+    }
     return true;
   }
   require(false, "finds emitted button text layout");
@@ -111,6 +115,15 @@ bool check_direction(uint32_t direction) {
   ok = ok && read_button_text(ui, commands, &end_x, &end_width) &&
       require(rtl ? end_x < center_x : end_x > center_x,
               "END aligns to the logical trailing edge");
+
+  plainroot_ui_rect_v1 clip{};
+  ok = ok && layout(ui, 0, 0, 60, 48) &&
+      read_button_text(ui, commands, &end_x, &end_width, &clip);
+  const auto narrow = bounds(button);
+  ok = ok && require(clip.width > 0 && clip.width < end_width &&
+                     clip.x >= narrow.x && clip.x + clip.width <= narrow.x + narrow.width &&
+                     clip.y >= narrow.y && clip.y + clip.height <= narrow.y + narrow.height,
+                     "an oversized button label is clipped inside the button");
 
   plainroot_render_command_list_v2_destroy(commands);
   return ok;

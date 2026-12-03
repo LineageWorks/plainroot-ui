@@ -871,9 +871,11 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_vertical_scroll_area_create_v
 PLAINROOT_UI_API plainroot_ui_widget *
 plainroot_ui_horizontal_scroll_area_create_v1(
     plainroot_ui_context *context, float viewport_width, float flex_weight);
-/* Opt in to keyboard focus when the area overflows. Page Up/Down move along
- * its primary scroll axis. On two-axis areas, Shift+Page Up/Down move
- * horizontally. Enabled must be zero or one. */
+/* Opt in to keyboard focus when the area overflows. Arrow keys scroll on
+ * their respective axes. Home/End jump to the start/end of the vertical
+ * range, or the horizontal range if there is no vertical overflow.
+ * Page Up/Down move along the primary scroll axis. On two-axis areas,
+ * Shift+Page Up/Down move horizontally. Enabled must be zero or one. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_keyboard_navigation_v1(
     plainroot_ui_widget *scroll_area, uint32_t enabled);
@@ -1163,8 +1165,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_group_get_value_v1(
     const plainroot_ui_widget *group, int32_t *value, uint32_t *has_value);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_group_set_value_v1(
     plainroot_ui_widget *group, int32_t value);
-/* Text is UTF-8. max_bytes == 0 means unlimited. The value getter returns a
- * borrowed pointer valid until the next edit or widget destruction. */
+/* Single-line UTF-8 field. The viewport follows the caret horizontally when
+ * text exceeds the assigned width. max_bytes == 0 means unlimited. The value
+ * getter returns a borrowed pointer valid until the next edit or widget
+ * destruction. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_text_field_create_v1(
     plainroot_ui_context *context, const char *initial_utf8,
     uint32_t initial_length, const char *placeholder_utf8,

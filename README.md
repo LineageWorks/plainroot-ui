@@ -213,8 +213,12 @@ least a two-logical-unit stroke. Focus order skips disabled, hidden, destroyed,
 and zero-size controls. Shift+Tab moves backward. Composite radio, list, and
 button groups use one Tab stop, with arrow keys for choices and Home/End for
 the first or last enabled choice. Ctrl+Left/Right move by word in text fields
-and text areas; Ctrl+Home/End move to document boundaries. Shift extends the
+and text areas; Ctrl+Home/End move to document boundaries. Single-line fields
+clip their contents and scroll horizontally to follow the caret. In text
+areas, Page Up/Down moves both the caret and viewport. Shift extends the
 selection. Tab always advances focus and is not inserted into a text area.
+In a scroll area with keyboard navigation enabled, arrows scroll and
+Home/End move to the ends of the primary scroll range.
 
 ### Spacing and theme contract
 

@@ -2,6 +2,7 @@
 #include "responsive_breakpoints.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_text_area_internal.hpp"
+#include "widget_text_field_internal.hpp"
 
 #include "geometry.hpp"
 
@@ -1289,6 +1290,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     }
     for (const auto& [widget, rect] : staged) widget->bounds = rect;
     for (const auto& [widget, rect] : staged) {
+      if (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD)
+        plainroot::ui::widgets::update_text_field_scroll_internal(widget);
       if (widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA) continue;
       const auto result = plainroot::ui::widgets::reflow_text_area_internal(widget);
       if (result != PLAINROOT_UI_RESULT_OK) return result;

@@ -44,7 +44,7 @@ plainroot_ui_result_v1 ensure_text_area_line_number_layouts_internal(
   if (widget->text_lines.empty()) return PLAINROOT_UI_RESULT_OK;
 
   try {
-    const auto digit_count = decimal_digits(widget->text_lines.size());
+    const auto digit_count = decimal_digits(widget->text_lines.back().logical_number);
     if (widget->line_number_measure_layout == nullptr ||
         widget->line_number_measure_digits != digit_count) {
       plainroot_render_text_layout* layout = nullptr;
@@ -64,7 +64,7 @@ plainroot_ui_result_v1 ensure_text_area_line_number_layouts_internal(
     const size_t first = std::min(widget->first_visible_line,
                                   widget->text_lines.size() - 1);
     const size_t count = std::min<size_t>(
-        std::max<size_t>(1, widget->visible_lines),
+        text_area_visible_rows_internal(widget),
         widget->text_lines.size() - first);
     bool cache_matches = widget->line_number_layouts.size() == count;
     for (size_t row = 0; cache_matches && row < count; ++row)
@@ -77,7 +77,12 @@ plainroot_ui_result_v1 ensure_text_area_line_number_layouts_internal(
       plainroot_ui_line_number_layout line{};
       line.line_index = first + row;
       line.metrics.struct_size = sizeof(line.metrics);
-      const std::string text = std::to_string(line.line_index + 1);
+      const auto& visual_line = widget->text_lines[line.line_index];
+      if (visual_line.continuation) {
+        layouts.push_back(line);
+        continue;
+      }
+      const std::string text = std::to_string(visual_line.logical_number);
       const auto result = make_text_layout(
           widget->owner, text, widget->owner->text_context, &line.layout,
           &line.metrics, PLAINROOT_UI_TEXT_LTR);
@@ -104,7 +109,7 @@ float text_area_line_number_gutter_width_internal(
   if (widget == nullptr || !widget->text_area_line_numbers ||
       widget->text_lines.empty())
     return 0.0F;
-  const auto digits = decimal_digits(widget->text_lines.size());
+  const auto digits = decimal_digits(widget->text_lines.back().logical_number);
   float number_width = 0.0F;
   if (widget->line_number_measure_layout != nullptr &&
       widget->line_number_measure_digits == digits) {

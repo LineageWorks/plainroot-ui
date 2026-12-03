@@ -1,5 +1,6 @@
 #include "test_support.hpp"
 
+#include <plainroot/ui/accessibility.h>
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -15,6 +16,8 @@ using Geometry = std::tuple<uint32_t, uint32_t, float, float, float>;
 struct Paint {
   std::vector<Geometry> glyphs;
   std::vector<Color> colors;
+  std::vector<float> baselines;
+  bool all_text_clipped = true;
 };
 
 void check(bool condition, const char* message) {
@@ -34,6 +37,10 @@ Paint emit(plainroot_ui_context* context) {
     command.base.struct_size = sizeof(command.base);
     check(plainroot_render_command_list_v2_get(commands.get(), index, &command), "read paint command");
     const auto& color = command.base.color;
+    if (command.layout != nullptr) {
+      paint.baselines.push_back(command.base.y);
+      paint.all_text_clipped &= command.base.clip_width > 0.0F;
+    }
     for (size_t i = 0; i < plainroot_render_text_layout_glyph_count(command.layout); ++i) {
       plainroot_render_text_glyph_v1 glyph{};
       glyph.struct_size = sizeof(glyph);
@@ -44,6 +51,61 @@ Paint emit(plainroot_ui_context* context) {
     }
   }
   return paint;
+}
+
+void exercise_wrap(plainroot_ui_context* context, float width, float height) {
+  const std::string input =
+      "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu "
+      "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmn"
+      "\nعربي עברית é and another line";
+  unsigned changes = 0;
+  auto* area = plainroot_ui_text_area_create_v1(context, input.data(), input.size(),
+      nullptr, 0, 4096, 40, 1.0F,
+      [](void* data, plainroot_ui_widget*) { ++*static_cast<unsigned*>(data); }, &changes);
+  auto* root = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  check(ui_test::add(root, area) && plainroot_ui_context_set_root_v1(context, root) == PLAINROOT_UI_RESULT_OK &&
+        plainroot_ui_text_area_set_selection_v1(area, 0, 0) == PLAINROOT_UI_RESULT_OK &&
+        ui_test::layout(context, 0, 0, width, height), "lay out unmodified text");
+  const auto normal = emit(context);
+  if (width == 390) check(normal.baselines.size() > 2, "resize wraps without a custom column");
+  check(plainroot_ui_text_area_set_wrap_column_v1(area, 12) == PLAINROOT_UI_RESULT_OK &&
+        ui_test::layout(context, 0, 0, width, height), "apply a narrower soft-wrap margin");
+  const auto narrow = emit(context);
+  check(normal.all_text_clipped && narrow.all_text_clipped, "text drawing is clipped to the editor");
+  check(narrow.baselines.size() > normal.baselines.size(), "margin makes additional visual rows");
+  const char* data = nullptr;
+  uint32_t bytes = 0;
+  check(plainroot_ui_text_field_get_text_v1(area, &data, &bytes) == PLAINROOT_UI_RESULT_OK &&
+        std::string_view(data, bytes) == input && changes == 0, "reflow preserves bytes and edit notifications");
+  check(plainroot_ui_text_area_set_line_numbers_v1(area, 1) == PLAINROOT_UI_RESULT_OK &&
+        ui_test::layout(context, 0, 0, width, height), "line numbers work with wrapped continuations");
+  const auto numbered = emit(context);
+  check(numbered.glyphs.size() == narrow.glyphs.size() + 2,
+        "line numbers count original newlines and skip wrapped continuations");
+  check(plainroot_ui_widget_accessibility_perform_action_v1(
+            area, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) == PLAINROOT_UI_RESULT_OK,
+        "focus the wrapped text");
+  const auto press = [&](uint32_t key) {
+    auto down = ui_test::event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
+    auto up = ui_test::event(PLAINROOT_UI_EVENT_KEY_UP, 0, 0, key);
+    check(plainroot_ui_context_handle_event_v1(context, &down) == PLAINROOT_UI_RESULT_OK &&
+          plainroot_ui_context_handle_event_v1(context, &up) == PLAINROOT_UI_RESULT_OK, "deliver key");
+  };
+  press(PLAINROOT_UI_KEY_END);
+  size_t anchor = 0;
+  size_t at_wrap = 0;
+  check(plainroot_ui_text_area_get_selection_v1(area, &anchor, &at_wrap) == PLAINROOT_UI_RESULT_OK &&
+        at_wrap > 0 && at_wrap < input.find('\n') && input[at_wrap - 1] == ' ',
+        "End stops at a word boundary on the visual row");
+  press(PLAINROOT_UI_KEY_DELETE);
+  auto expected = input;
+  expected.erase(at_wrap, 1);
+  check(plainroot_ui_text_field_get_text_v1(area, &data, &bytes) == PLAINROOT_UI_RESULT_OK &&
+        std::string_view(data, bytes) == expected, "Delete crosses a soft wrap without a synthetic newline");
+  press(PLAINROOT_UI_KEY_ENTER);
+  expected.insert(at_wrap, 1, '\n');
+  check(plainroot_ui_text_field_get_text_v1(area, &data, &bytes) == PLAINROOT_UI_RESULT_OK &&
+        std::string_view(data, bytes) == expected, "Enter is an explicit newline edit");
 }
 
 Color color(plainroot_ui_context* context, uint32_t role) {
@@ -109,6 +171,10 @@ int main() {
       ui_test::Context context;
       check(static_cast<bool>(context), "initialize the test UI");
       exercise(context.get(), width, height);
+      exercise_wrap(context.get(), width, height);
+      ui_test::Context rtl(PLAINROOT_UI_TEXT_RTL);
+      check(static_cast<bool>(rtl), "initialize the RTL test UI");
+      exercise_wrap(rtl.get(), width, height);
     }
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

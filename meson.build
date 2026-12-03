@@ -1,7 +1,7 @@
 project(
   'plainroot-ui',
   ['c', 'cpp'],
-  version: '0.37.2',
+  version: '0.38.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -181,7 +181,7 @@ text_area_color_test = executable(
   include_directories: [include_directories('include'), test_support],
   build_by_default: get_option('build_tests'),
 )
-test('UI text area paints semantic source byte ranges', text_area_color_test)
+test('UI text area paints source ranges and wraps visual lines', text_area_color_test)
 
 text_area_paragraph_summary_test = executable(
   'plainroot-ui-text-area-paragraph-summary-test',

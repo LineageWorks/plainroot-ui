@@ -61,8 +61,10 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
       widget->owner->visual_paragraph_worker != nullptr)
     widget->owner->visual_paragraph_worker->cancel_widget(
         widget->accessibility_id);
-  if (force_rebuild)
+  if (force_rebuild) {
     reset_text_area_line_number_layouts_internal(widget);
+    widget->text_area_column_advance = 0;
+  }
   std::vector<plainroot_ui_text_line> rebuilt_lines;
   try {
     size_t reused_prefix = 0;
@@ -83,14 +85,14 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
       old_suffix_start = widget->text.size() - suffix;
       new_suffix_start = owned_text.size() - suffix;
 
-      while (reused_prefix < widget->text_lines.size()) {
-        const auto& line = widget->text_lines[reused_prefix];
+      for (size_t index = 0; index < widget->text_lines.size(); ++index) {
+        const auto& line = widget->text_lines[index];
         if (line.layout == nullptr || line.start > widget->text.size() ||
             line.length >= widget->text.size() - line.start)
           break;
         const size_t newline = line.start + line.length;
-        if (widget->text[newline] != '\n' || newline + 1 > prefix) break;
-        ++reused_prefix;
+        if (newline + 1 > prefix) break;
+        if (widget->text[newline] == '\n') reused_prefix = index + 1;
       }
 
       const auto first_candidate = std::lower_bound(
@@ -104,7 +106,7 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
                first_candidate - widget->text_lines.begin());
            index < widget->text_lines.size(); ++index) {
         const auto& line = widget->text_lines[index];
-        if (line.layout == nullptr || line.start < old_suffix_start ||
+        if (line.layout == nullptr || line.continuation || line.start < old_suffix_start ||
             line.start > widget->text.size())
           continue;
         const size_t mapped_start =
@@ -154,8 +156,10 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
     const bool profile_text_area =
         owned_text.size() >= 1024 && text_area_profile_enabled();
     const auto append_started = std::chrono::steady_clock::now();
-    const auto layout_result = append_text_area_line_layouts(
+    auto layout_result = append_text_area_line_layouts(
         widget, owned_text, line_ranges, rebuilt_lines);
+    if (layout_result == PLAINROOT_UI_RESULT_OK)
+      layout_result = wrap_text_area_lines(widget, owned_text, rebuilt_lines);
     if (profile_text_area) {
       const double append_ms = std::chrono::duration<double, std::milli>(
           std::chrono::steady_clock::now() - append_started).count();
@@ -192,6 +196,16 @@ plainroot_ui_result_v1 set_text_area_owned_internal(
       retain_line(old_index, mapped_start);
     }
 
+    size_t logical_number = 0;
+    for (auto& line : next_lines) {
+      line.continuation = line.start > 0 && owned_text[line.start - 1] != '\n';
+      const size_t end = line.start + line.length;
+      line.soft_end = end < owned_text.size() && owned_text[end] != '\n';
+      if (!line.continuation) ++logical_number;
+      line.logical_number = logical_number;
+    }
+    if (widget->text_area_line_numbers)
+      reset_text_area_line_number_layouts_internal(widget);
     destroy_lines(widget->text_lines);
     if (!widget->text_area_color_ranges.empty() && widget->text != owned_text)
       widget->text_area_color_ranges.clear();
@@ -651,23 +665,9 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
   }
 }
 
-void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
-  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
-      widget->text_lines.empty()) {
-    if (widget != nullptr) widget->first_visible_line = 0;
-    return;
-  }
-  size_t cursor_line = widget->text_lines.size() - 1;
-  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
-    const auto& line = widget->text_lines[index];
-    if (widget->cursor <= line.start + line.length ||
-        index + 1 == widget->text_lines.size()) {
-      cursor_line = index;
-      break;
-    }
-  }
+size_t text_area_visible_rows_internal(const plainroot_ui_widget* widget) {
   size_t visible = std::max<size_t>(1, widget->visible_lines);
-  if (widget->bounds.height > 0.0F) {
+  if (!widget->text_lines.empty() && widget->bounds.height > 0.0F) {
     const auto* context = widget->owner;
     const float inset_top = styled_padding_internal(
         widget, 1, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
@@ -686,6 +686,61 @@ void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
         1, static_cast<size_t>(std::floor(content_height / line_height)));
     visible = std::min(visible, physically_visible);
   }
+  return visible;
+}
+
+plainroot_ui_result_v1 reflow_text_area_internal(plainroot_ui_widget* widget) {
+  if (widget->bounds.width <= 0 || widget->bounds.height <= 0 ||
+      widget->text_lines.empty()) return PLAINROOT_UI_RESULT_OK;
+  const auto* context = widget->owner;
+  const auto result = ensure_text_area_line_number_layouts_internal(widget);
+  if (result != PLAINROOT_UI_RESULT_OK) return result;
+  if (widget->text_area_wrap_column && widget->text_area_column_advance <= 0.0F) {
+    plainroot_render_text_layout* layout = nullptr;
+    plainroot_render_text_metrics_v1 metrics{};
+    const auto measured = make_text_layout(
+        widget->owner, "0", context->text_context, &layout, &metrics, PLAINROOT_UI_TEXT_LTR);
+    plainroot_render_text_layout_destroy(layout);
+    if (measured != PLAINROOT_UI_RESULT_OK) return measured;
+    widget->text_area_column_advance = metrics.advance_x;
+  }
+  const float pad = spacing_token_internal(context, PLAINROOT_UI_SPACE_2);
+  // Reserve the scrollbar and focus border so neither changes line breaks.
+  const float outline = std::max(2.0F, context->theme.focus_width);
+  const float available = std::max(1.0F, widget->bounds.width - 2.0F * outline -
+      styled_padding_internal(widget, 0, pad) - styled_padding_internal(widget, 2, pad) -
+      text_area_line_number_gutter_width_internal(widget) - kTextAreaScrollBarGutter);
+  const float column = widget->text_area_wrap_column * widget->text_area_column_advance;
+  const float width = column > 0.0F ? std::min(column, available) : available;
+  if (width == widget->text_area_wrap_width) return PLAINROOT_UI_RESULT_OK;
+  const auto previous_first = std::min(widget->first_visible_line, widget->text_lines.size() - 1);
+  const auto first_byte = widget->text_lines[previous_first].start;
+  const auto advance = widget->text_area_column_advance;
+  const auto old_width = std::exchange(widget->text_area_wrap_width, width);
+  const auto reflow = set_text_area_internal(widget, widget->text, true);
+  widget->text_area_column_advance = advance;
+  if (reflow != PLAINROOT_UI_RESULT_OK) {
+    widget->text_area_wrap_width = old_width;
+    return reflow;
+  }
+  widget->first_visible_line = text_area_line_index_for_cursor_internal(widget, first_byte);
+  const size_t visible = text_area_visible_rows_internal(widget);
+  const auto total = widget->text_lines.size();
+  widget->first_visible_line = std::min(
+      widget->first_visible_line, total > visible ? total - visible : 0);
+  if (context->focused == widget) ensure_text_area_cursor_visible_internal(widget);
+  text_area_reset_preferred_x_internal(widget);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+void ensure_text_area_cursor_visible_internal(plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      widget->text_lines.empty()) {
+    if (widget != nullptr) widget->first_visible_line = 0;
+    return;
+  }
+  const auto cursor_line = text_area_line_index_for_cursor_internal(widget, widget->cursor);
+  const auto visible = text_area_visible_rows_internal(widget);
   const size_t previous_first = widget->first_visible_line;
   if (cursor_line < widget->first_visible_line)
     widget->first_visible_line = cursor_line;

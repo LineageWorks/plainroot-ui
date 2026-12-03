@@ -26,6 +26,9 @@ using plainroot_ui_layout_stage =
 struct plainroot_ui_text_line {
   size_t start = 0;
   size_t length = 0;
+  size_t logical_number = 1;
+  bool continuation = false;
+  bool soft_end = false;
   uint32_t direction = PLAINROOT_UI_TEXT_LTR;
   std::string display_text;
   std::vector<size_t> source_to_display;
@@ -375,6 +378,9 @@ struct plainroot_ui_widget {
   plainroot_render_text_metrics_v1 line_number_measure_metrics{};
   uint32_t line_number_measure_digits = 0;
   bool text_area_line_numbers = false;
+  uint32_t text_area_wrap_column = 0;
+  float text_area_wrap_width = 0.0F;
+  float text_area_column_advance = 0.0F;
   bool async_paragraph_analysis = false;
   uint32_t visible_lines = 1;
   size_t first_visible_line = 0;

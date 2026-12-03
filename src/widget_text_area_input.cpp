@@ -12,7 +12,6 @@ float line_origin_x(const plainroot_ui_widget* widget,
                     const plainroot_ui_text_line& line) {
   const auto* context = widget->owner;
   const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
-  const bool has_scrollbar = text_area_thumb_height_internal(widget) > 0.0F;
   const float outline = context != nullptr && context->focused == widget
                             ? std::max(2.0F, context->theme.focus_width)
                             : 0.0F;
@@ -22,9 +21,10 @@ float line_origin_x(const plainroot_ui_widget* widget,
   const float left =
       styled_padding_internal(
           widget, 0, spacing_token_internal(context, PLAINROOT_UI_SPACE_2)) +
-      (rtl && has_scrollbar ? kTextAreaScrollBarGutter : 0.0F);
+      (rtl ? kTextAreaScrollBarGutter : 0.0F);
   const float right = styled_padding_internal(
-      widget, 2, spacing_token_internal(context, PLAINROOT_UI_SPACE_2));
+      widget, 2, spacing_token_internal(context, PLAINROOT_UI_SPACE_2)) +
+      (rtl ? 0.0F : kTextAreaScrollBarGutter);
   const float line_number_gutter =
       text_area_line_number_gutter_width_internal(widget);
   const float content_left = left + (rtl ? 0.0F : line_number_gutter);
@@ -54,14 +54,26 @@ bool exact_stop_index(const plainroot_ui_text_line& line, size_t offset,
   return true;
 }
 
-size_t line_index_for_cursor(const plainroot_ui_widget* widget, size_t cursor) {
-  for (size_t index = 0; index < widget->text_lines.size(); ++index) {
-    const auto& line = widget->text_lines[index];
-    if (cursor <= line.start + line.length ||
-        index + 1 == widget->text_lines.size())
-      return index;
-  }
-  return widget->text_lines.empty() ? 0 : widget->text_lines.size() - 1;
+size_t line_index_for_cursor(const plainroot_ui_widget* widget, size_t cursor,
+                             uint32_t affinity) {
+  const auto& lines = widget->text_lines;
+  const auto after = std::upper_bound(lines.begin(), lines.end(), cursor,
+      [](size_t offset, const auto& line) { return offset < line.start; });
+  if (after == lines.begin()) return 0;
+  size_t index = static_cast<size_t>(after - lines.begin() - 1);
+  if (lines[index].continuation && cursor == lines[index].start &&
+      affinity == PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING)
+    --index;
+  return index;
+}
+
+uint32_t row_affinity(const plainroot_ui_text_line& line, size_t offset,
+                      uint32_t affinity) {
+  if (offset == 0 && line.continuation)
+    return PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING;
+  if (offset == line.length && line.soft_end)
+    return PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING;
+  return affinity;
 }
 
 bool set_cursor_from_x(plainroot_ui_text_line* line, float x,
@@ -77,7 +89,7 @@ bool set_cursor_from_x(plainroot_ui_text_line* line, float x,
   *local_offset = std::min(
       text_line_display_to_source_internal(*line, display_offset),
       line->length);
-  *affinity = stop.affinity;
+  *affinity = row_affinity(*line, *local_offset, stop.affinity);
   return true;
 }
 
@@ -112,7 +124,7 @@ size_t text_area_cursor_from_xy_internal(plainroot_ui_widget* widget, float x,
                          first.metrics.line_gap);
   const float relative_y = std::max(0.0F, y - widget->bounds.y - pad_top);
   const size_t row = std::min(static_cast<size_t>(relative_y / line_height),
-                              std::max<size_t>(1, widget->visible_lines) - 1);
+                              text_area_visible_rows_internal(widget) - 1);
   const size_t line_index =
       std::min(widget->first_visible_line + row, widget->text_lines.size() - 1);
   auto& line = widget->text_lines[line_index];
@@ -137,7 +149,7 @@ size_t text_area_line_at_y_internal(const plainroot_ui_widget* widget,
                          first.metrics.line_gap);
   const float relative_y = std::max(0.0F, y - widget->bounds.y - pad);
   const size_t row = std::min(static_cast<size_t>(relative_y / line_height),
-                              std::max<size_t>(1, widget->visible_lines) - 1);
+                              text_area_visible_rows_internal(widget) - 1);
   return std::min(widget->first_visible_line + row,
                   widget->text_lines.size() - 1);
 }
@@ -152,7 +164,7 @@ void text_area_auto_scroll_internal(plainroot_ui_widget* widget, float y) {
   if (y < widget->bounds.y + pad_top && widget->first_visible_line > 0) {
     --widget->first_visible_line;
   } else if (y > widget->bounds.y + widget->bounds.height - pad_bottom &&
-             widget->first_visible_line + widget->visible_lines <
+             widget->first_visible_line + text_area_visible_rows_internal(widget) <
                  widget->text_lines.size()) {
     ++widget->first_visible_line;
   }
@@ -170,19 +182,19 @@ void text_area_line_bounds_internal(const plainroot_ui_widget* widget,
   const auto& line = widget->text_lines[line_index];
   *begin = line.start;
   *end = line.start + line.length;
-  if (line_index + 1 < widget->text_lines.size()) ++*end;
+  if (*end < widget->text.size() && widget->text[*end] == '\n') ++*end;
 }
 
 size_t text_area_line_index_for_cursor_internal(
     const plainroot_ui_widget* widget, size_t cursor) {
   if (widget == nullptr || widget->text_lines.empty()) return 0;
-  return line_index_for_cursor(widget, cursor);
+  return line_index_for_cursor(widget, cursor, widget->cursor_affinity);
 }
 
 void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
                                         bool extend_selection) {
   if (widget == nullptr || widget->text_lines.empty()) return;
-  const size_t line_index = line_index_for_cursor(widget, widget->cursor);
+  const size_t line_index = text_area_line_index_for_cursor_internal(widget, widget->cursor);
   auto& line = widget->text_lines[line_index];
   const bool rtl = line.direction == PLAINROOT_UI_TEXT_RTL;
   if (!extend_selection && widget->cursor != widget->selection_anchor) {
@@ -212,7 +224,7 @@ void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
     visual_index = right ? visual_index + 1 : visual_index - 1;
     const auto& stop = stops[visual_index];
     widget->cursor = line.start + stop.utf8_offset;
-    widget->cursor_affinity = stop.affinity;
+    widget->cursor_affinity = row_affinity(line, stop.utf8_offset, stop.affinity);
   } else {
     const bool logical_forward = right != rtl;
     const size_t target_index =
@@ -231,7 +243,7 @@ void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
                                        &stop))
       return;
     widget->cursor = target.start + stop.utf8_offset;
-    widget->cursor_affinity = stop.affinity;
+    widget->cursor_affinity = row_affinity(target, stop.utf8_offset, stop.affinity);
   }
   if (!extend_selection) {
     widget->selection_anchor = widget->cursor;
@@ -243,7 +255,7 @@ void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
 void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
                                       bool extend_selection) {
   if (widget == nullptr || widget->text_lines.empty()) return;
-  const size_t current_index = line_index_for_cursor(widget, widget->cursor);
+  const size_t current_index = text_area_line_index_for_cursor_internal(widget, widget->cursor);
   if ((down && current_index + 1 >= widget->text_lines.size()) ||
       (!down && current_index == 0))
     return;
@@ -277,7 +289,8 @@ void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
 
 size_t text_area_previous_grapheme_internal(plainroot_ui_widget* widget) {
   if (widget == nullptr || widget->text_lines.empty()) return 0;
-  const size_t line_index = line_index_for_cursor(widget, widget->cursor);
+  const size_t line_index = line_index_for_cursor(
+      widget, widget->cursor, PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING);
   auto& line = widget->text_lines[line_index];
   if (!ensure_text_line_caret_map_internal(&line)) return widget->cursor;
   const size_t local = widget->cursor <= line.start
@@ -300,7 +313,8 @@ size_t text_area_previous_grapheme_internal(plainroot_ui_widget* widget) {
 
 size_t text_area_next_grapheme_internal(plainroot_ui_widget* widget) {
   if (widget == nullptr || widget->text_lines.empty()) return 0;
-  const size_t line_index = line_index_for_cursor(widget, widget->cursor);
+  const size_t line_index = line_index_for_cursor(
+      widget, widget->cursor, PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING);
   auto& line = widget->text_lines[line_index];
   if (!ensure_text_line_caret_map_internal(&line)) return widget->cursor;
   const size_t local = widget->cursor <= line.start
@@ -323,6 +337,19 @@ size_t text_area_next_grapheme_internal(plainroot_ui_widget* widget) {
 
 void text_area_reset_preferred_x_internal(plainroot_ui_widget* widget) {
   if (widget != nullptr) widget->text_area_preferred_caret_x_valid = false;
+}
+
+bool text_area_scroll_rows_internal(plainroot_ui_widget* widget, int32_t rows) {
+  const auto visible = text_area_visible_rows_internal(widget);
+  const auto total = widget->text_lines.size();
+  const auto maximum = total > visible ? total - visible : 0;
+  const auto next = static_cast<size_t>(std::clamp(
+      static_cast<int64_t>(widget->first_visible_line) + rows,
+      int64_t{0}, static_cast<int64_t>(maximum)));
+  if (next == widget->first_visible_line) return false;
+  widget->first_visible_line = next;
+  mark_dirty(widget->owner);
+  return true;
 }
 
 }  // namespace plainroot::ui::widgets

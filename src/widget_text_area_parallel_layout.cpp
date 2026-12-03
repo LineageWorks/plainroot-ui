@@ -2,6 +2,8 @@
 #include "widget_text_area_visual_paragraph_cache.hpp"
 
 #include <plainroot/ui/widgets.h>
+#include <unicode/ubrk.h>
+#include <unicode/utext.h>
 
 #include <algorithm>
 #include <atomic>
@@ -35,7 +37,8 @@ static_assert(std::is_nothrow_move_constructible_v<plainroot_ui_text_line>);
 
 plainroot_ui_result_v1 append_line_layout(
     plainroot_ui_widget* widget, const std::string& text, size_t start,
-    size_t length, plainroot_ui_text_line* output) {
+    size_t length, plainroot_ui_text_line* output,
+    const plainroot_ui_text_line* wrapped_paragraph = nullptr) {
   using Clock = std::chrono::steady_clock;
   const bool profile = length >= 1024 && text_area_profile_enabled();
   const auto line_started = profile ? Clock::now() : Clock::time_point{};
@@ -97,21 +100,24 @@ plainroot_ui_result_v1 append_line_layout(
   }
   plainroot_ui_text_area_paragraph_summary_data* paragraph_summary =
       nullptr;
+  const size_t paragraph_start = wrapped_paragraph ? wrapped_paragraph->start : start;
+  const size_t wrap_offset = start - paragraph_start;
   const auto summary = std::lower_bound(
       widget->text_area_paragraph_summaries.begin(),
-      widget->text_area_paragraph_summaries.end(), start,
+      widget->text_area_paragraph_summaries.end(), paragraph_start,
       [](const plainroot_ui_text_area_paragraph_summary_data& candidate,
          size_t line_start) {
         return candidate.summary.line_start_utf8_byte < line_start;
       });
   if (summary != widget->text_area_paragraph_summaries.end() &&
-      summary->summary.line_start_utf8_byte == start)
+      summary->summary.line_start_utf8_byte == paragraph_start)
     paragraph_summary = &*summary;
   const plainroot_render_text_ascii_summary_v1* ascii_summary = nullptr;
   plainroot_render_text_uniform_paragraph_summary_v1 uniform_summary{};
   const plainroot_render_text_uniform_paragraph_summary_v1* uniform_pointer =
       nullptr;
-  uint32_t line_direction = PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
+  uint32_t line_direction = wrapped_paragraph
+      ? wrapped_paragraph->direction : PLAINROOT_UI_TEXT_DIRECTION_INHERIT;
   const bool complete_paragraph_context =
       paragraph_summary != nullptr &&
       paragraph_summary->shaping_context_is_complete_paragraph;
@@ -120,7 +126,7 @@ plainroot_ui_result_v1 append_line_layout(
   } else if (paragraph_summary != nullptr &&
              paragraph_summary->summary.kind ==
                  PLAINROOT_UI_TEXT_AREA_PARAGRAPH_SUMMARY_ASCII_V1) {
-    ascii_summary = &paragraph_summary->summary.paragraph.ascii;
+    if (!wrapped_paragraph) ascii_summary = &paragraph_summary->summary.paragraph.ascii;
     line_direction = PLAINROOT_UI_TEXT_LTR;
   } else if (paragraph_summary != nullptr &&
              paragraph_summary->summary.kind ==
@@ -135,7 +141,7 @@ plainroot_ui_result_v1 append_line_layout(
         cached.source_slice_byte_offset;
     uniform_summary.codepoints = cached.codepoints;
     uniform_summary.codepoint_count = cached.codepoint_count;
-    uniform_pointer = &uniform_summary;
+    if (!wrapped_paragraph) uniform_pointer = &uniform_summary;
     line_direction = cached.direction;
   } else if (paragraph_summary != nullptr &&
              paragraph_summary->summary.kind ==
@@ -158,7 +164,7 @@ plainroot_ui_result_v1 append_line_layout(
       paragraph_summary != nullptr) {
     const std::uint64_t source_offset =
         paragraph_summary->summary.paragraph.direction
-            .source_slice_byte_offset;
+            .source_slice_byte_offset + wrap_offset;
     range_layout_created =
         plainroot::ui::widgets::try_create_text_area_visual_paragraph_range_layout(
             widget, paragraph_summary, static_cast<size_t>(source_offset),
@@ -169,7 +175,7 @@ plainroot_ui_result_v1 append_line_layout(
       !has_tabs && widget->async_paragraph_analysis;
   uint32_t layout_context_item_offset =
       paragraph_summary != nullptr && !async_paragraph_fallback
-          ? paragraph_summary->shaping_context_item_offset
+          ? paragraph_summary->shaping_context_item_offset + wrap_offset
           : 0;
   const char* shaping_context_utf8 = nullptr;
   uint32_t shaping_context_utf8_length = 0;
@@ -246,12 +252,35 @@ plainroot_ui_result_v1 append_line_layout(
       !paragraph_summary->source_visual_runs.empty()) {
     std::vector<plainroot_render_text_bidi_source_visual_run_v1>
         translated_source_visual_runs;
-    const auto *source_visual_runs =
-        paragraph_summary->source_visual_runs.data();
-    const std::size_t source_visual_run_count =
-        paragraph_summary->source_visual_runs.size();
+    std::vector<plainroot_render_text_bidi_source_visual_run_v1> sliced_runs;
+    const auto& paragraph_runs = paragraph_summary->source_visual_runs;
+    const auto* source_visual_runs = paragraph_runs.data();
+    std::size_t source_visual_run_count = paragraph_runs.size();
     std::uint64_t source_window_byte_offset =
-        paragraph_summary->source_window_byte_offset;
+        paragraph_summary->source_window_byte_offset + wrap_offset;
+    auto has_preceding = paragraph_summary->source_has_preceding_level;
+    auto preceding = paragraph_summary->source_preceding_resolved_level;
+    auto has_following = paragraph_summary->source_has_following_level;
+    auto following = paragraph_summary->source_following_resolved_level;
+    if (wrapped_paragraph) {
+      const auto end = source_window_byte_offset + length;
+      for (const auto& run : paragraph_runs) {
+        if (run.byte_start < source_window_byte_offset && source_window_byte_offset <= run.byte_end) {
+          preceding = run.resolved_level;
+          has_preceding = 1;
+        }
+        if (run.byte_start <= end && end < run.byte_end) {
+          following = run.resolved_level;
+          has_following = 1;
+        }
+        auto slice = run;
+        slice.byte_start = std::max(run.byte_start, source_window_byte_offset);
+        slice.byte_end = std::min(run.byte_end, end);
+        if (slice.byte_start < slice.byte_end) sliced_runs.push_back(slice);
+      }
+      source_visual_runs = sliced_runs.data();
+      source_visual_run_count = sliced_runs.size();
+    }
     bool source_runs_layout_compatible = true;
     if (has_tabs) {
       source_runs_layout_compatible =
@@ -260,7 +289,8 @@ plainroot_ui_result_v1 append_line_layout(
       if (source_runs_layout_compatible) {
         try {
           translated_source_visual_runs.reserve(source_visual_run_count);
-          for (const auto &source_run : paragraph_summary->source_visual_runs) {
+          for (size_t i = 0; i < source_visual_run_count; ++i) {
+            const auto& source_run = source_visual_runs[i];
             if (source_run.byte_start < source_window_byte_offset ||
                 source_run.byte_end <= source_run.byte_start) {
               source_runs_layout_compatible = false;
@@ -333,14 +363,10 @@ plainroot_ui_result_v1 append_line_layout(
           layout_context_item_offset;
       source_options.base.output_budget_bytes =
           paragraph_summary->source_visual_output_budget_bytes;
-      source_options.has_preceding_level =
-          paragraph_summary->source_has_preceding_level;
-      source_options.preceding_resolved_level =
-          paragraph_summary->source_preceding_resolved_level;
-      source_options.has_following_level =
-          paragraph_summary->source_has_following_level;
-      source_options.following_resolved_level =
-          paragraph_summary->source_following_resolved_level;
+      source_options.has_preceding_level = has_preceding;
+      source_options.preceding_resolved_level = preceding;
+      source_options.has_following_level = has_following;
+      source_options.following_resolved_level = following;
       const auto source_window_started =
           profile ? Clock::now() : Clock::time_point{};
       line.layout = plainroot_render_text_layout_create_bidi_source_window_v2(
@@ -419,6 +445,117 @@ plainroot_ui_result_v1 append_line_layout(
 }  // namespace
 
 namespace plainroot::ui::widgets {
+
+plainroot_ui_result_v1 wrap_text_area_lines(
+    plainroot_ui_widget* widget, const std::string& text,
+    std::vector<plainroot_ui_text_line>& lines) {
+  const float width = widget->text_area_wrap_width;
+  if (width <= 0 || std::none_of(lines.begin(), lines.end(), [width](const auto& line) {
+        return line.metrics.advance_x > width && line.length > 1;
+      }))
+    return PLAINROOT_UI_RESULT_OK;
+
+  struct Boundary {
+    size_t offset;
+    float advance = 0;
+    bool word_break = false;
+  };
+  const auto locale = widget->owner->language.empty()
+      ? "root" : widget->owner->language.c_str();
+  UErrorCode error = U_ZERO_ERROR;
+  std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> characters(
+      ubrk_open(UBRK_CHARACTER, locale, nullptr, 0, &error), ubrk_close);
+  std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> words(
+      ubrk_open(UBRK_LINE, locale, nullptr, 0, &error), ubrk_close);
+  if (U_FAILURE(error)) return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  std::vector<plainroot_ui_text_line> wrapped;
+  struct Cleanup {
+    std::vector<plainroot_ui_text_line>& lines;
+    ~Cleanup() {
+      for (auto& line : lines) plainroot_render_text_layout_destroy(line.layout);
+    }
+  } cleanup{wrapped};
+  wrapped.reserve(lines.size());
+
+  for (auto& line : lines) {
+    if (line.metrics.advance_x <= width || line.length <= 1) {
+      wrapped.push_back(std::move(line));
+      line.layout = nullptr;
+      continue;
+    }
+    std::unique_ptr<UText, decltype(&utext_close)> source(utext_openUTF8(
+        nullptr, text.data() + line.start, line.length, &error), utext_close);
+    ubrk_setUText(characters.get(), source.get(), &error);
+    ubrk_setUText(words.get(), source.get(), &error);
+    if (U_FAILURE(error)) return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+    std::vector<Boundary> boundaries;
+    int32_t word = ubrk_first(words.get());
+    for (int32_t position = ubrk_first(characters.get()); position != UBRK_DONE;
+         position = ubrk_next(characters.get())) {
+      while (word != UBRK_DONE && word < position) word = ubrk_next(words.get());
+      boundaries.push_back({static_cast<size_t>(position), 0.0F, word == position});
+    }
+    if (boundaries.size() < 2) return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+
+    const size_t count = plainroot_render_text_layout_glyph_count(line.layout);
+    for (size_t i = 0; i < count; ++i) {
+      plainroot_render_text_glyph_v1 glyph{};
+      glyph.struct_size = sizeof(glyph);
+      if (!plainroot_render_text_layout_glyph_v1(line.layout, i, &glyph))
+        continue;
+      const size_t offset = line.display_to_source.empty() ? glyph.cluster
+          : line.display_to_source[std::min<size_t>(
+                glyph.cluster, line.display_to_source.size() - 1)];
+      const auto next = std::upper_bound(boundaries.begin(), boundaries.end(),
+          offset, [](size_t byte, const Boundary& boundary) {
+            return byte < boundary.offset;
+          });
+      if (next != boundaries.end()) next->advance += std::abs(glyph.advance_x);
+    }
+    for (size_t i = 1; i < boundaries.size(); ++i)
+      boundaries[i].advance += boundaries[i - 1].advance;
+    const auto prefer_word_break = [&](size_t begin, size_t end) {
+      for (size_t at = end; at > begin; --at)
+        if (boundaries[at].word_break) return at;
+      return end;
+    };
+    for (size_t begin = 0; begin + 1 < boundaries.size();) {
+      const auto next = std::upper_bound(boundaries.begin() + begin + 1,
+          boundaries.end(), boundaries[begin].advance + width,
+          [](float limit, const Boundary& boundary) { return limit < boundary.advance; });
+      size_t end = std::max(begin + 1,
+                            static_cast<size_t>(next - boundaries.begin() - 1));
+      end = prefer_word_break(begin, end);
+      plainroot_ui_text_line segment;
+      for (;;) {
+        const auto result = append_line_layout(widget, text,
+            line.start + boundaries[begin].offset,
+            boundaries[end].offset - boundaries[begin].offset,
+            &segment, &line);
+        if (result != PLAINROOT_UI_RESULT_OK) return result;
+        if (segment.metrics.advance_x <= width || end == begin + 1) break;
+        plainroot_render_text_layout_destroy(segment.layout);
+        segment.layout = nullptr;
+        // Reshaping at the new boundary and restarting tabs can change advances.
+        const auto fit = static_cast<size_t>(
+            (end - begin) * (width / segment.metrics.advance_x));
+        end = prefer_word_break(begin,
+            std::clamp(begin + fit, begin + 1, end - 1));
+      }
+      try {
+        wrapped.push_back(std::move(segment));
+      } catch (...) {
+        plainroot_render_text_layout_destroy(segment.layout);
+        throw;
+      }
+      begin = end;
+    }
+    plainroot_render_text_layout_destroy(line.layout);
+    line.layout = nullptr;
+  }
+  lines.swap(wrapped);
+  return PLAINROOT_UI_RESULT_OK;
+}
 
 plainroot_ui_result_v1 append_text_area_line_layouts(
     plainroot_ui_widget* widget, const std::string& text,

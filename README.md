@@ -67,13 +67,16 @@ pointer positioning and arrow-key increments; numeric steppers support pointer
 buttons and arrow-key increments. List boxes use arrow keys to move and select
 one option. Password fields render a mask instead of their text. Form fields
 can display an error message and expose their invalid state through the
-accessibility query. Text areas support multiline
-editing, optional one-based line numbers in a leading gutter, vertical cursor
+accessibility query. Text areas support multiline editing, soft wrapping,
+optional one-based line numbers in a leading gutter, vertical cursor
 movement, wheel and Page Up/Down scrolling through
 their visible lines, a draggable scrollbar thumb when content overflows,
 word-wise drag after double-click, and line-wise drag after triple-click. Tab
 inserts a literal tab displayed at the next four-column stop; Shift+Tab moves
-focus backward and Ctrl+Tab moves focus forward. Radio groups use arrow keys to
+focus backward and Ctrl+Tab moves focus forward. A text area wraps at its
+available width by default. Use `plainroot_ui_text_area_set_wrap_column_v1`
+to limit wrapping and show a column guide. Reflow preserves UTF-8 bytes and
+selection offsets. Line numbers follow explicit newlines. Radio groups use arrow keys to
 move and select. `plainroot-toolkit` translates
 XKB keysyms into UTF-8 for ordinary text entry and routes copy, cut, and paste
 through the Wayland clipboard. XKB compose sequences and dead keys work in

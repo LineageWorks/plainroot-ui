@@ -417,6 +417,41 @@ plainroot_ui_result_v1 plainroot_ui_text_area_set_line_numbers_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_text_area_set_wrap_column_v1(
+    plainroot_ui_widget* text_area, uint32_t column) {
+  uint32_t previous = 0;
+  if (column > 1000 ||
+      plainroot_ui_text_area_get_wrap_column_v1(text_area, &previous) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (previous != column) {
+    text_area->text_area_wrap_column = column;
+    plainroot::ui::widgets::mark_dirty(text_area->owner);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_get_wrap_column_v1(
+    const plainroot_ui_widget* text_area, uint32_t* column) {
+  if (text_area == nullptr || column == nullptr ||
+      text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *column = text_area->text_area_wrap_column;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_scroll_wrapped_rows_v1(
+    plainroot_ui_widget* text_area, int32_t rows, uint32_t* moved) {
+  uint32_t column = 0;
+  if (moved == nullptr ||
+      plainroot_ui_text_area_get_wrap_column_v1(text_area, &column) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto& lines = text_area->text_lines;
+  *moved = !lines.empty() && lines.size() > lines.back().logical_number &&
+      plainroot::ui::widgets::text_area_scroll_rows_internal(text_area, rows);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_result_v1 plainroot_ui_context_insert_text_v1(
     plainroot_ui_context* context, const char* utf8, uint32_t utf8_length) {
   if (context == nullptr || (utf8_length != 0 && utf8 == nullptr))

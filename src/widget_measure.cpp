@@ -461,17 +461,13 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget, 2, horizontal_padding);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, horizontal_padding);
-    float text_width = widget->placeholder_metrics.advance_x;
     float height = 0.0F;
     for (const auto& line : widget->text_lines) {
-      text_width = std::max(text_width, line.metrics.advance_x);
       height = std::max(height, line.metrics.ascent + line.metrics.descent +
                                     line.metrics.line_gap);
     }
-    text_width +=
-        plainroot::ui::widgets::text_area_line_number_gutter_width_internal(
-            widget);
-    return {std::max(180.0F, text_width + pad_left + pad_right),
+    return {std::max(180.0F, pad_left + pad_right +
+                plainroot::ui::widgets::text_area_line_number_gutter_width_internal(widget)),
             height * widget->visible_lines + pad_top + pad_bottom};
   }
   if (widget->role == PLAINROOT_UI_WIDGET_SWITCH) {

@@ -1171,8 +1171,9 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_text_field_create_v1(
     uint32_t placeholder_length, uint32_t max_bytes, float flex_weight,
     plainroot_ui_value_changed_fn changed, void *user_data);
 /* Multiline UTF-8 editor. visible_lines sets its viewport height; the caret
- * scrolls the viewport as it moves. Newlines define lines; wrapping is not
- * currently performed. Tab inserts a literal tab and displays it through
+ * scrolls the viewport as it moves. Text soft-wraps at the available width.
+ * Wrapping never changes the underlying UTF-8 bytes. Tab inserts a literal
+ * tab and displays it through
  * four-column tab stops. Shift+Tab moves focus backward; Ctrl+Tab moves focus
  * forward. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_text_area_create_v1(
@@ -1802,6 +1803,18 @@ plainroot_ui_text_area_get_line_numbers_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_text_area_set_line_numbers_v1(
     plainroot_ui_widget *text_area, uint32_t enabled);
+/* Zero wraps at the viewport width. Values 1 through 1000 limit wrapping to
+ * the smaller of the viewport and that many digit advances in the active font.
+ * A guide marks the requested column when it fits inside the text area.
+ * Changing the column does not edit text or notify the value-change callback. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_area_set_wrap_column_v1(
+    plainroot_ui_widget *text_area, uint32_t column);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_area_get_wrap_column_v1(
+    const plainroot_ui_widget *text_area, uint32_t *column);
+/* Scrolls within the loaded text if it has soft wraps. moved reports whether
+ * any visual rows moved, so a document viewport can handle its outer boundary. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_text_area_scroll_wrapped_rows_v1(
+    plainroot_ui_widget *text_area, int32_t rows, uint32_t *moved);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_get_checked_v1(
     const plainroot_ui_widget *widget, uint32_t *checked);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_checkbox_set_checked_v1(

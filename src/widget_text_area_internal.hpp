@@ -52,6 +52,9 @@ void text_area_line_bounds_internal(const plainroot_ui_widget* widget,
                                     size_t* end);
 size_t text_area_line_index_for_cursor_internal(
     const plainroot_ui_widget* widget, size_t cursor);
+size_t text_area_visible_rows_internal(const plainroot_ui_widget* widget);
+bool text_area_scroll_rows_internal(plainroot_ui_widget* widget, int32_t rows);
+plainroot_ui_result_v1 reflow_text_area_internal(plainroot_ui_widget* widget);
 void text_area_move_horizontal_internal(plainroot_ui_widget* widget, bool right,
                                         bool extend_selection);
 void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,

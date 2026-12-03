@@ -1,5 +1,6 @@
 #include "widgets_internal.hpp"
 #include "widget_custom_input_internal.hpp"
+#include "widget_text_area_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -213,16 +214,16 @@ bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
 
 float text_area_thumb_height_internal(const plainroot_ui_widget* widget) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
-      widget->visible_lines == 0 ||
-      widget->text_lines.size() <= widget->visible_lines ||
       widget->bounds.height <= 0.0F)
     return 0.0F;
+  const auto visible = text_area_visible_rows_internal(widget);
+  if (widget->text_lines.size() <= visible) return 0.0F;
   const float track_height =
       widget->bounds.height - 2.0F * kScrollBarEndMargin;
   if (track_height <= 0.0F) return 0.0F;
   return std::min(track_height, std::max(
       kScrollThumbMinimum,
-      track_height * static_cast<float>(widget->visible_lines) /
+      track_height * static_cast<float>(visible) /
           static_cast<float>(widget->text_lines.size())));
 }
 
@@ -231,8 +232,9 @@ float text_area_thumb_top_internal(const plainroot_ui_widget* widget) {
   const float track_height =
       std::max(0.0F, widget->bounds.height - 2.0F * kScrollBarEndMargin);
   const float travel = std::max(0.0F, track_height - thumb_height);
-  const size_t max_line = widget->text_lines.size() > widget->visible_lines
-      ? widget->text_lines.size() - widget->visible_lines : 0;
+  const auto visible = text_area_visible_rows_internal(widget);
+  const size_t max_line = widget->text_lines.size() > visible
+      ? widget->text_lines.size() - visible : 0;
   const float ratio = max_line > 0
       ? static_cast<float>(widget->first_visible_line) /
             static_cast<float>(max_line)
@@ -269,8 +271,9 @@ void scroll_area_set_from_pointer_internal(plainroot_ui_context* context,
     const float track_height = std::max(
         0.0F, widget->bounds.height - 2.0F * kScrollBarEndMargin);
     const float travel = track_height - thumb_height;
-    const size_t max_line = widget->text_lines.size() > widget->visible_lines
-        ? widget->text_lines.size() - widget->visible_lines : 0;
+    const auto visible = text_area_visible_rows_internal(widget);
+    const size_t max_line = widget->text_lines.size() > visible
+        ? widget->text_lines.size() - visible : 0;
     if (travel <= 0.0F || max_line == 0) return;
     const float top = std::clamp(
         pointer_y - context->scroll_drag_grab_offset,
@@ -310,7 +313,7 @@ void scroll_area_page_internal(plainroot_ui_context* context,
     return;
   if (focused->role == PLAINROOT_UI_WIDGET_TEXT_AREA &&
       !focused->text_lines.empty()) {
-    const size_t visible = std::max<size_t>(1, focused->visible_lines);
+    const size_t visible = text_area_visible_rows_internal(focused);
     const size_t maximum = focused->text_lines.size() > visible
         ? focused->text_lines.size() - visible : 0;
     const size_t next = direction > 0.0F
@@ -526,7 +529,7 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
         1.0F, metrics.ascent + metrics.descent + metrics.line_gap);
     const size_t steps = static_cast<size_t>(std::max(
         1.0F, std::round(std::abs(delta_y) / line_height)));
-    const size_t visible = std::max<size_t>(1, hit->visible_lines);
+    const size_t visible = plainroot::ui::widgets::text_area_visible_rows_internal(hit);
     const size_t maximum = hit->text_lines.size() > visible
         ? hit->text_lines.size() - visible : 0;
     const size_t next = delta_y > 0.0F

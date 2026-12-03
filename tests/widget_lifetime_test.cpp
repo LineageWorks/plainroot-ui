@@ -54,6 +54,51 @@ bool overlay_surface_is_optional() {
   return transparent && opaque;
 }
 
+bool tree_removal_during_event() {
+  Context context;
+  auto* ui = context.get();
+  if (!ui) return false;
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto* tree = plainroot_ui_tree_create_v1(ui, "Tree", 4, 0, nullptr, nullptr);
+  if (!add(root, tree) || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  plainroot_ui_tree_node_v1 nodes[2]{};
+  for (auto& node : nodes) {
+    node.struct_size = sizeof(node);
+    node.label_utf8 = "Node";
+    node.label_length = 4;
+    node.enabled = node.visible = 1;
+    node.children_state = PLAINROOT_UI_TREE_CHILDREN_LOADED;
+  }
+  nodes[0].id = nodes[1].parent_id = 1;
+  nodes[1].id = 2;
+  nodes[0].can_have_children = nodes[0].expanded = 1;
+  if (plainroot_ui_tree_apply_nodes_v1(tree, nodes, 2) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  struct Removal {
+    plainroot_ui_widget* tree;
+    plainroot_ui_widget* group;
+    bool detached = false;
+  } removal{tree, tree->children.front()->children.back()};
+  auto* button = plainroot_ui_button_create_v1(ui, "Remove", 6, 0,
+      [](void* data, plainroot_ui_widget*) {
+        auto& state = *static_cast<Removal*>(data);
+        const uint64_t id = 1;
+        state.detached = plainroot_ui_tree_remove_nodes_v1(state.tree, &id, 1) ==
+            PLAINROOT_UI_RESULT_OK && state.group->children.empty();
+      }, &removal);
+  if (!add(root, button) || !layout(ui, 0, 0, 320, 180) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(
+          button, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  auto enter = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
+  if (plainroot_ui_context_handle_event_v1(ui, &enter) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  enter.type = PLAINROOT_UI_EVENT_KEY_UP;
+  return plainroot_ui_context_handle_event_v1(ui, &enter) == PLAINROOT_UI_RESULT_OK &&
+      removal.detached && tree->children.empty() && layout(ui, 0, 0, 320, 180);
+}
+
 bool owned_menu_lifetime() {
   Context context;
   auto* ui = context.get();
@@ -105,6 +150,7 @@ bool owned_menu_lifetime() {
 
 int main() {
   if (!require(overlay_surface_is_optional(), "transparent overlays omit the default surface")) return 1;
+  if (!require(tree_removal_during_event(), "removed Tree items detach before deferred destruction")) return 1;
   if (!require(owned_menu_lifetime(), "a view destroys its open menu tree at the callback boundary")) return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;

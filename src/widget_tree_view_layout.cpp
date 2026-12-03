@@ -307,6 +307,15 @@ bool rebuild_widget_hierarchy(
 
     /* All capacity changes and widget construction have completed. The commit
      * below only moves owned values and writes into reserved child arrays. */
+    for (const auto& [id, old] : state->nodes) {
+      if (next_nodes->contains(id)) continue;
+      // Each removed item is destroyed separately. Its former child items
+      // may be reparented or queued for destruction in the same UI event.
+      auto& children = old.children_group_widget->children;
+      std::erase_if(children, [](auto* child) {
+        return child->role == PLAINROOT_UI_WIDGET_TREE_ITEM;
+      });
+    }
     for (auto& [id, node] : *next_nodes) {
       const auto old = state->nodes.find(id);
       node.item_widget->accessible_name = node.label;

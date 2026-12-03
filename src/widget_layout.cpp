@@ -832,13 +832,16 @@ void stage_layout_internal(plainroot_ui_widget* widget,
   for (size_t index = 0; index < visible_children.size(); ++index) {
     const Size size = natural_size_internal(visible_children[index]);
     items[index].struct_size = sizeof(items[index]);
-    items[index].minimum_size = 0.0F;
     items[index].preferred_size = axis == PLAINROOT_UI_AXIS_HORIZONTAL
         ? size.width
         : (needs_width_aware_height(visible_children[index])
                ? wrap_height_for_width_internal(visible_children[index],
                                                 bounds.width)
                : size.height);
+    items[index].minimum_size = widget->adaptive_axis_fit &&
+                                     axis == PLAINROOT_UI_AXIS_HORIZONTAL
+        ? adaptive_child_minimum_width_internal(visible_children[index], size.width)
+        : 0.0F;
     items[index].flex_weight = visible_children[index]->flex_weight;
     outputs[index].struct_size = sizeof(outputs[index]);
   }

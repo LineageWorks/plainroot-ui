@@ -60,6 +60,24 @@ extern "C" plainroot_ui_widget* plainroot_ui_padding_create_v1(
   return widget;
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_padding_set_insets_v1(
+    plainroot_ui_widget* widget, float left, float top, float right, float bottom) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_PADDING ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      !valid_extent(left) || !valid_extent(top) || !valid_extent(right) ||
+      !valid_extent(bottom))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->padding_left == left && widget->padding_right == right &&
+      widget->padding_top == top && widget->padding_bottom == bottom)
+    return PLAINROOT_UI_RESULT_OK;
+  widget->padding_left = left;
+  widget->padding_top = top;
+  widget->padding_right = right;
+  widget->padding_bottom = bottom;
+  plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_alignment_create_v1(
     plainroot_ui_context* context, uint32_t horizontal, uint32_t vertical,
     float flex_weight) {

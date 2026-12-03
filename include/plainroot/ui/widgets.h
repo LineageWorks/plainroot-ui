@@ -749,6 +749,12 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_adaptive_box_create_v1(
     plainroot_ui_context *context, uint32_t compact_axis,
     uint32_t expanded_axis, float compact_max_width, float spacing,
     float flex_weight);
+/* For a vertical-to-horizontal adaptive box, also keep the vertical layout
+ * until the children fit horizontally at their current text and theme sizes.
+ * Fixed children keep their natural widths, and flexible children can shrink
+ * to their minimum reflow widths. The configured breakpoint remains a floor. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_adaptive_box_set_fit_v1(
+    plainroot_ui_widget *box, uint32_t enabled);
 /* Lists are vertical collections of ListItem containers. List items provide
  * Material 3 one-, two-, and three-line minimum heights (56, 72, and 88
  * logical units). One- and two-line content is vertically centered; three-line
@@ -767,6 +773,10 @@ plainroot_ui_list_item_set_variant_v1(
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_padding_create_v1(
     plainroot_ui_context *context, float left, float top, float right,
     float bottom, float flex_weight);
+/* Changes the padding without detaching its child or changing child focus. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_padding_set_insets_v1(
+    plainroot_ui_widget *padding, float left, float top, float right,
+    float bottom);
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_alignment_create_v1(
     plainroot_ui_context *context, uint32_t horizontal, uint32_t vertical,
     float flex_weight);

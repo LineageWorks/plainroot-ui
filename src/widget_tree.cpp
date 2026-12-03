@@ -1118,6 +1118,17 @@ plainroot_ui_widget* plainroot_ui_adaptive_box_create_v1(
   return widget;
 }
 
+plainroot_ui_result_v1 plainroot_ui_adaptive_box_set_fit_v1(
+    plainroot_ui_widget* box, uint32_t enabled) {
+  if (box == nullptr || box->pending_destroy || !box->adaptive_axis_enabled ||
+      box->compact_axis != PLAINROOT_UI_AXIS_VERTICAL ||
+      box->axis != PLAINROOT_UI_AXIS_HORIZONTAL || enabled > 1)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  box->adaptive_axis_fit = enabled != 0;
+  plainroot::ui::widgets::mark_dirty(box->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 plainroot_ui_widget* plainroot_ui_centered_row_create_v1(
     plainroot_ui_context* context, float spacing, float flex_weight) {
   auto* widget = plainroot_ui_box_create_v1(

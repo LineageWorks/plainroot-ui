@@ -146,6 +146,11 @@ parent allocation so the pointer target follows the visible control.
 
 Layout composition includes boxes, padding, alignment, equal-column and
 width-adaptive grids, overlays, wrapping rows, split panes, and scroll areas.
+An adaptive box can base horizontal placement on measured child widths with
+`plainroot_ui_adaptive_box_set_fit_v1`. In that mode fixed children retain
+their natural width and flexible children can reflow down to their minimum.
+`plainroot_ui_padding_set_insets_v1` updates spacing around a mounted child
+while preserving its keyboard focus and anchored popups.
 Grid children fill equal-width columns and are placed in insertion order. An
 adaptive grid chooses the largest column count that fits its minimum column
 width and configured maximum, then reflows wrapped content to those cell widths.

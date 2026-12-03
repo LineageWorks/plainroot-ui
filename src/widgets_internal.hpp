@@ -143,6 +143,7 @@ struct plainroot_ui_widget {
   float compact_max_width = 0.0F;
   float flex_weight = 0.0F;
   bool adaptive_axis_enabled = false;
+  bool adaptive_axis_fit = false;
   bool centered_row = false;
   float corner_radius_override = -1.0F;
   plainroot_ui_rect_v1 bounds{};
@@ -725,6 +726,8 @@ void responsive_branch_changed_internal(
 plainroot_ui_natural_size natural_size_internal(
     const plainroot_ui_widget* widget);
 float minimum_reflow_width_internal(const plainroot_ui_widget* widget);
+float adaptive_child_minimum_width_internal(const plainroot_ui_widget* child,
+                                            float natural_width);
 uint32_t layout_axis_for_width_internal(const plainroot_ui_widget* widget,
                                         float width);
 uint32_t grid_columns_for_width_internal(const plainroot_ui_widget* widget,

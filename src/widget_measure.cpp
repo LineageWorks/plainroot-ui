@@ -739,12 +739,31 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
       plainroot::ui::widgets::styled_margin_internal(widget, 2, 0.0F);
 }
 
+float adaptive_child_minimum_width_internal(const plainroot_ui_widget* child,
+                                            float natural_width) {
+  return child->flex_weight > 0.0F
+      ? std::min(natural_width, minimum_reflow_width_internal(child))
+      : natural_width;
+}
+
 uint32_t layout_axis_for_width_internal(const plainroot_ui_widget* widget,
                                         float width) {
   if (widget == nullptr) return PLAINROOT_UI_AXIS_VERTICAL;
-  return widget->adaptive_axis_enabled && width < widget->compact_max_width
-      ? widget->compact_axis
-      : widget->axis;
+  if (!widget->adaptive_axis_enabled) return widget->axis;
+  if (width < widget->compact_max_width) return widget->compact_axis;
+  if (widget->adaptive_axis_fit) {
+    const float gap = styled_gap_internal(widget, widget->spacing);
+    double required_width = 0;
+    size_t visible_children = 0;
+    for (const auto* child : widget->children) {
+      if (!visible_for_layout(child)) continue;
+      if (visible_children++ != 0) required_width += gap;
+      required_width += adaptive_child_minimum_width_internal(
+          child, natural_size_internal(child).width);
+    }
+    if (required_width > width) return widget->compact_axis;
+  }
+  return widget->axis;
 }
 
 float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
@@ -1026,8 +1045,10 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
     for (size_t index = 0; index < visible_children.size(); ++index) {
       const auto* child = visible_children[index];
       items[index].struct_size = sizeof(items[index]);
-      items[index].minimum_size = 0.0F;
       items[index].preferred_size = natural_size_internal(child).width;
+      items[index].minimum_size = widget->adaptive_axis_fit
+          ? adaptive_child_minimum_width_internal(child, items[index].preferred_size)
+          : 0.0F;
       items[index].flex_weight = child->flex_weight;
       outputs[index].struct_size = sizeof(outputs[index]);
     }

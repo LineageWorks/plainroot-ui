@@ -125,6 +125,13 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_code_block_create_v1(
     float viewport_width, uint32_t visible_lines, float flex_weight);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_code_block_get_text_widget_v1(
     const plainroot_ui_widget *code_block, plainroot_ui_widget **text_widget);
+/* Read or set the selection using UTF-8 byte offsets. Setting the selection
+ * scrolls to its start on the next layout, including for a collapsed range.
+ * Both offsets must be at code point boundaries. Focus stays with its owner. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_code_block_get_selection_v1(
+    const plainroot_ui_widget *code_block, size_t *anchor, size_t *cursor);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_code_block_select_range_v1(
+    plainroot_ui_widget *code_block, size_t anchor, size_t cursor);
 
 #ifdef __cplusplus
 }

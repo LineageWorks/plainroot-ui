@@ -1,5 +1,8 @@
 #include "widgets_internal.hpp"
 
+#include <plainroot/ui/content.h>
+
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -135,5 +138,69 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_code_block_get_text_widget_v1(
       !plainroot::ui::widgets::owns_widget(code_block->owner, code_block))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   *text_widget = code_block->children.front();
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_code_block_get_selection_v1(
+    const plainroot_ui_widget* code_block, size_t* anchor, size_t* cursor) {
+  plainroot_ui_widget* text = nullptr;
+  if (!anchor || !cursor ||
+      plainroot_ui_code_block_get_text_widget_v1(code_block, &text) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  *anchor = text->selection_anchor;
+  *cursor = text->cursor;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_code_block_select_range_v1(
+    plainroot_ui_widget* code_block, size_t anchor, size_t cursor) {
+  plainroot_ui_widget* text = nullptr;
+  if (plainroot_ui_code_block_get_text_widget_v1(code_block, &text) != PLAINROOT_UI_RESULT_OK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto boundary = [&](size_t offset) {
+    return offset <= text->text.size() &&
+        (offset == text->text.size() || (static_cast<unsigned char>(text->text[offset]) & 0xc0U) != 0x80U);
+  };
+  if (!boundary(anchor) || !boundary(cursor)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  const size_t start = std::min(anchor, cursor);
+  size_t row = 0;
+  for (size_t byte = 0; byte < start; ++byte) {
+    const char ch = text->text[byte];
+    if (ch == '\n' || (ch == '\r' && (byte + 1 == text->text.size() || text->text[byte + 1] != '\n'))) ++row;
+  }
+  float x = 0.0F;
+  for (size_t index = 0; index < text->paragraph_metrics.fragment_count; ++index) {
+    plainroot_render_text_paragraph_fragment_v1 fragment{};
+    fragment.struct_size = sizeof(fragment);
+    if (!plainroot_render_text_paragraph_layout_fragment_v1(text->paragraph_layout, index, &fragment) ||
+        !fragment.layout || fragment.line_index != row || fragment.run_index >= text->rich_text_runs.size()) continue;
+    const auto fragment_start = text->rich_text_runs[fragment.run_index].text_offset + fragment.source_offset;
+    if (start < fragment_start || start >= fragment_start + fragment.source_length) continue;
+    x = fragment.x;
+    const auto stops = plainroot_render_text_layout_caret_stop_count_v1(fragment.layout);
+    for (size_t position = 0; position < stops; ++position) {
+      plainroot_render_text_caret_stop_v1 caret{};
+      caret.struct_size = sizeof(caret);
+      if (plainroot_render_text_layout_caret_stop_v1(fragment.layout, position, &caret) &&
+          caret.utf8_offset == start - fragment_start) {
+        x += caret.x;
+        break;
+      }
+    }
+    break;
+  }
+  plainroot_render_text_paragraph_line_v1 line{};
+  line.struct_size = sizeof(line);
+  const float y = plainroot_render_text_paragraph_layout_line_v1(text->paragraph_layout, row, &line)
+      ? line.baseline - line.height : 0.0F;
+  const float inset = plainroot::ui::widgets::spacing_token_internal(code_block->owner, PLAINROOT_UI_SPACE_4);
+  // The layout pass clamps offsets against the next viewport, even when this
+  // code block is currently hidden or has just been attached.
+  code_block->scroll_x = std::max(0.0F, x - inset);
+  code_block->scroll_y = std::max(0.0F, y);
+  text->selection_anchor = anchor;
+  text->cursor = cursor;
+  plainroot::ui::widgets::mark_dirty(code_block->owner);
   return PLAINROOT_UI_RESULT_OK;
 }

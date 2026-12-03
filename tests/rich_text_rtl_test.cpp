@@ -10,6 +10,28 @@ using namespace ui_test;
 
 namespace {
 
+bool test_code_selection() {
+  Context context(PLAINROOT_UI_TEXT_RTL, "he-IL");
+  if (!context) return false;
+  auto* ui = context.get();
+  const std::string prefix = "line\r\n\nline\nline\nline\nline\n" + std::string(100, 'x');
+  const std::string source = prefix + "אב\nend\nend\nend\n";
+  auto* code = plainroot_ui_code_block_create_v1(ui, source.data(), source.size(), 200, 3, 1);
+  size_t anchor = 0;
+  size_t cursor = 0;
+  float x = 0;
+  float y = 0;
+  return require(code && plainroot_ui_context_set_root_v1(ui, code) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_code_block_select_range_v1(code, prefix.size() + 4, prefix.size()) == PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_code_block_select_range_v1(code, prefix.size(), prefix.size() + 1) ==
+          PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+      layout(ui, 0, 0, 200, 75) &&
+      plainroot_ui_code_block_get_selection_v1(code, &anchor, &cursor) == PLAINROOT_UI_RESULT_OK &&
+      anchor == prefix.size() + 4 && cursor == prefix.size() &&
+      plainroot_ui_scroll_area_get_offset_v1(code, &x, &y) == PLAINROOT_UI_RESULT_OK && x > 0 && y > 0,
+      "code selection keeps UTF-8 offsets and scrolls both axes after layout");
+}
+
 bool test_rtl_text(const char* language, const char* sample,
                    const char* expected_selection) {
   Context context(PLAINROOT_UI_TEXT_RTL, language);
@@ -235,5 +257,5 @@ int main() {
       test_rtl_text("he-IL", "אבג", "א");
   return arabic && hebrew && test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
       test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() &&
-      test_emphasis_after_widgets() ? 0 : 1;
+      test_emphasis_after_widgets() && test_code_selection() ? 0 : 1;
 }

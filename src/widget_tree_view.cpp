@@ -477,7 +477,7 @@ plainroot_ui_result_v1 copy_descriptor(
       source.action_count > 256 ||
       (source.action_count != 0 && source.actions == nullptr) ||
       (source.icon != 0 && (source.icon < PLAINROOT_UI_ICON_ADD ||
-                           source.icon > PLAINROOT_UI_ICON_ZOOM_IN)))
+                           source.icon >= PLAINROOT_UI_ICON_COUNT)))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
   plainroot_ui_tree_node_data next = *destination;
@@ -514,7 +514,7 @@ plainroot_ui_result_v1 copy_descriptor(
         (action.label_length == 0 && action.icon == 0) ||
         (action.label_length != 0 && action.icon != 0) ||
         (action.icon != 0 && (action.icon < PLAINROOT_UI_ICON_ADD ||
-                             action.icon > PLAINROOT_UI_ICON_ZOOM_IN)))
+                             action.icon >= PLAINROOT_UI_ICON_COUNT)))
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     plainroot_ui_tree_action_data copied;
     copied.id = action.id;

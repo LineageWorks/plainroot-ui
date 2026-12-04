@@ -1953,18 +1953,23 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     const float text_width = std::abs(content_metrics.advance_x);
     const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
                      PLAINROOT_UI_TEXT_RTL;
-    const bool align_logical_start =
-        widget->button_text_alignment == PLAINROOT_UI_ALIGN_START;
-    const bool align_end = align_logical_start && rtl;
-    float text_x = content_left + std::max(0.0F,
-        (widget->bounds.width - content_left - content_right - text_width) *
-            0.5F);
-    if (align_logical_start)
-      text_x = rtl ? content_right : content_left;
-    else if (widget->button_text_alignment == PLAINROOT_UI_ALIGN_END)
-      text_x = rtl ? content_left
-                   : std::max(content_left,
-                         widget->bounds.width - content_right - text_width);
+    const auto& icon_metrics = widget->leading_icon_metrics;
+    const float icon_width = std::abs(icon_metrics.advance_x);
+    const float icon_gap = icon_width > 0.0F && text_width > 0.0F
+        ? plainroot::ui::widgets::spacing_token_internal(
+              context, PLAINROOT_UI_SPACE_2)
+        : 0.0F;
+    const float group_width = text_width + icon_width + icon_gap;
+    const float right_aligned = widget->bounds.width - content_right - group_width;
+    float group_x = content_left;
+    if (widget->button_text_alignment == PLAINROOT_UI_ALIGN_CENTER)
+      group_x += std::max(0.0F, (right_aligned - content_left) * 0.5F);
+    else if (widget->button_text_alignment == PLAINROOT_UI_ALIGN_START && rtl)
+      group_x = right_aligned;
+    else if (widget->button_text_alignment == PLAINROOT_UI_ALIGN_END && !rtl)
+      group_x = std::max(content_left, right_aligned);
+    const float text_x = rtl ? group_x : group_x + icon_width + icon_gap;
+    const float icon_x = rtl ? group_x + text_width + icon_gap : group_x;
     const float content_opacity = widget->enabled ? 1.0F : 0.38F;
     {
       auto clip = face;
@@ -1973,8 +1978,12 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                    widget->bounds.x + widget->bounds.width - content_right);
       clip.width = std::max(0.0F, right - clip.x);
       const CommandClip clipping(context, clip);
+      if (!emit_text_layout(context, widget, commands, foreground,
+                            widget->leading_icon_layout, icon_metrics,
+                            icon_x, false, content_opacity))
+        return false;
       if (!emit_text_layout(context, widget, commands, foreground, widget->text_layout,
-                            widget->text_metrics, text_x, align_end, content_opacity))
+                            widget->text_metrics, text_x, false, content_opacity))
         return false;
     }
     if (widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON) {

@@ -265,7 +265,21 @@ typedef enum plainroot_ui_icon_v1 {
   PLAINROOT_UI_ICON_VISIBILITY = 26,
   PLAINROOT_UI_ICON_CODE = 27,
   PLAINROOT_UI_ICON_ZOOM_IN = 28,
-  PLAINROOT_UI_ICON_COUNT = 29,
+  PLAINROOT_UI_ICON_VIEW_LIST = 29,
+  PLAINROOT_UI_ICON_GRID_VIEW = 30,
+  PLAINROOT_UI_ICON_REFRESH = 31,
+  PLAINROOT_UI_ICON_CREATE_NEW_FOLDER = 32,
+  PLAINROOT_UI_ICON_CHECKLIST = 33,
+  PLAINROOT_UI_ICON_BOOKMARK = 34,
+  PLAINROOT_UI_ICON_FOLDER_OPEN = 35,
+  PLAINROOT_UI_ICON_HARD_DRIVE = 36,
+  PLAINROOT_UI_ICON_DOWNLOAD = 37,
+  PLAINROOT_UI_ICON_DESKTOP_WINDOWS = 38,
+  PLAINROOT_UI_ICON_MUSIC_NOTE = 39,
+  PLAINROOT_UI_ICON_IMAGE = 40,
+  PLAINROOT_UI_ICON_MOVIE = 41,
+  PLAINROOT_UI_ICON_HISTORY = 42,
+  PLAINROOT_UI_ICON_COUNT = 43,
 } plainroot_ui_icon_v1;
 
 /* Stable case-sensitive identifier for a bundled icon. Names are borrowed
@@ -1154,6 +1168,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_button_set_text_alignment_v1(plainroot_ui_widget *button,
                                           uint32_t alignment);
+/* Add a decorative icon before a regular button's label in reading order.
+ * Pass zero to clear it. The label remains the button's accessible name. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_button_set_leading_icon_v1(plainroot_ui_widget *button,
+                                       uint32_t icon);
 /* Pagination is a standalone horizontal widget with localized Previous and
  * Next buttons and a current-page indicator. Page indices are zero-based.
  * The indicator displays "0 / 0" when there are no pages. The caller supplies

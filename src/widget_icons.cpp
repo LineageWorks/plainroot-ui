@@ -42,6 +42,20 @@ constexpr std::array bundled_icons{
     BundledIcon{PLAINROOT_UI_ICON_VISIBILITY, "visibility", 0xe8f4},
     BundledIcon{PLAINROOT_UI_ICON_CODE, "code", 0xe86f},
     BundledIcon{PLAINROOT_UI_ICON_ZOOM_IN, "zoom_in", 0xe8ff},
+    BundledIcon{PLAINROOT_UI_ICON_VIEW_LIST, "view_list", 0xe8ef},
+    BundledIcon{PLAINROOT_UI_ICON_GRID_VIEW, "grid_view", 0xe9b0},
+    BundledIcon{PLAINROOT_UI_ICON_REFRESH, "refresh", 0xe5d5},
+    BundledIcon{PLAINROOT_UI_ICON_CREATE_NEW_FOLDER, "create_new_folder", 0xe2cc},
+    BundledIcon{PLAINROOT_UI_ICON_CHECKLIST, "checklist", 0xe6b1},
+    BundledIcon{PLAINROOT_UI_ICON_BOOKMARK, "bookmark", 0xe8e7},
+    BundledIcon{PLAINROOT_UI_ICON_FOLDER_OPEN, "folder_open", 0xe2c8},
+    BundledIcon{PLAINROOT_UI_ICON_HARD_DRIVE, "hard_drive", 0xf80e},
+    BundledIcon{PLAINROOT_UI_ICON_DOWNLOAD, "download", 0xf090},
+    BundledIcon{PLAINROOT_UI_ICON_DESKTOP_WINDOWS, "desktop_windows", 0xe30c},
+    BundledIcon{PLAINROOT_UI_ICON_MUSIC_NOTE, "music_note", 0xe405},
+    BundledIcon{PLAINROOT_UI_ICON_IMAGE, "image", 0xe3f4},
+    BundledIcon{PLAINROOT_UI_ICON_MOVIE, "movie", 0xe404},
+    BundledIcon{PLAINROOT_UI_ICON_HISTORY, "history", 0xe8b3},
 };
 
 constexpr const BundledIcon* bundled_icon(uint32_t id) {
@@ -347,6 +361,26 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
     plainroot_ui_button_activated_fn activated, void* user_data) {
   return create_icon_button(context, icon, name, name_length, 0, false,
                             flex_weight, 24.0F, activated, nullptr, user_data);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_button_set_leading_icon_v1(
+    plainroot_ui_widget* button, uint32_t icon) {
+  if (button == nullptr || button->role != PLAINROOT_UI_WIDGET_BUTTON ||
+      button->icon_button || button->fab_button || button->selection_tile ||
+      !plainroot::ui::widgets::owns_widget(button->owner, button) ||
+      (icon != 0 && icon_codepoint(icon) == 0))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  plainroot_render_text_metrics_v1 metrics{};
+  auto* layout = icon == 0 ? nullptr
+      : plainroot::ui::widgets::create_bundled_icon_layout_internal(
+            button->owner, icon, 18.0F, &metrics);
+  if (icon != 0 && layout == nullptr) return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  plainroot_render_text_layout_destroy(button->leading_icon_layout);
+  button->leading_icon_layout = layout;
+  button->leading_icon_metrics = metrics;
+  plainroot::ui::widgets::mark_dirty(button->owner);
+  return PLAINROOT_UI_RESULT_OK;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_icon_button_set_image_v1(

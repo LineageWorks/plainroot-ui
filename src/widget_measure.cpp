@@ -436,9 +436,14 @@ plainroot_ui_natural_size natural_content_size_internal(
         chip && widget->checked && widget->chip_check_layout != nullptr ? 26.0F : 0.0F;
     const float chip_trailing =
         chip && widget->chip_type == PLAINROOT_UI_CHIP_INPUT ? 28.0F : 0.0F;
+    const float button_icon_width = widget->leading_icon_layout == nullptr ? 0.0F
+        : std::abs(widget->leading_icon_metrics.advance_x) +
+              (widget->text_metrics.advance_x == 0.0F ? 0.0F
+                  : plainroot::ui::widgets::spacing_token_internal(
+                        widget->owner, PLAINROOT_UI_SPACE_2));
     const float text_width = field ? 0.0F : chip
         ? widget->text_metrics.advance_x + chip_leading + chip_trailing
-        : widget->text_metrics.advance_x +
+        : widget->text_metrics.advance_x + button_icon_width +
               (widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON
                    ? plainroot::ui::widgets::spacing_token_internal(
                          widget->owner, PLAINROOT_UI_SPACE_6)
@@ -448,8 +453,12 @@ plainroot_ui_natural_size natural_content_size_internal(
     const float minimum_height = field ? plainroot::ui::material::kTextFieldHeight
         : chip ? plainroot::ui::material::kChipTargetHeight
                : plainroot::ui::material::kButtonHeight;
+    const auto& icon_metrics = widget->leading_icon_metrics;
+    const float content_height = std::max(
+        text_height, icon_metrics.ascent + icon_metrics.descent +
+                         icon_metrics.line_gap);
     return {std::max(minimum_width, text_width + pad_left + pad_right),
-            std::max(minimum_height, text_height + pad_top + pad_bottom)};
+            std::max(minimum_height, content_height + pad_top + pad_bottom)};
   }
   if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
     const float horizontal_padding = plainroot::ui::widgets::spacing_token_internal(

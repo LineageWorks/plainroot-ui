@@ -305,6 +305,8 @@ struct plainroot_ui_widget {
   uint32_t pointer_press_modifiers = 0;
   plainroot_ui_button_activated_fn context_menu_callback = nullptr;
   void* context_menu_data = nullptr;
+  plainroot_ui_rubber_band_fn rubber_band_callback = nullptr;
+  void* rubber_band_data = nullptr;
   bool selection_tile = false;
   bool selection_tile_stacked = false;
   bool navigation_drawer = false;
@@ -622,6 +624,15 @@ struct plainroot_ui_context {
     std::chrono::steady_clock::time_point at;
   };
   std::vector<pending_click> pending_clicks;
+  struct {
+    plainroot_ui_widget* area = nullptr;
+    plainroot_ui_widget* modal_scope = nullptr;
+    float start_x = 0;
+    float start_y = 0;
+    uint32_t modifiers = 0;
+    bool active = false;
+    plainroot_ui_rect_v1 bounds{};
+  } rubber_band;
   uint32_t text_click_count = 0;
   size_t text_drag_word_start = 0;
   size_t text_drag_word_end = 0;

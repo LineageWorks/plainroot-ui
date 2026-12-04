@@ -123,6 +123,7 @@ void destroy_subtree_now(plainroot_ui_context* context,
   clear_if_destroyed(context->focused);
   clear_if_destroyed(context->focus_before_modal);
   clear_if_destroyed(context->pressed);
+  if (destroyed(context->rubber_band.area)) context->rubber_band = {};
   clear_if_destroyed(context->keyboard_pressed);
   clear_if_destroyed(context->scroll_drag_widget);
   clear_if_destroyed(context->last_text_click_widget);
@@ -751,6 +752,7 @@ plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context)
   context->clear_pending = false;
   const bool had_accessibility_tree = context->root != nullptr;
   plainroot::ui::widgets::cancel_visual_paragraph_analysis_internal(context);
+  context->rubber_band = {};
   context->widgets.clear();
   context->accessibility_events.clear();
   context->last_accessibility_message.clear();
@@ -1314,6 +1316,8 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   reset_if_detached(context->tooltip_target);
   reset_if_detached(context->tooltip_visible);
   reset_if_detached(context->pressed);
+  if (context->rubber_band.area && contains(contains, child, context->rubber_band.area))
+    context->rubber_band = {};
   reset_if_detached(context->keyboard_pressed);
   reset_if_detached(context->scroll_drag_widget);
   reset_if_detached(context->last_text_click_widget);
@@ -1489,7 +1493,10 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
   const uint64_t old_root_id = context->root == nullptr
       ? 0
       : context->root->accessibility_id;
-  if (context->root != root) context->pending_clicks.clear();
+  if (context->root != root) {
+    context->pending_clicks.clear();
+    context->rubber_band = {};
+  }
   context->root = root;
   if (old_root_id != root->accessibility_id)
     plainroot::ui::widgets::queue_accessibility_change_internal(

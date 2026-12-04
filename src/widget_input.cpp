@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "accessibility_private.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_custom_input_internal.hpp"
 #include "widget_text_area_internal.hpp"
@@ -30,6 +31,59 @@ plainroot_ui_widget* modal_dropdown_option_at(plainroot_ui_context* context,
   return option != nullptr && option->parent == context->open_dropdown
       ? option
       : nullptr;
+}
+
+auto rubber_band_geometry(const plainroot_ui_widget* area) {
+  return plainroot::ui::widgets::accessible_geometry(
+      area, area->role == PLAINROOT_UI_WIDGET_SCROLL_AREA ? area->viewport_bounds : area->bounds);
+}
+
+void cancel_rubber_band(plainroot_ui_context* context) {
+  if (context->rubber_band.active) plainroot::ui::widgets::mark_dirty(context);
+  context->rubber_band = {};
+}
+
+bool drag_rubber_band(plainroot_ui_context* context, const plainroot_ui_event_v1& event) {
+  auto& drag = context->rubber_band;
+  if (!drag.area) return false;
+  if (event.type != PLAINROOT_UI_EVENT_POINTER_MOVE && event.type != PLAINROOT_UI_EVENT_POINTER_UP)
+    return false;
+  const bool released = event.type == PLAINROOT_UI_EVENT_POINTER_UP;
+  const auto geometry = rubber_band_geometry(drag.area);
+  if (context->open_menu || context->open_dropdown || drag.modal_scope != context->modal_root ||
+      !geometry.showing ||
+      !drag.area->enabled || drag.area->pending_destroy ||
+      (released && event.x == -1.0F && event.y == -1.0F)) {
+    const bool consumed = drag.active;
+    cancel_rubber_band(context);
+    return consumed;
+  }
+  if (!drag.active && std::max(std::abs(event.x - drag.start_x),
+                               std::abs(event.y - drag.start_y)) < 5.0F) {
+    if (released) cancel_rubber_band(context);
+    return false;
+  }
+  if (!drag.active) {
+    context->pending_clicks.clear();
+    context->pressed = nullptr;
+    context->pressed_link_run = static_cast<size_t>(-1);
+  }
+  drag.active = true;
+  const auto& clip = geometry.visible;
+  const float right = clip.x + clip.width;
+  const float bottom = clip.y + clip.height;
+  const float x = std::clamp(std::min(drag.start_x, event.x), clip.x, right);
+  const float y = std::clamp(std::min(drag.start_y, event.y), clip.y, bottom);
+  drag.bounds = {sizeof(drag.bounds), x, y,
+      std::clamp(std::max(std::max(drag.start_x, event.x), x + 1), x, right) - x,
+      std::clamp(std::max(std::max(drag.start_y, event.y), y + 1), y, bottom) - y};
+  if (released) {
+    const auto finished = drag;
+    cancel_rubber_band(context);
+    finished.area->rubber_band_callback(finished.area->rubber_band_data, finished.area,
+                                        &finished.bounds, finished.modifiers);
+  } else plainroot::ui::widgets::mark_dirty(context);
+  return true;
 }
 
 bool focusable(const plainroot_ui_widget* widget) {
@@ -1247,6 +1301,7 @@ extern "C" uint32_t plainroot_ui_context_request_context_menu_v1(
 
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
+  cancel_rubber_band(context);
   bool dismissed = false;
   if (context->open_menu) {
     if (keyboard || plainroot::ui::widgets::menu_chain_contains_point_internal(context, x, y))
@@ -1289,6 +1344,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    cancel_rubber_band(context);
     if (has_input_handler(context->focused)) {
       bool ignored = false;
       (void)plainroot::ui::widgets::dispatch_custom_input_internal(
@@ -1352,6 +1408,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
       event->type == PLAINROOT_UI_EVENT_POINTER_MOVE) {
     if (!std::isfinite(event->x) || !std::isfinite(event->y))
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (drag_rubber_band(context, *event)) {
+      context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
+      return PLAINROOT_UI_RESULT_OK;
+    }
     if (plainroot::ui::widgets::popup_scroll_pointer_internal(context, *event)) {
       context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
       return PLAINROOT_UI_RESULT_OK;
@@ -1468,6 +1528,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     }
     switch (event->type) {
       case PLAINROOT_UI_EVENT_POINTER_DOWN: {
+        cancel_rubber_band(context);
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
@@ -1653,6 +1714,23 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_SPLIT_PANE)
           set_split_from_pointer(hit, local_event.x, local_event.y);
         set_slider_from_pointer(hit, local_event.x);
+        if (!context->scroll_drag_widget && !context->open_menu && !context->open_dropdown) {
+          auto* root = context->modal_root ? context->modal_root : context->root;
+          for (auto* area = hit ? hit : hover_test(root, event->x, event->y); area; area = area->parent) {
+            if (area->rubber_band_callback) {
+              const auto geometry = rubber_band_geometry(area);
+              if (geometry.showing && contains(geometry.visible, event->x, event->y)) {
+                context->rubber_band.area = area;
+                context->rubber_band.modal_scope = context->modal_root;
+                context->rubber_band.start_x = event->x;
+                context->rubber_band.start_y = event->y;
+                context->rubber_band.modifiers = event->modifiers;
+              }
+              break;
+            }
+            if (area == root) break;
+          }
+        }
         context->text_selection_dragging =
             context->scroll_drag_widget == nullptr &&
             hit != nullptr &&
@@ -1964,6 +2042,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         }
         return PLAINROOT_UI_RESULT_OK;
       case PLAINROOT_UI_EVENT_KEY_DOWN: {
+        if (event->key == PLAINROOT_UI_KEY_ESCAPE && context->rubber_band.area) {
+          cancel_rubber_band(context);
+          context->pressed = nullptr;
+          context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
+          return PLAINROOT_UI_RESULT_OK;
+        }
         context->pointer_modality = false;
         context->has_active_animations = true;
         context->tooltip_refresh_pending = true;

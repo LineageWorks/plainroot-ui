@@ -137,6 +137,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_click_handler_v2(
   return result;
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v1(
+    plainroot_ui_widget* widget, plainroot_ui_rubber_band_fn callback, void* user_data) {
+  if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->owner->rubber_band.area == widget) {
+    widget->owner->rubber_band = {};
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+  }
+  widget->rubber_band_callback = callback;
+  widget->rubber_band_data = user_data;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(
     plainroot_ui_widget* widget, plainroot_ui_button_activated_fn callback,
     void* user_data) {

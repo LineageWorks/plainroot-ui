@@ -4,6 +4,7 @@ namespace plainroot::ui::widgets {
 struct AccessibleGeometry {
   plainroot_ui_rect_v1 bounds{};
   bool showing = false;
+  plainroot_ui_rect_v1 visible{};
 };
 AccessibleGeometry accessible_widget_geometry(const plainroot_ui_widget *widget);
 AccessibleGeometry accessible_geometry(const plainroot_ui_widget *widget,

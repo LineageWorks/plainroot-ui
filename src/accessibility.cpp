@@ -181,7 +181,7 @@ AccessibleGeometry accessible_geometry(const plainroot_ui_widget *widget, plainr
   }
   if (ctx->root) intersect(visible, ctx->root->bounds);
   return {bounds, present && ctx->root && ctx->has_layout &&
-                  visible.width > 0 && visible.height > 0};
+                  visible.width > 0 && visible.height > 0, visible};
 }
 
 AccessibleGeometry accessible_widget_geometry(const plainroot_ui_widget *widget) {

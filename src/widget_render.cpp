@@ -3206,6 +3206,25 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_emit_v2(
               2.0F)) ||
          !emit_widget(context, context->modal_root, commands)))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    if (context->rubber_band.area && context->rubber_band.active &&
+        context->rubber_band.modal_scope == context->modal_root &&
+        !context->open_menu && !context->open_dropdown) {
+      const auto& rect = context->rubber_band.bounds;
+      auto fill = context->semantic_colors[PLAINROOT_UI_COLOR_PRIMARY_V3];
+      fill[3] *= 0.20F;
+      if (!emit_rectangle_rgba(context, commands, fill.data(), rect, 0.0F))
+        return PLAINROOT_UI_RESULT_RENDER_ERROR;
+      const auto line = [&](float x, float y, float w, float h) {
+        return emit_rectangle(context, commands, PLAINROOT_UI_COLOR_PRIMARY_V3,
+                              {sizeof(rect), x, y, w, h}, 0.0F);
+      };
+      if (rect.width >= 1 && rect.height >= 1 &&
+          (!line(rect.x, rect.y, rect.width, 1) ||
+           !line(rect.x, rect.y + rect.height - 1, rect.width, 1) ||
+           !line(rect.x, rect.y, 1, rect.height) ||
+           !line(rect.x + rect.width - 1, rect.y, 1, rect.height)))
+        return PLAINROOT_UI_RESULT_RENDER_ERROR;
+    }
     if (!emit_open_dropdown_popup(context, commands))
       return PLAINROOT_UI_RESULT_RENDER_ERROR;
     if (!emit_open_menu_popup(context, commands))

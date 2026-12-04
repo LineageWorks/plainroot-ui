@@ -1112,6 +1112,16 @@ typedef void (*plainroot_ui_pointer_click_fn)(
     void *user_data, plainroot_ui_widget *widget, uint32_t modifiers, uint32_t click_count);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_click_handler_v2(
     plainroot_ui_widget *widget, plainroot_ui_pointer_click_fn callback, void *user_data);
+/* Enables primary-pointer rubber-band selection within a container. A drag
+ * that crosses the movement threshold suppresses click activation. The
+ * callback runs on release with a clipped window-coordinate rectangle and
+ * the modifiers from the press. Escape or focus loss cancels the drag.
+ * Pass NULL to unregister. Replacing the handler cancels an active drag. */
+typedef void (*plainroot_ui_rubber_band_fn)(
+    void *user_data, plainroot_ui_widget *widget, const plainroot_ui_rect_v1 *bounds,
+    uint32_t modifiers);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v1(
+    plainroot_ui_widget *widget, plainroot_ui_rubber_band_fn callback, void *user_data);
 /* Register a context-menu action on a widget or a container of controls.
  * Pass NULL to clear it. The callback receives the registered widget. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(

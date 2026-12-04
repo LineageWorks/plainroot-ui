@@ -137,6 +137,46 @@ bool drain_accessibility_events(plainroot_ui_context* context) {
   }
 }
 
+bool selection_tile_behavior() {
+  Context context;
+  if (!context) return false;
+  auto* ui = context.get();
+  CallbackState state{};
+  auto* tile = plainroot_ui_selection_tile_create_v1(
+      ui, PLAINROOT_UI_ICON_HOME, "Documents", 9, 1, 1, 0,
+      button_activated, &state);
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  if (!root || !tile || !add(root, tile) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 120, 100) || !check_role(tile, PLAINROOT_UI_WIDGET_BUTTON, "Documents"))
+    return false;
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(tile, &info) == PLAINROOT_UI_RESULT_OK &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_SELECTED) &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_CHECKED),
+               "selected tile exposes selected and checked states") ||
+      !click(ui, tile) || !click(ui, tile) ||
+      !require(state.button_activations == 2, "tile activates on repeated clicks"))
+    return false;
+  info = {};
+  info.struct_size = sizeof(info);
+  if (!require(plainroot_ui_widget_accessibility_v1(tile, &info) == PLAINROOT_UI_RESULT_OK &&
+                   (info.state & PLAINROOT_UI_WIDGET_STATE_SELECTED),
+               "activation does not change caller-owned selection"))
+    return false;
+  auto activate = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &activate) == PLAINROOT_UI_RESULT_OK &&
+                   state.button_activations == 3, "tile supports keyboard activation") ||
+      plainroot_ui_selection_tile_set_selected_v1(tile, 0) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  info = {};
+  info.struct_size = sizeof(info);
+  return require(plainroot_ui_widget_accessibility_v1(tile, &info) == PLAINROOT_UI_RESULT_OK &&
+                     !(info.state & PLAINROOT_UI_WIDGET_STATE_SELECTED),
+                 "caller can clear tile selection");
+}
+
 bool icon_button_with_runtime_image() {
   Context context;
   if (!context) return false;
@@ -972,7 +1012,8 @@ int main() {
                "activating the snackbar action invokes its callback"))
     return 1;
 
-  if (!progress_accessibility_and_motion() || !icon_button_with_runtime_image())
+  if (!progress_accessibility_and_motion() || !icon_button_with_runtime_image() ||
+      !selection_tile_behavior())
     return 1;
 
   std::cout << "UI widget and control tests passed\n";

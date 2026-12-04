@@ -298,6 +298,8 @@ struct plainroot_ui_widget {
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
   uint32_t button_text_alignment = PLAINROOT_UI_ALIGN_CENTER;
   bool icon_button = false;
+  bool selection_tile = false;
+  bool selection_tile_stacked = false;
   bool navigation_drawer = false;
   bool navigation_drawer_compact = false;
   bool navigation_drawer_item = false;

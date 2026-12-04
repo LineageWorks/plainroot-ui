@@ -1082,6 +1082,16 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_button_create_v1(
     plainroot_ui_context *context, const char *utf8, uint32_t utf8_length,
     float flex_weight, plainroot_ui_button_activated_fn callback,
     void *user_data);
+/* A single-focus selectable icon and label. The caller owns selection;
+ * activation does not change it. Stacked tiles center the icon above the label;
+ * unstacked tiles place the icon at the reading-direction start. */
+PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_selection_tile_create_v1(
+    plainroot_ui_context *context, uint32_t icon, const char *label_utf8,
+    uint32_t label_length, uint32_t stacked, uint32_t selected,
+    float flex_weight, plainroot_ui_button_activated_fn activated,
+    void *user_data);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_selection_tile_set_selected_v1(
+    plainroot_ui_widget *tile, uint32_t selected);
 /* Buttons are raised by default. Flat buttons use a transparent resting
  * surface; outlined buttons use the surface with a visible border. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(

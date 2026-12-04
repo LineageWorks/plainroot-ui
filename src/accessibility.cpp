@@ -74,7 +74,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
   details->maximum = role == PLAINROOT_UI_WIDGET_TIME_PICKER ? widget->picker_maximum_minute_of_day : widget->range_maximum;
   details->increment = widget->range_step;
   details->checkable = role == PLAINROOT_UI_WIDGET_SWITCH || role == PLAINROOT_UI_WIDGET_CHECKBOX ||
-      widget->toggle_icon_button || widget->menu_item_check || widget->menu_item_radio ||
+      widget->toggle_icon_button || widget->selection_tile || widget->menu_item_check || widget->menu_item_radio ||
       (role == PLAINROOT_UI_WIDGET_CHIP && widget->chip_type == PLAINROOT_UI_CHIP_FILTER);
   details->expandable = role == PLAINROOT_UI_WIDGET_DROPDOWN || role == PLAINROOT_UI_WIDGET_DISCLOSURE ||
       role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON || widget->menu_submenu;

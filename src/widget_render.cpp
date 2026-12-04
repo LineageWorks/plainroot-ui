@@ -1716,6 +1716,68 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                               x_offset, false, content_opacity))
           return false;
       }
+    } else if (widget->selection_tile) {
+      const bool focused = widget->enabled && context->focused == widget;
+      const bool pressed = context->pressed == widget ||
+                           context->keyboard_pressed == widget;
+      const bool hovered = context->hovered == widget;
+      const float radius = widget_corner_radius(widget);
+      if (focused && !emit_button_focus_ring(
+              context, commands, widget->bounds, radius,
+              std::max(2.0F, context->theme.focus_width)))
+        return false;
+      const uint32_t foreground = widget->checked
+          ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
+          : PLAINROOT_UI_COLOR_ON_SURFACE_V3;
+      if (widget->checked && !emit_fill(PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3,
+                                        widget->bounds, radius))
+        return false;
+      const float state_opacity = interaction_state_opacity(
+          widget, pressed ? 0.10F : hovered ? 0.08F : 0.0F);
+      if (state_opacity > 0.0F) {
+        auto layer = context->semantic_colors[foreground];
+        layer[3] = state_opacity;
+        if (!emit_rectangle_rgba(context, commands, layer.data(), widget->bounds,
+                                 radius))
+          return false;
+      }
+      const bool stacked = widget->selection_tile_stacked;
+      const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
+                       PLAINROOT_UI_TEXT_RTL;
+      const float opacity = widget->enabled ? 1.0F : 0.38F;
+      const float icon_width = widget->leading_icon_metrics.advance_x;
+      const float icon_x = stacked
+          ? std::max(0.0F, (widget->bounds.width - icon_width) * 0.5F)
+          : (rtl ? std::max(0.0F, widget->bounds.width - 12.0F - icon_width)
+                 : 12.0F);
+      const float label_width = widget->text_metrics.advance_x;
+      const float label_x = stacked
+          ? std::max(8.0F, (widget->bounds.width - label_width) * 0.5F)
+          : (rtl ? std::max(8.0F, widget->bounds.width - 42.0F - label_width)
+                 : 42.0F);
+      const float icon_y = stacked ? -19.0F : 0.0F;
+      const float label_y = stacked ? 27.0F : 0.0F;
+      {
+        CommandClip clip(context, widget->bounds);
+        if (!emit_text_layout(context, widget, commands, foreground,
+                              widget->leading_icon_layout,
+                              widget->leading_icon_metrics, icon_x, false,
+                              opacity, icon_y))
+          return false;
+      }
+      plainroot_ui_rect_v1 label_clip = widget->bounds;
+      if (stacked) {
+        label_clip.x += 8.0F;
+        label_clip.width = std::max(0.0F, label_clip.width - 16.0F);
+      } else {
+        label_clip.x += rtl ? 8.0F : 42.0F;
+        label_clip.width = std::max(0.0F, label_clip.width - 50.0F);
+      }
+      CommandClip clip(context, label_clip);
+      if (!emit_text_layout(context, widget, commands, foreground,
+                            widget->text_layout, widget->text_metrics,
+                            label_x, false, opacity, label_y))
+        return false;
     } else if (widget->icon_button) {
       const bool focused = context->focused == widget;
       const bool selected = widget->toggle_icon_button && widget->checked;

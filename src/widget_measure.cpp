@@ -263,6 +263,10 @@ plainroot_ui_natural_size natural_content_size_internal(
     const float size = widget->fab_large ? 96.0F : 56.0F;
     return {size, size};
   }
+  if (widget->selection_tile) {
+    if (widget->selection_tile_stacked) return {112.0F, 96.0F};
+    return {std::max(80.0F, widget->text_metrics.advance_x + 54.0F), 44.0F};
+  }
   if (widget->icon_button)
     return {plainroot::ui::material::kIconButtonSize,
             plainroot::ui::material::kIconButtonSize};

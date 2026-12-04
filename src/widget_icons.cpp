@@ -305,6 +305,42 @@ extern "C" plainroot_ui_widget* plainroot_ui_button_group_option_create_v2(
   return nullptr;
 }
 
+extern "C" plainroot_ui_widget* plainroot_ui_selection_tile_create_v1(
+    plainroot_ui_context* context, uint32_t icon, const char* label,
+    uint32_t label_length, uint32_t stacked, uint32_t selected,
+    float flex_weight, plainroot_ui_button_activated_fn activated,
+    void* user_data) {
+  if (context == nullptr || icon_codepoint(icon) == 0 || label == nullptr ||
+      label_length == 0 || stacked > 1 || selected > 1)
+    return nullptr;
+  auto* widget = plainroot_ui_button_create_v1(
+      context, label, label_length, flex_weight, activated, user_data);
+  if (widget == nullptr) return nullptr;
+  widget->selection_tile = true;
+  widget->selection_tile_stacked = stacked != 0;
+  widget->checked = selected != 0;
+  widget->leading_icon_layout = plainroot::ui::widgets::create_bundled_icon_layout_internal(
+      context, icon, stacked ? 40.0F : 22.0F, &widget->leading_icon_metrics);
+  if (widget->leading_icon_layout == nullptr) {
+    (void)plainroot_ui_widget_destroy_subtree_v1(widget);
+    return nullptr;
+  }
+  return widget;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_selection_tile_set_selected_v1(
+    plainroot_ui_widget* tile, uint32_t selected) {
+  if (tile == nullptr || selected > 1 || !tile->selection_tile ||
+      !plainroot::ui::widgets::owns_widget(tile->owner, tile))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (tile->checked != (selected != 0)) {
+    tile->checked = selected != 0;
+    plainroot::ui::widgets::mark_dirty(tile->owner);
+    plainroot::ui::widgets::notify_value_changed_internal(tile);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
 extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
     plainroot_ui_context* context, uint32_t icon, const char* name,
     uint32_t name_length, float flex_weight,

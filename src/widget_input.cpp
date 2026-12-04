@@ -1520,7 +1520,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           plainroot::ui::widgets::menu_close_internal(context, true);
           auto *root = context->modal_root ? context->modal_root : context->root;
           auto *next = allow_gesture ? hit_test(root, event->x, event->y) : nullptr;
-          if (!next || !next->enabled || !(next->pointer_clicked || next->pointer_double_clicked)) {
+          if (!next || !next->enabled || !(next->pointer_clicked || next->pointer_double_clicked || next->pointer_click_v2)) {
             context->menu_dismissed_on_pointer_down = true;
             return PLAINROOT_UI_RESULT_OK;
           }
@@ -1642,6 +1642,8 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
                         hit, local_event.x, local_event.y)
                 ? nullptr
                 : hit;
+        if (context->pressed && context->pressed->pointer_click_v2)
+          context->pressed->pointer_press_modifiers = event->modifiers;
         context->pressed_link_run =
             hit != nullptr && hit->role == PLAINROOT_UI_WIDGET_RICH_TEXT
                 ? plainroot::ui::widgets::rich_text_link_at_internal(
@@ -1814,6 +1816,23 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           if (plainroot::ui::widgets::input_chip_remove_hit_internal(
                   activated, local_event.x, local_event.y))
             activate(activated);
+        } else if (activated != nullptr && activated->enabled && activated->pointer_click_v2) {
+          const auto now = std::chrono::steady_clock::now();
+          auto& pending = context->pending_clicks;
+          const auto previous = std::find_if(pending.begin(), pending.end(),
+              [&](const auto& click) {
+                return click.widget == activated &&
+                    now - click.at <= std::chrono::milliseconds(400) &&
+                    std::abs(event->x - click.x) <= 8.0F &&
+                    std::abs(event->y - click.y) <= 8.0F;
+              });
+          const auto modifiers = activated->pointer_press_modifiers;
+          const bool double_click = !modifiers && previous != pending.end();
+          std::erase_if(pending, [](const auto& click) { return click.widget->pointer_click_v2 != nullptr; });
+          if (!modifiers && !double_click)
+            pending.push_back({activated, event->x, event->y, now});
+          activated->pointer_click_v2(activated->pointer_click_data, activated,
+                                      modifiers, double_click ? 2U : 1U);
         } else if (activated != nullptr && activated->enabled &&
                    (activated->pointer_clicked || activated->pointer_double_clicked)) {
           const auto now = std::chrono::steady_clock::now();

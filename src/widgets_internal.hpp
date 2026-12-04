@@ -301,6 +301,8 @@ struct plainroot_ui_widget {
   plainroot_ui_button_activated_fn pointer_clicked = nullptr;
   plainroot_ui_button_activated_fn pointer_double_clicked = nullptr;
   void* pointer_click_data = nullptr;
+  plainroot_ui_pointer_click_fn pointer_click_v2 = nullptr;
+  uint32_t pointer_press_modifiers = 0;
   plainroot_ui_button_activated_fn context_menu_callback = nullptr;
   void* context_menu_data = nullptr;
   bool selection_tile = false;

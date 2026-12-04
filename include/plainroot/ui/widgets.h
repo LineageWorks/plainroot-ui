@@ -1104,6 +1104,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_selection_tile_set_selected
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
     plainroot_ui_widget *widget, plainroot_ui_button_activated_fn clicked,
     plainroot_ui_button_activated_fn double_clicked, void *user_data);
+/* Receives primary clicks immediately on release, with the modifiers from
+ * the matching press. A second unmodified click within the double-click
+ * interval arrives with click_count=2. Modified clicks always report one.
+ * Replaces primary pointer activation on a button or checkbox. */
+typedef void (*plainroot_ui_pointer_click_fn)(
+    void *user_data, plainroot_ui_widget *widget, uint32_t modifiers, uint32_t click_count);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_click_handler_v2(
+    plainroot_ui_widget *widget, plainroot_ui_pointer_click_fn callback, void *user_data);
 /* Register a context-menu action on a widget or a container of controls.
  * Pass NULL to clear it. The callback receives the registered widget. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(

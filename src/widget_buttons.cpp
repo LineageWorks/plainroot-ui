@@ -121,10 +121,20 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
                                [widget](const auto& item) {
                                  return item.widget == widget;
                                }), pending.end());
+  widget->pointer_click_v2 = nullptr;
   widget->pointer_clicked = clicked;
   widget->pointer_double_clicked = double_clicked;
   widget->pointer_click_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_click_handler_v2(
+    plainroot_ui_widget* widget, plainroot_ui_pointer_click_fn callback,
+    void* user_data) {
+  const auto result = plainroot_ui_widget_set_click_handlers_v1(
+      widget, nullptr, nullptr, user_data);
+  if (result == PLAINROOT_UI_RESULT_OK) widget->pointer_click_v2 = callback;
+  return result;
 }
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(

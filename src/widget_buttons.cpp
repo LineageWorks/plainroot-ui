@@ -141,11 +141,24 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v1
     plainroot_ui_widget* widget, plainroot_ui_rubber_band_fn callback, void* user_data) {
   if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (widget->owner->rubber_band.area == widget) {
-    widget->owner->rubber_band = {};
-    plainroot::ui::widgets::mark_dirty(widget->owner);
-  }
+  plainroot::ui::widgets::context_operation_scope operation(widget->owner);
+  if (widget->owner->rubber_band.area == widget)
+    plainroot::ui::widgets::cancel_rubber_band_internal(widget->owner);
   widget->rubber_band_callback = callback;
+  widget->rubber_band_update = nullptr;
+  widget->rubber_band_data = user_data;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v2(
+    plainroot_ui_widget* widget, plainroot_ui_rubber_band_update_fn callback, void* user_data) {
+  if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  plainroot::ui::widgets::context_operation_scope operation(widget->owner);
+  if (widget->owner->rubber_band.area == widget)
+    plainroot::ui::widgets::cancel_rubber_band_internal(widget->owner);
+  widget->rubber_band_callback = nullptr;
+  widget->rubber_band_update = callback;
   widget->rubber_band_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
 }

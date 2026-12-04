@@ -38,11 +38,6 @@ auto rubber_band_geometry(const plainroot_ui_widget* area) {
       area, area->role == PLAINROOT_UI_WIDGET_SCROLL_AREA ? area->viewport_bounds : area->bounds);
 }
 
-void cancel_rubber_band(plainroot_ui_context* context) {
-  if (context->rubber_band.active) plainroot::ui::widgets::mark_dirty(context);
-  context->rubber_band = {};
-}
-
 bool drag_rubber_band(plainroot_ui_context* context, const plainroot_ui_event_v1& event) {
   auto& drag = context->rubber_band;
   if (!drag.area) return false;
@@ -55,12 +50,12 @@ bool drag_rubber_band(plainroot_ui_context* context, const plainroot_ui_event_v1
       !drag.area->enabled || drag.area->pending_destroy ||
       (released && event.x == -1.0F && event.y == -1.0F)) {
     const bool consumed = drag.active;
-    cancel_rubber_band(context);
+    plainroot::ui::widgets::cancel_rubber_band_internal(context);
     return consumed;
   }
   if (!drag.active && std::max(std::abs(event.x - drag.start_x),
                                std::abs(event.y - drag.start_y)) < 5.0F) {
-    if (released) cancel_rubber_band(context);
+    if (released) plainroot::ui::widgets::cancel_rubber_band_internal(context);
     return false;
   }
   if (!drag.active) {
@@ -79,10 +74,22 @@ bool drag_rubber_band(plainroot_ui_context* context, const plainroot_ui_event_v1
       std::clamp(std::max(std::max(drag.start_y, event.y), y + 1), y, bottom) - y};
   if (released) {
     const auto finished = drag;
-    cancel_rubber_band(context);
-    finished.area->rubber_band_callback(finished.area->rubber_band_data, finished.area,
-                                        &finished.bounds, finished.modifiers);
-  } else plainroot::ui::widgets::mark_dirty(context);
+    drag = {};
+    plainroot::ui::widgets::mark_dirty(context);
+    if (finished.area->rubber_band_update)
+      finished.area->rubber_band_update(finished.area->rubber_band_data, finished.area,
+          PLAINROOT_UI_RUBBER_BAND_COMMIT, &finished.bounds, finished.modifiers);
+    else
+      finished.area->rubber_band_callback(finished.area->rubber_band_data, finished.area,
+                                          &finished.bounds, finished.modifiers);
+  } else {
+    plainroot::ui::widgets::mark_dirty(context);
+    if (drag.area->rubber_band_update) {
+      const auto update = drag;
+      update.area->rubber_band_update(update.area->rubber_band_data, update.area,
+          PLAINROOT_UI_RUBBER_BAND_UPDATE, &update.bounds, update.modifiers);
+    }
+  }
   return true;
 }
 
@@ -1137,6 +1144,17 @@ bool key_consumed_by_ui(const plainroot_ui_context* context,
 
 namespace plainroot::ui::widgets {
 
+void cancel_rubber_band_internal(plainroot_ui_context* context) {
+  const auto cancelled = context->rubber_band;
+  context->rubber_band = {};
+  if (!cancelled.active) return;
+  mark_dirty(context);
+  if (cancelled.area->rubber_band_update && !cancelled.area->pending_destroy)
+    cancelled.area->rubber_band_update(cancelled.area->rubber_band_data, cancelled.area,
+        PLAINROOT_UI_RUBBER_BAND_CANCEL, nullptr, cancelled.modifiers);
+}
+
+
 bool accessible_focusable(const plainroot_ui_widget *widget) {
   if (focusable(widget)) return true;
   return widget && widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT &&
@@ -1301,8 +1319,8 @@ extern "C" uint32_t plainroot_ui_context_request_context_menu_v1(
 
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
-  cancel_rubber_band(context);
-  bool dismissed = false;
+  bool dismissed = context->rubber_band.active;
+  plainroot::ui::widgets::cancel_rubber_band_internal(context);
   if (context->open_menu) {
     if (keyboard || plainroot::ui::widgets::menu_chain_contains_point_internal(context, x, y))
       return 0;
@@ -1344,7 +1362,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
-    cancel_rubber_band(context);
+    plainroot::ui::widgets::cancel_rubber_band_internal(context);
     if (has_input_handler(context->focused)) {
       bool ignored = false;
       (void)plainroot::ui::widgets::dispatch_custom_input_internal(
@@ -1528,7 +1546,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     }
     switch (event->type) {
       case PLAINROOT_UI_EVENT_POINTER_DOWN: {
-        cancel_rubber_band(context);
+        plainroot::ui::widgets::cancel_rubber_band_internal(context);
         if (!std::isfinite(event->x) || !std::isfinite(event->y))
           return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
         update_hover(context, event->x, event->y);
@@ -1717,7 +1735,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (!context->scroll_drag_widget && !context->open_menu && !context->open_dropdown) {
           auto* root = context->modal_root ? context->modal_root : context->root;
           for (auto* area = hit ? hit : hover_test(root, event->x, event->y); area; area = area->parent) {
-            if (area->rubber_band_callback) {
+            if (area->rubber_band_callback || area->rubber_band_update) {
               const auto geometry = rubber_band_geometry(area);
               if (geometry.showing && contains(geometry.visible, event->x, event->y)) {
                 context->rubber_band.area = area;
@@ -2043,7 +2061,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         return PLAINROOT_UI_RESULT_OK;
       case PLAINROOT_UI_EVENT_KEY_DOWN: {
         if (event->key == PLAINROOT_UI_KEY_ESCAPE && context->rubber_band.area) {
-          cancel_rubber_band(context);
+          plainroot::ui::widgets::cancel_rubber_band_internal(context);
           context->pressed = nullptr;
           context->last_custom_event_handling = PLAINROOT_UI_EVENT_HANDLED;
           return PLAINROOT_UI_RESULT_OK;

@@ -1122,6 +1122,19 @@ typedef void (*plainroot_ui_rubber_band_fn)(
     uint32_t modifiers);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v1(
     plainroot_ui_widget *widget, plainroot_ui_rubber_band_fn callback, void *user_data);
+typedef enum plainroot_ui_rubber_band_phase_v1 {
+  PLAINROOT_UI_RUBBER_BAND_UPDATE = 1,
+  PLAINROOT_UI_RUBBER_BAND_COMMIT,
+  PLAINROOT_UI_RUBBER_BAND_CANCEL
+} plainroot_ui_rubber_band_phase_v1;
+/* Reports the moving rectangle after the drag threshold, then a final commit
+ * or cancellation. Coordinates and modifiers follow the v1 handler contract.
+ * CANCEL passes NULL bounds. Detaching or destroying the area ends delivery. */
+typedef void (*plainroot_ui_rubber_band_update_fn)(
+    void *user_data, plainroot_ui_widget *widget, uint32_t phase,
+    const plainroot_ui_rect_v1 *bounds, uint32_t modifiers);
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_rubber_band_handler_v2(
+    plainroot_ui_widget *widget, plainroot_ui_rubber_band_update_fn callback, void *user_data);
 /* Register a context-menu action on a widget or a container of controls.
  * Pass NULL to clear it. The callback receives the registered widget. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(

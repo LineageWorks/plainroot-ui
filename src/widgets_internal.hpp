@@ -306,6 +306,7 @@ struct plainroot_ui_widget {
   plainroot_ui_button_activated_fn context_menu_callback = nullptr;
   void* context_menu_data = nullptr;
   plainroot_ui_rubber_band_fn rubber_band_callback = nullptr;
+  plainroot_ui_rubber_band_update_fn rubber_band_update = nullptr;
   void* rubber_band_data = nullptr;
   bool selection_tile = false;
   bool selection_tile_stacked = false;
@@ -653,6 +654,8 @@ void flush_deferred_widget_destruction_internal(
     plainroot_ui_context* context) noexcept;
 void cancel_visual_paragraph_analysis_internal(
     plainroot_ui_context* context) noexcept;
+
+void cancel_rubber_band_internal(plainroot_ui_context* context);
 
 struct context_operation_scope {
   explicit context_operation_scope(plainroot_ui_context* value) noexcept

@@ -1092,6 +1092,17 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_selection_tile_create_v1(
     void *user_data);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_selection_tile_set_selected_v1(
     plainroot_ui_widget *tile, uint32_t selected);
+/* Opt in to delayed single and double primary-pointer clicks on a button or
+ * checkbox. A single callback runs after the 400 ms double-click interval;
+ * a matching second click within 8 logical units runs double_clicked instead.
+ * Callbacks replace normal pointer activation, including checkbox toggling.
+ * Keyboard and accessibility activation keep their normal behavior. Passing
+ * both callbacks as NULL unregisters the gesture and cancels pending clicks.
+ * The host must advance context animations while active, including when
+ * reduced motion is enabled. Detaching or destroying the widget cancels it. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
+    plainroot_ui_widget *widget, plainroot_ui_button_activated_fn clicked,
+    plainroot_ui_button_activated_fn double_clicked, void *user_data);
 /* Buttons are raised by default. Flat buttons use a transparent resting
  * surface; outlined buttons use the surface with a visible border. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(

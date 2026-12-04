@@ -298,6 +298,9 @@ struct plainroot_ui_widget {
   uint32_t button_style = PLAINROOT_UI_BUTTON_STYLE_RAISED;
   uint32_t button_text_alignment = PLAINROOT_UI_ALIGN_CENTER;
   bool icon_button = false;
+  plainroot_ui_button_activated_fn pointer_clicked = nullptr;
+  plainroot_ui_button_activated_fn pointer_double_clicked = nullptr;
+  void* pointer_click_data = nullptr;
   bool selection_tile = false;
   bool selection_tile_stacked = false;
   bool navigation_drawer = false;
@@ -607,6 +610,13 @@ struct plainroot_ui_context {
   bool dropdown_dismissed_on_pointer_down = false;
   bool menu_dismissed_on_pointer_down = false;
   uint32_t text_drag_mode = 0;
+  struct pending_click {
+    plainroot_ui_widget* widget;
+    float x;
+    float y;
+    std::chrono::steady_clock::time_point at;
+  };
+  std::vector<pending_click> pending_clicks;
   uint32_t text_click_count = 0;
   size_t text_drag_word_start = 0;
   size_t text_drag_word_end = 0;

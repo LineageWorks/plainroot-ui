@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <thread>
+#include <chrono>
 
 using namespace ui_test;
 
@@ -135,6 +137,40 @@ bool drain_accessibility_events(plainroot_ui_context* context) {
       return false;
     if (pending.changes == 0) return true;
   }
+}
+
+bool pointer_click_gestures() {
+  Context context;
+  if (!context) return false;
+  auto* ui = context.get();
+  struct Counts { int single = 0; int double_click = 0; } counts;
+  auto single = [](void* data, plainroot_ui_widget*) { ++static_cast<Counts*>(data)->single; };
+  auto double_click = [](void* data, plainroot_ui_widget*) { ++static_cast<Counts*>(data)->double_click; };
+  CallbackState keyboard{};
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  auto* tile = plainroot_ui_selection_tile_create_v1(
+      ui, PLAINROOT_UI_ICON_HOME, "Home", 4, 1, 0, 0, button_activated, &keyboard);
+  if (!root || !tile || !add(root, tile) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_click_handlers_v1(tile, single, double_click, &counts) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 120, 100) || !click(ui, tile) ||
+      !require(counts.single == 0, "single click is delayed") || !click(ui, tile) ||
+      !require(counts.single == 0 && counts.double_click == 1, "double click replaces single"))
+    return false;
+  auto key = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
+  if (!require(plainroot_ui_context_handle_event_v1(ui, &key) == PLAINROOT_UI_RESULT_OK &&
+                   keyboard.button_activations == 1, "keyboard activation is unchanged") ||
+      !click(ui, tile)) return false;
+  std::this_thread::sleep_for(std::chrono::milliseconds(420));
+  uint32_t redraw = 0, active = 0;
+  if (!require(plainroot_ui_context_advance_animations_v1(ui, 0.1F, &redraw, &active) == PLAINROOT_UI_RESULT_OK &&
+                   counts.single == 1, "single click delivered after interval") ||
+      !click(ui, tile) || plainroot_ui_widget_remove_child_v1(root, tile) != PLAINROOT_UI_RESULT_OK)
+    return false;
+  std::this_thread::sleep_for(std::chrono::milliseconds(420));
+  return require(plainroot_ui_context_advance_animations_v1(ui, 0.1F, &redraw, &active) == PLAINROOT_UI_RESULT_OK &&
+                     counts.single == 1 && counts.double_click == 1,
+                 "detachment cancels pending click");
 }
 
 bool selection_tile_behavior() {
@@ -1013,7 +1049,7 @@ int main() {
     return 1;
 
   if (!progress_accessibility_and_motion() || !icon_button_with_runtime_image() ||
-      !selection_tile_behavior())
+      !selection_tile_behavior() || !pointer_click_gestures())
     return 1;
 
   std::cout << "UI widget and control tests passed\n";

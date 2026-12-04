@@ -126,6 +126,10 @@ void destroy_subtree_now(plainroot_ui_context* context,
   clear_if_destroyed(context->keyboard_pressed);
   clear_if_destroyed(context->scroll_drag_widget);
   clear_if_destroyed(context->last_text_click_widget);
+  context->pending_clicks.erase(
+      std::remove_if(context->pending_clicks.begin(), context->pending_clicks.end(),
+                     [&](const auto& click) { return destroyed(click.widget); }),
+      context->pending_clicks.end());
   if (context->focused == nullptr)
     context->focused_link_run = static_cast<size_t>(-1);
   if (context->pressed == nullptr)
@@ -1313,6 +1317,10 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
   reset_if_detached(context->keyboard_pressed);
   reset_if_detached(context->scroll_drag_widget);
   reset_if_detached(context->last_text_click_widget);
+  context->pending_clicks.erase(
+      std::remove_if(context->pending_clicks.begin(), context->pending_clicks.end(),
+                     [&](const auto& click) { return contains(contains, child, click.widget); }),
+      context->pending_clicks.end());
   for (auto& owned : context->widgets) {
     if (owned->responsive_saved_focus != nullptr &&
         contains(contains, child, owned->responsive_saved_focus))
@@ -1481,6 +1489,7 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
   const uint64_t old_root_id = context->root == nullptr
       ? 0
       : context->root->accessibility_id;
+  if (context->root != root) context->pending_clicks.clear();
   context->root = root;
   if (old_root_id != root->accessibility_id)
     plainroot::ui::widgets::queue_accessibility_change_internal(

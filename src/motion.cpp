@@ -571,8 +571,24 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
     redraw = true;
   }
 
+  for (;;) {
+    const auto due = std::find_if(context->pending_clicks.begin(),
+                                  context->pending_clicks.end(),
+        [](const auto& click) {
+          return std::chrono::steady_clock::now() - click.at >=
+                 std::chrono::milliseconds(400);
+        });
+    if (due == context->pending_clicks.end()) break;
+    auto* widget = due->widget;
+    context->pending_clicks.erase(due);
+    if (widget->enabled && widget->pointer_clicked) {
+      const auto callback = widget->pointer_clicked;
+      void* data = widget->pointer_click_data;
+      callback(data, widget);
+    }
+  }
   if (redraw) plainroot::ui::widgets::mark_dirty(context);
-  active = active || context->modal_sheet_animating;
+  active = active || !context->pending_clicks.empty() || context->modal_sheet_animating;
   context->has_active_animations = active;
   *needs_redraw = redraw ? 1U : 0U;
   *has_active_animations = active ? 1U : 0U;

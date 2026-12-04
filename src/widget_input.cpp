@@ -1770,6 +1770,26 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           if (plainroot::ui::widgets::input_chip_remove_hit_internal(
                   activated, local_event.x, local_event.y))
             activate(activated);
+        } else if (activated != nullptr && activated->enabled &&
+                   (activated->pointer_clicked || activated->pointer_double_clicked)) {
+          const auto now = std::chrono::steady_clock::now();
+          auto& pending = context->pending_clicks;
+          const auto match = std::find_if(pending.begin(), pending.end(),
+              [&](const auto& click) {
+                return click.widget == activated &&
+                    now - click.at <= std::chrono::milliseconds(400) &&
+                    std::abs(event->x - click.x) <= 8.0F &&
+                    std::abs(event->y - click.y) <= 8.0F;
+              });
+          if (match != pending.end() && activated->pointer_double_clicked) {
+            pending.erase(match);
+            const auto callback = activated->pointer_double_clicked;
+            void* data = activated->pointer_click_data;
+            callback(data, activated);
+          } else {
+            pending.push_back({activated, event->x, event->y, now});
+            context->has_active_animations = true;
+          }
         } else {
           activate(activated, activate_secondary);
         }

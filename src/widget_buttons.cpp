@@ -107,3 +107,22 @@ plainroot_ui_result_v1 plainroot_ui_button_group_set_value_v1(
 }
 
 }  // extern "C"
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
+    plainroot_ui_widget* widget, plainroot_ui_button_activated_fn clicked,
+    plainroot_ui_button_activated_fn double_clicked, void* user_data) {
+  if (widget == nullptr ||
+      (widget->role != PLAINROOT_UI_WIDGET_BUTTON &&
+       widget->role != PLAINROOT_UI_WIDGET_CHECKBOX) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto& pending = widget->owner->pending_clicks;
+  pending.erase(std::remove_if(pending.begin(), pending.end(),
+                               [widget](const auto& item) {
+                                 return item.widget == widget;
+                               }), pending.end());
+  widget->pointer_clicked = clicked;
+  widget->pointer_double_clicked = double_clicked;
+  widget->pointer_click_data = user_data;
+  return PLAINROOT_UI_RESULT_OK;
+}

@@ -1104,6 +1104,15 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_selection_tile_set_selected
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
     plainroot_ui_widget *widget, plainroot_ui_button_activated_fn clicked,
     plainroot_ui_button_activated_fn double_clicked, void *user_data);
+/* Register a context-menu action on a widget or a container of controls.
+ * Pass NULL to clear it. The callback receives the registered widget. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(
+    plainroot_ui_widget *widget, plainroot_ui_button_activated_fn callback, void *user_data);
+/* Dispatch a secondary-pointer request at window-local coordinates. When
+ * keyboard is nonzero, use the focused control and ignore the coordinates.
+ * Returns one when a handler ran or an open menu dismissed the request. */
+PLAINROOT_UI_API uint32_t plainroot_ui_context_request_context_menu_v1(
+    plainroot_ui_context *context, uint32_t keyboard, float x, float y);
 /* Buttons are raised by default. Flat buttons use a transparent resting
  * surface; outlined buttons use the surface with a visible border. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_button_set_style_v1(

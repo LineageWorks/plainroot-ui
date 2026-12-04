@@ -1239,6 +1239,45 @@ void responsive_branch_changed_internal(plainroot_ui_context* context,
 
 }  // namespace plainroot::ui::widgets
 
+extern "C" uint32_t plainroot_ui_context_request_context_menu_v1(
+    plainroot_ui_context* context, uint32_t keyboard, float x, float y) {
+  if (!context || !context->has_layout || context->modal_sheet_dismissing ||
+      (!keyboard && (!std::isfinite(x) || !std::isfinite(y))))
+    return 0;
+
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  accessibility_focus_change_scope focus_changes(context);
+  bool dismissed = false;
+  if (context->open_menu) {
+    if (keyboard || plainroot::ui::widgets::menu_chain_contains_point_internal(context, x, y))
+      return 0;
+    const bool allow_request = context->open_menu->menu_click_through;
+    plainroot::ui::widgets::menu_close_internal(context, true);
+    if (!allow_request) return 1;
+    dismissed = true;
+  }
+  if (context->open_dropdown) return dismissed;
+  auto* root = context->modal_root ? context->modal_root : context->root;
+  if (!keyboard && context->modal_root && !contains(context->modal_panel_bounds, x, y))
+    return dismissed;
+  auto* hit = keyboard ? context->focused : hover_test(root, x, y);
+  for (auto* widget = hit; widget; widget = widget->parent) {
+    if (!widget->enabled || !widget->presence_visible || widget->pending_destroy)
+      break;
+    if (widget->context_menu_callback) {
+      context->pending_clicks.clear();
+      if (!keyboard && focusable(hit)) {
+        context->focused = hit;
+        context->focused_link_run = static_cast<size_t>(-1);
+      }
+      widget->context_menu_callback(widget->context_menu_data, widget);
+      return 1;
+    }
+    if (widget == root) break;
+  }
+  return dismissed;
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
     plainroot_ui_context* context, const plainroot_ui_event_v1* event) {
   if (context == nullptr || event == nullptr ||

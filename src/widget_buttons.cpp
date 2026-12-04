@@ -126,3 +126,13 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_click_handlers_v1(
   widget->pointer_click_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
 }
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_context_menu_handler_v1(
+    plainroot_ui_widget* widget, plainroot_ui_button_activated_fn callback,
+    void* user_data) {
+  if (widget == nullptr || !plainroot::ui::widgets::owns_widget(widget->owner, widget))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  widget->context_menu_callback = callback;
+  widget->context_menu_data = user_data;
+  return PLAINROOT_UI_RESULT_OK;
+}

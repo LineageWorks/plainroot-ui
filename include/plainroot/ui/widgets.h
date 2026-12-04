@@ -1337,6 +1337,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_owner_v1(
     plainroot_ui_widget *menu, plainroot_ui_widget *owner);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_anchor_v1(
     plainroot_ui_widget *menu, plainroot_ui_widget *anchor);
+/* Allow a primary click outside this menu to dismiss it and start a click
+ * gesture on an enabled widget with registered click handlers. Other outside
+ * clicks retain normal menu dismissal behavior. Disabled by default. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_click_through_v1(
+    plainroot_ui_widget *menu, uint32_t enabled);
 /* Pointer coordinates are logical UI coordinates. Setting a position makes
  * this a context menu; set an anchor again to restore anchored positioning. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_menu_set_position_v1(

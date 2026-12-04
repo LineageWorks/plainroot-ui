@@ -1476,10 +1476,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
         if (context->open_menu != nullptr &&
             !plainroot::ui::widgets::menu_chain_contains_point_internal(
                 context, event->x, event->y)) {
-          context->menu_dismissed_on_pointer_down = true;
+          const bool allow_gesture = context->open_menu->menu_click_through;
           context->pressed = nullptr;
           plainroot::ui::widgets::menu_close_internal(context, true);
-          return PLAINROOT_UI_RESULT_OK;
+          auto *root = context->modal_root ? context->modal_root : context->root;
+          auto *next = allow_gesture ? hit_test(root, event->x, event->y) : nullptr;
+          if (!next || !next->enabled || !(next->pointer_clicked || next->pointer_double_clicked)) {
+            context->menu_dismissed_on_pointer_down = true;
+            return PLAINROOT_UI_RESULT_OK;
+          }
         }
         if (context->open_menu != nullptr &&
             plainroot::ui::widgets::menu_chain_contains_point_internal(

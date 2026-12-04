@@ -164,12 +164,21 @@ bool pointer_click_gestures() {
   std::this_thread::sleep_for(std::chrono::milliseconds(420));
   uint32_t redraw = 0, active = 0;
   if (!require(plainroot_ui_context_advance_animations_v1(ui, 0.1F, &redraw, &active) == PLAINROOT_UI_RESULT_OK &&
-                   counts.single == 1, "single click delivered after interval") ||
+                   counts.single == 1, "single click delivered after interval"))
+    return false;
+  auto* menu = plainroot_ui_menu_create_v1(ui, tile, 0);
+  auto* item = plainroot_ui_menu_item_create_v1(ui, "Action", 6, 0, nullptr, nullptr);
+  if (!menu || !item || !add(menu, item) || !layout(ui, 0, 0, 500, 300) ||
+      plainroot_ui_menu_set_position_v1(menu, 260, 40) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_click_through_v1(menu, 1) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_menu_set_open_v1(menu, 1) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 500, 300) || !click(ui, tile) || !click(ui, tile) ||
+      !require(counts.double_click == 2, "outside click starts a gesture while dismissing an opt-in menu") ||
       !click(ui, tile) || plainroot_ui_widget_remove_child_v1(root, tile) != PLAINROOT_UI_RESULT_OK)
     return false;
   std::this_thread::sleep_for(std::chrono::milliseconds(420));
   return require(plainroot_ui_context_advance_animations_v1(ui, 0.1F, &redraw, &active) == PLAINROOT_UI_RESULT_OK &&
-                     counts.single == 1 && counts.double_click == 1,
+                     counts.single == 1 && counts.double_click == 2,
                  "detachment cancels pending click");
 }
 

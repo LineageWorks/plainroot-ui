@@ -410,6 +410,7 @@ struct plainroot_ui_widget {
   bool form_supporting_text = false;
   bool dropdown_open = false;
   bool menu_open = false;
+  bool menu_click_through = false;
   bool menu_has_pointer_position = false;
   bool menu_item_radio = false;
   bool menu_item_check = false;

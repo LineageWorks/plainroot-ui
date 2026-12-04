@@ -560,6 +560,13 @@ bool menu_handle_key_internal(plainroot_ui_context *context, uint32_t key) {
 } // namespace plainroot::ui::widgets
 
 extern "C" plainroot_ui_result_v1
+plainroot_ui_menu_set_click_through_v1(plainroot_ui_widget *menu, uint32_t enabled) {
+  if (!is_menu(menu) || enabled > 1U) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  menu->menu_click_through = enabled != 0;
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1
 plainroot_ui_menu_set_open_v1(plainroot_ui_widget *menu, uint32_t is_open) {
   if (!is_menu(menu) || is_open > 1U)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

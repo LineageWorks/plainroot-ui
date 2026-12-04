@@ -1759,7 +1759,14 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       const float label_y = stacked ? 27.0F : 0.0F;
       {
         CommandClip clip(context, widget->bounds);
-        if (!emit_text_layout(context, widget, commands, foreground,
+        if (widget->image_id) {
+          const float size = stacked ? 44.0F : 24.0F;
+          const plainroot_ui_rect_v1 viewport{sizeof(viewport),
+              widget->bounds.x + (stacked ? (widget->bounds.width - size) * 0.5F :
+                  rtl ? widget->bounds.width - size - 10.0F : 10.0F),
+              widget->bounds.y + (widget->bounds.height - size) * 0.5F + icon_y, size, size};
+          if (!emit_image(context, commands, widget, viewport, opacity)) return false;
+        } else if (!emit_text_layout(context, widget, commands, foreground,
                               widget->leading_icon_layout,
                               widget->leading_icon_metrics, icon_x, false,
                               opacity, icon_y))

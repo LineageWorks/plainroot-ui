@@ -352,7 +352,7 @@ extern "C" plainroot_ui_widget* plainroot_ui_icon_button_create_v1(
 extern "C" plainroot_ui_result_v1 plainroot_ui_icon_button_set_image_v1(
     plainroot_ui_widget* button, plainroot_render_image_id image_id,
     uint32_t source_width, uint32_t source_height) {
-  if (button == nullptr || !button->icon_button ||
+  if (button == nullptr || (!button->icon_button && !button->selection_tile) ||
       !plainroot::ui::widgets::owns_widget(button->owner, button) ||
       (image_id != 0 && (source_width == 0 || source_height == 0)))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;

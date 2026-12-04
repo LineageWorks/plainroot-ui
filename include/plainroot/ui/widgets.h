@@ -1050,6 +1050,7 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_icon_button_create_v1(
     void *user_data);
 /* Replaces the glyph with a contained runtime image at the same visual size.
  * The caller owns the image resource. Pass zero to restore the glyph. */
+/* Also accepts selection tiles. A zero image ID restores the built-in glyph. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_icon_button_set_image_v1(
     plainroot_ui_widget *button, plainroot_render_image_id image_id,
     uint32_t source_width, uint32_t source_height);

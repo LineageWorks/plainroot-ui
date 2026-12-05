@@ -211,4 +211,29 @@ plainroot_ui_result_v1 plainroot_ui_theme_parse_bundle_json_v1(
   return result;
 }
 
+plainroot_ui_result_v1 plainroot_ui_theme_parse_target_bundle_json_v1(
+    const char* json_utf8, size_t json_length, const char* target_id,
+    uint32_t variant, plainroot_ui_theme_v5* theme) {
+  if (json_utf8 == nullptr || json_length == 0 || target_id == nullptr ||
+      *target_id == '\0' || theme == nullptr || theme->struct_size < sizeof(*theme) ||
+      variant > PLAINROOT_UI_THEME_VARIANT_DARK)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  json_error_t error{};
+  auto document = plainroot::ui::theme_json::parse(json_utf8, json_length, &error);
+  if (!document)
+    return plainroot::ui::theme_json::out_of_memory(error)
+        ? PLAINROOT_UI_RESULT_OUT_OF_MEMORY
+        : PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto* targets = json_object_get(document.get(), "ui_targets");
+  const auto* target = json_object_get(targets, target_id);
+  if (!json_is_object(target)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  char* serialized = json_dumps(target, JSON_COMPACT);
+  if (serialized == nullptr) return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  const auto result = plainroot_ui_theme_parse_bundle_json_v1(
+      serialized, std::strlen(serialized), variant, theme);
+  std::free(serialized);
+  return result;
+}
+
 }  // extern "C"

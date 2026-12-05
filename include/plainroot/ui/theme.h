@@ -215,6 +215,14 @@ plainroot_ui_theme_parse_bundle_json_v1(
     const char *json_utf8, size_t json_length, uint32_t variant,
     plainroot_ui_theme_v5 *theme);
 
+/* Read a generated snapshot attached for target_id. An absent target or
+ * variant returns INVALID_ARGUMENT. Call the base bundle parser to fall
+ * back to the desktop snapshot. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_theme_parse_target_bundle_json_v1(
+    const char* json_utf8, size_t json_length, const char* target_id,
+    uint32_t variant, plainroot_ui_theme_v5* theme);
+
 #ifdef __cplusplus
 }
 #endif

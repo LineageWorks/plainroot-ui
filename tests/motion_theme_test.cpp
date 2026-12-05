@@ -140,6 +140,22 @@ int main() {
                "missing variants and unknown IDs reject without mutation"))
     return 1;
 
+  const std::string attached_bundle = bundle.substr(0, bundle.size() - 1) +
+      ",\"ui_targets\":{\"org.plainroot.clock\":{\"ui_theme\":" + light_snapshot +
+      ",\"ui_theme_dark\":" + active_snapshot + "}}}";
+  if (!require(plainroot_ui_theme_parse_target_bundle_json_v1(
+                   attached_bundle.data(), attached_bundle.size(), "org.plainroot.clock",
+                   PLAINROOT_UI_THEME_VARIANT_DARK, &bundled) == PLAINROOT_UI_RESULT_OK &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0], 0.1F, 0.001F) &&
+                   plainroot_ui_theme_parse_target_bundle_json_v1(
+                       attached_bundle.data(), attached_bundle.size(), "org.plainroot.other",
+                       PLAINROOT_UI_THEME_VARIANT_DARK, &bundled) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+                   ui_test::near(
+                       bundled.base.base.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0], 0.1F, 0.001F),
+               "attached palettes select a target and variant without changing the base snapshot"))
+    return 1;
+
   plainroot_ui_motion_spring_v1 invalid_spring{};
   invalid_spring.struct_size = sizeof(invalid_spring);
   return require(plainroot_ui_theme_motion_token_v1(

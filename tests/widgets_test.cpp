@@ -439,9 +439,34 @@ static bool check_custom_state_palette(uint32_t preset) {
                  "custom palette supplies disabled content and fill, error message and field outline");
 }
 
+static bool clipped_badge_renders_scroll_content() {
+  Context context;
+  if (!context) return false;
+  auto* ui = context.get();
+  auto* scroll = plainroot_ui_vertical_scroll_area_create_v1(ui, 180, 80, 0);
+  auto* column = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* first = plainroot_ui_label_create_v1(ui, "First", 5, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+  auto* second = plainroot_ui_label_create_v1(ui, "Second", 6, PLAINROOT_UI_COLOR_TEXT_PRIMARY, 0);
+  if (!add(scroll, column) || !add(column, first) || !add(column, second) ||
+      plainroot_ui_widget_set_minimum_size_v1(first, 0, 56) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_minimum_size_v1(second, 0, 56) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_badge_v1(first, PLAINROOT_UI_BADGE_LABEL, "New", 3, "New", 3) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, scroll) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 180, 80) ||
+      plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 25) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 180, 80))
+    return false;
+  std::unique_ptr<plainroot_render_command_list_v2, decltype(&plainroot_render_command_list_v2_destroy)>
+      commands(plainroot_render_command_list_v2_create(), plainroot_render_command_list_v2_destroy);
+  return require(commands && plainroot_ui_context_emit_v1(ui, commands.get()) == PLAINROOT_UI_RESULT_OK,
+                 "a badge scrolled out of view does not prevent its visible row from rendering");
+}
+
 int main() {
   for (auto preset : {PLAINROOT_UI_THEME_LIGHT, PLAINROOT_UI_THEME_DARK, PLAINROOT_UI_THEME_HIGH_CONTRAST})
     if (!check_custom_state_palette(preset)) return 1;
+  if (!clipped_badge_renders_scroll_content()) return 1;
   Context context;
   if (!require(static_cast<bool>(context), "UI context creation")) return 1;
   auto* ui = context.get();

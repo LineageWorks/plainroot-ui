@@ -369,6 +369,7 @@ bool emit_badge_internal(plainroot_ui_context *context,
     clip.width = std::max(0.0F, right - clip.x);
     clip.height = std::max(0.0F, bottom - clip.y);
   }
+  if (clip.width <= 0.0F || clip.height <= 0.0F) return true;
   command.base.has_clip = 1;
   command.base.clip_x = clip.x;
   command.base.clip_y = clip.y;

@@ -41,6 +41,8 @@ bool carousel_navigation(plainroot_ui_context* ui) {
       plainroot_ui_carousel_add_slide_v1(carousel, first) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_carousel_add_slide_v1(carousel, second) != PLAINROOT_UI_RESULT_OK ||
       plainroot_ui_context_set_root_v1(ui, carousel) != PLAINROOT_UI_RESULT_OK ||
+      !require(layout(ui, 0, 0, 180, 280) && active(0, 2),
+               "carousel navigation wraps when the buttons do not fit in one row") ||
       !layout(ui, 0, 0, 390, 844))
     return false;
   const auto slide = bounds(first);

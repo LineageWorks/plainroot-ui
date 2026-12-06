@@ -671,6 +671,7 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
       break;
     }
     case PLAINROOT_UI_WIDGET_WRAP:
+    case PLAINROOT_UI_WIDGET_PAGINATION:
       content_width = std::max(content_width, maximum_child_width());
       break;
     case PLAINROOT_UI_WIDGET_TOOLBAR:
@@ -985,7 +986,8 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
       height = std::max(height, wrap_height_for_width_internal(child, width));
     return height;
   }
-  if ((widget->role == PLAINROOT_UI_WIDGET_WRAP || widget->role == PLAINROOT_UI_WIDGET_TOOLBAR) &&
+  if ((widget->role == PLAINROOT_UI_WIDGET_WRAP || widget->role == PLAINROOT_UI_WIDGET_TOOLBAR ||
+       (widget->role == PLAINROOT_UI_WIDGET_PAGINATION && width < natural_size_internal(widget).width)) &&
       !widget->children.empty()) {
     const bool toolbar = widget->role == PLAINROOT_UI_WIDGET_TOOLBAR;
     const float available_width = toolbar ? std::max(0.0F, width -
@@ -1019,7 +1021,7 @@ float wrap_content_height_for_width_internal(const plainroot_ui_widget* widget,
         styled_padding_internal(widget, 3, widget->padding_bottom) : 0.0F;
     return rounded_up_height(total_height + row_height + inset);
   }
-  if (widget->role == PLAINROOT_UI_WIDGET_CONTAINER &&
+  if ((widget->role == PLAINROOT_UI_WIDGET_CONTAINER || widget->role == PLAINROOT_UI_WIDGET_CAROUSEL) &&
       !widget->children.empty()) {
     if (widget->centered_row) {
       plainroot_ui_rect_v1 bounds{sizeof(bounds), 0, 0, width, 0};

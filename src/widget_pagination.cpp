@@ -87,6 +87,8 @@ extern "C" plainroot_ui_widget* plainroot_ui_pagination_create_v1(
     pagination->axis = PLAINROOT_UI_AXIS_HORIZONTAL;
     pagination->spacing = plainroot::ui::widgets::spacing_token_internal(
         context, PLAINROOT_UI_SPACE_3);
+    pagination->column_spacing = pagination->spacing;
+    pagination->row_spacing = pagination->spacing;
     pagination->accessible_name.assign(accessible_name_utf8,
                                         accessible_name_length);
     pagination->pagination_changed = changed;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose a text-area selection callback for input navigation and explicit
+  selection changes, including accessibility actions.
 - Outline the focused list option so keyboard navigation distinguishes it
   from the filled, selected option.
 - Publish caret and selection changes from vertical text navigation to

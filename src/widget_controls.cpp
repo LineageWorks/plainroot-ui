@@ -311,6 +311,8 @@ plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v2(
       (cursor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_LEADING &&
        cursor_affinity != PLAINROOT_RENDER_TEXT_CARET_AFFINITY_TRAILING))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool changed = text_area->selection_anchor != anchor_utf8_byte ||
+                       text_area->cursor != cursor_utf8_byte;
   text_area->selection_anchor = anchor_utf8_byte;
   text_area->cursor = cursor_utf8_byte;
   text_area->selection_anchor_affinity = anchor_affinity;
@@ -318,6 +320,22 @@ plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_v2(
   plainroot::ui::widgets::text_area_reset_preferred_x_internal(text_area);
   plainroot::ui::widgets::ensure_text_area_cursor_visible_internal(text_area);
   plainroot::ui::widgets::mark_dirty(text_area->owner);
+  if (changed && text_area->text_area_selection_changed) {
+    plainroot::ui::widgets::context_operation_scope operation(text_area->owner);
+    text_area->text_area_selection_changed(text_area->text_area_selection_data,
+                                           text_area);
+  }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+plainroot_ui_result_v1 plainroot_ui_text_area_set_selection_callback_v1(
+    plainroot_ui_widget* text_area, plainroot_ui_value_changed_fn changed,
+    void* user_data) {
+  if (text_area == nullptr || text_area->role != PLAINROOT_UI_WIDGET_TEXT_AREA ||
+      !plainroot::ui::widgets::owns_widget(text_area->owner, text_area))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  text_area->text_area_selection_changed = changed;
+  text_area->text_area_selection_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
 }
 

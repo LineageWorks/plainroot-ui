@@ -85,6 +85,20 @@ void exercise_wrap(plainroot_ui_context* context, float width, float height) {
   check(plainroot_ui_widget_accessibility_perform_action_v1(
             area, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) == PLAINROOT_UI_RESULT_OK,
         "focus the wrapped text");
+  struct Selection {
+    unsigned calls = 0;
+    size_t anchor = 0;
+    size_t cursor = 0;
+    plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  } selection;
+  check(plainroot_ui_text_area_set_selection_callback_v1(
+            area, [](void* data, plainroot_ui_widget* widget) {
+              auto& observed = *static_cast<Selection*>(data);
+              ++observed.calls;
+              observed.result = plainroot_ui_text_area_get_selection_v1(
+                  widget, &observed.anchor, &observed.cursor);
+            }, &selection) == PLAINROOT_UI_RESULT_OK,
+        "observe the selection separately from text edits");
   const auto press = [&](uint32_t key) {
     auto down = ui_test::event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
     auto up = ui_test::event(PLAINROOT_UI_EVENT_KEY_UP, 0, 0, key);
@@ -102,6 +116,17 @@ void exercise_wrap(plainroot_ui_context* context, float width, float height) {
   press(PLAINROOT_UI_KEY_PAGE_UP);
   check(plainroot_ui_text_area_get_selection_v1(area, &page_anchor, &page_cursor) == PLAINROOT_UI_RESULT_OK &&
         page_cursor == 0, "Page Up returns the caret to the first page");
+  check(selection.calls == 2 && selection.result == PLAINROOT_UI_RESULT_OK &&
+        selection.anchor == 0 && selection.cursor == 0 && changes == 0,
+        "keyboard navigation publishes the settled caret without a text edit");
+  check(plainroot_ui_widget_accessible_select_text_v1(area, 2, 5) == PLAINROOT_UI_RESULT_OK &&
+        selection.calls == 3 && selection.anchor == 2 && selection.cursor == 5,
+        "accessibility publishes both settled selection endpoints");
+  check(plainroot_ui_text_area_set_selection_v1(area, 2, 5) == PLAINROOT_UI_RESULT_OK &&
+        selection.calls == 3 && changes == 0, "an unchanged selection publishes no callback");
+  check(plainroot_ui_text_area_set_selection_callback_v1(area, nullptr, nullptr) == PLAINROOT_UI_RESULT_OK &&
+        plainroot_ui_text_area_set_selection_v1(area, 0, 0) == PLAINROOT_UI_RESULT_OK &&
+        selection.calls == 3, "unregister the observer before later selection changes");
   press(PLAINROOT_UI_KEY_END);
   size_t anchor = 0;
   size_t at_wrap = 0;

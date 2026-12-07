@@ -9,6 +9,10 @@
 #include <plainroot/i18n/i18n.h>
 #include <dlfcn.h>
 #include <filesystem>
+#include <new>
+#include <string_view>
+#include <unicode/ustring.h>
+#include <unicode/utf8.h>
 
 extern "C" plainroot_ui_result_v1 plainroot_ui_context_accessible_surface_v1(
     const plainroot_ui_context *context, size_t index, const plainroot_ui_widget **surface) {
@@ -60,8 +64,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
   details->protected_text = role == PLAINROOT_UI_WIDGET_TEXT_FIELD && widget->field_mode == 2;
   details->editable = role == PLAINROOT_UI_WIDGET_TEXT_FIELD || role == PLAINROOT_UI_WIDGET_TEXT_AREA;
   details->has_text = details->editable || role == PLAINROOT_UI_WIDGET_LABEL ||
-      role == PLAINROOT_UI_WIDGET_RICH_TEXT;
-  if (details->has_text && !details->protected_text) {
+      role == PLAINROOT_UI_WIDGET_RICH_TEXT || widget->accessible_text.has_value();
+  if (widget->accessible_text) {
+    details->text_utf8 = widget->accessible_text->c_str();
+    details->text_length = widget->accessible_text->size();
+    details->anchor_byte = details->caret_byte = widget->accessible_text_caret;
+  } else if (details->has_text && !details->protected_text) {
     details->text_utf8 = widget->text.c_str();
     details->text_length = widget->text.size();
     details->anchor_byte = std::min(widget->selection_anchor, widget->text.size());
@@ -83,6 +91,43 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
     auto position = nodes.find(widget->tree_node_id);
     details->expandable = position != nodes.end() && position->second.can_have_children;
   }
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_v1(
+    plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
+    uint32_t caret_byte) {
+  using namespace plainroot::ui::widgets;
+  if (!widget || widget->role != PLAINROOT_UI_WIDGET_CONTAINER ||
+      (text_utf8 && !widget->render_callback) || widget->pending_destroy ||
+      !owns_widget(widget->owner, widget) || caret_byte > text_length ||
+      text_length > INT32_MAX || (!text_utf8 && text_length))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (text_utf8 == nullptr) {
+    if (!widget->accessible_text) return PLAINROOT_UI_RESULT_OK;
+    widget->accessible_text.reset();
+  } else {
+    const std::string_view text(text_utf8, text_length);
+    if (widget->accessible_text && *widget->accessible_text == text &&
+        widget->accessible_text_caret == caret_byte)
+      return PLAINROOT_UI_RESULT_OK;
+    if (text.find('\0') != text.npos ||
+        (caret_byte < text_length && U8_IS_TRAIL(text[caret_byte])))
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    UErrorCode error = U_ZERO_ERROR;
+    u_strFromUTF8(nullptr, 0, nullptr, text.data(), static_cast<int32_t>(text.size()), &error);
+    if (U_FAILURE(error) && error != U_BUFFER_OVERFLOW_ERROR)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    try {
+      if (!widget->accessible_text || *widget->accessible_text != text)
+        widget->accessible_text = std::string(text);
+    } catch (const std::bad_alloc &) {
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    }
+  }
+  widget->accessible_text_caret = caret_byte;
+  queue_accessibility_change_internal(widget->owner, widget->accessibility_id,
+                                     PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE);
   return PLAINROOT_UI_RESULT_OK;
 }
 

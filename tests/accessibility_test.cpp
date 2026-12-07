@@ -7,6 +7,40 @@
 using namespace ui_test;
 
 namespace {
+bool custom_read_only_text() {
+  Context context;
+  auto *ui = context.get();
+  auto *canvas = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  const auto paint = [](void *, const plainroot_ui_rect_v1 *, const plainroot_ui_theme_v1 *,
+                        plainroot_render_command_list_v2 *) { return 1; };
+  if (plainroot_ui_widget_set_render_callback_v1(canvas, paint, nullptr) ||
+      plainroot_ui_widget_set_accessibility_role_v1(canvas, PLAINROOT_UI_WIDGET_TERMINAL) ||
+      plainroot_ui_widget_set_accessible_text_v1(canvas, "", 0, 0)) return false;
+  plainroot_ui_accessible_details_v1 details{};
+  details.struct_size = sizeof(details);
+  if (!require(!plainroot_ui_widget_accessible_details_v1(canvas, &details) &&
+               details.has_text && !details.editable && details.text_length == 0,
+               "an empty custom viewport exposes an empty read-only text interface")) return false;
+  if (plainroot_ui_widget_set_accessible_text_v1(canvas, "aβ\nc", 5, 3)) return false;
+  const auto revision = plainroot_ui_context_accessibility_revision_v1(ui);
+  if (!require(plainroot_ui_widget_set_accessible_text_v1(canvas, "aβ\nc", 5, 2) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+               plainroot_ui_widget_set_accessible_text_v1(canvas, "a\xff", 2, 0) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+               !plainroot_ui_widget_set_accessible_text_v1(canvas, "aβ\nc", 5, 3) &&
+               plainroot_ui_context_accessibility_revision_v1(ui) == revision &&
+               plainroot_ui_widget_accessible_select_text_v1(canvas, 0, 0) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+               "invalid, unchanged, and attempted editing calls do not publish changes")) return false;
+  if (!require(!plainroot_ui_widget_accessible_details_v1(canvas, &details) &&
+               std::string_view(details.text_utf8, details.text_length) == "aβ\nc" &&
+               details.caret_byte == 3 && details.anchor_byte == 3,
+               "custom viewport exposes its owned UTF-8 text and caret")) return false;
+  return require(!plainroot_ui_widget_set_accessible_text_v1(canvas, nullptr, 0, 0) &&
+                 !plainroot_ui_widget_accessible_details_v1(canvas, &details) && !details.has_text,
+                 "removing the snapshot withdraws the text interface");
+}
+
 bool showing(const plainroot_ui_widget *widget) {
   plainroot_ui_accessibility_info_v1 info{};
   info.struct_size = sizeof(info);
@@ -158,5 +192,6 @@ int main(int argc, char **argv) {
       !plainroot_ui_context_accessible_surface_v1(ui,0,&surface) && surface == modal &&
       plainroot_ui_widget_accessible_select_text_v1(field,0,1) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
       "modal replaces the accessible surface and blocks background editing")) return 1;
-  return clipped_widgets() && clipped_table() && clipped_links() && popup_clipping() ? 0 : 1;
+  return custom_read_only_text() && clipped_widgets() && clipped_table() &&
+         clipped_links() && popup_clipping() ? 0 : 1;
 }

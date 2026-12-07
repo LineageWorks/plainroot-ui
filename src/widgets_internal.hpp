@@ -345,6 +345,8 @@ struct plainroot_ui_widget {
   bool accessibility_decorative = false;
   std::string accessible_name;
   std::string accessible_description;
+  std::optional<std::string> accessible_text;
+  uint32_t accessible_text_caret = 0;
   std::string accessibility_value;
   std::string form_label;
   std::string form_description;

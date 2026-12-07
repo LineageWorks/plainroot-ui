@@ -209,6 +209,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_TREE_ACTION_GROUP = 54,
   PLAINROOT_UI_WIDGET_CAROUSEL = 55,
   PLAINROOT_UI_WIDGET_TOOLBAR = 56,
+  PLAINROOT_UI_WIDGET_TERMINAL = 57, /* Accessibility role for custom controls. */
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {

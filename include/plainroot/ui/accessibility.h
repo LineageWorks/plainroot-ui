@@ -32,6 +32,13 @@ typedef struct plainroot_ui_accessible_details_v1 {
 
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
     const plainroot_ui_widget *widget, plainroot_ui_accessible_details_v1 *details);
+/* Copy the read-only text and caret of a container with a render callback. The caret
+ * is a UTF-8 byte boundary. An empty string exposes an empty text interface.
+ * Pass NULL with zero length and caret to remove the text interface. This
+ * changes the accessibility snapshot without requesting layout or repaint. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_v1(
+    plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
+    uint32_t caret_byte);
 /* Window-relative, unclipped bounds for the semantic node. For example, a tab
  * exposes its tab header. SHOWING in its accessibility state additionally
  * accounts for the viewport and enclosing clips. */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let custom rendered containers expose read-only text and caret position to
+  assistive technologies.
 - Expose a text-area selection callback for input navigation and explicit
   selection changes, including accessibility actions.
 - Outline the focused list option so keyboard navigation distinguishes it

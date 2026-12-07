@@ -248,6 +248,29 @@ bool test_emphasis_after_widgets() {
                  "reshapes cached text and protects active style contexts");
 }
 
+bool test_plain_text_replacement() {
+  Context context(PLAINROOT_UI_TEXT_RTL, "ar-EG");
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  if (!add(root, text) || plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_rich_text_set_plain_text_v1(text, "CPU", 3) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 150, 200)) return false;
+  const float one_line = bounds(text).height;
+  constexpr std::string_view message = "اختر نقطة في الرسم للاطلاع على قياس المعالج الحالي CPU";
+  if (!require(plainroot_ui_rich_text_set_plain_text_v1(text, message.data(), message.size()) ==
+                   PLAINROOT_UI_RESULT_OK && layout(ui, 0, 0, 150, 200) &&
+                   bounds(text).height > one_line && bounds(text).width <= 150,
+               "replaces a paragraph with wrapped RTL and Latin text")) return false;
+  const float wrapped = bounds(text).height;
+  return require(plainroot_ui_rich_text_set_plain_text_v1(text, nullptr, 1) ==
+                     PLAINROOT_UI_RESULT_INVALID_ARGUMENT && layout(ui, 0, 0, 150, 200) &&
+                     bounds(text).height == wrapped &&
+                     plainroot_ui_rich_text_set_plain_text_v1(text, "CPU", 3) == PLAINROOT_UI_RESULT_OK &&
+                     layout(ui, 0, 0, 150, 200) && bounds(text).height == one_line,
+                 "keeps the old content on error and reflows on later replacement");
+}
+
 }  // namespace
 
 int main() {
@@ -257,5 +280,6 @@ int main() {
       test_rtl_text("he-IL", "אבג", "א");
   return arabic && hebrew && test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
       test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() &&
-      test_emphasis_after_widgets() && test_code_selection() ? 0 : 1;
+      test_emphasis_after_widgets() && test_code_selection() &&
+      test_plain_text_replacement() ? 0 : 1;
 }

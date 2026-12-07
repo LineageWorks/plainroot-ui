@@ -73,6 +73,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v2(
     plainroot_ui_widget *rich_text, const plainroot_ui_rich_text_span_v2 *spans,
     size_t count);
+/* Atomically replace the contents with a single, undecorated text run. A
+ * successful update clears selection and keeps the widget's wrapping and
+ * direction. A failed update preserves the previous contents. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_set_plain_text_v1(
+    plainroot_ui_widget *rich_text, const char *utf8, uint32_t utf8_length);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
     plainroot_ui_widget *rich_text);
 /* Selection is returned as UTF-8 bytes without a trailing NUL. Set output to

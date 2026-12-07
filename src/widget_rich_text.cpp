@@ -19,6 +19,15 @@ bool link_run(const plainroot_ui_rich_text_run& run) {
   return run.activated != nullptr && !run.link_uri.empty();
 }
 
+void reset_selection(plainroot_ui_widget* widget) {
+  widget->cursor = widget->selection_anchor = 0;
+  widget->active_link_run = 0;
+  if (widget->owner->focused == widget)
+    widget->owner->focused_link_run = static_cast<size_t>(-1);
+  if (widget->owner->pressed == widget)
+    widget->owner->pressed_link_run = static_cast<size_t>(-1);
+}
+
 bool fragment_metrics(
     const plainroot_render_text_paragraph_fragment_v1& fragment,
     plainroot_render_text_metrics_v1* metrics) {
@@ -508,6 +517,41 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_append_spans_v2(
   return append_spans(widget, spans, count);
 }
 
+extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_set_plain_text_v1(
+    plainroot_ui_widget* widget, const char* utf8, uint32_t utf8_length) {
+  if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      (utf8 == nullptr && utf8_length != 0))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  try {
+    std::string text(utf8 == nullptr ? "" : utf8, utf8_length);
+    std::vector<plainroot_ui_rich_text_run> runs;
+    if (!text.empty()) {
+      runs.emplace_back();
+      runs.back().text = text;
+    }
+    widget->text.swap(text);
+    widget->rich_text_runs.swap(runs);
+    ++widget->rich_text_revision;
+    const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
+        widget, widget->preferred_text_width > 0.0F
+            ? widget->preferred_text_width : 480.0F);
+    if (result != PLAINROOT_UI_RESULT_OK) {
+      widget->text.swap(text);
+      widget->rich_text_runs.swap(runs);
+      --widget->rich_text_revision;
+      return result;
+    }
+    reset_selection(widget);
+    plainroot::ui::widgets::mark_dirty(widget->owner);
+    return PLAINROOT_UI_RESULT_OK;
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
     plainroot_ui_widget* widget) {
   if (widget == nullptr || widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT)
@@ -517,12 +561,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_rich_text_clear_v1(
   widget->rich_text_runs.clear();
   widget->text.clear();
   ++widget->rich_text_revision;
-  widget->cursor = widget->selection_anchor = 0;
-  widget->active_link_run = 0;
-  if (widget->owner->focused == widget)
-    widget->owner->focused_link_run = static_cast<size_t>(-1);
-  if (widget->owner->pressed == widget)
-    widget->owner->pressed_link_run = static_cast<size_t>(-1);
+  reset_selection(widget);
   const auto result = plainroot::ui::widgets::rebuild_rich_text_internal(
       widget, widget->preferred_text_width > 0.0F
           ? widget->preferred_text_width : 480.0F);

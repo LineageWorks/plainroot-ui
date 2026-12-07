@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep tooltips within the active dialog or sheet and let Escape dismiss it
+  even when a tooltip is visible.
 - Let custom rendered containers expose read-only text and caret position to
   assistive technologies.
 - Expose a text-area selection callback for input navigation and explicit

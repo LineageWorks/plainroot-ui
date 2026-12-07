@@ -36,6 +36,13 @@ void close_modal_dropdown(plainroot_ui_context* context) {
     (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
 }
 
+void reset_modal_tooltip(plainroot_ui_context* context) {
+  context->hovered = nullptr;
+  context->tooltip_target = nullptr;
+  context->tooltip_visible = nullptr;
+  context->tooltip_refresh_pending = true;
+}
+
 plainroot_ui_result_v1 show_modal_internal(
     plainroot_ui_context* context, plainroot_ui_widget* content,
     const plainroot_ui_modal_options_v1* options,
@@ -82,6 +89,7 @@ plainroot_ui_result_v1 show_modal_internal(
   context->modal_user_data = user_data;
   context->pressed = nullptr;
   context->focused = first_button(content);
+  reset_modal_tooltip(context);
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }
@@ -119,6 +127,7 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   context->modal_sheet_pending_dismiss_reason = 0;
   context->modal_sheet_animating = false;
   context->modal_sheet_dismissing = false;
+  reset_modal_tooltip(context);
   mark_dirty(context);
   if (callback != nullptr) callback(user_data, reason);
   return PLAINROOT_UI_RESULT_OK;

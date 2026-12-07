@@ -546,6 +546,7 @@ plainroot_ui_result_v1 plainroot_ui_context_advance_animations_v1(
                           : context->pointer_modality ? context->hovered
                                                       : context->focused;
     if (candidate == nullptr ||
+        (context->modal_root != nullptr && !is_within(candidate, context->modal_root)) ||
         (!plainroot::ui::widgets::overflow_tooltip_needed(candidate) &&
          (candidate->tooltip_text.empty() || candidate->tooltip_layout == nullptr)))
       candidate = nullptr;

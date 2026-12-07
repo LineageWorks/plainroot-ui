@@ -2253,6 +2253,10 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
           return PLAINROOT_UI_RESULT_OK;
         }
         if (event->key == PLAINROOT_UI_KEY_ESCAPE) {
+          if (context->modal_root != nullptr &&
+              context->modal_options.dismiss_on_escape != 0)
+            return plainroot::ui::widgets::dismiss_modal(
+                context, PLAINROOT_UI_MODAL_DISMISS_ESCAPE);
           if (context->tooltip_visible != nullptr) {
             context->tooltip_visible = nullptr;
             context->tooltip_show_at = std::chrono::steady_clock::time_point::max();
@@ -2260,10 +2264,6 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             plainroot::ui::widgets::mark_dirty(context);
             return PLAINROOT_UI_RESULT_OK;
           }
-          if (context->modal_root != nullptr &&
-              context->modal_options.dismiss_on_escape != 0)
-            return plainroot::ui::widgets::dismiss_modal(
-                context, PLAINROOT_UI_MODAL_DISMISS_ESCAPE);
           if (context->snackbar_widget != nullptr)
             return plainroot_ui_context_dismiss_current_snackbar_v1(context);
         } else if (focused != nullptr &&

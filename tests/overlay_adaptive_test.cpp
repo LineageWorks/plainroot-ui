@@ -1,10 +1,13 @@
 #include "test_support.hpp"
 
 #include <plainroot/ui/content.h>
+#include <plainroot/ui/motion.h>
 #include <plainroot/ui/style.h>
 
 #include <array>
+#include <chrono>
 #include <string_view>
+#include <thread>
 
 using namespace ui_test;
 
@@ -89,6 +92,58 @@ bool press_key(plainroot_ui_context* ui, uint32_t key) {
   uint8_t handled = 0;
   return plainroot_ui_context_handle_event_v2(ui, &press, &handled) == PLAINROOT_UI_RESULT_OK &&
          handled == PLAINROOT_UI_EVENT_HANDLED;
+}
+
+bool check_modal_tooltip_focus(float width, float height, uint32_t direction) {
+  Context context(direction);
+  if (!context || !disable_motion(context.get())) return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* trigger = plainroot_ui_button_create_v1(ui, "Preview", 7, 0, nullptr, nullptr);
+  auto* sheet = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* close = plainroot_ui_button_create_v1(ui, "Close", 5, 0, nullptr, nullptr);
+  if (!add(root, trigger) || !add(sheet, close) ||
+      plainroot_ui_widget_set_tooltip_v1(trigger, "Open preview", 12) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_tooltip_v1(close, "Close preview", 13) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, width, height) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(
+          trigger, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK)
+    return false;
+
+  uint32_t redraw = 0;
+  uint32_t active = 0;
+  const auto advance = [&] {
+    return plainroot_ui_context_advance_animations_v1(ui, 0, &redraw, &active) ==
+           PLAINROOT_UI_RESULT_OK;
+  };
+  const auto show_tooltip = [&] {
+    if (!advance() || !active) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(520));
+    return advance() && redraw;
+  };
+  if (!require(show_tooltip(), "the focused background button shows a tooltip")) return false;
+
+  const plainroot_ui_modal_options_v1 options{sizeof(options), 1, 1, 0, 0};
+  const auto show_sheet = [&] {
+    return plainroot_ui_context_show_sheet_v1(ui, sheet, PLAINROOT_UI_SHEET_BOTTOM,
+                                             &options, nullptr, nullptr) == PLAINROOT_UI_RESULT_OK &&
+           layout(ui, 0, 0, width, height);
+  };
+  const auto close_sheet = [&] {
+    uint8_t modal = 1;
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return press_key(ui, PLAINROOT_UI_KEY_ESCAPE) &&
+           plainroot_ui_context_has_modal_v1(ui, &modal) == PLAINROOT_UI_RESULT_OK && modal == 0 &&
+           plainroot_ui_widget_accessibility_v1(trigger, &info) == PLAINROOT_UI_RESULT_OK &&
+           (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED);
+  };
+  if (!require(show_sheet() && close_sheet(),
+               "one Escape dismisses the sheet and restores focus after a background tooltip"))
+    return false;
+  return require(show_sheet() && show_tooltip() && close_sheet(),
+                 "the sheet's own tooltip appears and Escape still dismisses the sheet");
 }
 
 bool row_inside(const plainroot_ui_rect_v1& row, const plainroot_ui_rect_v1& viewport) {
@@ -645,7 +700,8 @@ int main() {
     std::cout << "Checking overlays at " << viewport.name << '\n';
     for (const auto direction : {PLAINROOT_UI_TEXT_LTR,
                                  PLAINROOT_UI_TEXT_RTL}) {
-      if (!check_dropdown_position(viewport.width, viewport.height, direction) ||
+      if (!check_modal_tooltip_focus(viewport.width, viewport.height, direction) ||
+          !check_dropdown_position(viewport.width, viewport.height, direction) ||
           !check_menu_size(viewport.width, viewport.height, direction) ||
           !check_modal_sizes(viewport.width, viewport.height, direction))
         return 1;

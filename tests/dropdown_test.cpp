@@ -64,6 +64,38 @@ bool has_value(plainroot_ui_widget* dropdown, int32_t expected) {
                  "dropdown reports its selected option");
 }
 
+bool distinct_popup_indicators(plainroot_ui_context* ui,
+                               plainroot_ui_widget* selected,
+                               plainroot_ui_widget* focused) {
+  const auto selection = bounds(selected);
+  const auto focus = bounds(focused);
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!commands) return false;
+  bool selected_fill = false;
+  bool focused_fill = false;
+  bool focus_edge = false;
+  if (plainroot_ui_context_emit_v1(ui, commands) == PLAINROOT_UI_RESULT_OK) {
+    for (size_t index = 0; index < plainroot_render_command_list_v2_count(commands); ++index) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (plainroot_render_command_list_v2_get(commands, index, &command) != 1 ||
+          command.base.type != PLAINROOT_RENDER_COMMAND_RECTANGLE)
+        continue;
+      const auto fills = [&](const plainroot_ui_rect_v1& row) {
+        return near(command.base.x, row.x) && near(command.base.y, row.y) &&
+               near(command.base.width, row.width) && near(command.base.height, row.height);
+      };
+      selected_fill |= fills(selection);
+      focused_fill |= fills(focus);
+      focus_edge |= near(command.base.y, focus.y) && command.base.width >= focus.width * 0.5F &&
+                    command.base.width <= focus.width && near(command.base.height, 1.0F);
+    }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return require(selected_fill && !focused_fill && focus_edge,
+                 "arrow navigation outlines the focused row while retaining the selected fill");
+}
+
 bool long_selected_label_fits(uint32_t direction) {
   Context context(direction);
   if (!require(static_cast<bool>(context),
@@ -324,7 +356,8 @@ int main() {
       !is_open(dropdown, 1) || !layout(ui, 0, 0, 360, 240)) return 1;
   auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_DOWN);
   if (plainroot_ui_context_handle_event_v1(ui, &down) != PLAINROOT_UI_RESULT_OK ||
-      !layout(ui, 0, 0, 360, 240)) return 1;
+      !layout(ui, 0, 0, 360, 240) ||
+      !distinct_popup_indicators(ui, gamma, alpha)) return 1;
   auto select = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
   if (plainroot_ui_context_handle_event_v1(ui, &select) != PLAINROOT_UI_RESULT_OK ||
       !has_value(dropdown, 1) || !is_open(dropdown, 0) || changes.count != 2 ||

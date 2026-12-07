@@ -2601,16 +2601,24 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
                                   std::max(2.0F,
                                       context->theme.focus_width)))
         return false;
-    } else if ((selected || focused) &&
-               !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,
-                          radius)) {
-      return false;
+    } else {
+      if (selected && !emit_fill(PLAINROOT_UI_COLOR_PRIMARY_V3, widget->bounds,
+                                radius))
+        return false;
+      const uint32_t outline = selected
+          ? static_cast<uint32_t>(PLAINROOT_UI_COLOR_ON_PRIMARY_V3)
+          : static_cast<uint32_t>(PLAINROOT_UI_COLOR_FOCUS);
+      if (focused && !emit_rounded_outline_rgba(
+                         context, commands, widget->bounds, radius,
+                         context->theme.focus_width,
+                         context->semantic_colors[outline].data()))
+        return false;
     }
     const uint32_t foreground = widget->navigation_drawer_item
         ? (selected ? PLAINROOT_UI_COLOR_ON_SECONDARY_CONTAINER_V3
                     : PLAINROOT_UI_COLOR_ON_SURFACE_VARIANT_V3)
-        : (selected || focused ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
-                               : PLAINROOT_UI_COLOR_ON_SURFACE_V3);
+        : (selected ? PLAINROOT_UI_COLOR_ON_PRIMARY_V3
+                    : PLAINROOT_UI_COLOR_ON_SURFACE_V3);
     const float drawer_padding = plainroot::ui::widgets::styled_padding_internal(
         widget, 0, 16.0F);
     if (compact_navigation) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Outline the focused list option so keyboard navigation distinguishes it
+  from the filled, selected option.
 - Publish caret and selection changes from vertical text navigation to
   accessibility clients, including Page Up and Page Down.
 - Rich text can follow each paragraph's direction for display and selection.

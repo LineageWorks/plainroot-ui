@@ -128,6 +128,44 @@ bool long_selected_label_fits(uint32_t direction) {
                      : "LTR dropdown label stays clear of the trailing arrow");
 }
 
+bool natural_width_fits_selected_label_with_focus(uint32_t direction) {
+  Context context(direction);
+  if (!context) return false;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_wrap_create_v1(ui, 8.0F, 8.0F, 0.0F);
+  auto* dropdown = plainroot_ui_dropdown_create_v1(
+      ui, "Sort by date", 12, 0.0F, nullptr, nullptr);
+  constexpr char label[] = "WWWWWWWWWWWWWWWWWW";
+  auto* option = plainroot_ui_list_box_option_create_v1(
+      ui, label, sizeof(label) - 1, 0, 0.0F);
+  if (!add(dropdown, option) || !add(root, dropdown) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_dropdown_set_value_v1(dropdown, 0) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 768, 132) ||
+      !click(ui, dropdown) || !is_open(dropdown, 1) ||
+      !click(ui, dropdown) || !is_open(dropdown, 0) ||
+      !layout(ui, 0, 0, 768, 132))
+    return false;
+
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!commands) return false;
+  bool full_label = false;
+  if (plainroot_ui_context_emit_v1(ui, commands) == PLAINROOT_UI_RESULT_OK) {
+    for (size_t index = 0;
+         index < plainroot_render_command_list_v2_count(commands); ++index) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (plainroot_render_command_list_v2_get(commands, index, &command) == 1 &&
+          command.base.type == PLAINROOT_RENDER_COMMAND_TEXT_LAYOUT &&
+          command.layout != nullptr &&
+          plainroot_render_text_layout_glyph_count(command.layout) == sizeof(label) - 1)
+        full_label = true;
+    }
+  }
+  plainroot_render_command_list_v2_destroy(commands);
+  return require(full_label, "focused dropdown at natural width renders its full label");
+}
+
 bool popup_option_takes_pointer_precedence() {
   Context context;
   if (!require(static_cast<bool>(context),
@@ -342,6 +380,8 @@ int main() {
   plainroot_render_command_list_v2_destroy(commands);
   if (!long_selected_label_fits(PLAINROOT_UI_TEXT_LTR) ||
       !long_selected_label_fits(PLAINROOT_UI_TEXT_RTL) ||
+      !natural_width_fits_selected_label_with_focus(PLAINROOT_UI_TEXT_LTR) ||
+      !natural_width_fits_selected_label_with_focus(PLAINROOT_UI_TEXT_RTL) ||
       !popup_option_takes_pointer_precedence())
     return 1;
   std::cout << "UI dropdown menu tests passed\n";

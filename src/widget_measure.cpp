@@ -309,9 +309,12 @@ plainroot_ui_natural_size natural_content_size_internal(
         widget, 2, default_padding);
     const float pad_bottom = plainroot::ui::widgets::styled_padding_internal(
         widget, 3, default_padding);
-    const float indicator = widget->owner->theme.font_size * 0.9F;
-    const float text_width = widget->text_metrics.advance_x;
-    return {std::max(180.0F, text_width + pad_left + pad_right + indicator),
+    // Reserve the same space as rendering, including the focus outline,
+    // so keyboard focus does not truncate the label or shift the layout.
+    const float outline = std::max(2.0F, widget->owner->theme.focus_width);
+    const float width = widget->text_metrics.advance_x + pad_left + pad_right +
+        plainroot::ui::widgets::kDropdownIndicatorReserve + 2.0F * outline;
+    return {std::max(180.0F, width),
             std::max(plainroot::ui::material::kDropdownHeight,
                 widget->text_metrics.ascent + widget->text_metrics.descent +
                     widget->text_metrics.line_gap +

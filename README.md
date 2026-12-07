@@ -116,7 +116,8 @@ figures. An ICU operation already underway cannot be interrupted. Keep viewport
 and process-memory measurements in the consuming application before using this
 path to justify a larger document-open limit.
 
-Dropdowns reuse list-box options and values. They open below the control when
+Dropdowns reuse list-box options and values. Their natural width includes the
+selected label, padding, indicator, and focus outline. They open below the control when
 the list fits and otherwise use the side with more room. Long lists scroll
 within the window.
 Arrow keys keep the focused option visible, and the wheel scrolls the popup

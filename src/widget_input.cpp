@@ -2172,21 +2172,12 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
             if (context->focused_link_run != static_cast<size_t>(-1))
               (void)plainroot::ui::widgets::rich_text_activate_link_internal(
                   focused, context->focused_link_run);
-          } else if (event->key == PLAINROOT_UI_KEY_LEFT) {
-            const bool rtl =
-                plainroot::ui::widgets::text_direction_internal(focused) ==
-                PLAINROOT_UI_TEXT_RTL;
-            focused->cursor = rtl
-                ? next_character(focused->text, focused->cursor)
-                : previous_character(focused->text, focused->cursor);
-            if (!shift) focused->selection_anchor = focused->cursor;
-          } else if (event->key == PLAINROOT_UI_KEY_RIGHT) {
-            const bool rtl =
-                plainroot::ui::widgets::text_direction_internal(focused) ==
-                PLAINROOT_UI_TEXT_RTL;
-            focused->cursor = rtl
-                ? previous_character(focused->text, focused->cursor)
-                : next_character(focused->text, focused->cursor);
+          } else if (event->key == PLAINROOT_UI_KEY_LEFT ||
+                     event->key == PLAINROOT_UI_KEY_RIGHT) {
+            const bool rtl = plainroot::ui::widgets::rich_text_cursor_rtl_internal(focused);
+            const bool forward = (event->key == PLAINROOT_UI_KEY_RIGHT) != rtl;
+            focused->cursor = forward ? next_character(focused->text, focused->cursor)
+                                       : previous_character(focused->text, focused->cursor);
             if (!shift) focused->selection_anchor = focused->cursor;
           } else if (event->key == PLAINROOT_UI_KEY_HOME ||
                      event->key == PLAINROOT_UI_KEY_END) {

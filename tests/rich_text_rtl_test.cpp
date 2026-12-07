@@ -106,6 +106,44 @@ bool test_rtl_text(const char* language, const char* sample,
   return true;
 }
 
+bool test_content_direction(const char* language, const char* source,
+                            const char* expected_rtl) {
+  Context context(PLAINROOT_UI_TEXT_RTL, language);
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  auto* text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  if (!require(text &&
+      plainroot_ui_widget_set_text_direction_v1(root, PLAINROOT_UI_TEXT_DIRECTION_AUTO) ==
+          PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+      plainroot_ui_widget_set_text_direction_v1(text, PLAINROOT_UI_TEXT_DIRECTION_AUTO) ==
+          PLAINROOT_UI_RESULT_OK &&
+      plainroot_ui_rich_text_set_plain_text_v1(text, source, std::strlen(source)) ==
+          PLAINROOT_UI_RESULT_OK && add(root, text) &&
+      plainroot_ui_context_set_root_v1(ui, root) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 220, 80), "only rich text accepts content direction")) return false;
+
+  const auto rect = bounds(text);
+  const auto select_from_edge = [&](float x, float y, uint32_t key, const char* expected) {
+    auto down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, x, y);
+    auto up = event(PLAINROOT_UI_EVENT_POINTER_UP, x, y);
+    auto move = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
+    move.modifiers = PLAINROOT_UI_MODIFIER_SHIFT;
+    char selection[16]{};
+    size_t length = 0;
+    return plainroot_ui_context_handle_event_v1(ui, &down) == PLAINROOT_UI_RESULT_OK &&
+        plainroot_ui_context_handle_event_v1(ui, &up) == PLAINROOT_UI_RESULT_OK &&
+        plainroot_ui_context_handle_event_v1(ui, &move) == PLAINROOT_UI_RESULT_OK &&
+        plainroot_ui_rich_text_get_selection_v1(text, selection, sizeof(selection), &length) ==
+            PLAINROOT_UI_RESULT_OK && std::string_view(selection, length) == expected;
+  };
+  return require(select_from_edge(rect.x + 1, rect.y + rect.height * 0.25F,
+                                  PLAINROOT_UI_KEY_RIGHT, "F"),
+                 "selects rightward at the left edge of the Latin paragraph") &&
+      require(select_from_edge(rect.x + rect.width - 1, rect.y + rect.height * 0.75F,
+                               PLAINROOT_UI_KEY_LEFT, expected_rtl),
+              "selects leftward at the right edge of the next RTL paragraph");
+}
+
 bool test_inline_content(uint32_t direction) {
   Context context(direction);
   auto* ui = context.get();
@@ -278,7 +316,9 @@ int main() {
       test_rtl_text("ar-EG", "ابج", "ا");
   const bool hebrew =
       test_rtl_text("he-IL", "אבג", "א");
-  return arabic && hebrew && test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
+  return arabic && hebrew && test_content_direction("ar-EG", "First.\r\nابج.", "ا") &&
+      test_content_direction("he-IL", "First.\r\nאבג.", "א") &&
+      test_inline_content(PLAINROOT_UI_TEXT_LTR) &&
       test_inline_content(PLAINROOT_UI_TEXT_RTL) && test_link_group() &&
       test_emphasis_after_widgets() && test_code_selection() &&
       test_plain_text_replacement() ? 0 : 1;

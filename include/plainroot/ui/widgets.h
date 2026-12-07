@@ -34,6 +34,7 @@ typedef enum plainroot_ui_text_direction_v1 {
   PLAINROOT_UI_TEXT_DIRECTION_INHERIT = 0,
   PLAINROOT_UI_TEXT_LTR = 1,
   PLAINROOT_UI_TEXT_RTL = 2,
+  PLAINROOT_UI_TEXT_DIRECTION_AUTO = 3,
 } plainroot_ui_text_direction_v1;
 
 /* Cached whole-paragraph facts for one bounded text-area line. Summaries are
@@ -1685,7 +1686,9 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_visible_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_get_visible_v1(
     const plainroot_ui_widget *widget, uint8_t *visible);
 /* Overrides text direction for this widget and its descendants. INHERIT
- * clears the override and follows the nearest ancestor or UI context. */
+ * follows the nearest ancestor or UI context. AUTO is valid for rich text:
+ * each paragraph uses its first strong character, falling back to the
+ * inherited direction for neutral text. Container layout still inherits. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_text_direction_v1(
     plainroot_ui_widget *widget, uint32_t text_direction);

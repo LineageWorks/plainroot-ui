@@ -97,7 +97,11 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
   try {
     const auto& context = *widget->owner;
     const float font_size = effective_rich_text_font_size_internal(&context);
-    const uint32_t direction = text_direction_internal(widget);
+    const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+    const uint32_t direction = widget->text_direction == PLAINROOT_UI_TEXT_DIRECTION_AUTO
+        ? static_cast<uint32_t>(rtl ? PLAINROOT_RENDER_TEXT_PARAGRAPH_DEFAULT_RTL
+                                    : PLAINROOT_RENDER_TEXT_PARAGRAPH_DEFAULT_LTR)
+        : static_cast<uint32_t>(rtl ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR);
     const std::string& language = context.language;
     for (auto& entry : widget->paragraph_layout_cache) {
       if (entry.text_revision == widget->rich_text_revision &&
@@ -125,8 +129,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
     options.base.struct_size = sizeof(options.base);
     options.base.max_width = width;
     options.base.font_size = font_size;
-    options.base.direction = direction == PLAINROOT_UI_TEXT_RTL
-        ? PLAINROOT_RENDER_TEXT_RTL : PLAINROOT_RENDER_TEXT_LTR;
+    options.base.direction = direction;
     options.base.language = language.empty() ? nullptr : language.c_str();
     options.font_weight = 400.0F;
     plainroot_ui_rich_text_layout_cache_entry entry;
@@ -190,7 +193,7 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
   const float local_x = x - widget->bounds.x;
   const float local_y = y - widget->bounds.y;
   size_t selected_line = 0;
-  float best_y = std::numeric_limits<float>::max();
+  float line_bottom = 0.0F;
   for (size_t line_index = 0;
        line_index < widget->paragraph_metrics.line_count; ++line_index) {
     plainroot_render_text_paragraph_line_v1 line{};
@@ -198,20 +201,23 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
     if (!plainroot_render_text_paragraph_layout_line_v1(
             widget->paragraph_layout, line_index, &line))
       continue;
-    const float distance = local_y < line.baseline - line.height
-        ? line.baseline - line.height - local_y
-        : local_y > line.baseline + line.height
-            ? local_y - line.baseline - line.height : 0.0F;
-    if (distance < best_y) {
-      best_y = distance;
-      selected_line = line_index;
-    }
+    line_bottom += line.height;
+    selected_line = line_index;
+    if (local_y < line_bottom) break;
   }
 
   size_t logical_begin = widget->text.size();
   size_t logical_end = 0;
   float visual_left = std::numeric_limits<float>::max();
   float visual_right = std::numeric_limits<float>::lowest();
+  float closest_caret = std::numeric_limits<float>::max();
+  size_t caret = 0;
+  const bool auto_direction = widget->text_direction == PLAINROOT_UI_TEXT_DIRECTION_AUTO;
+  const bool inherited_rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+  const bool line_rtl = auto_direction
+      ? plainroot_render_text_paragraph_layout_line_direction_v1(widget->paragraph_layout,
+          selected_line) == PLAINROOT_RENDER_TEXT_RTL
+      : inherited_rtl;
   bool has_fragment = false;
   for (size_t index = 0; index < widget->paragraph_metrics.fragment_count;
        ++index) {
@@ -235,18 +241,48 @@ size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
                                          fragment.x + metrics.advance_x);
     const float fragment_right = std::max(fragment.x,
                                           fragment.x + metrics.advance_x);
+    if (auto_direction) {
+      plainroot_render_text_caret_stop_v1 stop{};
+      stop.struct_size = sizeof(stop);
+      if (fragment.layout && plainroot_render_text_layout_hit_test_v1(
+              fragment.layout, local_x - fragment.x, &stop)) {
+        const float distance = std::abs(local_x - fragment.x - stop.x);
+        if (distance < closest_caret) {
+          closest_caret = distance;
+          caret = std::min(end, begin + stop.utf8_offset);
+        }
+      } else {
+        const float left = std::abs(local_x - fragment_left);
+        const float right = std::abs(local_x - fragment_right);
+        if (std::min(left, right) < closest_caret) {
+          closest_caret = std::min(left, right);
+          const bool at_leading_edge = line_rtl ? right < left : left <= right;
+          caret = at_leading_edge ? begin : end;
+        }
+      }
+      continue;
+    }
     visual_left = std::min(visual_left, fragment_left);
     visual_right = std::max(visual_right, fragment_right);
     if (local_x >= fragment_left && local_x <= fragment_right)
       return fragment_cursor_at_x(
           fragment, metrics, begin, end, local_x,
-          text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL);
+          inherited_rtl);
   }
   if (!has_fragment) return 0;
-  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
-  if (local_x < visual_left) return rtl ? logical_end : logical_begin;
-  if (local_x > visual_right) return rtl ? logical_begin : logical_end;
-  return rtl ? logical_end : logical_begin;
+  if (auto_direction) return caret;
+  if (local_x < visual_left) return inherited_rtl ? logical_end : logical_begin;
+  if (local_x > visual_right) return inherited_rtl ? logical_begin : logical_end;
+  return inherited_rtl ? logical_end : logical_begin;
+}
+
+bool rich_text_cursor_rtl_internal(const plainroot_ui_widget* widget) {
+  if (widget->text_direction == PLAINROOT_UI_TEXT_DIRECTION_AUTO) {
+    const uint32_t direction = plainroot_render_text_paragraph_layout_line_direction_v1(
+        widget->paragraph_layout, rich_text_line_index_internal(widget, widget->cursor));
+    if (direction != 0) return direction == PLAINROOT_RENDER_TEXT_RTL;
+  }
+  return text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
 }
 
 size_t rich_text_line_index_internal(const plainroot_ui_widget* widget,

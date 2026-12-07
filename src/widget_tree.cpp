@@ -219,7 +219,8 @@ void flush_deferred_widget_destruction_internal(
 
 uint32_t text_direction_internal(const plainroot_ui_widget* widget) {
   for (auto* current = widget; current != nullptr; current = current->parent)
-    if (current->text_direction != PLAINROOT_UI_TEXT_DIRECTION_INHERIT)
+    if (current->text_direction == PLAINROOT_UI_TEXT_LTR ||
+        current->text_direction == PLAINROOT_UI_TEXT_RTL)
       return current->text_direction;
   return widget != nullptr && widget->owner != nullptr
       ? widget->owner->text_direction
@@ -1277,7 +1278,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_set_text_direction_v1(
   if (widget == nullptr ||
       (text_direction != PLAINROOT_UI_TEXT_DIRECTION_INHERIT &&
        text_direction != PLAINROOT_UI_TEXT_LTR &&
-       text_direction != PLAINROOT_UI_TEXT_RTL) ||
+       text_direction != PLAINROOT_UI_TEXT_RTL &&
+       (text_direction != PLAINROOT_UI_TEXT_DIRECTION_AUTO ||
+        widget->role != PLAINROOT_UI_WIDGET_RICH_TEXT)) ||
       !plainroot::ui::widgets::owns_widget(widget->owner, widget))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (widget->text_direction == text_direction) return PLAINROOT_UI_RESULT_OK;

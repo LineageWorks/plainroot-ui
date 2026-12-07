@@ -8,6 +8,7 @@ plainroot_ui_result_v1 rebuild_rich_text_internal(plainroot_ui_widget* widget,
                                                  float width);
 size_t rich_text_cursor_from_xy_internal(const plainroot_ui_widget* widget,
                                          float x, float y);
+bool rich_text_cursor_rtl_internal(const plainroot_ui_widget* widget);
 size_t rich_text_line_index_internal(const plainroot_ui_widget* widget,
                                      size_t cursor);
 void rich_text_line_bounds_internal(const plainroot_ui_widget* widget,

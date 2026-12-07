@@ -93,7 +93,10 @@ void exercise_wrap(plainroot_ui_context* context, float width, float height) {
   };
   size_t page_anchor = 0;
   size_t page_cursor = 0;
+  const auto before_page_down = plainroot_ui_context_accessibility_revision_v1(context);
   press(PLAINROOT_UI_KEY_PAGE_DOWN);
+  check(plainroot_ui_context_accessibility_revision_v1(context) > before_page_down,
+        "Page Down publishes the new accessibility caret position");
   check(plainroot_ui_text_area_get_selection_v1(area, &page_anchor, &page_cursor) == PLAINROOT_UI_RESULT_OK &&
         page_cursor > 0 && page_anchor == page_cursor, "Page Down advances the caret into the new page");
   press(PLAINROOT_UI_KEY_PAGE_UP);

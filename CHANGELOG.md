@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publish caret and selection changes from vertical text navigation to
+  accessibility clients, including Page Up and Page Down.
 - Rich text can follow each paragraph's direction for display and selection.
 - Replace plain text in a wrapping rich-text widget in one operation.
 - Size dropdowns to fit the selected label, indicator, and focus outline when

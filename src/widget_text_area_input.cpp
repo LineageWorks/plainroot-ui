@@ -280,12 +280,19 @@ void text_area_move_vertical_internal(plainroot_ui_widget* widget, bool down,
       widget->text_area_preferred_caret_x - line_origin_x(widget, target);
   if (!set_cursor_from_x(&target, local_x, &target_local, &target_affinity))
     return;
-  widget->cursor = target.start + target_local;
+  const size_t target_cursor = target.start + target_local;
+  const bool selection_changed = target_cursor != widget->cursor ||
+      (!extend_selection && target_cursor != widget->selection_anchor);
+  widget->cursor = target_cursor;
   widget->cursor_affinity = target_affinity;
   if (!extend_selection) {
     widget->selection_anchor = widget->cursor;
     widget->selection_anchor_affinity = widget->cursor_affinity;
   }
+  // A moved caret also needs publishing when no layout change occurred.
+  if (selection_changed)
+    queue_accessibility_change_internal(widget->owner, widget->accessibility_id,
+                                        PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE);
 }
 
 size_t text_area_previous_grapheme_internal(plainroot_ui_widget* widget) {

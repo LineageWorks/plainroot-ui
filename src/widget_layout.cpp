@@ -472,7 +472,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     widget->content_bounds.height = content_height;
     const float horizontal_max_scroll = std::max(
         0.0F, content_width - widget->viewport_bounds.width);
-    widget->scroll_x = std::clamp(widget->scroll_x, 0.0F, horizontal_max_scroll);
+    widget->scroll_x = widget->scroll_to_horizontal_end ? horizontal_max_scroll
+        : std::clamp(widget->scroll_x, 0.0F, horizontal_max_scroll);
     widget->scroll_y = std::clamp(widget->scroll_y, 0.0F,
         std::max(0.0F, content_height - widget->viewport_bounds.height));
     const float centering = std::max(0.0F, widget->viewport_bounds.width - content_width) * 0.5F;

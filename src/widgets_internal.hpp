@@ -159,6 +159,7 @@ struct plainroot_ui_widget {
   float fixed_content_height = 0.0F;
   bool vertical_scroll_only = false;
   bool horizontal_scroll_only = false;
+  bool scroll_to_horizontal_end = false;
   bool scroll_keyboard_navigation = false;
   bool code_block = false;
   float preferred_image_width = 0.0F;

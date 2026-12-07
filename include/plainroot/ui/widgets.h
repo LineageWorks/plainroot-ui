@@ -920,6 +920,9 @@ plainroot_ui_scroll_area_set_content_size_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_scroll_area_set_content_scale_v1(
     plainroot_ui_widget *scroll_area, float scale);
+/* For horizontal-only areas, pass FLT_MAX as x to follow the logical end
+ * across layouts. An explicit offset or horizontal navigation away from the
+ * end releases this alignment. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
     plainroot_ui_widget *scroll_area, float x, float y);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(

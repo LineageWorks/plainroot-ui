@@ -1,6 +1,7 @@
 #include "test_support.hpp"
 
 #include <array>
+#include <limits>
 #include <utility>
 
 using namespace ui_test;
@@ -747,6 +748,40 @@ bool fixed_scroll_content(plainroot_ui_context* ui) {
       layout(ui, 0, 0, 500, 650) && require(near(bounds(view).width, 500), "clears fixed size");
 }
 
+bool horizontal_scroll_trailing_edge(plainroot_ui_text_direction_v1 direction) {
+  Context context(direction, direction == PLAINROOT_UI_TEXT_RTL ? "ar" : "en");
+  auto* ui = context.get();
+  if (!ui) return false;
+  auto* area = plainroot_ui_horizontal_scroll_area_create_v1(ui, 0, 0);
+  auto* row = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  auto* ancestors = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  auto* current = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_HORIZONTAL, 0, 0);
+  if (!require(area && row && ancestors && current &&
+                   plainroot_ui_widget_set_minimum_size_v1(ancestors, 500, 30) == PLAINROOT_UI_RESULT_OK &&
+                   plainroot_ui_widget_set_minimum_size_v1(current, 100, 30) == PLAINROOT_UI_RESULT_OK &&
+                   add(area, row) && add(row, ancestors) && add(row, current) &&
+                   plainroot_ui_context_set_root_v1(ui, area) == PLAINROOT_UI_RESULT_OK,
+               "creates a horizontal strip with a logical last item"))
+    return false;
+
+  const auto at_trailing_edge = [&](float width) {
+    const auto last = bounds(current);
+    return direction == PLAINROOT_UI_TEXT_RTL ? near(last.x, 0)
+                                            : near(last.x + last.width, width);
+  };
+  float x = 0, y = 0;
+  return plainroot_ui_scroll_area_set_offset_v1(area, std::numeric_limits<float>::max(), 0) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 1366, 48) &&
+      layout(ui, 0, 0, 768, 48) &&
+      layout(ui, 0, 0, 390, 48) &&
+      require(at_trailing_edge(390), "resizing keeps the logical last item visible") &&
+      plainroot_ui_context_handle_scroll_v1(ui, 20, 10, -40, 0) == PLAINROOT_UI_RESULT_OK &&
+      layout(ui, 0, 0, 350, 48) &&
+      require(!at_trailing_edge(350), "manual horizontal scroll survives resize") &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &y) == PLAINROOT_UI_RESULT_OK &&
+      require(near(x, 170), "manual scroll preserves its absolute offset");
+}
+
 }  // namespace
 
 int main() {
@@ -803,5 +838,7 @@ int main() {
     return 1;
   Context fixed_content;
   if (!fixed_content || !fixed_scroll_content(fixed_content.get())) return 1;
+  if (!horizontal_scroll_trailing_edge(PLAINROOT_UI_TEXT_LTR) ||
+      !horizontal_scroll_trailing_edge(PLAINROOT_UI_TEXT_RTL)) return 1;
   return 0;
 }

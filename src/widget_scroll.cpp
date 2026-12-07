@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -73,6 +74,7 @@ void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy) {
       widget->scroll_y + dy, widget->content_bounds.height,
       widget->viewport_bounds.height);
   if (next_x == widget->scroll_x && next_y == widget->scroll_y) return;
+  if (next_x != widget->scroll_x) widget->scroll_to_horizontal_end = false;
   widget->scroll_x = next_x;
   widget->scroll_y = next_y;
   mark_dirty(widget->owner);
@@ -447,13 +449,17 @@ plainroot_ui_result_v1 plainroot_ui_scroll_area_set_offset_v1(
       !plainroot::ui::widgets::owns_widget(area->owner, area) ||
       !std::isfinite(x) || !std::isfinite(y) || x < 0.0F || y < 0.0F)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const bool scroll_to_horizontal_end = area->horizontal_scroll_only &&
+      x == std::numeric_limits<float>::max();
   if (area->owner->laid_out) {
     x = clamp_scroll(x, area->content_bounds.width,
                      area->viewport_bounds.width);
     y = clamp_scroll(y, area->content_bounds.height,
                      area->viewport_bounds.height);
   }
-  if (area->scroll_x != x || area->scroll_y != y) {
+  if (area->scroll_x != x || area->scroll_y != y ||
+      area->scroll_to_horizontal_end != scroll_to_horizontal_end) {
+    area->scroll_to_horizontal_end = scroll_to_horizontal_end;
     area->scroll_x = x;
     area->scroll_y = y;
     plainroot::ui::widgets::mark_dirty(area->owner);

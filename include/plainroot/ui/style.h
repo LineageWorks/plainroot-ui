@@ -1,3 +1,11 @@
+/**
+ * @file
+ * @brief Style declarations and rule sets applied to widget trees.
+ *
+ * Rule sets and the supported stylesheet subset supply semantic styling to a
+ * UI context. A rejected stylesheet leaves the current rules in use.
+ */
+
 #ifndef PLAINROOT_UI_STYLE_H
 #define PLAINROOT_UI_STYLE_H
 
@@ -12,7 +20,7 @@ typedef enum plainroot_ui_style_property_v1 {
   PLAINROOT_UI_STYLE_CORNER_RADIUS = 1u << 1,
 } plainroot_ui_style_property_v1;
 
-/* Properties omitted from property_mask keep their theme or widget default.
+/** Properties omitted from property_mask keep their theme or widget default.
  * Color values refer to semantic roles so appearance changes remain live. */
 typedef struct plainroot_ui_style_declarations_v1 {
   uint32_t struct_size;
@@ -21,7 +29,7 @@ typedef struct plainroot_ui_style_declarations_v1 {
   float corner_radius;
 } plainroot_ui_style_declarations_v1;
 
-/* Rules match a widget role, every whitespace-separated ASCII class name, and
+/** Rules match a widget role, every whitespace-separated ASCII class name, and
  * the specified state values. widget_role == 0 and an empty class list are
  * wildcards. At equal selector specificity, later rules win per property. */
 typedef struct plainroot_ui_style_rule_v1 {
@@ -42,7 +50,7 @@ enum {
   PLAINROOT_UI_STYLE_GAP_V2 = 1u << 6,
 };
 
-/* V2 adds semantic surfaces and borders plus logical-unit layout spacing.
+/** V2 adds semantic surfaces and borders plus logical-unit layout spacing.
  * The V1 declarations remain available unchanged in base. */
 typedef struct plainroot_ui_style_declarations_v2 {
   uint32_t struct_size;
@@ -72,7 +80,7 @@ enum {
   PLAINROOT_UI_STYLE_MARGIN_V3 = 1u << 7,
 };
 
-/* V3 adds per-edge outer spacing, measured and laid out around each widget.
+/** V3 adds per-edge outer spacing, measured and laid out around each widget.
  * Margin values use logical UI units from the active theme spacing scale. */
 typedef struct plainroot_ui_style_declarations_v3 {
   uint32_t struct_size;
@@ -94,7 +102,7 @@ typedef struct plainroot_ui_style_rule_v3 {
   plainroot_ui_style_declarations_v3 declarations;
 } plainroot_ui_style_rule_v3;
 
-/* Replaces the context stylesheet. Rules and strings are copied. An empty
+/** Replaces the context stylesheet. Rules and strings are copied. An empty
  * class string clears widget classes; a zero rule count clears all rules. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v1(
     plainroot_ui_context *context, const plainroot_ui_style_rule_v1 *rules,
@@ -105,8 +113,8 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v2(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_set_style_rules_v3(
     plainroot_ui_context *context, const plainroot_ui_style_rule_v3 *rules,
     size_t rule_count);
-/* Parses the supported CSS subset, including bounded nested width/height
- * @media conditions, semantic label font roles, and opacity transitions, then
+/** Parses the supported CSS subset, including bounded nested width/height
+ * `@media` conditions, semantic label font roles, and opacity transitions, then
  * replaces the context stylesheet. The UTF-8 source is copied. Theme variables
  * resolve against this context. Unsupported syntax or failed parsing leaves
  * the active stylesheet unchanged. */
@@ -118,13 +126,13 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_style_classes_v1
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_enabled_v1(
     plainroot_ui_widget *widget, uint32_t enabled);
 
-/* Canonical CSS custom properties map to semantic theme roles, including
+/** Canonical CSS custom properties map to semantic theme roles, including
  * --plainroot-color-primary and --plainroot-color-on-primary. Accent variable
  * names remain aliases for the corresponding primary roles. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_color_variable_v1(
     const plainroot_ui_context *context, const char *variable_utf8,
     uint32_t variable_length, float rgba[4]);
-/* Spacing variables --plainroot-space-0, --plainroot-space-1,
+/** Spacing variables --plainroot-space-0, --plainroot-space-1,
  * --plainroot-space-2, --plainroot-space-3, --plainroot-space-4,
  * --plainroot-space-6, --plainroot-space-8, and --plainroot-space-12 resolve
  * against the context's current spacing scale. */

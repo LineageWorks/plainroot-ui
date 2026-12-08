@@ -1,3 +1,12 @@
+/**
+ * @file
+ * @brief Core UI context, geometry, layout, event dispatch, focus, and drawing interfaces.
+ *
+ * A context hosts widget state and supplies layout, drawing, focus, and input
+ * dispatch. Toolkit applications generally attach that context to a window
+ * and let the Toolkit coordinate frame presentation.
+ */
+
 #ifndef PLAINROOT_UI_UI_H
 #define PLAINROOT_UI_UI_H
 
@@ -57,7 +66,7 @@ typedef enum plainroot_ui_axis_v1 {
   PLAINROOT_UI_AXIS_VERTICAL = 2,
 } plainroot_ui_axis_v1;
 
-/* Color channels are passed through as normalized RGBA values. Distances are
+/** Color channels are passed through as normalized RGBA values. Distances are
  * logical UI units; line_height is a multiplier of font_size. */
 typedef struct plainroot_ui_theme_v1 {
   uint32_t struct_size;
@@ -79,7 +88,7 @@ typedef struct plainroot_ui_rect_v1 {
   float height;
 } plainroot_ui_rect_v1;
 
-/* Linear layout items use main-axis sizes. Flexible items share extra space
+/** Linear layout items use main-axis sizes. Flexible items share extra space
  * by flex_weight and shrink toward minimum_size when space is tight. Items
  * with zero flex_weight remain at preferred_size. Cross-axis geometry fills
  * the supplied bounds. */
@@ -91,7 +100,7 @@ typedef struct plainroot_ui_linear_item_v1 {
 } plainroot_ui_linear_item_v1;
 
 PLAINROOT_UI_API uint32_t plainroot_ui_abi_version(void);
-/* Initialize output structs with struct_size = sizeof(struct) before use. */
+/** Initialize output structs with struct_size = sizeof(struct) before use. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_default_v1(
     uint32_t preset, plainroot_ui_theme_v1 *theme);
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v1(
@@ -99,7 +108,7 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_validate_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_theme_color_v1(
     const plainroot_ui_theme_v1 *theme, uint32_t role, float rgba[4]);
 
-/* On failure, output rectangles are left unchanged. Callers initialize each
+/** On failure, output rectangles are left unchanged. Callers initialize each
  * output struct's struct_size before calling. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_layout_linear_v1(
     uint32_t axis, float spacing, const plainroot_ui_rect_v1 *bounds,

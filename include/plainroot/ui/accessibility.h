@@ -1,4 +1,13 @@
 /* SPDX-License-Identifier: LGPL-3.0-or-later */
+
+/**
+ * @file
+ * @brief Accessible widget semantics, virtual parts, and accessible actions.
+ *
+ * Expose names, roles, states, and actions for widgets or virtual parts.
+ * Toolkit consumes accessibility updates from the UI context after layout.
+ */
+
 #ifndef PLAINROOT_UI_ACCESSIBILITY_H
 #define PLAINROOT_UI_ACCESSIBILITY_H
 #include <plainroot/ui/widgets.h>
@@ -6,17 +15,17 @@
 extern "C" {
 #endif
 
-/* The active surface is the modal subtree or ordinary window root, followed
+/** The active surface is the modal subtree or ordinary window root, followed
  * by any separately hosted menus and snackbar. Borrowed on the UI thread.
  * Returns OK and NULL at the end. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_accessible_surface_v1(
     const plainroot_ui_context *context, size_t index, const plainroot_ui_widget **surface);
 
-/* Increases when widget state, appearance or announcements can need a fresh
+/** Increases when widget state, appearance or announcements can need a fresh
  * snapshot. A bridge must also refresh after a window resize or focus event. */
 PLAINROOT_UI_API uint64_t plainroot_ui_context_accessibility_revision_v1(const plainroot_ui_context *context);
 
-/* Resolve a stable context-local ID immediately before performing an action.
+/** Resolve a stable context-local ID immediately before performing an action.
  * Returns NULL when the widget has been removed. */
 PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_context_accessible_widget_v1(
     plainroot_ui_context *context, uint64_t id);
@@ -24,7 +33,7 @@ PLAINROOT_UI_API plainroot_ui_widget *plainroot_ui_context_accessible_widget_v1(
 typedef struct plainroot_ui_accessible_details_v1 {
   uint32_t struct_size;
   uint8_t has_text, protected_text, editable;
-  const char *text_utf8; /* Borrowed until content changes. Empty for passwords. */
+  const char *text_utf8; /**< Borrowed until content changes. Empty for passwords. */
   size_t text_length, anchor_byte, caret_byte;
   double minimum, maximum, increment;
   uint8_t checkable, expandable, focusable;
@@ -32,24 +41,24 @@ typedef struct plainroot_ui_accessible_details_v1 {
 
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
     const plainroot_ui_widget *widget, plainroot_ui_accessible_details_v1 *details);
-/* Copy the read-only text and caret of a container with a render callback. The caret
+/** Copy the read-only text and caret of a container with a render callback. The caret
  * is a UTF-8 byte boundary. An empty string exposes an empty text interface.
  * Pass NULL with zero length and caret to remove the text interface. This
  * changes the accessibility snapshot without requesting layout or repaint. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_v1(
     plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
     uint32_t caret_byte);
-/* Window-relative, unclipped bounds for the semantic node. For example, a tab
+/** Window-relative, unclipped bounds for the semantic node. For example, a tab
  * exposes its tab header. SHOWING in its accessibility state additionally
  * accounts for the viewport and enclosing clips. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_bounds_v1(
     const plainroot_ui_widget *widget, plainroot_ui_rect_v1 *bounds);
 
-/* Updates an enabled editable control in the active input surface. Offsets
+/** Updates an enabled editable control in the active input surface. Offsets
  * are validated UTF-8 byte boundaries. Password contents stay private. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_text_v1(
     plainroot_ui_widget *widget, size_t anchor_byte, size_t caret_byte);
-/* Some composites paint their own contents. Their semantic children have
+/** Some composites paint their own contents. Their semantic children have
  * keys scoped to the owning widget. Strings are borrowed during the visitor.
  * Row and column are zero-based data indices; header cells precede data. */
 typedef enum plainroot_ui_accessible_part_role_v1 {
@@ -68,7 +77,7 @@ typedef struct plainroot_ui_accessible_part_v1 {
 } plainroot_ui_accessible_part_v1;
 typedef void (*plainroot_ui_accessible_part_fn)(void *user_data,
     const plainroot_ui_accessible_part_v1 *part);
-/* Visitor is read-only. Mutation is supported by the action call after
+/** Visitor is read-only. Mutation is supported by the action call after
  * traversal. A removed part, hidden owner or disabled action is rejected. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
     const plainroot_ui_widget *widget, plainroot_ui_accessible_part_fn visit, void *user_data);

@@ -1,3 +1,8 @@
+/**
+ * @file
+ * @brief C++ composition and lifetime helpers for Plainroot UI contexts and widgets.
+ */
+
 #pragma once
 
 #include <plainroot/ui/ui.h>

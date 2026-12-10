@@ -182,12 +182,9 @@ void stage_split_pane(plainroot_ui_widget* widget,
       return 0.0F;
     const float minimum = horizontal ? child->minimum_width
                                      : child->minimum_height;
-    const float before = horizontal
-        ? plainroot::ui::widgets::styled_margin_internal(child, 0, 0.0F)
-        : plainroot::ui::widgets::styled_margin_internal(child, 1, 0.0F);
-    const float after = horizontal
-        ? plainroot::ui::widgets::styled_margin_internal(child, 2, 0.0F)
-        : plainroot::ui::widgets::styled_margin_internal(child, 3, 0.0F);
+    const auto margins = plainroot::ui::widgets::styled_margins_internal(child);
+    const float before = horizontal ? margins.left : margins.top;
+    const float after = horizontal ? margins.right : margins.bottom;
     return minimum + before + after;
   };
   const float minimum_first = std::max(
@@ -373,14 +370,8 @@ void stage_layout_internal(plainroot_ui_widget* widget,
     stage_hidden(widget, allocation, staged);
     return;
   }
-  const float margin_left = plainroot::ui::widgets::styled_margin_internal(
-      widget, 0, 0.0F);
-  const float margin_top = plainroot::ui::widgets::styled_margin_internal(
-      widget, 1, 0.0F);
-  const float margin_right = plainroot::ui::widgets::styled_margin_internal(
-      widget, 2, 0.0F);
-  const float margin_bottom = plainroot::ui::widgets::styled_margin_internal(
-      widget, 3, 0.0F);
+  const auto [margin_left, margin_top, margin_right, margin_bottom] =
+      styled_margins_internal(widget);
   auto bounds = child_rect(
       allocation.x + margin_left, allocation.y + margin_top,
       allocation.width - margin_left - margin_right,

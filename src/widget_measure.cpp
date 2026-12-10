@@ -593,10 +593,7 @@ plainroot_ui_natural_size natural_size_internal(const plainroot_ui_widget* widge
       (!widget->presence_visible && !widget->presence_transition_animating))
     return {};
   const Size content = natural_content_size_internal(widget);
-  const float left = plainroot::ui::widgets::styled_margin_internal(widget, 0, 0);
-  const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
-  const float right = plainroot::ui::widgets::styled_margin_internal(widget, 2, 0);
-  const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
+  const auto [left, top, right, bottom] = styled_margins_internal(widget);
   return {std::max(content.width, widget->minimum_width) + left + right,
           std::max(content.height, widget->minimum_height) + top + bottom};
 }
@@ -751,9 +748,8 @@ float minimum_reflow_width_internal(const plainroot_ui_widget* widget) {
       break;
   }
 
-  return content_width +
-      plainroot::ui::widgets::styled_margin_internal(widget, 0, 0.0F) +
-      plainroot::ui::widgets::styled_margin_internal(widget, 2, 0.0F);
+  const auto margins = styled_margins_internal(widget);
+  return content_width + margins.left + margins.right;
 }
 
 float adaptive_child_minimum_width_internal(const plainroot_ui_widget* child,
@@ -1092,10 +1088,7 @@ float wrap_height_for_width_internal(const plainroot_ui_widget* widget,
   if (widget == nullptr ||
       (!widget->presence_visible && !widget->presence_transition_animating))
     return 0.0F;
-  const float left = plainroot::ui::widgets::styled_margin_internal(widget, 0, 0);
-  const float right = plainroot::ui::widgets::styled_margin_internal(widget, 2, 0);
-  const float top = plainroot::ui::widgets::styled_margin_internal(widget, 1, 0);
-  const float bottom = plainroot::ui::widgets::styled_margin_internal(widget, 3, 0);
+  const auto [left, top, right, bottom] = styled_margins_internal(widget);
   const float height = rounded_up_height(
       static_cast<double>(std::max(widget->minimum_height,
           wrap_content_height_for_width_internal(

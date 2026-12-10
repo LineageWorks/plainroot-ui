@@ -293,31 +293,6 @@ plainroot_ui_style_declarations_v2 resolve_style_internal_v2(
   return result;
 }
 
-plainroot_ui_style_declarations_v3 resolve_style_internal_v3(
-    const plainroot_ui_widget* widget) {
-  plainroot_ui_style_declarations_v3 result{};
-  result.struct_size = sizeof(result);
-  result.base.struct_size = sizeof(result.base);
-  result.base.base.struct_size = sizeof(result.base.base);
-  if (widget == nullptr || widget->owner == nullptr) return result;
-  const auto base = resolve_style_internal_v2(widget);
-  result.base = base;
-
-  const uint32_t state = widget_state(widget);
-  for (const auto& rule : widget->owner->style_rules) {
-    if (!rule.is_v3 || !matches(rule, widget, state)) continue;
-    const auto& declarations = rule.declarations_v3;
-    if ((declarations.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) == 0)
-      continue;
-    result.margin_left = declarations.margin_left;
-    result.margin_top = declarations.margin_top;
-    result.margin_right = declarations.margin_right;
-    result.margin_bottom = declarations.margin_bottom;
-    result.property_mask |= PLAINROOT_UI_STYLE_MARGIN_V3;
-  }
-  return result;
-}
-
 plainroot_ui_style_effects_internal resolve_style_effects_internal(
     const plainroot_ui_widget* widget) {
   plainroot_ui_style_effects_internal result;
@@ -433,16 +408,21 @@ float styled_gap_internal(const plainroot_ui_widget* widget, float fallback) {
       ? style.gap : fallback;
 }
 
-float styled_margin_internal(const plainroot_ui_widget* widget, uint32_t edge,
-                             float fallback) {
-  const auto style = resolve_style_internal_v3(widget);
-  if ((style.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) == 0) return fallback;
-  switch (edge) {
-    case 0: return style.margin_left;
-    case 1: return style.margin_top;
-    case 2: return style.margin_right;
-    default: return style.margin_bottom;
+StyledMargins styled_margins_internal(const plainroot_ui_widget* widget) {
+  if (widget == nullptr || widget->owner == nullptr) return {};
+
+  const auto& rules = widget->owner->style_rules;
+  const uint32_t state = widget_state(widget);
+  // Margin declarations set all four edges. The last matching rule wins.
+  for (auto rule = rules.rbegin(); rule != rules.rend(); ++rule) {
+    const auto& style = rule->declarations_v3;
+    if (rule->is_v3 && (style.property_mask & PLAINROOT_UI_STYLE_MARGIN_V3) &&
+        matches(*rule, widget, state)) {
+      return {style.margin_left, style.margin_top, style.margin_right,
+              style.margin_bottom};
+    }
   }
+  return {};
 }
 
 float spacing_token_internal(const plainroot_ui_context* context,

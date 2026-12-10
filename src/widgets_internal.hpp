@@ -696,16 +696,19 @@ plainroot_ui_style_declarations_v1 resolve_style_internal(
     const plainroot_ui_widget* widget);
 plainroot_ui_style_declarations_v2 resolve_style_internal_v2(
     const plainroot_ui_widget* widget);
-plainroot_ui_style_declarations_v3 resolve_style_internal_v3(
-    const plainroot_ui_widget* widget);
 plainroot_ui_style_effects_internal resolve_style_effects_internal(
     const plainroot_ui_widget* widget);
 void update_style_opacity_targets_internal(plainroot_ui_context* context);
 float styled_padding_internal(const plainroot_ui_widget* widget,
                               uint32_t edge, float fallback);
 float styled_gap_internal(const plainroot_ui_widget* widget, float fallback);
-float styled_margin_internal(const plainroot_ui_widget* widget,
-                             uint32_t edge, float fallback);
+struct StyledMargins {
+  float left = 0.0F;
+  float top = 0.0F;
+  float right = 0.0F;
+  float bottom = 0.0F;
+};
+StyledMargins styled_margins_internal(const plainroot_ui_widget* widget);
 float spacing_token_internal(const plainroot_ui_context* context,
                             uint32_t token);
 float effective_label_text_scale_internal(const plainroot_ui_widget* widget);

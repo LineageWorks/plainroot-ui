@@ -145,5 +145,30 @@ int main() {
                "descendant media queries use the fixed viewport instead of the window"))
     return 1;
 
+  constexpr std::string_view margins = R"CSS(
+.responsive { margin: 1px 2px 3px 4px; }
+@media (min-width: 600px) {
+  .responsive { margin: 5px 6px 7px 8px; }
+}
+.responsive { padding: 3px; }
+)CSS";
+  const auto check_margin = [&](float width, float x, float y,
+                                float horizontal, float vertical) {
+    return layout(context.get(), 10.0F, 20.0F, width, 800.0F) &&
+        near(bounds(card).x, 10.0F + x) && near(bounds(card).y, 20.0F + y) &&
+        near(bounds(card).width, width - horizontal) &&
+        near(bounds(card).height, 800.0F - vertical) &&
+        near(bounds(label).x, 13.0F + x);
+  };
+  if (!set_stylesheet(context.get(), margins) ||
+      !require(check_margin(599, 4, 1, 6, 4) &&
+                   check_margin(600, 8, 5, 14, 12) &&
+                   check_margin(599, 4, 1, 6, 4),
+               "last matching margin sets all edges and preserves padding") ||
+      !set_stylesheet(context.get(), ".responsive { padding: 3px; }") ||
+      !require(check_margin(600, 0, 0, 0, 0),
+               "rules without a margin leave all four edges at zero"))
+    return 1;
+
   return 0;
 }

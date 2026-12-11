@@ -105,6 +105,28 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_bounds_v1
  * are validated UTF-8 byte boundaries. Password contents stay private. */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_text_v1(
     plainroot_ui_widget *widget, size_t anchor_byte, size_t caret_byte);
+/** Report whether a live widget uses the built-in accessible text editing
+ * contract. Passwords and widgets with their own text-input callback use
+ * their existing input paths. The enabled state remains separate. */
+PLAINROOT_UI_API uint32_t plainroot_ui_widget_supports_accessible_text_edit_v1(
+    const plainroot_ui_widget *widget);
+
+/**
+ * @brief Replace a UTF-8 byte range in a built-in text field or area.
+ *
+ * Call on the owning UI thread after layout. The widget must be enabled and
+ * in the active input surface. An active composition takes precedence.
+ * The replacement can be NULL when its length is zero. Ranges are ordered,
+ * half-open UTF-8 byte offsets. The usual byte limit applies.
+ *
+ * The widget copies the replacement. A change collapses selection to its end
+ * and invokes the normal value callback on this thread. Focus stays in place.
+ * Invalid input and unchanged text leave the widget and its selection intact.
+ */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_replace_text_v1(
+    plainroot_ui_widget *widget, size_t start, size_t end,
+    const char *replacement_utf8, uint32_t replacement_length);
+
 /** Some composites paint their own contents. Their semantic children have
  * keys scoped to the owning widget. Strings are borrowed during the visitor.
  * Row and column are zero-based data indices, with header cells preceding

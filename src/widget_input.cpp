@@ -6,6 +6,9 @@
 #include "widget_text_field_internal.hpp"
 #include "widget_tree_view_internal.hpp"
 
+#include <plainroot/ui/accessibility.h>
+#include <unicode/utf8.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -2715,26 +2718,11 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v2(
   return result;
 }
 
-extern "C" plainroot_ui_result_v1
-plainroot_ui_widget_accessibility_perform_action_v1(
-    plainroot_ui_widget* widget, uint32_t action) {
-  if (widget == nullptr ||
-      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
-      action < PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
-      action > PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT)
-    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  auto* context = widget->owner;
-  if (context->root == nullptr ||
-      (!context->has_layout &&
-       action != PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS))
-    return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+namespace {
 
+plainroot_ui_result_v1 validate_accessible_target(plainroot_ui_widget* widget, bool select_tab) {
+  auto* context = widget->owner;
   bool enabled = true;
-  const bool select_tab = widget->role == PLAINROOT_UI_WIDGET_TAB &&
-      widget->parent != nullptr &&
-      widget->parent->role == PLAINROOT_UI_WIDGET_TABS &&
-      (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
-       action == PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT);
   const plainroot_ui_widget* branch = widget;
   for (auto* current = widget; current != nullptr;
        branch = current, current = current->parent) {
@@ -2783,6 +2771,84 @@ plainroot_ui_widget_accessibility_perform_action_v1(
   }
   if (!enabled || !in_tree || !inside_modal)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+}  // namespace
+
+extern "C" uint32_t plainroot_ui_widget_supports_accessible_text_edit_v1(
+    const plainroot_ui_widget* widget) {
+  return widget && (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD ||
+                     widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) &&
+      widget->field_mode != 2 && !widget->text_input_callback &&
+      !widget->pending_destroy && !widget->accessibility_decorative;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_replace_text_v1(
+    plainroot_ui_widget* widget, size_t start, size_t end,
+    const char* replacement, uint32_t replacement_length) {
+  if (!plainroot_ui_widget_supports_accessible_text_edit_v1(widget) ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      (!replacement && replacement_length != 0) || replacement_length > INT32_MAX)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto* context = widget->owner;
+  if (!context->has_layout || context->preedit_field == widget->accessibility_id)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (const auto valid = validate_accessible_target(widget, false); valid != PLAINROOT_UI_RESULT_OK)
+    return valid;
+
+  const auto& text = widget->text;
+  if (start > end || end > text.size() ||
+      (start < text.size() && U8_IS_TRAIL(text[start])) ||
+      (end < text.size() && U8_IS_TRAIL(text[end])))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const std::string_view next_bytes(replacement ? replacement : "", replacement_length);
+  for (int32_t offset = 0, length = static_cast<int32_t>(replacement_length); offset < length;) {
+    UChar32 character;
+    U8_NEXT(next_bytes.data(), offset, length, character);
+    if (character <= 0) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  }
+  const size_t kept_bytes = text.size() - (end - start);
+  if (widget->max_bytes && (kept_bytes > widget->max_bytes ||
+                            replacement_length > widget->max_bytes - kept_bytes))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (std::string_view(text).substr(start, end - start) == next_bytes)
+    return PLAINROOT_UI_RESULT_OK;
+
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  try {
+    auto edited = text;
+    edited.replace(start, end - start, next_bytes);
+    return update_field(widget, std::move(edited), start + replacement_length);
+  } catch (const std::bad_alloc&) {
+    return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+  } catch (...) {
+    return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+}
+
+extern "C" plainroot_ui_result_v1
+plainroot_ui_widget_accessibility_perform_action_v1(
+    plainroot_ui_widget* widget, uint32_t action) {
+  if (widget == nullptr ||
+      !plainroot::ui::widgets::owns_widget(widget->owner, widget) ||
+      action < PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
+      action > PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto* context = widget->owner;
+  if (context->root == nullptr ||
+      (!context->has_layout &&
+       action != PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS))
+    return PLAINROOT_UI_RESULT_INSUFFICIENT_SPACE;
+
+  const bool select_tab = widget->role == PLAINROOT_UI_WIDGET_TAB &&
+      widget->parent != nullptr &&
+      widget->parent->role == PLAINROOT_UI_WIDGET_TABS &&
+      (action == PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT ||
+       action == PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT);
+  if (const auto valid = validate_accessible_target(widget, select_tab); valid != PLAINROOT_UI_RESULT_OK)
+    return valid;
 
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);

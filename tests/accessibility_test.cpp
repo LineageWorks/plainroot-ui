@@ -380,7 +380,9 @@ int main(int argc, char **argv) {
   if (!ui) return 1;
   auto *root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
   auto *password = plainroot_ui_password_field_create_v1(ui, "private", 7, nullptr, 0, 40, 0, nullptr, nullptr);
-  auto *field = plainroot_ui_text_field_create_v1(ui, "aβc", 4, nullptr, 0, 40, 0, nullptr, nullptr);
+  unsigned changes = 0;
+  auto *field = plainroot_ui_text_field_create_v1(ui, "aβc", 4, nullptr, 0, 40, 0,
+      [](void *data, plainroot_ui_widget *) { ++*static_cast<unsigned *>(data); }, &changes);
   if (!add(root, password) || !add(root, field) || plainroot_ui_context_set_root_v1(ui, root) ||
       !layout(ui, 0, 0, 350, 160)) return 1;
   plainroot_ui_accessible_details_v1 details{};
@@ -396,6 +398,25 @@ int main(int argc, char **argv) {
           plainroot_ui_widget_accessible_select_text_v1(field, 1, 2) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
           !plainroot_ui_widget_accessible_details_v1(field, &details) &&
           details.anchor_byte == 1 && details.caret_byte == 3, "selection validates UTF-8 boundaries")) return 1;
+  const auto invalid = PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (!require(plainroot_ui_widget_supports_accessible_text_edit_v1(field) &&
+          !plainroot_ui_widget_supports_accessible_text_edit_v1(password) &&
+          plainroot_ui_widget_accessible_replace_text_v1(password, 0, 0, "x", 1) == invalid &&
+          plainroot_ui_widget_accessible_replace_text_v1(field, 2, 3, "", 0) == invalid &&
+          plainroot_ui_widget_accessible_replace_text_v1(field, 1, 3, "\xff", 1) == invalid &&
+          changes == 0, "direct editing rejects protected and malformed ranges before mutation")) return 1;
+  if (!require(!plainroot_ui_widget_accessibility_perform_action_v1(password, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) &&
+          !plainroot_ui_widget_accessible_replace_text_v1(field, 1, 3, "ש", 2) &&
+          !plainroot_ui_widget_accessible_details_v1(field, &details) &&
+          std::strcmp(details.text_utf8, "aשc") == 0 && details.anchor_byte == 3 && details.caret_byte == 3 &&
+          !plainroot_ui_widget_accessibility_v1(password, &info) &&
+          (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) && changes == 1,
+          "replacing a character moves the caret and invokes the normal callback without moving focus")) return 1;
+  if (!require(!plainroot_ui_widget_accessible_replace_text_v1(field, 1, 3, "ש", 2) &&
+          !plainroot_ui_widget_set_enabled_v1(field, 0) &&
+          plainroot_ui_widget_accessible_replace_text_v1(field, 1, 3, "", 0) == invalid && changes == 1 &&
+          !plainroot_ui_widget_set_enabled_v1(field, 1),
+          "unchanged text and disabled controls do not publish edits")) return 1;
   const plainroot_ui_widget *surface = nullptr;
   if (!require(!plainroot_ui_context_accessible_surface_v1(ui,0,&surface) && surface == root,
                "the ordinary root is the first accessible surface")) return 1;
@@ -404,7 +425,8 @@ int main(int argc, char **argv) {
   modal_options.struct_size = sizeof(modal_options);
   if (!require(!plainroot_ui_context_show_modal_v1(ui, modal, &modal_options, nullptr, nullptr) &&
       !plainroot_ui_context_accessible_surface_v1(ui,0,&surface) && surface == modal &&
-      plainroot_ui_widget_accessible_select_text_v1(field,0,1) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
+      plainroot_ui_widget_accessible_select_text_v1(field,0,1) == invalid &&
+      plainroot_ui_widget_accessible_replace_text_v1(field, 0, 1, "", 0) == invalid && changes == 1,
       "modal replaces the accessible surface and blocks background editing")) return 1;
   return custom_read_only_text() && rich_text_geometry() && clipped_widgets() && clipped_table() &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_LTR) &&

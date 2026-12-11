@@ -117,6 +117,80 @@ bool rich_text_geometry() {
                  "rich text geometry follows the latest scaled layout after scrolling");
 }
 
+bool editable_text_geometry() {
+  Context context;
+  auto* ui = context.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 4, 1);
+  const std::string value = "áβ abc " + std::string(96, 'q') + "z";
+  const std::string document = "\ta " + value + "\nline 2\nline 3\nlast";
+  auto* field = plainroot_ui_text_field_create_v1(
+      ui, value.c_str(), value.size(), nullptr, 0, 4096, 0, nullptr, nullptr);
+  auto* area = plainroot_ui_text_area_create_v1(
+      ui, document.c_str(), document.size(), nullptr, 0, 4096, 3, 0, nullptr, nullptr);
+  auto* password = plainroot_ui_password_field_create_v1(
+      ui, "secret", 6, nullptr, 0, 4096, 0, nullptr, nullptr);
+  if (!add(root, field) || !add(root, area) || !add(root, password) ||
+      plainroot_ui_text_area_set_line_numbers_v1(area, 1) ||
+      plainroot_ui_text_area_set_wrap_column_v1(area, 10) ||
+      plainroot_ui_context_set_root_v1(ui, root) || !layout(ui, 20, 30, 165, 212))
+    return false;
+
+  const plainroot_ui_accessible_text_span_v1* spans = nullptr;
+  size_t count = 0;
+  const auto geometry = [&](plainroot_ui_widget* widget) {
+    return !plainroot_ui_widget_accessible_text_geometry_v1(widget, &spans, &count);
+  };
+  const auto contains = [&](size_t offset) {
+    return count != 0 && std::any_of(spans, spans + count, [&](const auto& span) {
+      return span.start_byte <= offset && offset < span.end_byte;
+    });
+  };
+  const auto follow = [&](plainroot_ui_widget* widget, size_t byte) {
+    return !plainroot_ui_widget_accessible_select_text_v1(widget, byte, byte) &&
+           layout(ui, 20, 30, 165, 212) && geometry(widget);
+  };
+  const auto end_key = [&](plainroot_ui_widget* widget) {
+    const auto revision = plainroot_ui_context_accessibility_revision_v1(ui);
+    plainroot_ui_event_v1 event{};
+    event.struct_size = sizeof(event);
+    event.type = PLAINROOT_UI_EVENT_KEY_DOWN;
+    event.key = PLAINROOT_UI_KEY_END;
+    event.modifiers = PLAINROOT_UI_MODIFIER_CONTROL;
+    return !plainroot_ui_context_handle_event_v1(ui, &event) &&
+           plainroot_ui_context_accessibility_revision_v1(ui) > revision &&
+           layout(ui, 20, 30, 165, 212) && geometry(widget);
+  };
+  const auto clipped = [&](plainroot_ui_widget* widget) {
+    const auto outer = bounds(widget);
+    for (size_t i = 0; i < count; ++i) {
+      const auto& box = spans[i].bounds;
+      if ((i && spans[i - 1].end_byte > spans[i].start_byte) ||
+          box.x <= outer.x || box.x + box.width >= outer.x + outer.width ||
+          box.y < outer.y || box.y + box.height > outer.y + outer.height)
+        return false;
+    }
+    return count != 0;
+  };
+
+  if (!require(follow(field, 0) && clipped(field) &&
+                   spans[0].start_byte == 0 && spans[0].end_byte == 3 &&
+                   !contains(value.size() - 1),
+               "a field exposes visible UTF-8 clusters inside its padded viewport") ||
+      !require(end_key(field) && clipped(field) &&
+                   !contains(0) && contains(value.size() - 1),
+               "field geometry follows horizontal caret scrolling") ||
+      !require(follow(area, 0) && clipped(area) &&
+                   spans[0].start_byte == 0 && spans[0].end_byte == 1 &&
+                   contains(document.find(value) + 14) && !contains(document.size() - 1),
+               "a text area maps tab expansion and soft-wrapped rows to original bytes") ||
+      !require(end_key(area) && clipped(area) &&
+                   !contains(0) && contains(document.size() - 1),
+               "text area geometry follows vertical caret scrolling"))
+    return false;
+  return require(geometry(password) && !spans && count == 0,
+                 "masked fields expose empty character geometry");
+}
+
 bool showing(const plainroot_ui_widget *widget) {
   plainroot_ui_accessibility_info_v1 info{};
   info.struct_size = sizeof(info);
@@ -428,7 +502,7 @@ int main(int argc, char **argv) {
       plainroot_ui_widget_accessible_select_text_v1(field,0,1) == invalid &&
       plainroot_ui_widget_accessible_replace_text_v1(field, 0, 1, "", 0) == invalid && changes == 1,
       "modal replaces the accessible surface and blocks background editing")) return 1;
-  return custom_read_only_text() && rich_text_geometry() && clipped_widgets() && clipped_table() &&
+  return custom_read_only_text() && rich_text_geometry() && editable_text_geometry() && clipped_widgets() && clipped_table() &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_LTR) &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_RTL) &&
          clipped_links() && popup_clipping() && explicit_actions() ? 0 : 1;

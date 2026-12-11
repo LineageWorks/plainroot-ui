@@ -82,10 +82,12 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_
     uint32_t caret_byte, const plainroot_ui_accessible_text_span_v1 *spans, size_t span_count);
 
 /**
- * @brief Read visible text geometry from rich text or a custom text viewport.
+ * @brief Read visible text geometry in window coordinates.
  *
- * Call on the UI thread. Rich text uses the latest layout and clips spans to
- * the visible viewport. Custom renderers publish their own geometry with
+ * Call on the UI thread. Rich text, text fields and text areas use the latest
+ * layout and clip spans to the visible viewport. Spans use UTF-8 offsets into
+ * the accessible text. Masked password fields return empty geometry.
+ * Custom renderers publish their own geometry with
  * plainroot_ui_widget_set_accessible_text_geometry_v1().
  * The returned storage is borrowed until the next geometry query on the
  * widget, snapshot change, or widget destruction. Empty geometry yields NULL

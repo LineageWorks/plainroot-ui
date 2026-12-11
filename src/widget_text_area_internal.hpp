@@ -52,6 +52,23 @@ void text_area_line_bounds_internal(const plainroot_ui_widget* widget,
                                     size_t* end);
 size_t text_area_line_index_for_cursor_internal(
     const plainroot_ui_widget* widget, size_t cursor);
+struct TextAreaView {
+  plainroot_ui_rect_v1 area;
+  plainroot_ui_rect_v1 text_clip;
+  float outline;
+  float line_number_gutter;
+  float line_number_x;
+  float line_height;
+  size_t first_line;
+  size_t last_line;
+  bool rtl;
+
+  float line_x(float advance) const {
+    return text_clip.x + (rtl ? std::max(0.0F, text_clip.width - advance) : 0.0F);
+  }
+};
+
+TextAreaView text_area_view_internal(const plainroot_ui_widget* widget);
 size_t text_area_visible_rows_internal(const plainroot_ui_widget* widget);
 bool text_area_scroll_rows_internal(plainroot_ui_widget* widget, int32_t rows);
 plainroot_ui_result_v1 reflow_text_area_internal(plainroot_ui_widget* widget);

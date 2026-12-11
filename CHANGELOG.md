@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose visible character bounds for text fields and text areas as they scroll.
+
 - Name F1 through F12 and Insert in the focused-widget input contract.
 - Support direct accessible text editing through the standard field and area edit path.
 - Keep keyboard focus in the visible alternative when nested responsive views

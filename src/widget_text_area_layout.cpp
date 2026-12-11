@@ -665,6 +665,40 @@ plainroot_ui_result_v1 set_text_area_with_paragraph_summaries_internal(
   }
 }
 
+TextAreaView text_area_view_internal(const plainroot_ui_widget* widget) {
+  const auto* context = widget->owner;
+  const bool rtl = text_direction_internal(widget) == PLAINROOT_UI_TEXT_RTL;
+  const float padding = spacing_token_internal(context, PLAINROOT_UI_SPACE_2);
+  const float outline = context->focused == widget
+      ? std::max(2.0F, context->theme.focus_width) : 0.0F;
+  auto area = widget->bounds;
+  area.x += outline;
+  area.y += outline;
+  area.width = std::max(0.0F, area.width - 2.0F * outline);
+  area.height = std::max(0.0F, area.height - 2.0F * outline);
+  const float gutter = text_area_line_number_gutter_width_internal(widget);
+  const float left = styled_padding_internal(widget, 0, padding) +
+      (rtl ? kTextAreaScrollBarGutter : 0.0F);
+  const float right = styled_padding_internal(widget, 2, padding) +
+      (rtl ? 0.0F : kTextAreaScrollBarGutter);
+  const float top = styled_padding_internal(widget, 1, padding);
+  const float bottom = styled_padding_internal(widget, 3, padding);
+  const float content_left = left + (rtl ? 0.0F : gutter);
+  const float content_right = right + (rtl ? gutter : 0.0F);
+  const plainroot_ui_rect_v1 text_clip{sizeof(text_clip), area.x + content_left,
+      area.y + top, std::max(0.0F, area.width - content_left - content_right),
+      std::max(0.0F, area.height - top - bottom)};
+  const float line_number_x = rtl ? area.x + area.width - right - gutter
+                                  : area.x + left;
+  const auto& metrics = widget->text_lines.front().metrics;
+  const float line_height = std::max(1.0F, metrics.ascent + metrics.descent + metrics.line_gap);
+  const size_t first_line = std::min(widget->first_visible_line, widget->text_lines.size() - 1);
+  const size_t last_line = std::min(widget->text_lines.size(),
+                                  first_line + text_area_visible_rows_internal(widget));
+  return {area, text_clip, outline, gutter, line_number_x, line_height,
+          first_line, last_line, rtl};
+}
+
 size_t text_area_visible_rows_internal(const plainroot_ui_widget* widget) {
   size_t visible = std::max<size_t>(1, widget->visible_lines);
   if (!widget->text_lines.empty() && widget->bounds.height > 0.0F) {

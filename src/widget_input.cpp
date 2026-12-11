@@ -202,21 +202,29 @@ class accessibility_focus_change_scope {
   plainroot_ui_widget* previous_;
 };
 
-class text_area_selection_change_scope {
+class text_selection_change_scope {
  public:
-  explicit text_area_selection_change_scope(plainroot_ui_context* context)
+  explicit text_selection_change_scope(plainroot_ui_context* context)
       : context_(context), previous_(context->focused),
         anchor_(previous_ ? previous_->selection_anchor : 0),
         cursor_(previous_ ? previous_->cursor : 0) {}
 
-  ~text_area_selection_change_scope() {
+  ~text_selection_change_scope() {
     auto* current = context_->focused;
-    if (!current || current->pending_destroy || !current->text_area_selection_changed)
+    if (!current || current->pending_destroy ||
+        (current->role != PLAINROOT_UI_WIDGET_TEXT_FIELD &&
+         current->role != PLAINROOT_UI_WIDGET_TEXT_AREA))
       return;
-    if (current == previous_ && current->selection_anchor == anchor_ &&
-        current->cursor == cursor_)
-      return;
-    current->text_area_selection_changed(current->text_area_selection_data, current);
+    if (current == previous_) {
+      if (current->selection_anchor == anchor_ && current->cursor == cursor_)
+        return;
+      if (current->field_mode != 2)
+        plainroot::ui::widgets::queue_accessibility_change_internal(
+            context_, current->accessibility_id,
+            PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE);
+    }
+    if (current->text_area_selection_changed)
+      current->text_area_selection_changed(current->text_area_selection_data, current);
   }
 
  private:
@@ -1423,7 +1431,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   context->last_custom_event_handling = PLAINROOT_UI_EVENT_UNHANDLED;
   plainroot::ui::widgets::context_operation_scope operation(context);
   accessibility_focus_change_scope focus_changes(context);
-  text_area_selection_change_scope selection_changes(context);
+  text_selection_change_scope selection_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
     plainroot::ui::widgets::cancel_rubber_band_internal(context);
     if (has_input_handler(context->focused)) {

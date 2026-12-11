@@ -9,6 +9,7 @@ struct TextFieldView {
   plainroot_render_text_layout* layout;
   const plainroot_render_text_metrics_v1& metrics;
   float origin_x;
+  float text_top;
 };
 
 TextFieldView text_field_view_internal(const plainroot_ui_widget* field);

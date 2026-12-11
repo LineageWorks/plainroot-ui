@@ -1,5 +1,6 @@
 #include "accessibility_private.hpp"
 #include "widget_text_area_internal.hpp"
+#include "widget_text_field_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,15 +18,21 @@ struct GlyphCluster {
   bool initialized = false;
 };
 
-std::map<size_t, GlyphCluster> collect_clusters(
-    plainroot_render_text_layout* layout) {
-  std::map<size_t, GlyphCluster> clusters;
-  if (layout == nullptr) return clusters;
+template <typename Visit>
+void visit_layout_glyphs(plainroot_render_text_layout* layout, Visit visit) {
+  if (layout == nullptr) return;
   const size_t count = plainroot_render_text_layout_glyph_count(layout);
   for (size_t index = 0; index < count; ++index) {
     plainroot_render_text_glyph_v1 glyph{};
     glyph.struct_size = sizeof(glyph);
-    if (!plainroot_render_text_layout_glyph_v1(layout, index, &glyph)) continue;
+    if (plainroot_render_text_layout_glyph_v1(layout, index, &glyph)) visit(glyph);
+  }
+}
+
+std::map<size_t, GlyphCluster> collect_clusters(
+    plainroot_render_text_layout* layout) {
+  std::map<size_t, GlyphCluster> clusters;
+  visit_layout_glyphs(layout, [&](const auto& glyph) {
     const float endpoint = glyph.x + glyph.advance_x;
     auto& cluster = clusters[glyph.cluster];
     const float left = std::min(glyph.x, endpoint);
@@ -38,8 +45,60 @@ std::map<size_t, GlyphCluster> collect_clusters(
       cluster.left = std::min(cluster.left, left);
       cluster.right = std::max(cluster.right, right);
     }
-  }
+  });
   return clusters;
+}
+
+template <typename SourceOffset>
+void append_editable_spans(
+    std::vector<plainroot_ui_accessible_text_span_v1>& spans,
+    const plainroot_ui_widget* widget, plainroot_render_text_layout* layout,
+    size_t source_begin, size_t source_length, SourceOffset source_offset,
+    float x, float top, float height, const plainroot_ui_rect_v1& clip) {
+  const plainroot_ui_rect_v1 line{sizeof(line), clip.x, top, clip.width, height};
+  if (source_length == 0 || !accessible_geometry(widget, line, &clip).showing) return;
+
+  struct VisibleCluster {
+    size_t end;
+    float left;
+    float right;
+  };
+  std::map<size_t, VisibleCluster> visible;
+  visit_layout_glyphs(layout, [&](const auto& glyph) {
+    const float origin = x + glyph.x;
+    const float end = origin + glyph.advance_x;
+    const float left = std::max(clip.x, std::min(origin, end));
+    const float right = std::min(clip.x + clip.width, std::max(origin, end));
+    if (right <= left) return;
+    const auto start = source_offset(glyph.cluster);
+    if (start >= source_length) return;
+    auto [it, inserted] = visible.try_emplace(start, VisibleCluster{source_length, left, right});
+    if (!inserted) {
+      it->second.left = std::min(it->second.left, left);
+      it->second.right = std::max(it->second.right, right);
+    }
+  });
+  if (visible.empty()) return;
+
+  // Find every visible cluster's next logical boundary, including offscreen
+  // clusters that mark its end. Keep scratch storage proportional to the view.
+  visit_layout_glyphs(layout, [&](const auto& glyph) {
+    const auto start = source_offset(glyph.cluster);
+    const auto next = visible.lower_bound(start);
+    if (next != visible.begin()) {
+      auto& previous = std::prev(next)->second;
+      previous.end = std::min(previous.end, start);
+    }
+  });
+  for (const auto& [start, cluster] : visible) {
+    const plainroot_ui_rect_v1 rect{sizeof(rect), cluster.left, top,
+                                  cluster.right - cluster.left, height};
+    const auto geometry = accessible_geometry(widget, rect, &clip);
+    if (geometry.showing) {
+      spans.push_back({static_cast<uint32_t>(source_begin + start),
+                       static_cast<uint32_t>(source_begin + cluster.end), geometry.visible});
+    }
+  }
 }
 
 }  // namespace
@@ -207,6 +266,36 @@ std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
       merged.back().second = std::max(merged.back().second, span.second);
   }
   return merged;
+}
+
+std::vector<plainroot_ui_accessible_text_span_v1>
+editable_text_accessible_spans_internal(const plainroot_ui_widget* widget) {
+  std::vector<plainroot_ui_accessible_text_span_v1> spans;
+  if (!widget->owner->laid_out || widget->text.empty() ||
+      !accessible_widget_geometry(widget).showing)
+    return spans;
+
+  if (widget->role == PLAINROOT_UI_WIDGET_TEXT_FIELD) {
+    if (widget->field_mode == 2) return spans;
+    const auto view = text_field_view_internal(widget);
+    append_editable_spans(spans, widget, view.layout, 0, widget->text.size(),
+        [](size_t offset) { return offset; }, view.origin_x, view.text_top,
+        view.metrics.ascent + view.metrics.descent, view.viewport);
+    return spans;
+  }
+
+  if (widget->text_lines.empty()) return spans;
+  const auto view = text_area_view_internal(widget);
+  for (size_t index = view.first_line; index < view.last_line; ++index) {
+    const auto& line = widget->text_lines[index];
+    const float top = view.text_clip.y +
+        static_cast<float>(index - view.first_line) * view.line_height;
+    append_editable_spans(spans, widget, line.layout, line.start, line.length,
+        [&line](size_t offset) { return text_line_display_to_source_internal(line, offset); },
+        view.line_x(line.metrics.advance_x), top,
+        line.metrics.ascent + line.metrics.descent, view.text_clip);
+  }
+  return spans;
 }
 
 std::vector<plainroot_ui_accessible_text_span_v1>

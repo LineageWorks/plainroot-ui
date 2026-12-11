@@ -2072,8 +2072,6 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           view.layout, offset(widget->text.size()),
           offset(std::min(widget->cursor, widget->selection_anchor)),
           offset(std::max(widget->cursor, widget->selection_anchor)));
-      const float text_height = view.metrics.ascent + view.metrics.descent + view.metrics.line_gap;
-      const float text_top = widget->bounds.y + (widget->bounds.height - text_height) * 0.5F;
       for (const auto& span : spans) {
         const plainroot_ui_rect_v1 selection{
             sizeof(selection), view.origin_x + span.first, view.viewport.y,
@@ -2082,9 +2080,9 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           return false;
       }
       if (!emit_text_at(context, widget, commands, view.layout, view.metrics,
-                        PLAINROOT_UI_COLOR_ON_SURFACE_V3, view.origin_x, text_top) ||
+                        PLAINROOT_UI_COLOR_ON_SURFACE_V3, view.origin_x, view.text_top) ||
           !emit_selected_text_overlay(context, widget, commands, view.layout,
-              view.metrics, view.origin_x, text_top, view.metrics.ascent + view.metrics.descent, spans))
+              view.metrics, view.origin_x, view.text_top, view.metrics.ascent + view.metrics.descent, spans))
         return false;
     }
     if (focused) {
@@ -2096,47 +2094,20 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         return false;
     }
   } else if (widget->role == PLAINROOT_UI_WIDGET_TEXT_AREA) {
-    const bool rtl = plainroot::ui::widgets::text_direction_internal(widget) ==
-                     PLAINROOT_UI_TEXT_RTL;
     if (plainroot::ui::widgets::ensure_text_area_line_number_layouts_internal(
             widget) != PLAINROOT_UI_RESULT_OK)
       return false;
-    const float line_number_gutter =
-        plainroot::ui::widgets::text_area_line_number_gutter_width_internal(
-            widget);
-    const float outline = context->focused == widget
-        ? std::max(2.0F, context->theme.focus_width) : 0.0F;
-    if (outline > 0.0F &&
+    const auto view = plainroot::ui::widgets::text_area_view_internal(widget);
+    if (view.outline > 0.0F &&
         !emit_rectangle(context, commands, PLAINROOT_UI_COLOR_FOCUS,
                         widget->bounds, widget_corner_radius(widget)))
       return false;
-    plainroot_ui_rect_v1 area = widget->bounds;
-    area.x += outline;
-    area.y += outline;
-    area.width = std::max(0.0F, area.width - 2.0F * outline);
-    area.height = std::max(0.0F, area.height - 2.0F * outline);
-    if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, area,
-                   std::max(0.0F, widget_corner_radius(widget) - outline)))
+    if (!emit_fill(PLAINROOT_UI_COLOR_SURFACE_VARIANT_V3, view.area,
+                   std::max(0.0F, widget_corner_radius(widget) - view.outline)))
       return false;
-    const float inset_left = plainroot::ui::widgets::styled_padding_internal(
-        widget, 0, plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2)) +
-        (rtl ? plainroot::ui::widgets::kTextAreaScrollBarGutter : 0.0F);
-    const float inset_top = plainroot::ui::widgets::styled_padding_internal(
-        widget, 1, plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2));
-    const float inset_right = plainroot::ui::widgets::styled_padding_internal(
-        widget, 2, plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2)) +
-        (rtl ? 0.0F : plainroot::ui::widgets::kTextAreaScrollBarGutter);
-    const float inset_bottom = plainroot::ui::widgets::styled_padding_internal(
-        widget, 3, plainroot::ui::widgets::spacing_token_internal(
-            context, PLAINROOT_UI_SPACE_2));
-    const float content_left = inset_left + (rtl ? 0.0F : line_number_gutter);
-    const float content_right = inset_right + (rtl ? line_number_gutter : 0.0F);
-    const plainroot_ui_rect_v1 text_clip{sizeof(text_clip), area.x + content_left,
-        area.y + inset_top, std::max(0.0F, area.width - content_left - content_right),
-        std::max(0.0F, area.height - inset_top - inset_bottom)};
+    const auto& text_clip = view.text_clip;
+    const bool rtl = view.rtl;
+    const float line_number_gutter = view.line_number_gutter;
     const float column = widget->text_area_wrap_column * widget->text_area_column_advance;
     if (column > 0.0F && column < text_clip.width) {
       const plainroot_ui_rect_v1 guide{sizeof(guide),
@@ -2148,37 +2119,30 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
     }
     const float line_number_padding = plainroot::ui::widgets::spacing_token_internal(
         context, PLAINROOT_UI_SPACE_2);
-    const float line_number_x = rtl
-        ? area.x + area.width - inset_right - line_number_gutter
-        : area.x + inset_left;
+    const float line_number_x = view.line_number_x;
     if (line_number_gutter > 0.0F) {
       plainroot_ui_rect_v1 divider{};
       divider.struct_size = sizeof(divider);
       divider.x = rtl ? line_number_x : line_number_x + line_number_gutter - 1.0F;
-      divider.y = area.y + inset_top;
+      divider.y = text_clip.y;
       divider.width = 1.0F;
-      divider.height = std::max(0.0F, area.height - inset_top - inset_bottom);
+      divider.height = text_clip.height;
       if (!emit_rectangle(context, commands,
                           PLAINROOT_UI_COLOR_OUTLINE_VARIANT_V3, divider, 0.0F))
         return false;
     }
-    const auto& first = widget->text_lines.front();
-    const float line_height = std::max(
-        1.0F, first.metrics.ascent + first.metrics.descent + first.metrics.line_gap);
+    const float line_height = view.line_height;
     const size_t selection_start =
         std::min(widget->cursor, widget->selection_anchor);
     const size_t selection_end =
         std::max(widget->cursor, widget->selection_anchor);
-    const size_t first_line = std::min(widget->first_visible_line,
-                                       widget->text_lines.size() - 1);
-    const size_t last_line = std::min(
-        widget->text_lines.size(),
-        first_line + plainroot::ui::widgets::text_area_visible_rows_internal(widget));
+    const size_t first_line = view.first_line;
+    const size_t last_line = view.last_line;
     const size_t cursor_line =
         plainroot::ui::widgets::text_area_line_index_for_cursor_internal(widget, widget->cursor);
     for (size_t index = first_line; index < last_line; ++index) {
       auto& line = widget->text_lines[index];
-      const float top = area.y + inset_top +
+      const float top = text_clip.y +
                         static_cast<float>(index - first_line) * line_height;
       if (line_number_gutter > 0.0F && !line.continuation) {
         const auto* line_number =
@@ -2197,10 +2161,7 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
           return false;
       }
       const CommandClip clip(context, text_clip);
-      float x = area.x + content_left;
-      if (rtl)
-        x += std::max(0.0F, area.width - content_left - content_right -
-                              line.metrics.advance_x);
+      const float x = view.line_x(line.metrics.advance_x);
       const size_t line_end = line.start + line.length;
       const size_t selected_begin = std::max(selection_start, line.start);
       const size_t selected_end = std::min(selection_end, line_end);

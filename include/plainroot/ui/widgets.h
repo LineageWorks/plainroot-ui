@@ -362,6 +362,7 @@ typedef enum plainroot_ui_event_type_v1 {
   PLAINROOT_UI_EVENT_KEY_UP = 6,
 } plainroot_ui_event_type_v1;
 
+/** Key identifiers delivered to focused widgets through key events. */
 typedef enum plainroot_ui_key_v1 {
   PLAINROOT_UI_KEY_TAB = 1,
   PLAINROOT_UI_KEY_ENTER = 2,
@@ -381,7 +382,19 @@ typedef enum plainroot_ui_key_v1 {
   PLAINROOT_UI_KEY_PASTE = 16,
   PLAINROOT_UI_KEY_COPY = 17,
   PLAINROOT_UI_KEY_CUT = 18,
-  PLAINROOT_UI_KEY_F2 = 19,
+  PLAINROOT_UI_KEY_F2 = 19, /**< The original widget identifier for F2. */
+  PLAINROOT_UI_KEY_INSERT = 20,
+  PLAINROOT_UI_KEY_F1 = 0x110101,
+  PLAINROOT_UI_KEY_F3 = 0x110103,
+  PLAINROOT_UI_KEY_F4 = 0x110104,
+  PLAINROOT_UI_KEY_F5 = 0x110105,
+  PLAINROOT_UI_KEY_F6 = 0x110106,
+  PLAINROOT_UI_KEY_F7 = 0x110107,
+  PLAINROOT_UI_KEY_F8 = 0x110108,
+  PLAINROOT_UI_KEY_F9 = 0x110109,
+  PLAINROOT_UI_KEY_F10 = 0x11010a,
+  PLAINROOT_UI_KEY_F11 = 0x11010b,
+  PLAINROOT_UI_KEY_F12 = 0x11010c,
 } plainroot_ui_key_v1;
 
 /* Printable layout-aware key identifiers use this base plus a Unicode scalar

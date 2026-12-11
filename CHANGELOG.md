@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name F1 through F12 and Insert in the focused-widget input contract.
 - Support direct accessible text editing through the standard field and area edit path.
 - Keep keyboard focus in the visible alternative when nested responsive views
   switch and cancel drag selections as soon as layout hides their area.

@@ -80,9 +80,9 @@ void scroll_area_by_internal(plainroot_ui_widget* widget, float dx, float dy) {
   mark_dirty(widget->owner);
 }
 
-void scroll_area_keep_visible_internal(plainroot_ui_context* context,
+bool scroll_area_keep_visible_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget) {
-  if (context == nullptr || widget == nullptr) return;
+  if (context == nullptr || widget == nullptr) return false;
   // Keep the requested descendant visible through every scroll viewport.
   // Using each ancestor's immediate child here can scroll a sidebar all the
   // way to the bottom when that child is a tall content container.
@@ -94,10 +94,11 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
     try {
       target_bounds = table_column_bounds_internal(widget, widget->table_keyboard_column);
     } catch (...) {
-      return;
+      return false;
     }
-    if (target_bounds.width <= 0.0F || target_bounds.height <= 0.0F) return;
+    if (target_bounds.width <= 0.0F || target_bounds.height <= 0.0F) return false;
   }
+  bool changed = false;
   for (auto* parent = widget->parent; parent != nullptr;
        parent = parent->parent) {
     if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
@@ -121,9 +122,11 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
     const float dy = reveal_delta(target_bounds.y - viewport.y,
         target_bounds.y + target_bounds.height - (viewport.y + viewport.height));
     scroll_area_by_internal(parent, -horizontal_direction * dx, dy);
+    changed = changed || parent->scroll_x != old_scroll_x || parent->scroll_y != old_scroll_y;
     target_bounds.x += horizontal_direction * (parent->scroll_x - old_scroll_x);
     target_bounds.y -= parent->scroll_y - old_scroll_y;
   }
+  return changed;
 }
 
 float scroll_area_thumb_height_internal(const plainroot_ui_widget* widget) {

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep a visible keyboard focus target in view when resizing reflows
+  content inside a scroll area.
+
 - Expose a chart accessibility role for custom plots.
 
 - Expose visible character bounds for text fields and text areas as they scroll.

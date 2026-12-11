@@ -219,6 +219,50 @@ bool check_keyboard_scroll(plainroot_ui_context* context) {
       layout(context, 0, 0, 200, 150);
 }
 
+bool check_resize_scroll_focus(plainroot_ui_context* context) {
+  auto* area = plainroot_ui_vertical_scroll_area_create_v1(context, 0, 0, 1);
+  auto* grid = plainroot_ui_adaptive_grid_create_v1(context, 80, 6, 6, 0, 1);
+  std::array<plainroot_ui_widget*, 40> buttons{};
+  for (auto& button : buttons) {
+    button = plainroot_ui_button_create_v1(
+        context, "File", 4, 1, ignore_button_activation, nullptr);
+    if (!add(grid, button)) return false;
+  }
+  auto* target = buttons[15];
+  const auto focus_state = [&] {
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return plainroot_ui_widget_accessibility_v1(target, &info) ==
+        PLAINROOT_UI_RESULT_OK ? info.state : 0U;
+  };
+  constexpr auto showing_focus =
+      PLAINROOT_UI_WIDGET_STATE_FOCUSED | PLAINROOT_UI_WIDGET_STATE_SHOWING;
+  if (!add(area, grid) ||
+      plainroot_ui_context_set_root_v1(context, area) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 180, 96) ||
+      plainroot_ui_widget_accessibility_perform_action_v1(
+          target, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) != PLAINROOT_UI_RESULT_OK ||
+      !layout(context, 0, 0, 180, 96) ||
+      !require((focus_state() & showing_focus) == showing_focus,
+               "focusing a distant grid item scrolls its row into view") ||
+      !layout(context, 0, 0, 360, 96) ||
+      !require((focus_state() & showing_focus) == showing_focus,
+               "a resize keeps the focused grid item in view after reflow"))
+    return false;
+
+  float x = 0, previous_offset = 0, next_offset = 0;
+  return plainroot_ui_scroll_area_set_offset_v1(area, 0, 4000) == PLAINROOT_UI_RESULT_OK &&
+      layout(context, 0, 0, 360, 96) &&
+      require((focus_state() & showing_focus) == PLAINROOT_UI_WIDGET_STATE_FOCUSED,
+              "explicit scrolling can leave the focused grid item offscreen") &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &previous_offset) == PLAINROOT_UI_RESULT_OK &&
+      layout(context, 0, 0, 368, 96) &&
+      plainroot_ui_scroll_area_get_offset_v1(area, &x, &next_offset) == PLAINROOT_UI_RESULT_OK &&
+      require(near(next_offset, previous_offset) &&
+              (focus_state() & showing_focus) == PLAINROOT_UI_WIDGET_STATE_FOCUSED,
+              "a resize preserves deliberate scrolling away from the focused item");
+}
+
 bool check_rtl_scroll_focus(plainroot_ui_context* context) {
   auto* area = plainroot_ui_scroll_area_create_v1(context, 180, 90, 0);
   auto* row = plainroot_ui_box_create_v1(context, PLAINROOT_UI_AXIS_HORIZONTAL, 12, 0);
@@ -795,6 +839,7 @@ int main() {
       !check_toolbar(ui, false) || !check_toolbar(rtl_context.get(), true) ||
       !check_tree_viewport_width(ui, false) || !check_tree_viewport_width(rtl_context.get(), true) ||
       !check_fixed_scroll_scale(ui) || !check_keyboard_scroll(ui) ||
+      !check_resize_scroll_focus(ui) ||
       !check_rtl_scroll_focus(rtl_context.get()))
     return 1;
 

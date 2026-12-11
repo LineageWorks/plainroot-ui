@@ -1,4 +1,5 @@
 #include "widgets_internal.hpp"
+#include "accessibility_private.hpp"
 #include "responsive_breakpoints.hpp"
 #include "widget_rich_text_internal.hpp"
 #include "widget_text_area_internal.hpp"
@@ -932,6 +933,14 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
       context->root == nullptr)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   try {
+    using plainroot::ui::widgets::accessible_widget_geometry;
+    auto* focused = context->focused;
+    const bool keep_scroll_focus = context->has_layout && focused != nullptr &&
+        !context->pointer_modality && context->modal_root == nullptr &&
+        context->open_menu == nullptr && context->open_dropdown == nullptr &&
+        (bounds->width != context->logical_viewport_width ||
+         bounds->height != context->logical_viewport_height) &&
+        accessible_widget_geometry(focused).showing;
     context->logical_viewport_width = bounds->width;
     context->logical_viewport_height = bounds->height;
     context->has_logical_viewport = true;
@@ -985,6 +994,19 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_layout_v1(
     plainroot_ui_layout_stage staged;
     staged.reserve(context->widgets.size());
     plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
+    if (keep_scroll_focus && context->focused == focused &&
+        std::any_of(staged.begin(), staged.end(), [focused](const auto& entry) {
+          return entry.first == focused && entry.second.width > 0.0F &&
+                 entry.second.height > 0.0F;
+        })) {
+      for (const auto& [widget, rect] : staged) widget->bounds = rect;
+      // Reflow can move a visible keyboard target past the retained scroll offset.
+      if (!accessible_widget_geometry(focused).showing &&
+          plainroot::ui::widgets::scroll_area_keep_visible_internal(context, focused)) {
+        staged.clear();
+        plainroot::ui::widgets::stage_layout_internal(context->root, *bounds, staged);
+      }
+    }
     if (context->open_menu != nullptr && context->open_menu->menu_open) {
       auto* anchored_menu = context->open_menu;
       while (anchored_menu->menu_parent != nullptr)

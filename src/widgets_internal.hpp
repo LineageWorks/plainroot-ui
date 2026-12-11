@@ -820,7 +820,7 @@ bool text_layout_caret_from_x_internal(
 std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
     plainroot_render_text_layout* layout, size_t text_length, size_t begin,
     size_t end);
-void scroll_area_keep_visible_internal(plainroot_ui_context* context,
+bool scroll_area_keep_visible_internal(plainroot_ui_context* context,
                                        plainroot_ui_widget* widget);
 void scroll_project_rect_internal(const plainroot_ui_widget* area,
                                   plainroot_ui_rect_v1& rect);

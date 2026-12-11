@@ -2798,9 +2798,19 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     return PLAINROOT_UI_RESULT_OK;
   }
 
-  const bool split_button = widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON;
-  if (split_button && action != PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT &&
-      action != PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND)
+  const bool expand = action == PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND;
+  if (expand || action == PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE) {
+    if (widget->role == PLAINROOT_UI_WIDGET_DISCLOSURE)
+      return plainroot_ui_disclosure_set_expanded_v1(widget, expand);
+    if (widget->role == PLAINROOT_UI_WIDGET_DROPDOWN)
+      return plainroot_ui_dropdown_set_open_v1(widget, expand);
+  }
+  const bool split_expansion = expand && widget->role == PLAINROOT_UI_WIDGET_SPLIT_BUTTON;
+  const bool select_option = action == PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT &&
+      (widget->role == PLAINROOT_UI_WIDGET_RADIO_BUTTON ||
+       widget->role == PLAINROOT_UI_WIDGET_BUTTON_GROUP_OPTION ||
+       widget->role == PLAINROOT_UI_WIDGET_LIST_BOX_OPTION);
+  if (action != PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT && !split_expansion && !select_option)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   switch (widget->role) {
     case PLAINROOT_UI_WIDGET_BUTTON:
@@ -2828,7 +2838,7 @@ plainroot_ui_widget_accessibility_perform_action_v1(
     context->pointer_modality = false;
   }
   context->has_active_animations = true;
-  activate(widget, split_button && action == PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND);
+  activate(widget, split_expansion);
   plainroot::ui::widgets::mark_dirty(context);
   return PLAINROOT_UI_RESULT_OK;
 }

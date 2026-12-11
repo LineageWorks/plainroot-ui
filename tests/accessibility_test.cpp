@@ -1,6 +1,7 @@
 #include "test_support.hpp"
 #include <plainroot/ui/accessibility.h>
 #include <plainroot/ui/content.h>
+#include <plainroot/ui/style.h>
 #include <plainroot/i18n/i18n.h>
 #include <algorithm>
 #include <cstring>
@@ -268,6 +269,60 @@ bool popup_clipping() {
   return require(bounds(rows[1]).y >= viewport.y + viewport.height && showing(rows[1]) &&
                  !showing(rows.back()), "popup rows escape the trigger scroll area and respect the popup clip");
 }
+
+bool explicit_actions() {
+  using enum plainroot_ui_accessibility_action_v1;
+  Context context;
+  auto *ui = context.get();
+  if (!ui) return false;
+  auto *root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto *disclosure = plainroot_ui_disclosure_create_v1(ui, "More", 4, 0, 0, nullptr, nullptr);
+  auto *child = plainroot_ui_button_create_v1(ui, "Details", 7, 0, nullptr, nullptr);
+  auto *dropdown = plainroot_ui_dropdown_create_v1(ui, "Choose", 6, 0, nullptr, nullptr);
+  auto *option = plainroot_ui_list_box_option_create_v1(ui, "Option", 6, 1, 0);
+  unsigned activations = 0;
+  auto *button = plainroot_ui_button_create_v1(ui, "Run", 3, 0,
+      [](void *data, plainroot_ui_widget *) { ++*static_cast<unsigned *>(data); }, &activations);
+  if (!add(disclosure, child) || !add(dropdown, option) ||
+      !add(root, disclosure) || !add(root, dropdown) || !add(root, button) ||
+      plainroot_ui_context_set_root_v1(ui, root) || !layout(ui, 0, 0, 400, 400))
+    return false;
+
+  const auto act = plainroot_ui_widget_accessibility_perform_action_v1;
+  const auto invalid = PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  uint32_t expanded = 0;
+  if (!require(!act(disclosure, PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE) &&
+               !plainroot_ui_disclosure_get_expanded_v1(disclosure, &expanded) && !expanded,
+               "collapsing an already collapsed disclosure keeps it collapsed")) return false;
+  if (!require(!act(disclosure, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) &&
+               !act(disclosure, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) &&
+               !plainroot_ui_disclosure_get_expanded_v1(disclosure, &expanded) && expanded &&
+               !act(disclosure, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) &&
+               !plainroot_ui_disclosure_get_expanded_v1(disclosure, &expanded) && !expanded,
+               "disclosure expand is idempotent and default still toggles")) return false;
+  if (!require(!act(dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) &&
+               !act(dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) &&
+               !plainroot_ui_dropdown_get_open_v1(dropdown, &expanded) && expanded &&
+               !act(dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE) &&
+               !act(dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE) &&
+               !plainroot_ui_dropdown_get_open_v1(dropdown, &expanded) && !expanded,
+               "explicit dropdown open and close are each idempotent")) return false;
+  if (!require(act(button, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) == invalid &&
+               act(button, PLAINROOT_UI_ACCESSIBILITY_ACTION_COLLAPSE) == invalid &&
+               act(button, PLAINROOT_UI_ACCESSIBILITY_ACTION_SELECT) == invalid &&
+               activations == 0 && !act(button, PLAINROOT_UI_ACCESSIBILITY_ACTION_DEFAULT) &&
+               activations == 1, "unsupported actions cannot activate a normal button")) return false;
+  if (!require(!plainroot_ui_widget_set_enabled_v1(dropdown, 0) &&
+               act(dropdown, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) == invalid &&
+               !plainroot_ui_widget_set_enabled_v1(dropdown, 1),
+               "disabled controls reject explicit expansion")) return false;
+  auto *modal = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  plainroot_ui_modal_options_v1 modal_options{};
+  modal_options.struct_size = sizeof(modal_options);
+  return require(!plainroot_ui_context_show_modal_v1(ui, modal, &modal_options, nullptr, nullptr) &&
+                 act(disclosure, PLAINROOT_UI_ACCESSIBILITY_ACTION_EXPAND) == invalid,
+                 "background controls reject explicit expansion while a modal is open");
+}
 }
 
 int main(int argc, char **argv) {
@@ -307,5 +362,5 @@ int main(int argc, char **argv) {
   return custom_read_only_text() && clipped_widgets() && clipped_table() &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_LTR) &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_RTL) &&
-         clipped_links() && popup_clipping() ? 0 : 1;
+         clipped_links() && popup_clipping() && explicit_actions() ? 0 : 1;
 }

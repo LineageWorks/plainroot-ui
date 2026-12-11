@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep keyboard focus in the visible alternative when nested responsive views
+  switch and cancel drag selections as soon as layout hides their area.
 - Expose visible rich-text character geometry to accessibility clients.
 - Apply explicit accessibility Expand and Collapse actions to disclosures and
   dropdowns and reject unsupported actions on ordinary controls.

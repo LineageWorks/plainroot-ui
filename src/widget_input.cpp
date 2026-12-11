@@ -129,6 +129,32 @@ bool focusable(const plainroot_ui_widget* widget) {
           widget->role == PLAINROOT_UI_WIDGET_TREE);
 }
 
+bool widget_in_active_branch(const plainroot_ui_widget* target,
+                             const plainroot_ui_widget* branch) {
+  const plainroot_ui_widget* child = nullptr;
+  for (auto* current = target; current != nullptr;
+       child = current, current = current->parent) {
+    if (current->pending_destroy || !current->enabled ||
+        !current->presence_visible)
+      return false;
+    if (child != nullptr) {
+      if ((current->role == PLAINROOT_UI_WIDGET_VIEW_SWITCHER ||
+           current->role == PLAINROOT_UI_WIDGET_TABS) &&
+          (current->active_index >= current->children.size() ||
+           current->children[current->active_index] != child))
+        return false;
+      if (current->role == PLAINROOT_UI_WIDGET_DISCLOSURE &&
+          !current->expanded && current->disclosure_header_action != child)
+        return false;
+      if (current->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+          !current->dropdown_open)
+        return false;
+    }
+    if (current == branch) return true;
+  }
+  return false;
+}
+
 bool has_input_handler(const plainroot_ui_widget* widget) {
   return widget != nullptr &&
       (widget->input_callback != nullptr ||
@@ -1178,6 +1204,18 @@ void cancel_rubber_band_internal(plainroot_ui_context* context) {
         PLAINROOT_UI_RUBBER_BAND_CANCEL, nullptr, cancelled.modifiers);
 }
 
+bool cancel_hidden_rubber_band_internal(plainroot_ui_context* context) {
+  const auto* area = context->rubber_band.area;
+  if (area == nullptr) return false;
+  const auto* root = context->modal_root ? context->modal_root : context->root;
+  if (widget_in_active_branch(area, root) ||
+      (context->modal_root == nullptr &&
+       widget_in_active_branch(area, context->snackbar_widget)))
+    return false;
+  context_operation_scope operation(context);
+  cancel_rubber_band_internal(context);
+  return true;
+}
 
 bool accessible_focusable(const plainroot_ui_widget *widget) {
   if (focusable(widget)) return true;
@@ -1269,10 +1307,7 @@ void responsive_branch_changed_internal(plainroot_ui_context* context,
 
   if (focus_leaves_branch && new_branch != nullptr) {
     auto* restored = new_branch->responsive_saved_focus;
-    if (restored == nullptr || restored->pending_destroy || !restored->enabled ||
-        !restored->presence_visible ||
-        !in_branch(new_branch, restored, in_branch))
-      restored = nullptr;
+    if (!widget_in_active_branch(restored, new_branch)) restored = nullptr;
 
     if (restored == nullptr) {
       const auto find_first = [&](plainroot_ui_widget* current,

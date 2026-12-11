@@ -1153,7 +1153,8 @@ typedef enum plainroot_ui_rubber_band_phase_v1 {
 } plainroot_ui_rubber_band_phase_v1;
 /** Reports the moving rectangle after the drag threshold, then a final commit
  * or cancellation. Coordinates and modifiers follow the v1 handler contract.
- * CANCEL passes NULL bounds. Detaching or destroying the area ends delivery. */
+ * CANCEL passes NULL bounds and can run during layout when the area's branch
+ * becomes inactive. Detaching or destroying the area ends delivery. */
 typedef void (*plainroot_ui_rubber_band_update_fn)(
     void *user_data, plainroot_ui_widget *widget, uint32_t phase,
     const plainroot_ui_rect_v1 *bounds, uint32_t modifiers);
@@ -1598,8 +1599,11 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_view_switcher_set_active_v1
  * max-exclusive. If no rule matches, the optional default child is selected;
  * with no default, no branch is active. At most 64 rules may be added. Branch
  * widgets remain owned by the UI context and retain local state while
- * inactive. Pass nullptr to clear the default child. Branch arguments must be
- * direct children of the responsive view. */
+ * inactive. When a branch containing keyboard focus is hidden, the replacement
+ * restores a visible saved focus target or focuses its first eligible control,
+ * including controls in nested responsive views. Pass nullptr to clear the
+ * default child. Branch arguments must be direct children of the responsive
+ * view. */
 PLAINROOT_UI_API plainroot_ui_widget *
 plainroot_ui_responsive_view_create_v1(plainroot_ui_context *context,
                                        float flex_weight);

@@ -552,6 +552,115 @@ bool responsive_branch_cancels_transient_interaction(
   return true;
 }
 
+bool responsive_nested_focus(plainroot_ui_context* ui) {
+  auto* outer = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* inner = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* compact = plainroot_ui_button_create_v1(
+      ui, "Compact action", 14, 0.0F, nullptr, nullptr);
+  auto* medium = plainroot_ui_button_create_v1(
+      ui, "Medium action", 13, 0.0F, nullptr, nullptr);
+  auto* expanded = plainroot_ui_button_create_v1(
+      ui, "Expanded action", 15, 0.0F, nullptr, nullptr);
+  plainroot_ui_responsive_rule_v1 compact_rule{};
+  compact_rule.struct_size = sizeof(compact_rule);
+  compact_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  auto medium_rule = compact_rule;
+  medium_rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_MEDIUM;
+  if (!require(outer && inner && compact && medium && expanded,
+               "creates nested responsive focus controls") ||
+      !add(outer, compact) || !add(outer, inner) ||
+      !add(inner, medium) || !add(inner, expanded) ||
+      plainroot_ui_responsive_view_add_rule_v1(outer, compact, &compact_rule) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_responsive_view_set_default_v1(outer, inner) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_responsive_view_add_rule_v1(inner, medium, &medium_rule) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_responsive_view_set_default_v1(inner, expanded) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, outer) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 640) ||
+      !send(ui, PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_TAB) ||
+      !send(ui, PLAINROOT_UI_EVENT_KEY_UP, 0, 0, PLAINROOT_UI_KEY_TAB))
+    return false;
+
+  const auto focused = [](plainroot_ui_widget* widget) {
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return plainroot_ui_widget_accessibility_v1(widget, &info) ==
+               PLAINROOT_UI_RESULT_OK &&
+           (info.state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0;
+  };
+  if (!require(focused(compact), "focus starts in the compact branch") ||
+      !layout(ui, 0, 0, 768, 850))
+    return false;
+  const bool transferred = require(
+      focused(medium), "focus enters a newly resolved nested responsive branch");
+  if (plainroot_ui_widget_accessibility_perform_action_v1(
+          medium, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) !=
+          PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 640) ||
+      !require(focused(compact), "the compact branch keeps its saved focus") ||
+      !layout(ui, 0, 0, 1366, 768))
+    return false;
+  const bool replaced = require(
+      focused(expanded) && !focused(medium),
+      "focus skips a saved target in an inactive nested branch");
+  return transferred && replaced;
+}
+
+bool responsive_branch_cancels_rubber_band(plainroot_ui_context* ui) {
+  auto* view = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
+  auto* compact = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  auto* wide = plainroot_ui_box_create_v1(
+      ui, PLAINROOT_UI_AXIS_VERTICAL, 0.0F, 1.0F);
+  plainroot_ui_responsive_rule_v1 rule{};
+  rule.struct_size = sizeof(rule);
+  rule.width_class = PLAINROOT_UI_WINDOW_WIDTH_CLASS_COMPACT;
+  std::vector<uint32_t> phases;
+  const auto on_drag = [](void* data, plainroot_ui_widget*, uint32_t phase,
+                         const plainroot_ui_rect_v1*, uint32_t) {
+    static_cast<std::vector<uint32_t>*>(data)->push_back(phase);
+  };
+  if (!require(view && compact && wide, "creates responsive drag surfaces") ||
+      !add(view, compact) || !add(view, wide) ||
+      plainroot_ui_responsive_view_add_rule_v1(view, compact, &rule) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_responsive_view_set_default_v1(view, wide) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_widget_set_rubber_band_handler_v2(compact, on_drag, &phases) !=
+          PLAINROOT_UI_RESULT_OK ||
+      plainroot_ui_context_set_root_v1(ui, view) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 390, 640) ||
+      !send(ui, PLAINROOT_UI_EVENT_POINTER_DOWN, 20, 20) ||
+      !send(ui, PLAINROOT_UI_EVENT_POINTER_MOVE, 60, 60) ||
+      !require(phases == std::vector<uint32_t>{PLAINROOT_UI_RUBBER_BAND_UPDATE},
+               "starts a rubber-band selection in the compact branch") ||
+      !layout(ui, 0, 0, 590, 640) ||
+      !require(phases.size() == 1, "resizing within the branch keeps the drag") ||
+      !layout(ui, 0, 0, 768, 850))
+    return false;
+  const bool cancelled_on_hide = require(
+      phases == std::vector<uint32_t>{PLAINROOT_UI_RUBBER_BAND_UPDATE,
+                                      PLAINROOT_UI_RUBBER_BAND_CANCEL},
+      "hiding the branch immediately cancels the selection");
+  auto* commands = plainroot_render_command_list_v2_create();
+  const bool rendered = require(
+      commands && plainroot_ui_context_emit_v1(ui, commands) ==
+                      PLAINROOT_UI_RESULT_OK,
+      "the replacement branch can render immediately after cancellation");
+  plainroot_render_command_list_v2_destroy(commands);
+  if (!layout(ui, 0, 0, 390, 640) ||
+      !send(ui, PLAINROOT_UI_EVENT_POINTER_UP, 80, 80))
+    return false;
+  const bool stayed_cancelled = require(
+      phases == std::vector<uint32_t>{PLAINROOT_UI_RUBBER_BAND_UPDATE,
+                                      PLAINROOT_UI_RUBBER_BAND_CANCEL},
+      "returning to the branch cannot commit the cancelled selection");
+  return cancelled_on_hide && rendered && stayed_cancelled;
+}
+
 bool responsive_view_without_match(plainroot_ui_context* ui) {
   auto* responsive = plainroot_ui_responsive_view_create_v1(ui, 1.0F);
   auto* branch = plainroot_ui_box_create_v1(
@@ -831,6 +940,13 @@ int main() {
                "responsive target-only UI context creation") ||
       !responsive_view_without_match(responsive_target_context.get()))
     return 1;
+  Context responsive_nested_context;
+  Context responsive_rubber_band_context;
+  const bool nested_focus = responsive_nested_context &&
+      responsive_nested_focus(responsive_nested_context.get());
+  const bool rubber_band = responsive_rubber_band_context &&
+      responsive_branch_cancels_rubber_band(responsive_rubber_band_context.get());
+  if (!nested_focus || !rubber_band) return 1;
   Context responsive_height_context;
   if (!require(static_cast<bool>(responsive_height_context),
                "responsive height UI context creation") ||

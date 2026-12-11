@@ -665,6 +665,7 @@ void cancel_visual_paragraph_analysis_internal(
     plainroot_ui_context* context) noexcept;
 
 void cancel_rubber_band_internal(plainroot_ui_context* context);
+bool cancel_hidden_rubber_band_internal(plainroot_ui_context* context);
 
 struct context_operation_scope {
   explicit context_operation_scope(plainroot_ui_context* value) noexcept

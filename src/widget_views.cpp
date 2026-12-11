@@ -193,6 +193,8 @@ void resolve_responsive_tree(plainroot_ui_context* context,
           ? widget->children[widget->active_index] : nullptr;
       auto* new_branch = selected < widget->children.size()
           ? widget->children[selected] : nullptr;
+      // Resolve nested alternatives before choosing focus in the new branch.
+      resolve_responsive_tree(context, new_branch, width, height);
       responsive_branch_changed_internal(context, widget, old_branch,
                                           new_branch);
       widget->active_index = selected;
@@ -205,6 +207,7 @@ void resolve_responsive_tree(plainroot_ui_context* context,
           context, widget->accessibility_id,
           PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
       mark_dirty(context);
+      return;
     }
   }
 

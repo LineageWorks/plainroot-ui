@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose a chart accessibility role for custom plots.
+
 - Expose visible character bounds for text fields and text areas as they scroll.
 
 - Name F1 through F12 and Insert in the focused-widget input contract.

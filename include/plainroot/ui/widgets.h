@@ -215,6 +215,7 @@ typedef enum plainroot_ui_widget_role_v1 {
   PLAINROOT_UI_WIDGET_CAROUSEL = 55,
   PLAINROOT_UI_WIDGET_TOOLBAR = 56,
   PLAINROOT_UI_WIDGET_TERMINAL = 57, /**< Accessibility role for custom controls. */
+  PLAINROOT_UI_WIDGET_CHART = 58, /**< Accessibility role for a custom plot of quantitative data. */
 } plainroot_ui_widget_role_v1;
 
 typedef enum plainroot_ui_card_variant_v1 {
@@ -1880,9 +1881,11 @@ plainroot_ui_widget_set_input_callbacks_v1(
     plainroot_ui_widget *widget, plainroot_ui_widget_input_fn input_callback,
     plainroot_ui_widget_text_input_fn text_callback,
     plainroot_ui_widget_scroll_fn scroll_callback, void *user_data);
-/** Overrides only the role reported by the accessibility tree. The widget's
- * rendering, layout, and built-in interaction remain unchanged. Use this for
- * custom controls whose semantics differ from their container base widget. */
+/** Overrides the role reported by the accessibility tree for a custom
+ * control. For a plot, set PLAINROOT_UI_WIDGET_CHART and provide a localized
+ * accessible name and description. The underlying widget retains its
+ * rendering, layout, and input behavior. Pass zero to restore its default
+ * role. Must be called on the thread that owns the widget. */
 PLAINROOT_UI_API plainroot_ui_result_v1
 plainroot_ui_widget_set_accessibility_role_v1(
     plainroot_ui_widget *widget, uint32_t role);

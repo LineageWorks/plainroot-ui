@@ -9,6 +9,26 @@
 using namespace ui_test;
 
 namespace {
+bool custom_chart_role() {
+  Context context;
+  auto *canvas = plainroot_ui_box_create_v1(
+      context.get(), PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  plainroot_ui_accessibility_info_v1 info{};
+  info.struct_size = sizeof(info);
+  return require(canvas &&
+      !plainroot_ui_widget_set_accessible_name_v1(canvas, "Plot", 4) &&
+      !plainroot_ui_widget_set_accessibility_role_v1(canvas, PLAINROOT_UI_WIDGET_CHART) &&
+      plainroot_ui_widget_set_accessibility_role_v1(canvas, PLAINROOT_UI_WIDGET_CHART + 1) ==
+          PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+      !plainroot_ui_widget_accessibility_v1(canvas, &info) &&
+      info.role == PLAINROOT_UI_WIDGET_CHART &&
+      std::string_view(info.name_utf8, info.name_length) == "Plot" &&
+      !plainroot_ui_widget_set_accessibility_role_v1(canvas, 0) &&
+      !plainroot_ui_widget_accessibility_v1(canvas, &info) &&
+      info.role == PLAINROOT_UI_WIDGET_CONTAINER,
+      "chart overrides expose the semantic role and can restore the default");
+}
+
 bool custom_read_only_text() {
   Context context;
   auto *ui = context.get();
@@ -449,6 +469,7 @@ bool explicit_actions() {
 int main(int argc, char **argv) {
   plainroot_i18n_options_v1 options{sizeof(options), nullptr, "en"};
   if (plainroot_i18n_initialize_v1(&options, nullptr, 0)) return 1;
+  if (!custom_chart_role()) return 1;
   Context context;
   auto *ui = context.get();
   if (!ui) return 1;

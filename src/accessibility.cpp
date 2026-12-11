@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #include <filesystem>
 #include <new>
+#include <span>
 #include <string_view>
 #include <unicode/ustring.h>
 #include <unicode/utf8.h>
@@ -94,40 +95,101 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+namespace {
+bool same_text_span(const plainroot_ui_accessible_text_span_v1 &a,
+                    const plainroot_ui_accessible_text_span_v1 &b) {
+  return a.start_byte == b.start_byte && a.end_byte == b.end_byte &&
+      a.bounds.x == b.bounds.x && a.bounds.y == b.bounds.y &&
+      a.bounds.width == b.bounds.width && a.bounds.height == b.bounds.height;
+}
+
+bool valid_text_spans(std::string_view text,
+                      std::span<const plainroot_ui_accessible_text_span_v1> spans) {
+  const auto boundary = [&](size_t offset) {
+    return offset == text.size() || !U8_IS_TRAIL(text[offset]);
+  };
+  size_t previous_end = 0;
+  for (const auto &span : spans) {
+    const auto &rect = span.bounds;
+    if (span.start_byte < previous_end || span.start_byte >= span.end_byte ||
+        span.end_byte > text.size() || !boundary(span.start_byte) || !boundary(span.end_byte) ||
+        rect.struct_size < sizeof(rect) || !std::isfinite(rect.x) || !std::isfinite(rect.y) ||
+        !std::isfinite(rect.x + rect.width) || !std::isfinite(rect.y + rect.height) ||
+        rect.width <= 0 || rect.height <= 0)
+      return false;
+    previous_end = span.end_byte;
+  }
+  return true;
+}
+}  // namespace
+
 extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_v1(
     plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
     uint32_t caret_byte) {
+  return plainroot_ui_widget_set_accessible_text_geometry_v1(
+      widget, text_utf8, text_length, caret_byte, nullptr, 0);
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_geometry_v1(
+    plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
+    uint32_t caret_byte, const plainroot_ui_accessible_text_span_v1 *spans, size_t span_count) {
   using namespace plainroot::ui::widgets;
   if (!widget || widget->role != PLAINROOT_UI_WIDGET_CONTAINER ||
       (text_utf8 && !widget->render_callback) || widget->pending_destroy ||
       !owns_widget(widget->owner, widget) || caret_byte > text_length ||
-      text_length > INT32_MAX || (!text_utf8 && text_length))
+      text_length > INT32_MAX || (!text_utf8 && text_length) ||
+      (!spans && span_count) || span_count > text_length)
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-  if (text_utf8 == nullptr) {
+  auto &current_spans = widget->accessible_text_spans;
+  if (!text_utf8) {
     if (!widget->accessible_text) return PLAINROOT_UI_RESULT_OK;
     widget->accessible_text.reset();
+    current_spans.clear();
   } else {
     const std::string_view text(text_utf8, text_length);
-    if (widget->accessible_text && *widget->accessible_text == text &&
-        widget->accessible_text_caret == caret_byte)
+    const std::span<const plainroot_ui_accessible_text_span_v1> geometry(spans, span_count);
+    const bool same_text = widget->accessible_text && *widget->accessible_text == text;
+    if (!valid_text_spans(text, geometry)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    const bool same_spans = std::equal(current_spans.begin(), current_spans.end(),
+                                      geometry.begin(), geometry.end(), same_text_span);
+    if (same_text && same_spans && widget->accessible_text_caret == caret_byte)
       return PLAINROOT_UI_RESULT_OK;
-    if (text.find('\0') != text.npos ||
-        (caret_byte < text_length && U8_IS_TRAIL(text[caret_byte])))
+    if ((caret_byte < text_length && U8_IS_TRAIL(text[caret_byte])) ||
+        (!same_text && text.find('\0') != text.npos))
       return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
-    UErrorCode error = U_ZERO_ERROR;
-    u_strFromUTF8(nullptr, 0, nullptr, text.data(), static_cast<int32_t>(text.size()), &error);
-    if (U_FAILURE(error) && error != U_BUFFER_OVERFLOW_ERROR)
-      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    if (!same_text) {
+      UErrorCode error = U_ZERO_ERROR;
+      u_strFromUTF8(nullptr, 0, nullptr, text.data(), static_cast<int32_t>(text.size()), &error);
+      if (U_FAILURE(error) && error != U_BUFFER_OVERFLOW_ERROR)
+        return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    }
     try {
-      if (!widget->accessible_text || *widget->accessible_text != text)
-        widget->accessible_text = std::string(text);
+      std::vector<plainroot_ui_accessible_text_span_v1> next_spans;
+      if (!same_spans && !geometry.empty())
+        next_spans.assign(geometry.begin(), geometry.end());
+      if (!same_text) widget->accessible_text = std::string(text);
+      if (!same_spans) current_spans.swap(next_spans);
     } catch (const std::bad_alloc &) {
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    } catch (const std::length_error &) {
       return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
     }
   }
   widget->accessible_text_caret = caret_byte;
   queue_accessibility_change_internal(widget->owner, widget->accessibility_id,
                                      PLAINROOT_UI_ACCESSIBILITY_CHANGE_VALUE);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_text_geometry_v1(
+    const plainroot_ui_widget *widget, const plainroot_ui_accessible_text_span_v1 **spans,
+    size_t *span_count) {
+  using namespace plainroot::ui::widgets;
+  if (!widget || !spans || !span_count || widget->pending_destroy ||
+      !owns_widget(widget->owner, widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  const auto &geometry = widget->accessible_text_spans;
+  *spans = geometry.empty() ? nullptr : geometry.data();
+  *span_count = geometry.size();
   return PLAINROOT_UI_RESULT_OK;
 }
 

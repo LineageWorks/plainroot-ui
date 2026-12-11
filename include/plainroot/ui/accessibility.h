@@ -48,6 +48,50 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_details_v
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_v1(
     plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
     uint32_t caret_byte);
+/**
+ * @brief One aligned span of a custom rendered text viewport.
+ *
+ * Byte ranges are half-open UTF-8 ranges. Several code points may share a
+ * rectangle, for example a base character and its combining marks.
+ */
+typedef struct plainroot_ui_accessible_text_span_v1 {
+  uint32_t start_byte; /**< Inclusive UTF-8 byte offset. */
+  uint32_t end_byte; /**< Exclusive UTF-8 byte offset. */
+  plainroot_ui_rect_v1 bounds; /**< Visible window-relative logical bounds. Initialize struct_size. */
+} plainroot_ui_accessible_text_span_v1;
+
+/**
+ * @brief Publish read-only text, caret, and text bounds in one update.
+ *
+ * Use on a custom rendered container on its UI thread. The widget copies
+ * both inputs. A null text pointer with zero text length, caret, and span
+ * count clears the snapshot. An empty span list exposes text alone, as does
+ * plainroot_ui_widget_set_accessible_text_v1().
+ *
+ * @param[in] widget Custom rendered container.
+ * @param[in] text_utf8 UTF-8 text without embedded NUL bytes.
+ * @param[in] text_length Length of the text in bytes.
+ * @param[in] caret_byte Caret position at a UTF-8 byte boundary.
+ * @param[in] spans Ordered, nonoverlapping, nonempty spans. Gaps are allowed.
+ *     Supply bounds already clipped to the visible text viewport.
+ * @param[in] span_count Number of spans. Must be zero when spans is NULL.
+ * @return A UI result. A failed call retains the previous snapshot.
+ */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_geometry_v1(
+    plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
+    uint32_t caret_byte, const plainroot_ui_accessible_text_span_v1 *spans, size_t span_count);
+
+/**
+ * @brief Read a custom viewport's geometry from the published text snapshot.
+ *
+ * Called on the UI thread. The returned storage is borrowed until the next
+ * snapshot change or widget destruction. An empty snapshot yields NULL and
+ * zero. Failure leaves both outputs untouched.
+ */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_text_geometry_v1(
+    const plainroot_ui_widget *widget, const plainroot_ui_accessible_text_span_v1 **spans,
+    size_t *span_count);
+
 /** Window-relative, unclipped bounds for the semantic node. For example, a tab
  * exposes its tab header. SHOWING in its accessibility state additionally
  * accounts for the viewport and enclosing clips. */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let custom rendered viewports expose visible text ranges together with their
+  text and caret for screen-reader review.
 - Expose the active sortable table header to accessibility bridges.
 - Keep the active sortable table header in view during keyboard navigation
   and when assistive technology activates it.

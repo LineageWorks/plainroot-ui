@@ -37,6 +37,33 @@ bool custom_read_only_text() {
                std::string_view(details.text_utf8, details.text_length) == "aβ\nc" &&
                details.caret_byte == 3 && details.anchor_byte == 3,
                "custom viewport exposes its owned UTF-8 text and caret")) return false;
+  plainroot_ui_accessible_text_span_v1 spans[] = {
+      {0, 1, {sizeof(plainroot_ui_rect_v1), 10, 20, 8, 15}},
+      {1, 3, {sizeof(plainroot_ui_rect_v1), 18, 20, 8, 15}},
+  };
+  if (plainroot_ui_widget_set_accessible_text_geometry_v1(canvas, "aβ\nc", 5, 3, spans, 2))
+    return false;
+  const auto geometry_revision = plainroot_ui_context_accessibility_revision_v1(ui);
+  const plainroot_ui_accessible_text_span_v1 *snapshot = nullptr;
+  size_t count = 0;
+  spans[1].start_byte = 2;
+  if (!require(plainroot_ui_widget_set_accessible_text_geometry_v1(canvas, "aβ\nc", 5, 3, spans, 2) ==
+                   PLAINROOT_UI_RESULT_INVALID_ARGUMENT &&
+               plainroot_ui_context_accessibility_revision_v1(ui) == geometry_revision &&
+               !plainroot_ui_widget_accessible_text_geometry_v1(canvas, &snapshot, &count) &&
+               count == 2 && snapshot && snapshot[1].start_byte == 1 && snapshot[1].bounds.x == 18,
+               "a span inside a multibyte character leaves text and geometry intact")) return false;
+  spans[1].start_byte = 1;
+  spans[1].bounds.y = 35;
+  if (!require(!plainroot_ui_widget_set_accessible_text_geometry_v1(canvas, "aβ\nc", 5, 3, spans, 2) &&
+               plainroot_ui_context_accessibility_revision_v1(ui) > geometry_revision &&
+               !plainroot_ui_widget_accessible_text_geometry_v1(canvas, &snapshot, &count) &&
+               count == 2 && snapshot && snapshot[1].bounds.y == 35,
+               "a geometry-only update publishes the changed viewport")) return false;
+  if (!require(!plainroot_ui_widget_set_accessible_text_v1(canvas, "aβ\nc", 5, 3) &&
+               !plainroot_ui_widget_accessible_text_geometry_v1(canvas, &snapshot, &count) &&
+               count == 0 && !snapshot,
+               "published text without geometry withdraws the old coordinates")) return false;
   return require(!plainroot_ui_widget_set_accessible_text_v1(canvas, nullptr, 0, 0) &&
                  !plainroot_ui_widget_accessible_details_v1(canvas, &details) && !details.has_text,
                  "removing the snapshot withdraws the text interface");

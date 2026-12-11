@@ -1,5 +1,6 @@
 #pragma once
 
+#include <plainroot/ui/accessibility.h>
 #include <plainroot/ui/widgets.h>
 #include <plainroot/ui/content.h>
 #include <plainroot/ui/tree.h>
@@ -348,6 +349,7 @@ struct plainroot_ui_widget {
   std::string accessible_name;
   std::string accessible_description;
   std::optional<std::string> accessible_text;
+  std::vector<plainroot_ui_accessible_text_span_v1> accessible_text_spans;
   uint32_t accessible_text_caret = 0;
   std::string accessibility_value;
   std::string form_label;

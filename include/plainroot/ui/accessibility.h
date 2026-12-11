@@ -60,7 +60,10 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_select_te
     plainroot_ui_widget *widget, size_t anchor_byte, size_t caret_byte);
 /** Some composites paint their own contents. Their semantic children have
  * keys scoped to the owning widget. Strings are borrowed during the visitor.
- * Row and column are zero-based data indices; header cells precede data. */
+ * Row and column are zero-based data indices, with header cells preceding
+ * the data. In a sortable table, the header with virtual keyboard focus
+ * carries `PLAINROOT_UI_WIDGET_STATE_FOCUSED`. The table widget remains the
+ * keyboard input target. */
 typedef enum plainroot_ui_accessible_part_role_v1 {
   PLAINROOT_UI_ACCESSIBLE_TABLE_HEADER = 1,
   PLAINROOT_UI_ACCESSIBLE_TABLE_CELL = 2,

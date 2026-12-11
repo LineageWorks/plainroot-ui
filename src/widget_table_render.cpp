@@ -264,9 +264,8 @@ bool emit_table_widget_internal(plainroot_ui_context* context,
     const plainroot_ui_rect_v1 cell{sizeof(plainroot_ui_rect_v1), x,
         table->bounds.y, width, row_height};
     const bool hovered = table->table_hover_column == column;
-    const bool keyboard_focused = table->owner->focused == table &&
-        !table->owner->pointer_modality &&
-        table->table_keyboard_column == column;
+    const bool keyboard_focused =
+        table_header_has_keyboard_focus_internal(table, column);
     const bool show_chip = table->table_sort_changed != nullptr &&
                            (hovered || keyboard_focused);
     if (hovered && !emit_rectangle(

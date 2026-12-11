@@ -277,6 +277,9 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_visit_accessible_parts_v1(
           part.row = row == 0 ? 0 : row - 1;
           part.column = col;
           part.actionable = !row && widget->table_sort_changed;
+          part.state = PLAINROOT_UI_WIDGET_STATE_ENABLED;
+          if (part.actionable && table_header_has_keyboard_focus_internal(widget, col))
+            part.state |= PLAINROOT_UI_WIDGET_STATE_FOCUSED;
           const auto &text = row ? widget->table_rows[row - 1].cells[col].text : widget->table_columns[col].header.text;
           part.name_utf8 = text.data();
           part.name_length = text.size();

@@ -94,6 +94,12 @@ plainroot_ui_rect_v1 table_column_bounds_internal(
   return {};
 }
 
+bool table_header_has_keyboard_focus_internal(
+    const plainroot_ui_widget* table, size_t column) {
+  return table->owner->focused == table && !table->owner->pointer_modality &&
+         table->table_keyboard_column == column;
+}
+
 uint32_t table_column_at_internal(const plainroot_ui_widget* table, float x,
                                   float y) {
   if (table == nullptr || table->table_sort_changed == nullptr ||

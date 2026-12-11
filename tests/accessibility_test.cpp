@@ -2,6 +2,7 @@
 #include <plainroot/ui/accessibility.h>
 #include <plainroot/ui/content.h>
 #include <plainroot/i18n/i18n.h>
+#include <algorithm>
 #include <cstring>
 
 using namespace ui_test;
@@ -51,6 +52,7 @@ bool showing(const plainroot_ui_widget *widget) {
 struct Part {
   plainroot_ui_rect_v1 bounds;
   bool showing;
+  bool focused;
 };
 
 std::vector<Part> parts(const plainroot_ui_widget *widget) {
@@ -58,7 +60,8 @@ std::vector<Part> parts(const plainroot_ui_widget *widget) {
   plainroot_ui_widget_visit_accessible_parts_v1(widget,
       [](void *data, const plainroot_ui_accessible_part_v1 *part) {
         static_cast<std::vector<Part>*>(data)->push_back(
-            {part->bounds, (part->state & PLAINROOT_UI_WIDGET_STATE_SHOWING) != 0});
+            {part->bounds, (part->state & PLAINROOT_UI_WIDGET_STATE_SHOWING) != 0,
+             (part->state & PLAINROOT_UI_WIDGET_STATE_FOCUSED) != 0});
       }, &result);
   return result;
 }
@@ -106,6 +109,8 @@ bool clipped_table() {
   if (!require(initial.size() == 26 && showing(table) && initial[0].showing &&
                !initial[1].showing && !initial.back().showing,
                "visible table exposes only cells inside both scaled scroll viewports")) return false;
+  if (!require(std::ranges::none_of(initial, &Part::focused),
+               "read-only table parts expose no virtual keyboard focus")) return false;
   if (plainroot_ui_scroll_area_set_offset_v1(inner, 0, 10000) || !relayout()) return false;
   const auto scrolled = parts(table);
   if (!require(!scrolled[0].showing && !scrolled[24].showing,
@@ -145,6 +150,11 @@ bool focused_table_header_follows_scroll(uint32_t direction) {
   const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
   const uint32_t forward = rtl ? PLAINROOT_UI_KEY_LEFT : PLAINROOT_UI_KEY_RIGHT;
   const uint32_t backward = rtl ? PLAINROOT_UI_KEY_RIGHT : PLAINROOT_UI_KEY_LEFT;
+  const auto only_header_focused = [&](uint32_t column) {
+    const auto table_parts = parts(table);
+    return table_parts.size() > column && table_parts[column].focused &&
+           std::ranges::count_if(table_parts, &Part::focused) == 1;
+  };
   const auto press = [&](uint32_t key) {
     auto key_event = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
     if (plainroot_ui_context_handle_event_v1(ui, &key_event)) return false;
@@ -165,8 +175,10 @@ bool focused_table_header_follows_scroll(uint32_t direction) {
 
   if (!require(fully_visible(0) && !parts(table)[3].showing,
                "the first header starts visible with the last outside the viewport") ||
+      !require(only_header_focused(0), "table focus identifies its active header") ||
       !press(forward) || !relayout() ||
-      !require(fully_visible(1), "a physical arrow reveals the next header") ||
+      !require(fully_visible(1) && only_header_focused(1),
+               "a physical arrow reveals and focuses the next header") ||
       !press(forward) || !press(forward) || !press(backward) || !relayout() ||
       !require(fully_visible(2), "queued arrows reveal the final focused header") ||
       !press(forward) || !relayout() || !press(PLAINROOT_UI_KEY_SPACE) ||
@@ -174,6 +186,7 @@ bool focused_table_header_follows_scroll(uint32_t direction) {
                "the last header stays visible and activates its own sort"))
     return false;
 
+  const auto blur = event(PLAINROOT_UI_EVENT_FOCUS_LOST);
   return plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 10000) == PLAINROOT_UI_RESULT_OK &&
          relayout() && focus() && relayout() &&
          require(fully_visible(3), "focusing the table returns to its active header") &&
@@ -181,8 +194,11 @@ bool focused_table_header_follows_scroll(uint32_t direction) {
          relayout() &&
          plainroot_ui_widget_activate_accessible_part_v1(table, 1) == PLAINROOT_UI_RESULT_OK &&
          relayout() &&
-         require(fully_visible(0) && sorted_column == 0,
-                 "an accessibility action reveals and sorts by the requested header");
+         require(fully_visible(0) && sorted_column == 0 && only_header_focused(0),
+                 "an accessibility action reveals, focuses, and sorts by the requested header") &&
+         plainroot_ui_context_handle_event_v1(ui, &blur) == PLAINROOT_UI_RESULT_OK &&
+         require(std::ranges::none_of(parts(table), &Part::focused),
+                 "a table that loses focus clears its virtual focus");
 }
 
 bool clipped_links() {

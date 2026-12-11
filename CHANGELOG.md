@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expose the active sortable table header to accessibility bridges.
 - Keep the active sortable table header in view during keyboard navigation
   and when assistive technology activates it.
 - Resolve all four margins in one stylesheet lookup during widget layout.

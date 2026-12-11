@@ -187,6 +187,15 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_widget_accessible_text_geometry_v
   using namespace plainroot::ui::widgets;
   if (!widget || !spans || !span_count || widget->pending_destroy ||
       !owns_widget(widget->owner, widget)) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  if (widget->role == PLAINROOT_UI_WIDGET_RICH_TEXT) {
+    try {
+      widget->accessible_text_spans = rich_text_accessible_spans_internal(widget);
+    } catch (const std::bad_alloc &) {
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    } catch (const std::length_error &) {
+      return PLAINROOT_UI_RESULT_OUT_OF_MEMORY;
+    }
+  }
   const auto &geometry = widget->accessible_text_spans;
   *spans = geometry.empty() ? nullptr : geometry.data();
   *span_count = geometry.size();

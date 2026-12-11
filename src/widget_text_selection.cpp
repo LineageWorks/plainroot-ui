@@ -1,3 +1,4 @@
+#include "accessibility_private.hpp"
 #include "widget_text_area_internal.hpp"
 
 #include <algorithm>
@@ -206,6 +207,56 @@ std::vector<std::pair<float, float>> text_layout_selection_spans_internal(
       merged.back().second = std::max(merged.back().second, span.second);
   }
   return merged;
+}
+
+std::vector<plainroot_ui_accessible_text_span_v1>
+rich_text_accessible_spans_internal(const plainroot_ui_widget *widget) {
+  std::vector<plainroot_ui_accessible_text_span_v1> spans;
+  if (!widget->owner->laid_out || !widget->paragraph_layout ||
+      !accessible_widget_geometry(widget).showing)
+    return spans;
+
+  for (size_t index = 0; index < widget->paragraph_metrics.fragment_count; ++index) {
+    plainroot_render_text_paragraph_fragment_v1 fragment{};
+    fragment.struct_size = sizeof(fragment);
+    if (!plainroot_render_text_paragraph_layout_fragment_v1(
+            widget->paragraph_layout, index, &fragment) ||
+        !fragment.layout || fragment.run_index >= widget->rich_text_runs.size())
+      continue;
+    plainroot_render_text_metrics_v1 metrics{};
+    metrics.struct_size = sizeof(metrics);
+    if (!plainroot_render_text_layout_metrics_v1(fragment.layout, &metrics))
+      continue;
+    const float x = widget->bounds.x + fragment.x;
+    const float top = widget->bounds.y + fragment.baseline - metrics.ascent;
+    const float height = metrics.ascent + metrics.descent;
+    const plainroot_ui_rect_v1 line{sizeof(line), x, top, metrics.advance_x, height};
+    if (!accessible_geometry(widget, line).showing) continue;
+
+    const auto source_begin = widget->rich_text_runs[fragment.run_index].text_offset +
+                              fragment.source_offset;
+    const auto limit = std::numeric_limits<uint32_t>::max();
+    if (source_begin > limit || fragment.source_length > limit - source_begin)
+      continue;
+    const auto clusters = collect_clusters(fragment.layout);
+    for (auto cluster = clusters.begin(); cluster != clusters.end(); ++cluster) {
+      const auto next = std::next(cluster);
+      const auto end = next == clusters.end() ? fragment.source_length : next->first;
+      const auto &extent = cluster->second;
+      if (cluster->first >= end || end > fragment.source_length || extent.left >= extent.right)
+        continue;
+      const plainroot_ui_rect_v1 rect{sizeof(rect), x + extent.left, top,
+                                    extent.right - extent.left, height};
+      const auto geometry = accessible_geometry(widget, rect);
+      if (geometry.showing) {
+        spans.push_back({static_cast<uint32_t>(source_begin + cluster->first),
+                         static_cast<uint32_t>(source_begin + end), geometry.visible});
+      }
+    }
+  }
+  // Paragraph fragments are returned in visual order. AT-SPI ranges use UTF-8 order.
+  std::ranges::sort(spans, {}, &plainroot_ui_accessible_text_span_v1::start_byte);
+  return spans;
 }
 
 }  // namespace plainroot::ui::widgets

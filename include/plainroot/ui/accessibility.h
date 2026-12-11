@@ -49,7 +49,7 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_
     plainroot_ui_widget *widget, const char *text_utf8, uint32_t text_length,
     uint32_t caret_byte);
 /**
- * @brief One aligned span of a custom rendered text viewport.
+ * @brief One shaped or caller-supplied span of visible accessible text.
  *
  * Byte ranges are half-open UTF-8 ranges. Several code points may share a
  * rectangle, for example a base character and its combining marks.
@@ -82,11 +82,14 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_set_accessible_text_
     uint32_t caret_byte, const plainroot_ui_accessible_text_span_v1 *spans, size_t span_count);
 
 /**
- * @brief Read a custom viewport's geometry from the published text snapshot.
+ * @brief Read visible text geometry from rich text or a custom text viewport.
  *
- * Called on the UI thread. The returned storage is borrowed until the next
- * snapshot change or widget destruction. An empty snapshot yields NULL and
- * zero. Failure leaves both outputs untouched.
+ * Call on the UI thread. Rich text uses the latest layout and clips spans to
+ * the visible viewport. Custom renderers publish their own geometry with
+ * plainroot_ui_widget_set_accessible_text_geometry_v1().
+ * The returned storage is borrowed until the next geometry query on the
+ * widget, snapshot change, or widget destruction. Empty geometry yields NULL
+ * and zero. Failure leaves both outputs untouched.
  */
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_widget_accessible_text_geometry_v1(
     const plainroot_ui_widget *widget, const plainroot_ui_accessible_text_span_v1 **spans,

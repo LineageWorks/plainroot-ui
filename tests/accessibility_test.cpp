@@ -70,6 +70,53 @@ bool custom_read_only_text() {
                  "removing the snapshot withdraws the text interface");
 }
 
+bool rich_text_geometry() {
+  Context context;
+  auto *ui = context.get();
+  auto *scroll = plainroot_ui_scroll_area_create_v1(ui, 0, 0, 1);
+  auto *text = plainroot_ui_rich_text_create_v1(ui, 0, 0);
+  constexpr std::string_view content = "áb אבג";
+  if (!add(scroll, text) || plainroot_ui_context_set_root_v1(ui, scroll) ||
+      plainroot_ui_rich_text_set_plain_text_v1(text, content.data(), content.size()) ||
+      plainroot_ui_scroll_area_set_content_size_v1(scroll, 250, 150) ||
+      plainroot_ui_scroll_area_set_content_scale_v1(scroll, 1.25F) ||
+      !layout(ui, 10, 20, 150, 66))
+    return false;
+
+  const plainroot_ui_accessible_text_span_v1 *spans = nullptr;
+  size_t count = 0;
+  auto geometry = [&] {
+    return plainroot_ui_widget_accessible_text_geometry_v1(text, &spans, &count) ==
+            PLAINROOT_UI_RESULT_OK;
+  };
+  if (!require(geometry() && count == 6 && spans[0].start_byte == 0 &&
+               spans[0].end_byte == 3 && spans[5].end_byte == content.size() &&
+               spans[3].bounds.x > spans[4].bounds.x &&
+               spans[4].bounds.x > spans[5].bounds.x,
+               "rich text spans share combining marks and retain UTF-8 order across RTL text"))
+    return false;
+  for (size_t i = 0; i < count; ++i) {
+    const auto &span = spans[i];
+    if (!require((i == 0 || spans[i - 1].end_byte <= span.start_byte) &&
+                 span.bounds.x >= 10 && span.bounds.x + span.bounds.width <= 160 &&
+                 span.bounds.y >= 20 && span.bounds.y + span.bounds.height <= 86 &&
+                 span.bounds.width > 0 && span.bounds.height > 0,
+                 "rich text has ordered, nonoverlapping UTF-8 ranges clipped to the viewport"))
+      return false;
+  }
+
+  if (plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 1000) ||
+      !layout(ui, 10, 20, 150, 66))
+    return false;
+  if (!require(geometry() && count == 0 && !spans, "offscreen rich text exposes empty geometry"))
+    return false;
+  if (plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 0) ||
+      !layout(ui, 70, 20, 150, 66))
+    return false;
+  return require(geometry() && count == 6 && spans[0].bounds.x >= 70,
+                 "rich text geometry follows the latest scaled layout after scrolling");
+}
+
 bool showing(const plainroot_ui_widget *widget) {
   plainroot_ui_accessibility_info_v1 info{};
   info.struct_size = sizeof(info);
@@ -359,7 +406,7 @@ int main(int argc, char **argv) {
       !plainroot_ui_context_accessible_surface_v1(ui,0,&surface) && surface == modal &&
       plainroot_ui_widget_accessible_select_text_v1(field,0,1) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
       "modal replaces the accessible surface and blocks background editing")) return 1;
-  return custom_read_only_text() && clipped_widgets() && clipped_table() &&
+  return custom_read_only_text() && rich_text_geometry() && clipped_widgets() && clipped_table() &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_LTR) &&
          focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_RTL) &&
          clipped_links() && popup_clipping() && explicit_actions() ? 0 : 1;

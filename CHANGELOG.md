@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expose visible rich-text character geometry to accessibility clients.
 - Apply explicit accessibility Expand and Collapse actions to disclosures and
   dropdowns and reject unsupported actions on ordinary controls.
 - Let custom rendered viewports expose visible text ranges together with their

@@ -116,6 +116,75 @@ bool clipped_table() {
                  "scrolling both axes reveals the last cell and clips its neighbors");
 }
 
+bool focused_table_header_follows_scroll(uint32_t direction) {
+  Context context(direction);
+  auto* ui = context.get();
+  auto* scroll = plainroot_ui_scroll_area_create_v1(ui, 0, 0, 0);
+  const plainroot_ui_table_column_v1 columns[] = {
+      {sizeof(*columns), "Column A", 8, 1}, {sizeof(*columns), "Column B", 8, 1},
+      {sizeof(*columns), "Column C", 8, 1}, {sizeof(*columns), "Column D", 8, 1}};
+  auto* table = plainroot_ui_table_create_v1(ui, columns, 4, "Table", 5, 0);
+  const std::vector<plainroot_ui_table_cell_v1> cells(
+      48, {sizeof(plainroot_ui_table_cell_v1), "x", 1});
+  uint32_t sorted_column = 0;
+  const auto sort = [](void* data, plainroot_ui_widget*, uint32_t column, uint32_t) {
+    *static_cast<uint32_t*>(data) = column;
+  };
+  const auto relayout = [&] { return layout(ui, 20, 30, 165, 95); };
+  const auto focus = [&] {
+    return plainroot_ui_widget_accessibility_perform_action_v1(
+        table, PLAINROOT_UI_ACCESSIBILITY_ACTION_FOCUS) == PLAINROOT_UI_RESULT_OK;
+  };
+  if (!add(scroll, table) ||
+      plainroot_ui_table_set_sort_callback_v1(table, sort, &sorted_column) ||
+      plainroot_ui_table_set_rows_v1(table, cells.data(), 12, 4) ||
+      plainroot_ui_context_set_root_v1(ui, scroll) || !relayout() || !focus() ||
+      plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 0) || !relayout())
+    return false;
+
+  const bool rtl = direction == PLAINROOT_UI_TEXT_RTL;
+  const uint32_t forward = rtl ? PLAINROOT_UI_KEY_LEFT : PLAINROOT_UI_KEY_RIGHT;
+  const uint32_t backward = rtl ? PLAINROOT_UI_KEY_RIGHT : PLAINROOT_UI_KEY_LEFT;
+  const auto press = [&](uint32_t key) {
+    auto key_event = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, key);
+    if (plainroot_ui_context_handle_event_v1(ui, &key_event)) return false;
+    key_event.type = PLAINROOT_UI_EVENT_KEY_UP;
+    return plainroot_ui_context_handle_event_v1(ui, &key_event) == PLAINROOT_UI_RESULT_OK;
+  };
+  const auto fully_visible = [&](uint32_t column) {
+    const auto headers = parts(table);
+    if (headers.size() < 4 || !headers[column].showing) return false;
+    const auto& header = headers[column].bounds;
+    const auto area = bounds(scroll);
+    const float gutter = 10.0F;
+    const float left = area.x + (rtl ? gutter : 0.0F);
+    const float right = area.x + area.width - (rtl ? 0.0F : gutter);
+    return header.x >= left - 0.01F && header.x + header.width <= right + 0.01F &&
+           near(header.y, area.y);
+  };
+
+  if (!require(fully_visible(0) && !parts(table)[3].showing,
+               "the first header starts visible with the last outside the viewport") ||
+      !press(forward) || !relayout() ||
+      !require(fully_visible(1), "a physical arrow reveals the next header") ||
+      !press(forward) || !press(forward) || !press(backward) || !relayout() ||
+      !require(fully_visible(2), "queued arrows reveal the final focused header") ||
+      !press(forward) || !relayout() || !press(PLAINROOT_UI_KEY_SPACE) ||
+      !require(fully_visible(3) && sorted_column == 3,
+               "the last header stays visible and activates its own sort"))
+    return false;
+
+  return plainroot_ui_scroll_area_set_offset_v1(scroll, 0, 10000) == PLAINROOT_UI_RESULT_OK &&
+         relayout() && focus() && relayout() &&
+         require(fully_visible(3), "focusing the table returns to its active header") &&
+         plainroot_ui_scroll_area_set_offset_v1(scroll, 10000, 10000) == PLAINROOT_UI_RESULT_OK &&
+         relayout() &&
+         plainroot_ui_widget_activate_accessible_part_v1(table, 1) == PLAINROOT_UI_RESULT_OK &&
+         relayout() &&
+         require(fully_visible(0) && sorted_column == 0,
+                 "an accessibility action reveals and sorts by the requested header");
+}
+
 bool clipped_links() {
   Context context;
   auto *ui = context.get();
@@ -193,5 +262,7 @@ int main(int argc, char **argv) {
       plainroot_ui_widget_accessible_select_text_v1(field,0,1) == PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
       "modal replaces the accessible surface and blocks background editing")) return 1;
   return custom_read_only_text() && clipped_widgets() && clipped_table() &&
+         focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_LTR) &&
+         focused_table_header_follows_scroll(PLAINROOT_UI_TEXT_RTL) &&
          clipped_links() && popup_clipping() ? 0 : 1;
 }

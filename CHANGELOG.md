@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the active sortable table header in view during keyboard navigation
+  and when assistive technology activates it.
 - Resolve all four margins in one stylesheet lookup during widget layout.
 - Keep tooltips within the active dialog or sheet and let Escape dismiss it
   even when a tooltip is visible.

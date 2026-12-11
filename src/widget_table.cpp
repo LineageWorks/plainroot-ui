@@ -251,6 +251,7 @@ bool table_handle_input_internal(plainroot_ui_context* context,
     } else if (table->table_keyboard_column > 0) {
       --table->table_keyboard_column;
     }
+    scroll_area_keep_visible_internal(context, table);
     mark_dirty(context);
     return true;
   }
@@ -258,6 +259,7 @@ bool table_handle_input_internal(plainroot_ui_context* context,
       event->key != PLAINROOT_UI_KEY_SPACE)
     return false;
   table->table_keyboard_pressed_key = event->key;
+  scroll_area_keep_visible_internal(context, table);
   mark_dirty(context);
   return true;
 }

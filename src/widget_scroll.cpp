@@ -87,32 +87,42 @@ void scroll_area_keep_visible_internal(plainroot_ui_context* context,
   // Using each ancestor's immediate child here can scroll a sidebar all the
   // way to the bottom when that child is a tall content container.
   auto target_bounds = widget->bounds;
+  const bool table_header = widget->role == PLAINROOT_UI_WIDGET_TABLE &&
+                            widget->table_sort_changed != nullptr &&
+                            !context->pointer_modality;
+  if (table_header) {
+    try {
+      target_bounds = table_column_bounds_internal(widget, widget->table_keyboard_column);
+    } catch (...) {
+      return;
+    }
+    if (target_bounds.width <= 0.0F || target_bounds.height <= 0.0F) return;
+  }
   for (auto* parent = widget->parent; parent != nullptr;
        parent = parent->parent) {
     if (parent->role != PLAINROOT_UI_WIDGET_SCROLL_AREA) continue;
     scroll_project_rect_internal(parent, target_bounds);
-    float dx = 0.0F;
-    float dy = 0.0F;
-    if (target_bounds.x < parent->viewport_bounds.x)
-      dx = target_bounds.x - parent->viewport_bounds.x;
-    else if (target_bounds.x + target_bounds.width >
-             parent->viewport_bounds.x + parent->viewport_bounds.width)
-      dx = target_bounds.x + target_bounds.width -
-           (parent->viewport_bounds.x + parent->viewport_bounds.width);
-    if (target_bounds.y < parent->viewport_bounds.y)
-      dy = target_bounds.y - parent->viewport_bounds.y;
-    else if (target_bounds.y + target_bounds.height >
-             parent->viewport_bounds.y + parent->viewport_bounds.height)
-      dy = target_bounds.y + target_bounds.height -
-           (parent->viewport_bounds.y + parent->viewport_bounds.height);
     const float old_scroll_x = parent->scroll_x;
     const float old_scroll_y = parent->scroll_y;
     const bool rtl = text_direction_internal(parent) == PLAINROOT_UI_TEXT_RTL;
-    scroll_area_by_internal(parent, rtl ? -dx : dx, dy);
-    const float scroll_delta_x = parent->scroll_x - old_scroll_x;
-    const float scroll_delta_y = parent->scroll_y - old_scroll_y;
-    target_bounds.x += rtl ? scroll_delta_x : -scroll_delta_x;
-    target_bounds.y -= scroll_delta_y;
+    const float horizontal_direction = rtl ? 1.0F : -1.0F;
+    // Descendant bounds still reflect the last layout when several inputs
+    // change the scroll offset before the next frame.
+    target_bounds.x += horizontal_direction * (old_scroll_x - parent->laid_out_scroll_x);
+    target_bounds.y -= old_scroll_y - parent->laid_out_scroll_y;
+    const auto reveal_delta = [table_header](float start, float end) {
+      if (table_header)
+        return std::clamp(0.0F, std::min(start, end), std::max(start, end));
+      return start < 0.0F ? start : std::max(0.0F, end);
+    };
+    const auto& viewport = parent->viewport_bounds;
+    const float dx = reveal_delta(target_bounds.x - viewport.x,
+        target_bounds.x + target_bounds.width - (viewport.x + viewport.width));
+    const float dy = reveal_delta(target_bounds.y - viewport.y,
+        target_bounds.y + target_bounds.height - (viewport.y + viewport.height));
+    scroll_area_by_internal(parent, -horizontal_direction * dx, dy);
+    target_bounds.x += horizontal_direction * (parent->scroll_x - old_scroll_x);
+    target_bounds.y -= parent->scroll_y - old_scroll_y;
   }
 }
 

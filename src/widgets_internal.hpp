@@ -151,6 +151,8 @@ struct plainroot_ui_widget {
   plainroot_ui_rect_v1 content_bounds{};
   float scroll_x = 0.0F;
   float scroll_y = 0.0F;
+  float laid_out_scroll_x = 0.0F;
+  float laid_out_scroll_y = 0.0F;
   float preferred_viewport_width = 0.0F;
   float preferred_viewport_height = 0.0F;
   float fixed_content_width = 0.0F;

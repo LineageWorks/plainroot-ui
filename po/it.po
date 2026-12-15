@@ -1,0 +1,71 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-ui 0.36\n"
+"PO-Revision-Date: 2026-12-09 11:26+0200\n"
+"Last-Translator: PlainrootDE contributors\n"
+"Language-Team: Italian\n"
+"MIME-Version: 1.0\n"
+"Language: it\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Search"
+msgstr "Cerca"
+
+msgid "Split pane"
+msgstr "Riquadro diviso"
+
+msgid "Tabs"
+msgstr "Schede"
+
+msgid "View switcher"
+msgstr "Selettore di viste"
+
+msgid "Responsive view"
+msgstr "Vista adattiva"
+
+msgid "Callout"
+msgstr "Riquadro informativo"
+
+msgid "Divider"
+msgstr "Separatore"
+
+msgid "Table"
+msgstr "Tabella"
+
+msgid "Pagination"
+msgstr "Paginazione"
+
+msgid "List"
+msgstr "Elenco"
+
+msgid "List item"
+msgstr "Elemento elenco"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Menu separator"
+msgstr "Separatore del menu"
+
+msgid "Progress indicator"
+msgstr "Indicatore di avanzamento"
+
+msgid "Snackbar"
+msgstr "Notifica temporanea"
+
+msgid "Date picker"
+msgstr "Selettore di data"
+
+msgid "Time picker"
+msgstr "Selettore di ora"
+
+msgid "Tree"
+msgstr "Albero"
+
+msgid "Tree group"
+msgstr "Gruppo ad albero"

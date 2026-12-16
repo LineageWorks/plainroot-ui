@@ -742,14 +742,20 @@ plainroot_ui_context* plainroot_ui_context_create_v7(
   return context;
 }
 
-void plainroot_ui_context_destroy(plainroot_ui_context* context) { delete context; }
+void plainroot_ui_context_destroy(plainroot_ui_context* context) {
+  if (context != nullptr) plainroot::ui::widgets::cancel_middle_internal(context);
+  delete context;
+}
 
 plainroot_ui_result_v1 plainroot_ui_context_clear(plainroot_ui_context* context) {
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->operation_depth != 0) {
     context->clear_pending = true;
+    plainroot::ui::widgets::cancel_middle_internal(context);
     return PLAINROOT_UI_RESULT_OK;
   }
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  plainroot::ui::widgets::cancel_middle_internal(context);
   context->clear_pending = false;
   const bool had_accessibility_tree = context->root != nullptr;
   plainroot::ui::widgets::cancel_visual_paragraph_analysis_internal(context);
@@ -1305,6 +1311,11 @@ plainroot_ui_result_v1 plainroot_ui_widget_remove_child_v1(
     return false;
   };
   auto* context = parent->owner;
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  if (context->middle_owner != nullptr && contains(contains, child, context->middle_owner))
+    plainroot::ui::widgets::cancel_middle_internal(context);
+  if (context->clear_pending || child->parent != parent)
+    return PLAINROOT_UI_RESULT_OK;
   const uint64_t detached_node_id = child->accessibility_id;
   const uint64_t focused_node_id = context->focused != nullptr &&
           contains(contains, child, context->focused)
@@ -1466,6 +1477,12 @@ plainroot_ui_result_v1 plainroot_ui_widget_destroy_subtree_v1(
   plainroot::ui::widgets::queue_accessibility_change_internal(
       context, widget->accessibility_id, PLAINROOT_UI_ACCESSIBILITY_CHANGE_TREE);
 
+  if (context->middle_owner != nullptr && subtree_contains_widget(widget, context->middle_owner)) {
+    plainroot::ui::widgets::context_operation_scope operation(context);
+    widget->pending_destroy = true;
+    plainroot::ui::widgets::cancel_middle_internal(context);
+    return PLAINROOT_UI_RESULT_OK;
+  }
   if (context->operation_depth != 0) {
     widget->pending_destroy = true;
     return PLAINROOT_UI_RESULT_OK;
@@ -1496,7 +1513,11 @@ plainroot_ui_result_v1 plainroot_ui_context_set_root_v1(
   const uint64_t old_root_id = context->root == nullptr
       ? 0
       : context->root->accessibility_id;
+  plainroot::ui::widgets::context_operation_scope operation(context);
   if (context->root != root) {
+    plainroot::ui::widgets::cancel_middle_internal(context);
+    if (context->clear_pending || root->pending_destroy || root->parent != nullptr)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
     context->pending_clicks.clear();
     context->rubber_band = {};
   }

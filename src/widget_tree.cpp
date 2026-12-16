@@ -2055,6 +2055,9 @@ plainroot_ui_result_v1 plainroot_ui_widget_accessibility_v1(
     if (description->empty())
       description = widget->tooltip_supporting_text.empty()
           ? &widget->tooltip_text : &widget->tooltip_supporting_text;
+    if (description->empty() && widget->role == PLAINROOT_UI_WIDGET_DROPDOWN &&
+        widget->has_selected_value && widget->text != name)
+      description = &widget->text;
     information->description_utf8 =
         description->empty() ? nullptr : description->c_str();
     information->description_length = static_cast<uint32_t>(

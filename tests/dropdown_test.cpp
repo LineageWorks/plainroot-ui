@@ -3,6 +3,7 @@
 #include <plainroot/render/text.h>
 
 #include <cmath>
+#include <string_view>
 
 using namespace ui_test;
 
@@ -351,20 +352,32 @@ int main() {
                                accessibility.name_length) == "Gamma",
                "selected label becomes the accessible name")) return 1;
 
+  const auto committed = [&](std::string_view expected) {
+    plainroot_ui_accessibility_info_v1 info{};
+    info.struct_size = sizeof(info);
+    return require(plainroot_ui_widget_accessibility_v1(dropdown, &info) ==
+                       PLAINROOT_UI_RESULT_OK && info.description_utf8 &&
+                   std::string_view(info.name_utf8, info.name_length) == "Theme" &&
+                   std::string_view(info.description_utf8, info.description_length) == expected,
+                   "named dropdown exposes committed label separately");
+  };
+  if (plainroot_ui_widget_set_accessible_name_v1(dropdown, "Theme", 5) != PLAINROOT_UI_RESULT_OK ||
+      !committed("Gamma")) return 1;
+
   auto enter = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
   if (plainroot_ui_context_handle_event_v1(ui, &enter) != PLAINROOT_UI_RESULT_OK ||
       !is_open(dropdown, 1) || !layout(ui, 0, 0, 360, 240)) return 1;
   auto down = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_DOWN);
   if (plainroot_ui_context_handle_event_v1(ui, &down) != PLAINROOT_UI_RESULT_OK ||
       !layout(ui, 0, 0, 360, 240) ||
-      !distinct_popup_indicators(ui, gamma, alpha)) return 1;
+      !distinct_popup_indicators(ui, gamma, alpha) || !committed("Gamma")) return 1;
   auto select = event(PLAINROOT_UI_EVENT_KEY_DOWN, 0, 0, PLAINROOT_UI_KEY_ENTER);
   if (plainroot_ui_context_handle_event_v1(ui, &select) != PLAINROOT_UI_RESULT_OK ||
-      !has_value(dropdown, 1) || !is_open(dropdown, 0) || changes.count != 2 ||
+      !has_value(dropdown, 1) || !committed("Alpha") || !is_open(dropdown, 0) || changes.count != 2 ||
       !layout(ui, 0, 0, 360, 240)) return 1;
 
   if (plainroot_ui_dropdown_set_value_v1(dropdown, 2) != PLAINROOT_UI_RESULT_OK ||
-      !has_value(dropdown, 2) || changes.count != 3 ||
+      !has_value(dropdown, 2) || !committed("Beta") || changes.count != 3 ||
       !require(plainroot_ui_dropdown_set_value_v1(dropdown, 99) ==
                    PLAINROOT_UI_RESULT_INVALID_ARGUMENT,
                "unknown option values are rejected") ||
@@ -376,6 +389,7 @@ int main() {
       !is_open(dropdown, 0) || !layout(ui, 0, 0, 360, 240) ||
       plainroot_ui_dropdown_set_open_v1(dropdown, 1) != PLAINROOT_UI_RESULT_OK ||
       !layout(ui, 0, 0, 360, 240)) return 1;
+  if (!committed("Beta")) return 1;
   auto outside_down = event(PLAINROOT_UI_EVENT_POINTER_DOWN, 350, 230);
   auto outside_up = event(PLAINROOT_UI_EVENT_POINTER_UP, 350, 230);
   if (plainroot_ui_context_handle_event_v1(ui, &outside_down) !=

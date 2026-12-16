@@ -527,6 +527,33 @@ typedef plainroot_ui_result_v1 (*plainroot_ui_widget_scroll_fn)(
     void *user_data, plainroot_ui_widget *widget, float delta_x,
     float delta_y, uint8_t *handled);
 
+/** One compositor scroll callback. Coordinates use the same logical space as
+ * custom pointer input after ancestor scroll transforms. Modifiers use the
+ * PLAINROOT_UI_MODIFIER_* flags captured at delivery. */
+typedef struct plainroot_ui_scroll_input_v1 {
+  uint32_t struct_size;
+  uint32_t modifiers;
+  float x, y;
+  float delta_x, delta_y;
+} plainroot_ui_scroll_input_v1;
+
+typedef plainroot_ui_result_v1 (*plainroot_ui_widget_scroll_input_fn)(
+    void *user_data, plainroot_ui_widget *widget,
+    const plainroot_ui_scroll_input_v1 *event, uint8_t *consumed);
+
+enum plainroot_ui_middle_phase_v1 {
+  PLAINROOT_UI_MIDDLE_BEGIN = 1,
+  PLAINROOT_UI_MIDDLE_UPDATE,
+  PLAINROOT_UI_MIDDLE_END,
+  PLAINROOT_UI_MIDDLE_CANCEL,
+};
+
+/** The deepest eligible ancestor with this callback owns the sequence.
+ * Event delivery is synchronous. The owner is cleared before END or CANCEL.
+ * Coordinates use the same logical space as custom pointer input. */
+typedef void (*plainroot_ui_widget_middle_fn)(
+    void *user_data, plainroot_ui_widget *widget, uint32_t phase, float x, float y);
+
 typedef struct plainroot_ui_accessibility_info_v1 {
   uint32_t struct_size;
   uint32_t role;
@@ -954,6 +981,17 @@ PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
 PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
     plainroot_ui_context *context, float pointer_x, float pointer_y,
     float delta_x, float delta_y);
+/** Forward the axis event once with modifier context. A declined event
+ * continues through the existing custom and built-in scroll routes. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v2(
+    plainroot_ui_context *context, const plainroot_ui_scroll_input_v1 *event);
+/** Deliver a middle sequence phase on the UI owner thread. Use CANCEL when
+ * loss is observed before release. A release already delivered as END cannot
+ * later be canceled. CANCEL uses the last pointer position. delivered may be
+ * NULL. */
+PLAINROOT_UI_API plainroot_ui_result_v1 plainroot_ui_context_handle_middle_v1(
+    plainroot_ui_context *context, uint32_t phase, float x, float y,
+    uint8_t *delivered);
 /** Image IDs are borrowed renderer resources and must remain valid while a
  * submitted frame refers to them. A zero ID displays an empty placeholder
  * until set_image_resource is called. Source dimensions are pixels; viewport
@@ -1881,6 +1919,14 @@ plainroot_ui_widget_set_input_callbacks_v1(
     plainroot_ui_widget *widget, plainroot_ui_widget_input_fn input_callback,
     plainroot_ui_widget_text_input_fn text_callback,
     plainroot_ui_widget_scroll_fn scroll_callback, void *user_data);
+/** Set opt-in pointer callbacks independently of the existing input handlers.
+ * user_data is borrowed until callbacks are replaced or the widget is removed.
+ * Replacing the middle callback cancels its interaction before replacement.
+ * A callback may change the widget tree and must not destroy the UI context. */
+PLAINROOT_UI_API plainroot_ui_result_v1
+plainroot_ui_widget_set_pointer_callbacks_v1(
+    plainroot_ui_widget *widget, plainroot_ui_widget_scroll_input_fn scroll,
+    plainroot_ui_widget_middle_fn middle, void *user_data);
 /** Overrides the role reported by the accessibility tree for a custom
  * control. For a plot, set PLAINROOT_UI_WIDGET_CHART and provide a localized
  * accessible name and description. The underlying widget retains its

@@ -458,6 +458,9 @@ struct plainroot_ui_widget {
   plainroot_ui_widget_text_input_fn text_input_callback = nullptr;
   plainroot_ui_widget_scroll_fn scroll_callback = nullptr;
   void* input_callback_data = nullptr;
+  plainroot_ui_widget_scroll_input_fn scroll_input_callback = nullptr;
+  plainroot_ui_widget_middle_fn middle_callback = nullptr;
+  void* pointer_callback_data = nullptr;
   uint32_t accessibility_role_override = 0;
 
   ~plainroot_ui_widget() {
@@ -597,6 +600,10 @@ struct plainroot_ui_context {
   size_t focused_link_run = static_cast<size_t>(-1);
   plainroot_ui_widget* focus_before_modal = nullptr;
   plainroot_ui_widget* pressed = nullptr;
+  plainroot_ui_widget* middle_owner = nullptr;
+  float middle_x = 0.0F;
+  float middle_y = 0.0F;
+  bool middle_callback_active = false;
   plainroot_ui_widget* keyboard_pressed = nullptr;
   uint32_t keyboard_pressed_key = 0;
   size_t pressed_link_run = static_cast<size_t>(-1);
@@ -941,6 +948,7 @@ bool scroll_area_viewport_contains_internal(const plainroot_ui_widget* widget,
 float text_area_thumb_top_internal(const plainroot_ui_widget* widget);
 float text_area_thumb_height_internal(const plainroot_ui_widget* widget);
 void mark_dirty(plainroot_ui_context* context);
+void cancel_middle_internal(plainroot_ui_context* context);
 void bind_accessibility_domain();
 bool accessible_focusable(const plainroot_ui_widget *widget);
 void queue_accessibility_change_internal(

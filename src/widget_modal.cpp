@@ -61,6 +61,12 @@ plainroot_ui_result_v1 show_modal_internal(
       contains_pending_widget(content))
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
 
+  plainroot::ui::widgets::context_operation_scope operation(context);
+  plainroot::ui::widgets::cancel_middle_internal(context);
+  if (context->clear_pending || context->modal_root != nullptr ||
+      content == context->root || content->parent != nullptr ||
+      content->menu_owner != nullptr || contains_pending_widget(content))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->open_dropdown != nullptr)
     (void)plainroot_ui_dropdown_set_open_v1(context->open_dropdown, 0);
   if (context->open_menu != nullptr)
@@ -103,6 +109,11 @@ plainroot_ui_result_v1 finish_modal_dismiss(plainroot_ui_context* context,
   if (context == nullptr) return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   if (context->modal_root == nullptr) return PLAINROOT_UI_RESULT_OK;
 
+  context_operation_scope operation(context);
+  auto* modal = context->modal_root;
+  cancel_middle_internal(context);
+  if (context->clear_pending || context->modal_root != modal)
+    return PLAINROOT_UI_RESULT_OK;
   close_modal_dropdown(context);
   const auto callback = context->modal_dismissed;
   void* const user_data = context->modal_user_data;

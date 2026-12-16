@@ -1,5 +1,7 @@
 #include "widget_custom_input_internal.hpp"
 
+#include <utility>
+
 #include <exception>
 
 namespace plainroot::ui::widgets {
@@ -146,5 +148,25 @@ plainroot_ui_widget_set_accessibility_role_v1(plainroot_ui_widget *widget,
     return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
   widget->accessibility_role_override = role;
   plainroot::ui::widgets::mark_dirty(widget->owner);
+  return PLAINROOT_UI_RESULT_OK;
+}
+
+extern "C" plainroot_ui_result_v1 plainroot_ui_widget_set_pointer_callbacks_v1(
+    plainroot_ui_widget *widget, plainroot_ui_widget_scroll_input_fn scroll,
+    plainroot_ui_widget_middle_fn middle, void *user_data) {
+  using namespace plainroot::ui::widgets;
+  if (widget == nullptr || !owns_widget(widget->owner, widget) ||
+      widget->pending_destroy)
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  auto *context = widget->owner;
+  context_operation_scope operation(context);
+  if (context->middle_owner == widget &&
+      (widget->middle_callback != middle || widget->pointer_callback_data != user_data))
+    cancel_middle_internal(context);
+  if (widget->pending_destroy || context->clear_pending)
+    return PLAINROOT_UI_RESULT_OK;
+  widget->scroll_input_callback = scroll;
+  widget->middle_callback = middle;
+  widget->pointer_callback_data = user_data;
   return PLAINROOT_UI_RESULT_OK;
 }

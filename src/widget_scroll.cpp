@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace {
 
@@ -478,9 +479,9 @@ plainroot_ui_result_v1 plainroot_ui_scroll_area_get_offset_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
-plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
+static plainroot_ui_result_v1 handle_scroll(
     plainroot_ui_context* context, float pointer_x, float pointer_y,
-    float delta_x, float delta_y) {
+    float delta_x, float delta_y, const plainroot_ui_scroll_input_v1* event) {
   if (context == nullptr || !std::isfinite(pointer_x) ||
       !std::isfinite(pointer_y) || !std::isfinite(delta_x) ||
       !std::isfinite(delta_y))
@@ -505,13 +506,49 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
                                     ? context->root : context->modal_root,
                                 pointer_x, pointer_y);
   if (hit == nullptr) return PLAINROOT_UI_RESULT_OK;
+  using namespace plainroot::ui::widgets;
+  context_operation_scope operation(event == nullptr ? nullptr : context);
+  auto* const active = context->modal_root == nullptr ? context->root : context->modal_root;
+  const auto live = [&] {
+    if (context->clear_pending ||
+        active != (context->modal_root == nullptr ? context->root : context->modal_root))
+      return false;
+    for (auto* widget = hit; widget; widget = widget->parent) {
+      if (widget->pending_destroy) return false;
+      if (widget == active) return true;
+    }
+    return false;
+  };
   for (auto* current = hit; current != nullptr; current = current->parent) {
+    if (event != nullptr && current->enabled && current->scroll_input_callback != nullptr) {
+      auto local = *event;
+      plainroot_ui_event_v1 pointer{};
+      pointer.x = event->x;
+      pointer.y = event->y;
+      const auto translated = local_pointer_event_internal(current, pointer);
+      local.x = translated.x;
+      local.y = translated.y;
+      uint8_t consumed = 0;
+      plainroot_ui_result_v1 result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+      try {
+        result = current->scroll_input_callback(current->pointer_callback_data,
+                                                 current, &local, &consumed);
+      } catch (...) {
+        return PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+      }
+      if (result != PLAINROOT_UI_RESULT_OK) return result;
+      if (consumed) {
+        mark_dirty(context);
+        return PLAINROOT_UI_RESULT_OK;
+      }
+      if (!live()) return PLAINROOT_UI_RESULT_OK;
+    }
     bool custom_handled = false;
     const auto custom_result =
         plainroot::ui::widgets::dispatch_custom_scroll_internal(
             context, current, delta_x, delta_y, &custom_handled);
     if (custom_result != PLAINROOT_UI_RESULT_OK) return custom_result;
-    if (custom_handled) return PLAINROOT_UI_RESULT_OK;
+    if (custom_handled || (event != nullptr && !live())) return PLAINROOT_UI_RESULT_OK;
   }
   if (hit->role == PLAINROOT_UI_WIDGET_TEXT_AREA && delta_y != 0.0F &&
       !hit->text_lines.empty()) {
@@ -549,4 +586,73 @@ plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
   return PLAINROOT_UI_RESULT_OK;
 }
 
+plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v1(
+    plainroot_ui_context* context, float pointer_x, float pointer_y,
+    float delta_x, float delta_y) {
+  return handle_scroll(context, pointer_x, pointer_y, delta_x, delta_y, nullptr);
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_handle_scroll_v2(
+    plainroot_ui_context* context, const plainroot_ui_scroll_input_v1* event) {
+  if (event == nullptr || event->struct_size < sizeof(*event))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+  return handle_scroll(context, event->x, event->y, event->delta_x, event->delta_y, event);
+}
+
+plainroot_ui_result_v1 plainroot_ui_context_handle_middle_v1(
+    plainroot_ui_context* context, uint32_t phase, float x, float y, uint8_t* delivered) {
+  using namespace plainroot::ui::widgets;
+  if (delivered != nullptr) *delivered = 0;
+  if (context == nullptr || phase < PLAINROOT_UI_MIDDLE_BEGIN ||
+      phase > PLAINROOT_UI_MIDDLE_CANCEL ||
+      (phase != PLAINROOT_UI_MIDDLE_CANCEL && (!std::isfinite(x) || !std::isfinite(y))))
+    return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+
+  auto* owner = context->middle_owner;
+  if (phase == PLAINROOT_UI_MIDDLE_BEGIN) {
+    if (owner || context->middle_callback_active || !context->has_layout ||
+        context->clear_pending || context->open_menu || context->open_dropdown ||
+        context->modal_sheet_dismissing)
+      return PLAINROOT_UI_RESULT_OK;
+    auto* root = context->modal_root ? context->modal_root : context->root;
+    for (owner = deepest_widget_at(root, x, y); owner != nullptr; owner = owner->parent) {
+      if (!owner->enabled || !owner->presence_visible || owner->pending_destroy)
+        return PLAINROOT_UI_RESULT_OK;
+      if (owner->middle_callback) break;
+    }
+    context->middle_owner = owner;
+  }
+  if (owner == nullptr) return PLAINROOT_UI_RESULT_OK;
+  context_operation_scope operation(context);
+  if (phase != PLAINROOT_UI_MIDDLE_CANCEL) {
+    context->middle_x = x;
+    context->middle_y = y;
+  }
+  if (phase == PLAINROOT_UI_MIDDLE_END || phase == PLAINROOT_UI_MIDDLE_CANCEL)
+    context->middle_owner = nullptr;
+
+  plainroot_ui_event_v1 pointer{};
+  pointer.x = context->middle_x;
+  pointer.y = context->middle_y;
+  const auto local = local_pointer_event_internal(owner, pointer);
+  const bool nested = std::exchange(context->middle_callback_active, true);
+  auto result = PLAINROOT_UI_RESULT_OK;
+  try {
+    owner->middle_callback(owner->pointer_callback_data, owner, phase, local.x, local.y);
+  } catch (...) {
+    context->middle_owner = nullptr;
+    result = PLAINROOT_UI_RESULT_INTERNAL_ERROR;
+  }
+  context->middle_callback_active = nested;
+  mark_dirty(context);
+  if (delivered != nullptr) *delivered = 1;
+  return result;
+}
+
 }  // extern "C"
+
+void plainroot::ui::widgets::cancel_middle_internal(plainroot_ui_context* context) {
+  if (context->middle_owner != nullptr)
+    (void)plainroot_ui_context_handle_middle_v1(
+        context, PLAINROOT_UI_MIDDLE_CANCEL, 0.0F, 0.0F, nullptr);
+}

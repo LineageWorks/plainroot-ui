@@ -1387,6 +1387,7 @@ extern "C" plainroot_ui_result_v1 plainroot_ui_context_handle_event_v1(
   accessibility_focus_change_scope focus_changes(context);
   text_area_selection_change_scope selection_changes(context);
   if (event->type == PLAINROOT_UI_EVENT_FOCUS_LOST) {
+    plainroot::ui::widgets::cancel_middle_internal(context);
     plainroot::ui::widgets::cancel_rubber_band_internal(context);
     if (has_input_handler(context->focused)) {
       bool ignored = false;

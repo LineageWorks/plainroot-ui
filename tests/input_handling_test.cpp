@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace ui_test;
 
@@ -220,7 +221,139 @@ bool check_text_field_overflow(bool rtl, bool password) {
 
 }
 
+namespace {
+struct PointerObservations {
+  plainroot_ui_context *context{};
+  plainroot_ui_widget *root{};
+  std::vector<uint32_t> phases;
+  uint32_t legacy_scroll = 0;
+  uint32_t contextual_scroll = 0;
+  bool accept_scroll = false;
+  bool remove_on_update = false;
+};
+
+bool check_pointer_callbacks() {
+  Context fixture;
+  auto* ui = fixture.get();
+  auto* root = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 1);
+  auto* owner = plainroot_ui_button_create_v1(ui, "Interaction", 11, 0, nullptr, nullptr);
+  auto* modal = plainroot_ui_box_create_v1(ui, PLAINROOT_UI_AXIS_VERTICAL, 0, 0);
+  if (!root || !owner || !modal || !add(root, owner) ||
+      plainroot_ui_context_set_root_v1(ui, root) != PLAINROOT_UI_RESULT_OK ||
+      !layout(ui, 0, 0, 240, 120))
+    return require(false, "middle test fixture");
+  PointerObservations observations{ui, root, {}};
+  const auto legacy = [](void* data, plainroot_ui_widget*, float, float, uint8_t* handled) {
+    ++static_cast<PointerObservations*>(data)->legacy_scroll;
+    *handled = 1;
+    return PLAINROOT_UI_RESULT_OK;
+  };
+  const auto scroll = [](void* data, plainroot_ui_widget*, const plainroot_ui_scroll_input_v1* e,
+                         uint8_t* consumed) {
+    auto& obs = *static_cast<PointerObservations*>(data);
+    if (e->modifiers != PLAINROOT_UI_MODIFIER_CONTROL || e->delta_y != 5.0F)
+      return PLAINROOT_UI_RESULT_INVALID_ARGUMENT;
+    ++obs.contextual_scroll;
+    *consumed = obs.accept_scroll;
+    return PLAINROOT_UI_RESULT_OK;
+  };
+  const auto middle = [](void* data, plainroot_ui_widget* target, uint32_t phase, float, float) {
+    auto& obs = *static_cast<PointerObservations*>(data);
+    obs.phases.push_back(phase);
+    if (phase == PLAINROOT_UI_MIDDLE_UPDATE && obs.remove_on_update)
+      plainroot_ui_widget_remove_child_v1(obs.root, target);
+    if (phase == PLAINROOT_UI_MIDDLE_CANCEL) {
+      // A terminal callback cannot re-begin or release its former interaction.
+      plainroot_ui_context_handle_middle_v1(obs.context, PLAINROOT_UI_MIDDLE_BEGIN, 1, 1, nullptr);
+      plainroot_ui_context_handle_middle_v1(obs.context, PLAINROOT_UI_MIDDLE_END, 1, 1, nullptr);
+    }
+  };
+  if (!require(plainroot_ui_widget_set_input_callbacks_v1(owner, nullptr, nullptr, legacy,
+                                                          &observations) == PLAINROOT_UI_RESULT_OK &&
+               plainroot_ui_widget_set_pointer_callbacks_v1(owner, scroll, middle,
+                                                            &observations) == PLAINROOT_UI_RESULT_OK,
+               "register independent pointer and legacy callbacks"))
+    return false;
+  const auto rect = bounds(owner);
+  const auto x = rect.x + rect.width / 2;
+  const auto y = rect.y + rect.height / 2;
+  const plainroot_ui_scroll_input_v1 axis{sizeof(axis), PLAINROOT_UI_MODIFIER_CONTROL, x, y, 0, 5};
+  if (!require(plainroot_ui_context_handle_scroll_v1(ui, x, y, 0, 5) == PLAINROOT_UI_RESULT_OK &&
+               observations.contextual_scroll == 0 && observations.legacy_scroll == 1 &&
+               plainroot_ui_context_handle_scroll_v2(ui, &axis) == PLAINROOT_UI_RESULT_OK &&
+               observations.contextual_scroll == 1 && observations.legacy_scroll == 2,
+               "legacy API and opt-in decline use the original callback once"))
+    return false;
+  observations.accept_scroll = true;
+  if (!require(plainroot_ui_context_handle_scroll_v2(ui, &axis) == PLAINROOT_UI_RESULT_OK &&
+               observations.contextual_scroll == 2 && observations.legacy_scroll == 2,
+               "consumed scroll does not reach old callbacks"))
+    return false;
+
+  const auto call = [&](uint32_t phase, float px, float py) {
+    uint8_t delivered = 0;
+    return plainroot_ui_context_handle_middle_v1(ui, phase, px, py, &delivered) ==
+        PLAINROOT_UI_RESULT_OK && delivered;
+  };
+  if (!require(call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+               !call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+               call(PLAINROOT_UI_MIDDLE_UPDATE, 250, 130) &&
+               call(PLAINROOT_UI_MIDDLE_END, 250, 130) &&
+               !call(PLAINROOT_UI_MIDDLE_CANCEL, 0, 0) &&
+               observations.phases == std::vector<uint32_t>{
+                   PLAINROOT_UI_MIDDLE_BEGIN, PLAINROOT_UI_MIDDLE_UPDATE, PLAINROOT_UI_MIDDLE_END},
+               "single middle owner persists outside and late loss cannot cancel a release"))
+    return false;
+
+  observations.phases.clear();
+  plainroot_ui_modal_options_v1 options{};
+  options.struct_size = sizeof(options);
+  if (!require(call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+               plainroot_ui_context_show_modal_v1(ui, modal, &options, nullptr, nullptr) ==
+                   PLAINROOT_UI_RESULT_OK &&
+               observations.phases == std::vector<uint32_t>{PLAINROOT_UI_MIDDLE_BEGIN,
+                                                            PLAINROOT_UI_MIDDLE_CANCEL} &&
+               plainroot_ui_context_dismiss_modal_immediately_v1(ui) == PLAINROOT_UI_RESULT_OK &&
+               !call(PLAINROOT_UI_MIDDLE_END, x, y) && layout(ui, 0, 0, 240, 120),
+               "modal transition cancels synchronously once"))
+    return false;
+
+  observations.remove_on_update = true;
+  observations.phases.clear();
+  if (!require(call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+               call(PLAINROOT_UI_MIDDLE_UPDATE, 250, 130) &&
+               !call(PLAINROOT_UI_MIDDLE_END, x, y) &&
+               observations.phases == std::vector<uint32_t>{
+                   PLAINROOT_UI_MIDDLE_BEGIN, PLAINROOT_UI_MIDDLE_UPDATE, PLAINROOT_UI_MIDDLE_CANCEL},
+               "reentrant owner detach cancels exactly once"))
+    return false;
+
+  observations.remove_on_update = false;
+  observations.phases.clear();
+  if (!require(add(root, owner) && layout(ui, 0, 0, 240, 120) &&
+               call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+               plainroot_ui_widget_destroy_subtree_v1(owner) == PLAINROOT_UI_RESULT_OK &&
+               !call(PLAINROOT_UI_MIDDLE_END, x, y) &&
+               observations.phases == std::vector<uint32_t>{PLAINROOT_UI_MIDDLE_BEGIN,
+                                                            PLAINROOT_UI_MIDDLE_CANCEL},
+               "owner destruction cancels before freeing the widget"))
+    return false;
+  owner = plainroot_ui_button_create_v1(ui, "Clear", 5, 0, nullptr, nullptr);
+  observations.phases.clear();
+  return require(owner && add(root, owner) &&
+                 plainroot_ui_widget_set_pointer_callbacks_v1(owner, nullptr, middle, &observations) ==
+                     PLAINROOT_UI_RESULT_OK &&
+                 layout(ui, 0, 0, 240, 120) && call(PLAINROOT_UI_MIDDLE_BEGIN, x, y) &&
+                 plainroot_ui_context_clear(ui) == PLAINROOT_UI_RESULT_OK &&
+                 !call(PLAINROOT_UI_MIDDLE_END, x, y) &&
+                 observations.phases == std::vector<uint32_t>{PLAINROOT_UI_MIDDLE_BEGIN,
+                                                              PLAINROOT_UI_MIDDLE_CANCEL},
+                 "context clear cancels before discarding widgets");
+}
+}
+
 int main() {
+  if (!check_pointer_callbacks()) return 1;
   if (!check_text_field_overflow(false, false) || !check_text_field_overflow(true, false) ||
       !check_text_field_overflow(false, true))
     return 1;

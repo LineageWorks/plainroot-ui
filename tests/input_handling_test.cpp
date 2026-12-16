@@ -110,6 +110,31 @@ bool has_button_full_fill_or_focus_ring(plainroot_ui_context* context,
   return found;
 }
 
+bool has_inset_button_face(plainroot_ui_context* context, plainroot_ui_widget* button,
+                          const plainroot_ui_theme_v3& theme, float gap) {
+  const auto rect = bounds(button);
+  const auto inset = std::max(2.0F, theme.base.base.focus_width) + gap;
+  auto* commands = plainroot_render_command_list_v2_create();
+  if (!commands) return false;
+  bool found = false;
+  if (plainroot_ui_context_emit_v1(context, commands) == PLAINROOT_UI_RESULT_OK)
+    for (size_t i = 0; i < plainroot_render_command_list_v2_count(commands); ++i) {
+      plainroot_render_command_v2 command{};
+      command.struct_size = sizeof(command);
+      if (plainroot_render_command_list_v2_get(commands, i, &command) &&
+          command.base.type == PLAINROOT_RENDER_COMMAND_RECTANGLE &&
+          near(command.base.x, rect.x + inset) && near(command.base.y, rect.y + inset) &&
+          near(command.base.width, rect.width - 2 * inset) &&
+          near(command.base.height, rect.height - 2 * inset) &&
+          near(command.base.color[0], theme.colors[PLAINROOT_UI_COLOR_PRIMARY_V3][0])) {
+        found = true;
+        break;
+      }
+    }
+  plainroot_render_command_list_v2_destroy(commands);
+  return found;
+}
+
 bool has_button_focus_color(plainroot_ui_context* context,
                             plainroot_ui_widget* button,
                             const float expected[4]) {
@@ -508,6 +533,23 @@ int main() {
                        high_contrast.colors[PLAINROOT_UI_COLOR_FOCUS]),
                "high-contrast theme keeps its distinct focus indicator"))
     return 1;
+
+  if (!require(plainroot_ui_button_set_style_v1(button, PLAINROOT_UI_BUTTON_STYLE_FILLED) ==
+                   PLAINROOT_UI_RESULT_OK,
+               "filled button for focus contrast checks")) return 1;
+  for (const auto preset : {PLAINROOT_UI_THEME_LIGHT, PLAINROOT_UI_THEME_DARK,
+                            PLAINROOT_UI_THEME_HIGH_CONTRAST}) {
+    plainroot_ui_theme_v3 theme{};
+    theme.struct_size = sizeof(theme);
+    const float gap = preset == PLAINROOT_UI_THEME_HIGH_CONTRAST ? 0.0F : 2.0F;
+    if (!require(plainroot_ui_theme_default_v3(preset, &theme) == PLAINROOT_UI_RESULT_OK &&
+                 plainroot_ui_context_set_theme_v3(ui, &theme) == PLAINROOT_UI_RESULT_OK &&
+                 layout(ui, 0, 0, 240, 120) &&
+                 has_button_focus_color(ui, button, theme.colors[PLAINROOT_UI_COLOR_FOCUS]) &&
+                 has_inset_button_face(ui, button, theme, gap),
+                 "focus shape separates the matching filled surface and preserves high contrast"))
+      return 1;
+  }
 
   const auto rect = bounds(field);
   auto pointer = event(PLAINROOT_UI_EVENT_POINTER_DOWN,

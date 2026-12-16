@@ -1852,6 +1852,10 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
         : (text_button || outlined || elevated
                ? PLAINROOT_UI_COLOR_PRIMARY_V3
                : PLAINROOT_UI_COLOR_ON_PRIMARY_V3);
+    const uint32_t fill = tonal
+        ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
+        : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
+                   : PLAINROOT_UI_COLOR_PRIMARY_V3;
     const uint32_t active_foreground =
         (style.base.property_mask & PLAINROOT_UI_STYLE_TEXT_COLOR_ROLE) != 0
             ? style.base.text_color_role
@@ -1871,17 +1875,19 @@ bool emit_widget_contents(plainroot_ui_context* context, plainroot_ui_widget* wi
       if (!emit_button_focus_ring(context, commands, widget->bounds,
                                   widget_corner_radius(widget), outer))
         return false;
-      face.x += outer;
-      face.y += outer;
-      face.width = std::max(0.0F, face.width - 2.0F * outer);
-      face.height = std::max(0.0F, face.height - 2.0F * outer);
-      face_radius = std::max(0.0F, face_radius - outer);
+      // A filled button can share the focus token's exact color. Leave a
+      // gap so its focus indicator is distinct from the button surface.
+      const bool matching_fill = !outlined && !text_button &&
+          context->semantic_colors[fill] ==
+              context->semantic_colors[PLAINROOT_UI_COLOR_FOCUS];
+      const float inset = outer + (matching_fill ? 2.0F : 0.0F);
+      face.x += inset;
+      face.y += inset;
+      face.width = std::max(0.0F, face.width - 2.0F * inset);
+      face.height = std::max(0.0F, face.height - 2.0F * inset);
+      face_radius = std::max(0.0F, face_radius - inset);
     }
     if (widget->enabled && !outlined && !text_button) {
-      const uint32_t fill = tonal
-          ? PLAINROOT_UI_COLOR_SECONDARY_CONTAINER_V3
-          : elevated ? PLAINROOT_UI_COLOR_SURFACE_CONTAINER_LOW_V3
-                     : PLAINROOT_UI_COLOR_PRIMARY_V3;
       if (!emit_fill(fill, face, face_radius))
         return false;
       if (elevated &&
